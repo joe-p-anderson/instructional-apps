@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BAND_WIDTH, bulkStatistics, EG_MAX, T_MAX, T_ROOM } from '../../../tools/semiconductors/engine.js';
+import { BAND_WIDTH, bulkStatistics, EG_MAX, T_MAX, T_ROOM, tiltSlab } from '../../../tools/semiconductors/engine.js';
 import { frame } from '../../../tools/semiconductors/draw.js';
-import { geometryOf, liquidSurface, slabScene } from '../../../tools/semiconductors/slab-draw.js';
+import { currentIndicators, geometryOf, liquidSurface, markPositions, slabScene } from '../../../tools/semiconductors/slab-draw.js';
 import { lookOf } from '../../../tools/semiconductors/water-style.js';
 
 // A slab frame like Bulk's on a 640 × 400 canvas: the fixed energy range, so a band is ~70 px tall.
@@ -105,6 +105,87 @@ test('a drift turns on a travelling ripple, only where a band has carriers and h
   assert.notDeepEqual(fwd.map((y) => y.toFixed(6)), back.map((y) => y.toFixed(6)), 'travelling: not time-symmetric');
   const full = bandOf(sceneOf({ ...SI, T: 0 }), 'valence');
   for (const y of surfaceAt(full, look, { t: 0.37, motion: true, drift: 1 })) assert.equal(y, full.base(xs[0]));
+});
+
+// ── The tilt ──
+
+const tilted = (setup, field, view = 'water') => slabScene(f, tiltSlab(bulkStatistics(setup), field), lookOf(theme, view));
+const COLD = { ...SI, T: 0 };
+const METAL = { material: 'metal', Eg: 1.1, T: 0 };
+
+test('a tilt slopes every band edge and the liquid with it, the same in both views', () => {
+  const s = tilted(SI, 0.8);
+  const { L, R } = f.rect;
+  for (const b of s.bands) {
+    assert.ok(b.yTop(R) < b.yTop(L) - 10, `${b.id} rises to the right on screen`);
+    assert.ok(Math.abs((b.yTop(R) - b.yTop(L)) - (b.base(R) - b.base(L))) < 1e-9, 'the liquid slopes with its band');
+  }
+  assert.deepEqual(geometryOf(tilted(SI, 0.8, 'textbook')), geometryOf(s));
+});
+
+// Which way a surface's ripple travels: over a short dt from t = 0 (where the standing shimmer is
+// still to first order), does the new surface match the old one moved right or moved left?
+function travel(band, look) {
+  const dense = Array.from({ length: 200 }, (_, i) => 80 + i * 1.5);
+  const s0 = liquidSurface(band, look, { t: 0, motion: true });
+  const s1 = liquidSurface(band, look, { t: 0.02, motion: true });
+  const err = (k) => dense.reduce((sum, x) => sum + ((s1(x) - band.base(x)) - (s0(x - k) - band.base(x - k))) ** 2, 0);
+  return Math.sign(err(-0.8) - err(0.8)); // + if moved right fits better
+}
+
+test('tilted semiconductor (Water): the electron film\'s ripples and the valence surface\'s ripples travel opposite ways', () => {
+  const look = lookOf(theme, 'water');
+  for (const field of [0.6, -0.6]) {
+    const s = tilted(SI, field);
+    assert.equal(travel(bandOf(s, 'conduction'), look), -Math.sign(field), 'electrons roll against the field');
+    assert.equal(travel(bandOf(s, 'valence'), look), Math.sign(field), 'holes drift with it');
+  }
+  assert.equal(travel(bandOf(tilted(METAL, 1), 'conduction'), look), -1, 'a metal\'s liquid flows too');
+});
+
+test('a tilted full band and an empty band stay perfectly still', () => {
+  const look = lookOf(theme, 'water');
+  for (const [setup, id] of [[COLD, 'valence'], [COLD, 'conduction'], [METAL, 'valence']]) {
+    const band = bandOf(tilted(setup, 1), id);
+    for (const t of [0, 0.4, 1.9]) {
+      const s = liquidSurface(band, look, { t, motion: true });
+      for (const x of xs) assert.equal(s(x), band.base(x), `${setup.material} ${id} at t = ${t}`);
+    }
+  }
+});
+
+test('tilted semiconductor (Textbook): the electron dots and the hole circles drift opposite ways', () => {
+  const look = lookOf(theme, 'textbook');
+  const s = tilted(SI, 0.6, 'textbook');
+  const mean = (ps) => ps.reduce((a, p) => a + p.x, 0) / ps.length;
+  const at = (t) => {
+    const m = markPositions(s, look, { t, motion: true });
+    return { e: mean(m.electrons), h: mean(m.holes), m };
+  };
+  const a = at(0); const b = at(0.1);
+  assert.ok(a.m.electrons.length > 0 && a.m.holes.length > 0);
+  assert.ok(b.e < a.e, 'dots drift left (against the field)');
+  assert.ok(b.h > a.h, 'circles drift right (with the field)');
+  // They ride on the sloped band: each dot sits just above E_c at its own x.
+  const c = bandOf(s, 'conduction');
+  for (const p of b.m.electrons) assert.ok(p.y < c.yBot(p.x) && p.y > c.yBot(p.x) - 12);
+  // Every mark stays in the slab.
+  for (const p of [...b.m.electrons, ...b.m.holes]) assert.ok(p.x >= f.rect.L && p.x <= f.rect.R);
+  // Untilted, or under reduced motion, they stay put.
+  const flat = tilted(SI, 0, 'textbook');
+  assert.deepEqual(markPositions(flat, look, { t: 3, motion: true }), markPositions(flat, look, { t: 0, motion: true }));
+  assert.deepEqual(markPositions(s, look, { t: 3, motion: false }), markPositions(s, look, { t: 0, motion: false }));
+});
+
+test('the current indicator: electrons and holes move opposite ways but give the same current; nothing for a full band', () => {
+  const si = currentIndicators(tilted(SI, 0.6));
+  assert.deepEqual(si, [
+    { id: 'valence', carriers: 'holes', carrier: 1, current: 1 },
+    { id: 'conduction', carriers: 'electrons', carrier: -1, current: 1 },
+  ]);
+  assert.deepEqual(currentIndicators(tilted(METAL, -1)), [{ id: 'conduction', carriers: 'electrons', carrier: 1, current: -1 }]);
+  assert.deepEqual(currentIndicators(tilted(COLD, 1)), []);
+  assert.deepEqual(currentIndicators(tilted(SI, 0)), []);
 });
 
 test('under reduced motion every surface is drawn flat', () => {

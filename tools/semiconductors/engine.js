@@ -68,6 +68,20 @@
 //       carriers and headroom, so it is displayLevel(min(band.fill, band.empty)): 0 for a full
 //       or an empty band
 //
+// Tilt (an applied field across the slab; x in [0, 1] across it, + rightward):
+//   TILT_MIN, TILT_MAX            the field range (dimensionless, −1 … 1); TILT_SPAN the band-energy
+//       rise (eV) across the whole slab at field 1
+//   tiltSlab(stats, field) -> { ...stats, field, applied, shift(x), bands: [{ ...band, drift }],
+//       drift: { electron, hole }, current: { electron, hole, total } }
+//       field (clamped; junk reads 0) is the electric field, + rightward. An electron's energy
+//       rises along the field, so shift(x) = TILT_SPAN · field · (x − ½): the bands slope about the
+//       middle, where E_c, E_v and E_F are still quoted. Electrons roll downhill (drift −field) and
+//       holes float uphill (drift +field), each in units of one shared mobility, and only in a band
+//       with both carriers and headroom (0 < fill < 1): a completely full or empty band has zero
+//       drift. Each band's drift is also set on it for drawing (slab-draw's drift hook). current
+//       is signed (+ rightward): electron −n·drift.electron and hole p·drift.hole, so both run
+//       along the field; total is their sum. applied is field ≠ 0.
+//
 // Later tickets add tilt, doping and the junction profile here.
 
 export const ATOMIC_LEVELS = Object.freeze([
@@ -255,3 +269,25 @@ export function displayLevel(x) {
 export const carrierMarks = (x, max) => Math.round(displayLevel(x) * max);
 
 export const rippleLevel = (band) => displayLevel(Math.min(band.fill, band.empty));
+
+// ── Tilt ──
+
+export const TILT_MIN = -1;
+export const TILT_MAX = 1;
+export const TILT_SPAN = 1.6;
+
+export function tiltSlab(stats, field) {
+  const F = clamp(Number.isFinite(Number(field)) ? Number(field) : 0, TILT_MIN, TILT_MAX);
+  // A band carries drift only with carriers and headroom; + 0 turns −0 into 0.
+  const moves = (b) => b.fill > 0 && b.empty > 0;
+  const driftOf = (b) => (moves(b) ? (b.id === 'conduction' ? -F : F) + 0 : 0);
+  const bands = stats.bands.map((b) => ({ ...b, drift: driftOf(b) }));
+  const drift = { electron: bands.find((b) => b.id === 'conduction').drift, hole: bands.find((b) => b.id === 'valence').drift };
+  const electron = -stats.n * drift.electron + 0;
+  const hole = stats.p * drift.hole + 0;
+  return {
+    ...stats, field: F, applied: F !== 0, bands, drift,
+    current: { electron, hole, total: electron + hole },
+    shift: (x) => TILT_SPAN * F * (x - 0.5) + 0,
+  };
+}

@@ -179,7 +179,7 @@ test('Bulk State publishes the material, E_g, T, the view, paused, E_F and both 
     const m = window.toolHost.instances[i];
     return { s: m.state.snapshot(), info: m.state.describe(), ids: m.controls.ids() };
   }, BULK);
-  expect(ids.sort()).toEqual(['Eg', 'N', 'T', 'doping', 'material', 'pause', 'view']);
+  expect(ids.sort()).toEqual(['Eg', 'N', 'T', 'doping', 'material', 'pause', 'tilt', 'view']);
   expect(s).toMatchObject({ mode: 'bulk', material: 'filled', Eg: 1.1, T: 300, view: 'water', paused: false });
   for (const k of ['EF', 'n', 'p', 'Ec', 'Ev']) expect(typeof s[k], k).toBe('number');
   expect(info.Eg.unit).toBe('eV');
@@ -344,7 +344,7 @@ test('Bulk: serialize and restore round-trip its Controls; the loop stops on des
     out.frames = frames;
     return out;
   }, BULK);
-  expect(r.saved).toEqual({ material: 'metal', Eg: 2, T: 100, doping: 'none', N: 1e-7, view: 'textbook', paused: true });
+  expect(r.saved).toEqual({ material: 'metal', Eg: 2, T: 100, doping: 'none', N: 1e-7, tilt: 0, view: 'textbook', paused: true });
   expect(r.s).toMatchObject({ material: 'metal', Eg: 2, T: 100, view: 'textbook', paused: true });
   expect(r.a).toMatchObject({ material: 'metal', T: 50, view: 'water', paused: false });
   expect(r.b).toMatchObject({ material: 'filled', Eg: 4, T: 600, view: 'textbook', paused: true });
@@ -466,4 +466,76 @@ test('Bulk: serialize and restore round-trip the doping', async ({ page }) => {
   }, BULK);
   expect(r.saved).toMatchObject({ doping: 'p', N: 1e-5 });
   expect(r.s).toMatchObject({ doping: 'p', N: 1e-5 });
+});
+
+// ── Bulk: the tilt ──
+
+const tiltSlider = (page) => bulk(page).getByRole('slider', { name: 'Tilt (applied field)', exact: true });
+
+test('Bulk: the tilt publishes the field, a "tilt applied" flag, the electron and hole drift and the current, each described', async ({ page }) => {
+  await openBulk(page);
+  const flat = await state(page, BULK);
+  expect(flat).toMatchObject({ tilt: 0, tiltApplied: false, electronDrift: 0, holeDrift: 0, current: 0 });
+  await tiltSlider(page).focus();
+  await page.keyboard.press('End');
+  const s = await state(page, BULK);
+  expect(s.tilt).toBe(1);
+  expect(s.tiltApplied).toBe(true);
+  // A warm semiconductor: electrons and holes drift opposite ways, and both carry current along the field.
+  expect(s.electronDrift).toBeLessThan(0);
+  expect(s.holeDrift).toBeGreaterThan(0);
+  expect(s.electronCurrent).toBeGreaterThan(0);
+  expect(s.holeCurrent).toBeGreaterThan(0);
+  expect(s.current).toBeGreaterThan(0);
+  const info = await page.evaluate((i) => window.toolHost.instances[i].state.describe(), BULK);
+  for (const k of ['tilt', 'tiltApplied', 'electronDrift', 'holeDrift', 'electronCurrent', 'holeCurrent', 'current']) {
+    expect(info[k], k).toBeTruthy();
+  }
+  // The bands slope (rising rightward on screen for a positive field); the indicator agrees on the current.
+  const g = await geometry(page);
+  const c = g.bands.find((b) => b.id === 'conduction');
+  expect(c.topRight).toBeLessThan(c.top);
+  expect(g.currents.map((x) => [x.carriers, x.carrier, x.current])).toEqual([['holes', 1, 1], ['electrons', -1, 1]]);
+  await expect(bulk(page).getByRole('status', { name: 'Current' })).toContainText('→');
+  await page.keyboard.press('Home');
+  expect((await state(page, BULK)).current).toBeLessThan(0);
+  await expect(bulk(page).getByRole('status', { name: 'Current' })).toContainText('←');
+});
+
+test('Bulk: a tilted full band does not move, a tilted metal does, in both views', async ({ page }) => {
+  await openBulk(page);
+  await tiltSlider(page).focus();
+  await page.keyboard.press('End');
+  await temperature(page).focus();
+  await page.keyboard.press('Home'); // cold filled band
+  for (const view of ['Water', 'Textbook']) {
+    await bulk(page).getByRole('radio', { name: view }).check();
+    const s = await state(page, BULK);
+    expect(s).toMatchObject({ tiltApplied: true, electronDrift: 0, holeDrift: 0, current: 0 });
+    expect((await geometry(page)).currents).toEqual([]);
+    const a = await bulkShot(page);
+    await wait(250);
+    expect(await bulkShot(page), `${view}: still`).toBe(a);
+  }
+  await material(page).selectOption('metal'); // cold metal: no shimmer, so any motion is the drift
+  for (const view of ['Water', 'Textbook']) {
+    await bulk(page).getByRole('radio', { name: view }).check();
+    expect((await geometry(page)).currents.map((x) => x.id)).toEqual(['conduction']);
+    const a = await bulkShot(page);
+    await wait(250);
+    expect(await bulkShot(page), `${view}: drifting`).not.toBe(a);
+  }
+});
+
+test('Bulk: the tilt round-trips through serialize and restore', async ({ page }) => {
+  await openBulk(page);
+  const r = await page.evaluate((i) => {
+    const m = window.toolHost.instances[i];
+    m.restore({ tilt: -0.5 });
+    const saved = m.serialize();
+    m.restore({ tilt: 'junk' });
+    return { saved, s: m.state.snapshot() };
+  }, BULK);
+  expect(r.saved.tilt).toBe(-0.5);
+  expect(r.s.tilt).toBe(-0.5);
 });

@@ -19,6 +19,14 @@
 //   EF, labels, ripples, bands }.
 // serialize() is { material, Eg, T, view, paused }; restore() ignores what it can't read and
 //   reports once.
+// Tilt (the applied field; tiltBlock below): Setup and serialize() also carry tilt (−1 … 1, +
+//   rightward, default 0); the Control is 'tilt' (kit slider "Tilt (applied field)", section
+//   "Applied field", with a "Current" readout: →, ← or none). State adds tilt, tiltApplied (tilt
+//   ≠ 0), electronDrift and holeDrift (+ rightward; 0 for a full or empty band), electronCurrent,
+//   holeCurrent and current (+ rightward; both carriers give the field's sign). The slab's bands,
+//   liquid and water table slope with it; the f(E) strip and the E_c / E_v / E_F labels read the
+//   bands at the slab's right edge; geometry() adds currents (slab-draw currentIndicators), drawn
+//   in each tank as "electrons ←  I →".
 //
 // Doping (ticket 04): Setup and serialize() also take doping ('none', 'n' or 'p') and N (the
 //   concentration, a fraction of a band's states, N_MIN … N_MAX on a log slider). Controls
@@ -31,8 +39,8 @@
 //   (../real-space-row.js) under the slab on its x-axis; its geometry() is rowGeometry().
 //
 // Layout: the Displays column is a stack, so ticket 04's real-space row can sit under 'bulk';
-// the slab is drawn by ../slab-draw.js, which also takes a shift(x) for the tilt (ticket 03) and
-// draws one side of the Junction. Styling knobs live in ../water-style.js.
+// the slab is drawn by ../slab-draw.js (a shift(x) slopes it) and it also draws one side of the
+// Junction. Styling knobs live in ../water-style.js.
 // All physics is the engine's (../engine.js).
 
 import { controlRegistry } from '../../../framework/v1/control.js';
@@ -46,6 +54,8 @@ import { energyAxis, frame, prepCanvas, redrawOnResize, screenMapper, snapshotOf
 import { drawOccupancy, drawSlab, drawWaterTable, geometryOf, slabScene } from '../slab-draw.js';
 import { drawDopantLevels } from '../slab-draw.js';
 import { drawRow, drawRowLegend, rowGeometry, rowScene, uniformRow } from '../real-space-row.js';
+import { TILT_MAX, TILT_MIN, tiltSlab } from '../engine.js';
+import { currentIndicators, drawCurrentIndicators, drawWaterTableAcross, modelAt } from '../slab-draw.js';
 import { lookOf } from '../water-style.js';
 import { viewControls, VIEW_STATE_INFO } from '../view-controls.js';
 import { ambientLoop } from '../ambient.js';
@@ -86,7 +96,41 @@ const STATE_INFO = {
   n: { label: 'Electrons in the conduction band n (fraction of its states)', unit: '' },
   p: { label: 'Holes in the valence band p (fraction of its states)', unit: '' },
   ...DOPING_STATE_INFO,
+  ...tiltStateInfo(),
 };
+
+// ── The tilt (an applied field): its Control block, State and readout ──
+
+function tiltStateInfo() {
+  return {
+    tilt: { label: 'Tilt: the applied field, + rightward (−1 … 1)', unit: '' },
+    tiltApplied: { label: 'Tilt applied (the field is not 0)', unit: '' },
+    electronDrift: { label: 'Electron drift in the conduction band, + rightward (0 for a full or empty band)', unit: '' },
+    holeDrift: { label: 'Hole drift in the valence band, + rightward (0 for a full or empty band)', unit: '' },
+    electronCurrent: { label: 'Current carried by electrons, + rightward', unit: '' },
+    holeCurrent: { label: 'Current carried by holes, + rightward', unit: '' },
+    current: { label: 'Total current, + rightward (electrons and holes give the same sign)', unit: '' },
+  };
+}
+
+const currentArrow = (v) => (v > 0 ? '→' : v < 0 ? '←' : 'none');
+
+function tiltBlock(setup, onChange) {
+  const ctl = slider({ id: 'tilt', name: 'Tilt (applied field)', label: 'Tilt (applied field)', min: TILT_MIN,
+    max: TILT_MAX, step: 0.05, decimals: 2, value: finite(setup.tilt) ? Number(setup.tilt) : 0, reset: 0, onChange });
+  const readout = metric({ name: 'Current', label: 'Current <i>I</i>', format: currentArrow });
+  const el = section('Applied field', ctl.el, h('div', { class: 'sc-readouts' }, readout.el),
+    h('p', { class: 'fw-hint' }, 'The field slopes the bands. Electrons roll down, holes float up; both carry current along the field.'));
+  return {
+    ctl, el,
+    apply: (stats) => tiltSlab(stats, ctl.get()),
+    state: (t) => ({ tilt: ctl.get(), tiltApplied: t.applied, electronDrift: t.drift.electron, holeDrift: t.drift.hole,
+      electronCurrent: t.current.electron, holeCurrent: t.current.hole, current: t.current.total }),
+    update: (state) => readout.update(state.current),
+    serialize: () => ({ tilt: ctl.get() }),
+    restore: (saved) => { if (finite(saved?.tilt)) ctl.set(Number(saved.tilt)); },
+  };
+}
 
 const finite = (v) => v !== null && v !== '' && Number.isFinite(Number(v));
 const eV = (v) => `${v.toFixed(2).replace('-', '−')} eV`;
@@ -142,11 +186,13 @@ export function mount(container, setup = {}) {
 
   const stats = () => bulkStatistics({ material: ctl.material.get(), Eg: ctl.Eg.get(), T: ctl.T.get(),
     doping: ctl.doping.get(), N: ctl.N.get() });
+  const tilt = tiltBlock(setup, changed);
 
   const getState = () => {
     const s = stats();
     return { mode: id, material: s.material, Eg: ctl.Eg.get(), T: s.T, gapClass: gapClass(ctl.Eg.get()),
-      ...views.state(), EF: s.EF, Ec: s.Ec, Ev: s.Ev, n: s.n, p: s.p, doping: s.doping, N: s.N, netCharge: s.netCharge };
+      ...views.state(), EF: s.EF, Ec: s.Ec, Ev: s.Ev, n: s.n, p: s.p, doping: s.doping, N: s.N, netCharge: s.netCharge,
+      ...tilt.state(tilt.apply(s)) };
   };
 
   // ── Readouts ──
@@ -174,6 +220,7 @@ export function mount(container, setup = {}) {
       section('Material', ctl.material.el, gapBox),
       section('Temperature', tBox, roomHint),
       dopingBox,
+      tilt.el,
       views.el,
       section('Water table', h('div', { class: 'sc-readouts' }, readouts.EF.el, readouts.n.el, readouts.p.el),
         h('p', { class: 'fw-hint' }, 'n and p are fractions of each band\'s states; the drawing exaggerates them.'))),
@@ -209,21 +256,24 @@ export function mount(container, setup = {}) {
   function draw() {
     if (!colors) readColors();
     const { ctx, W, H, laidOut } = prepCanvas(cv, colors);
-    const s = stats();
+    const s = tilt.apply(stats()); // the tilt slopes the bands (s.shift) and sets each band's drift
     const look = lookOf(colors, views.view());
     const lay = layout(W, H);
     const f = frame(lay.slab, [0, 1], E_RANGE);
     const fs = frame(lay.strip, [0, 1], E_RANGE);
     const scene = slabScene(f, s, look);
+    // The strip and the labels sit at the slab's right edge, so they read the bands there.
+    const right = modelAt(s, 1);
 
     energyAxis(ctx, f, colors, 'E (eV)');
     drawSlab(ctx, scene, look, { t: loop.time(), motion: loop.motion() });
     const dopant = drawDopantLevels(ctx, scene, s, look);
-    drawOccupancy(ctx, fs, s, look);
-    drawWaterTable(ctx, lay.slab.L, lay.slab.R + 4, scene.EF, look);
-    drawWaterTable(ctx, lay.strip.L - 4, lay.strip.R, scene.EF, look);
+    drawCurrentIndicators(ctx, scene, look);
+    drawOccupancy(ctx, fs, right, look);
+    drawWaterTableAcross(ctx, scene, s, look, 4);
+    drawWaterTable(ctx, lay.strip.L - 4, lay.strip.R, f.Y(right.EF), look);
 
-    const want = { E_c: scene.Ec, E_v: scene.Ev, E_F: scene.EF };
+    const want = { E_c: f.Y(right.Ec), E_v: f.Y(right.Ev), E_F: f.Y(right.EF) };
     const ys = labelYs(want);
     const lbl = look.label;
     for (const [k, y] of Object.entries(ys)) {
@@ -233,7 +283,7 @@ export function mount(container, setup = {}) {
     text(ctx, s.material === 'metal' ? 'partly filled band' : 'filled band',
       { x: (lay.slab.L + lay.slab.R) / 2, y: lay.slab.T - 16 }, colors, { color: colors.ink });
 
-    geometry = { ...geometryOf(scene), strip: lay.strip, labels: ys, dopant };
+    geometry = { ...geometryOf(scene), strip: lay.strip, labels: ys, currents: currentIndicators(scene), dopant };
     slabFrame = laidOut ? f : null;
   }
 
@@ -268,6 +318,7 @@ export function mount(container, setup = {}) {
     const kt = stats().kT;
     gapClassReadout.update(s.gapClass);
     ratioReadout.update(kt > 0 ? `≈ ${Math.round(s.Eg / kt)}` : '∞');
+    tilt.update(s);
     draw();
     drawRowDisplay();
     changes.emit(s);
@@ -285,13 +336,13 @@ export function mount(container, setup = {}) {
       describe: () => structuredClone(STATE_INFO),
       onChange: (fn) => changes.on(fn),
     },
-    controls: controlRegistry({ ...ctl, ...views.controls }),
+    controls: controlRegistry({ ...ctl, tilt: tilt.ctl, ...views.controls }),
     displays: [{ id: 'bulk', label: 'Slab band diagram and f(E)', snapshot: snapshotOf(cv, draw), toScreen,
       geometry: () => structuredClone(geometry) },
     { id: 'row', label: 'Real-space row: host lattice, dopant ions and carriers', snapshot: snapshotOf(rowCv, drawRowDisplay),
       geometry: () => structuredClone(rowGeom) }],
     serialize: () => ({ material: ctl.material.get(), Eg: ctl.Eg.get(), T: ctl.T.get(), doping: ctl.doping.get(),
-      N: ctl.N.get(), ...views.serialize() }),
+      N: ctl.N.get(), ...tilt.serialize(), ...views.serialize() }),
     restore(saved = {}) {
       quiet = true;
       try {
@@ -300,6 +351,7 @@ export function mount(container, setup = {}) {
         if (finite(saved?.T)) ctl.T.set(Number(saved.T));
         if (DOPING_TYPES.includes(saved?.doping)) ctl.doping.set(saved.doping);
         if (finite(saved?.N)) ctl.N.set(Number(saved.N));
+        tilt.restore(saved);
         views.restore(saved);
       } finally {
         quiet = false;
