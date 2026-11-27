@@ -20,6 +20,16 @@
 // serialize() is { material, Eg, T, view, paused }; restore() ignores what it can't read and
 //   reports once.
 //
+// Doping (ticket 04): Setup and serialize() also take doping ('none', 'n' or 'p') and N (the
+//   concentration, a fraction of a band's states, N_MIN … N_MAX on a log slider). Controls
+//   'doping' (kit select "Doping", hidden for a metal) and 'N' (kit log slider "Concentration N",
+//   shown when doped). Doped, the slab is at room temperature (the T slider gives way to a note)
+//   and every dopant is ionized. State adds doping and N (as applied: 'none' and 0 for a metal or
+//   undoped) and netCharge (0), and T is the temperature applied. Readouts n·p, n_i² and the net
+//   charge. The 'bulk' Display draws the dopant level as short dashes in the gap (geometry()
+//   .dopant is its y, null undoped). A second Display, 'row', is the real-space row
+//   (../real-space-row.js) under the slab on its x-axis; its geometry() is rowGeometry().
+//
 // Layout: the Displays column is a stack, so ticket 04's real-space row can sit under 'bulk';
 // the slab is drawn by ../slab-draw.js, which also takes a shift(x) for the tilt (ticket 03) and
 // draws one side of the Junction. Styling knobs live in ../water-style.js.
@@ -31,8 +41,11 @@ import { h, metric, section, select, slider } from '../../../framework/v1/ui-kit
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { BAND_WIDTH, bulkStatistics, EG_DEFAULT, EG_INSULATOR, EG_MAX, EG_MIN, gapClass, MATERIALS, T_MAX, T_MIN,
   T_ROOM } from '../engine.js';
+import { DOPING_TYPES, N_DEFAULT, N_MAX, N_MIN } from '../engine.js';
 import { energyAxis, frame, prepCanvas, redrawOnResize, screenMapper, snapshotOf, subText, text } from '../draw.js';
 import { drawOccupancy, drawSlab, drawWaterTable, geometryOf, slabScene } from '../slab-draw.js';
+import { drawDopantLevels } from '../slab-draw.js';
+import { drawRow, drawRowLegend, rowGeometry, rowScene, uniformRow } from '../real-space-row.js';
 import { lookOf } from '../water-style.js';
 import { viewControls, VIEW_STATE_INFO } from '../view-controls.js';
 import { ambientLoop } from '../ambient.js';
@@ -41,13 +54,24 @@ import { toolStyles } from '../styles.js';
 export const id = 'bulk';
 export const title = 'Bulk';
 
-const DEFAULTS = { material: 'filled', Eg: EG_DEFAULT, T: T_ROOM };
+const DEFAULTS = { material: 'filled', Eg: EG_DEFAULT, T: T_ROOM, doping: 'none', N: N_DEFAULT };
 const E_HALF = EG_MAX / 2 + BAND_WIDTH + 0.3;
 const E_RANGE = [-E_HALF, E_HALF]; // fixed, so changing the gap moves only the bands
 const MATERIAL_OPTIONS = [
   { value: 'metal', label: 'Partly filled band' },
   { value: 'filled', label: 'Filled band' },
 ];
+
+const DOPING_OPTIONS = [
+  { value: 'none', label: 'None (intrinsic)' },
+  { value: 'n', label: 'n-type (donors)' },
+  { value: 'p', label: 'p-type (acceptors)' },
+];
+const DOPING_STATE_INFO = {
+  doping: { label: 'Doping type (none, n: donors, p: acceptors; always none for a metal)', unit: '' },
+  N: { label: 'Doping concentration N, every dopant ionized (fraction of a band\'s states; 0 undoped)', unit: '' },
+  netCharge: { label: 'Net charge p + N_D − n − N_A (fraction of a band\'s states)', unit: '' },
+};
 
 const STATE_INFO = {
   mode: { label: 'Mode', unit: '' },
@@ -61,6 +85,7 @@ const STATE_INFO = {
   Ev: { label: 'Valence band edge E_v', unit: 'eV' },
   n: { label: 'Electrons in the conduction band n (fraction of its states)', unit: '' },
   p: { label: 'Holes in the valence band p (fraction of its states)', unit: '' },
+  ...DOPING_STATE_INFO,
 };
 
 const finite = (v) => v !== null && v !== '' && Number.isFinite(Number(v));
@@ -72,6 +97,8 @@ const density = (v) => {
   const [m, e] = v.toExponential(1).split('e');
   return Number(e) === 0 ? m : `${m} × 10${e.replace('+', '').replace(/./g, (c) => SUPERSCRIPT[c])}`;
 };
+
+const netCharge = (v) => (v === 0 ? '0' : density(v));
 
 export function mount(container, setup = {}) {
   const changes = createEmitter();
@@ -88,6 +115,10 @@ export function mount(container, setup = {}) {
     T: slider({ id: 'T', name: 'Temperature T', label: 'Temperature <i>T</i>', unit: 'K', min: T_MIN, max: T_MAX,
       step: 10, decimals: 0, value: finite(setup.T) ? Number(setup.T) : DEFAULTS.T, reset: T_ROOM, onChange: changed }),
   };
+  ctl.doping = select({ id: 'doping', name: 'Doping', options: DOPING_OPTIONS,
+    value: DOPING_TYPES.includes(setup.doping) ? setup.doping : DEFAULTS.doping, onChange: changed });
+  ctl.N = slider({ id: 'N', name: 'Concentration N', label: 'Concentration <i>N</i>', min: N_MIN, max: N_MAX, log: true,
+    value: finite(setup.N) ? Number(setup.N) : DEFAULTS.N, reset: DEFAULTS.N, valueText: density, onChange: changed });
   // The one ambient loop: it redraws the ripples while the Display is on screen.
   const loop = ambientLoop(() => { if (cv.getBoundingClientRect().width > 0) draw(); });
   const views = viewControls({ view: setup.view, paused: setup.paused, onChange: ({ paused }) => {
@@ -109,12 +140,13 @@ export function mount(container, setup = {}) {
   const ratioReadout = metric({ name: 'Eg over kT', label: '<i>E</i><sub>g</sub> / <i>kT</i>' });
   const gapBox = h('div', { class: 'sc-gap' }, ctl.Eg.el, h('div', { class: 'sc-readouts' }, gapClassReadout.el, ratioReadout.el));
 
-  const stats = () => bulkStatistics({ material: ctl.material.get(), Eg: ctl.Eg.get(), T: ctl.T.get() });
+  const stats = () => bulkStatistics({ material: ctl.material.get(), Eg: ctl.Eg.get(), T: ctl.T.get(),
+    doping: ctl.doping.get(), N: ctl.N.get() });
 
   const getState = () => {
     const s = stats();
-    return { mode: id, material: s.material, Eg: ctl.Eg.get(), T: ctl.T.get(), gapClass: gapClass(ctl.Eg.get()),
-      ...views.state(), EF: s.EF, Ec: s.Ec, Ev: s.Ev, n: s.n, p: s.p };
+    return { mode: id, material: s.material, Eg: ctl.Eg.get(), T: s.T, gapClass: gapClass(ctl.Eg.get()),
+      ...views.state(), EF: s.EF, Ec: s.Ec, Ev: s.Ev, n: s.n, p: s.p, doping: s.doping, N: s.N, netCharge: s.netCharge };
   };
 
   // ── Readouts ──
@@ -122,20 +154,32 @@ export function mount(container, setup = {}) {
     EF: metric({ name: 'Fermi level', label: '<i>E</i><sub>F</sub>', format: eV }),
     n: metric({ name: 'Electrons n', label: '<i>n</i>', format: density }),
     p: metric({ name: 'Holes p', label: '<i>p</i>', format: density }),
+    np: metric({ name: 'n times p', label: '<i>n</i><i>p</i>', format: density }),
+    ni2: metric({ name: 'n_i squared', label: '<i>n</i><sub>i</sub><sup>2</sup>', format: density }),
+    netCharge: metric({ name: 'Net charge', label: 'Net charge', format: netCharge }),
   };
+  const roomHint = h('p', { class: 'fw-hint' }, 'Doping is modelled at room temperature, 300 K, with every dopant ionized.');
+  // Wrappers, so the Mode's own showing and hiding never undoes an Activity's hide of a Control.
+  const nBox = h('div', {}, ctl.N.el);
+  const tBox = h('div', {}, ctl.T.el);
+  const dopingBox = section('Doping', ctl.doping.el, nBox,
+    h('div', { class: 'sc-readouts' }, readouts.np.el, readouts.ni2.el, readouts.netCharge.el));
 
   // ── Layout ──
   const cv = h('canvas', { class: 'sc-canvas' });
+  const rowCv = h('canvas', { class: 'sc-canvas' });
   const root = h('div', { class: 'fw-tool sc-tool', 'data-tool': 'semiconductors', 'data-mode': id },
     toolStyles(),
     h('aside', { class: 'fw-controls' },
       section('Material', ctl.material.el, gapBox),
-      section('Temperature', ctl.T.el),
+      section('Temperature', tBox, roomHint),
+      dopingBox,
       views.el,
       section('Water table', h('div', { class: 'sc-readouts' }, readouts.EF.el, readouts.n.el, readouts.p.el),
         h('p', { class: 'fw-hint' }, 'n and p are fractions of each band\'s states; the drawing exaggerates them.'))),
     h('div', { class: 'fw-displays sc-stack' },
-      h('div', { class: 'fw-display', 'data-display': 'bulk' }, cv)));
+      h('div', { class: 'fw-display', 'data-display': 'bulk' }, cv),
+      h('div', { class: 'fw-display sc-row', 'data-display': 'row' }, rowCv)));
   container.append(root);
 
   let colors = null;
@@ -174,6 +218,7 @@ export function mount(container, setup = {}) {
 
     energyAxis(ctx, f, colors, 'E (eV)');
     drawSlab(ctx, scene, look, { t: loop.time(), motion: loop.motion() });
+    const dopant = drawDopantLevels(ctx, scene, s, look);
     drawOccupancy(ctx, fs, s, look);
     drawWaterTable(ctx, lay.slab.L, lay.slab.R + 4, scene.EF, look);
     drawWaterTable(ctx, lay.strip.L - 4, lay.strip.R, scene.EF, look);
@@ -188,8 +233,23 @@ export function mount(container, setup = {}) {
     text(ctx, s.material === 'metal' ? 'partly filled band' : 'filled band',
       { x: (lay.slab.L + lay.slab.R) / 2, y: lay.slab.T - 16 }, colors, { color: colors.ink });
 
-    geometry = { ...geometryOf(scene), strip: lay.strip, labels: ys };
+    geometry = { ...geometryOf(scene), strip: lay.strip, labels: ys, dopant };
     slabFrame = laidOut ? f : null;
+  }
+
+  // The real-space row: its own canvas under the slab, on the slab's x-axis (same L and R).
+  let rowGeom = null;
+  function drawRowDisplay() {
+    if (!colors) readColors();
+    const { ctx, W, H } = prepCanvas(rowCv, colors);
+    const look = lookOf(colors, views.view());
+    const { slab } = layout(W, H);
+    const legendH = 22;
+    const f = frame({ L: slab.L, R: slab.R, T: 4, B: H - legendH - 2 }, [0, 1], [0, 1]);
+    const scene = rowScene(f, uniformRow(stats()), look);
+    drawRow(ctx, scene, look);
+    drawRowLegend(ctx, { x: slab.L, y: H - legendH / 2 - 1 }, look, colors);
+    rowGeom = rowGeometry(scene);
   }
 
   function update() {
@@ -198,15 +258,23 @@ export function mount(container, setup = {}) {
     readouts.n.update(s.n);
     readouts.p.update(s.p);
     gapBox.hidden = s.material === 'metal';
+    readouts.np.update(s.n * s.p);
+    readouts.ni2.update(stats().ni ** 2);
+    readouts.netCharge.update(s.netCharge);
+    dopingBox.hidden = s.material === 'metal';
+    nBox.hidden = s.doping === 'none';
+    tBox.hidden = s.doping !== 'none';
+    roomHint.hidden = s.doping === 'none';
     const kt = stats().kT;
     gapClassReadout.update(s.gapClass);
     ratioReadout.update(kt > 0 ? `≈ ${Math.round(s.Eg / kt)}` : '∞');
     draw();
+    drawRowDisplay();
     changes.emit(s);
   }
 
   loop.setPaused(views.paused());
-  const stopResizing = redrawOnResize(root, draw);
+  const stopResizing = redrawOnResize(root, () => { draw(); drawRowDisplay(); });
   const toScreen = screenMapper(cv, () => slabFrame);
   readColors();
   update();
@@ -219,14 +287,19 @@ export function mount(container, setup = {}) {
     },
     controls: controlRegistry({ ...ctl, ...views.controls }),
     displays: [{ id: 'bulk', label: 'Slab band diagram and f(E)', snapshot: snapshotOf(cv, draw), toScreen,
-      geometry: () => structuredClone(geometry) }],
-    serialize: () => ({ material: ctl.material.get(), Eg: ctl.Eg.get(), T: ctl.T.get(), ...views.serialize() }),
+      geometry: () => structuredClone(geometry) },
+    { id: 'row', label: 'Real-space row: host lattice, dopant ions and carriers', snapshot: snapshotOf(rowCv, drawRowDisplay),
+      geometry: () => structuredClone(rowGeom) }],
+    serialize: () => ({ material: ctl.material.get(), Eg: ctl.Eg.get(), T: ctl.T.get(), doping: ctl.doping.get(),
+      N: ctl.N.get(), ...views.serialize() }),
     restore(saved = {}) {
       quiet = true;
       try {
         if (MATERIALS.includes(saved?.material)) ctl.material.set(saved.material);
         if (finite(saved?.Eg)) ctl.Eg.set(Number(saved.Eg));
         if (finite(saved?.T)) ctl.T.set(Number(saved.T));
+        if (DOPING_TYPES.includes(saved?.doping)) ctl.doping.set(saved.doping);
+        if (finite(saved?.N)) ctl.N.set(Number(saved.N));
         views.restore(saved);
       } finally {
         quiet = false;
@@ -234,7 +307,7 @@ export function mount(container, setup = {}) {
       loop.setPaused(views.paused());
       update();
     },
-    resize: () => { readColors(); draw(); },
+    resize: () => { readColors(); draw(); drawRowDisplay(); },
     destroy() {
       loop.destroy();
       stopResizing();

@@ -32,8 +32,9 @@ export const STYLE = {
   // in a nearly empty band, holes in a nearly full one) is drawn with a film above its bottom (or
   // a missing layer under its top) lerp(minPx, maxPx, engine displayLevel(x)) deep, or its honest
   // depth if that is deeper; 0 when displayLevel(x) is 0 (T = 0, a wide gap). A silicon-like gap
-  // at 300 K draws ~8 px, at 900 K ~12 px.
-  film: { minPx: 2, maxPx: 14 },
+  // at 300 K draws ~13 px, at 900 K ~21 px; doped (ticket 04) the majority deepens to ~22 px at
+  // N_MAX and the minority thins to ~3 px.
+  film: { minPx: 2, maxPx: 24 },
   // At equilibrium a surface with carriers and headroom (engine rippleLevel > 0) shimmers: two
   // standing waves (sin(kx)·cos(ωt), no net direction), faint, scaled by the ripple level and by
   // kT / kT(room) (capped at 1), so a cold metal lies still. Amplitudes in px at full level.
@@ -61,6 +62,22 @@ export const STYLE = {
 
   // ── The f(E) strip ──
   strip: { curve: 'ink', curveWidth: 2, fill: 'trace1', fillAlpha: 0.3, guide: 'axis' },
+
+  // ── Doping ──
+  // Dopant levels in the gap (band diagram, both views): short dashes, no charge marks. dash is
+  // [on, off] in px.
+  dopant: { color: 'ink', width: 2, dash: [6, 6], alpha: 0.85 },
+  // The real-space row (real-space-row.js), the same in both views. pitch is the lattice spacing
+  // (px); dopantShare and carrierShare are the largest fractions of sites (slots) marked, reached
+  // at engine displayLevel 1; wobble nudges carriers off the grid lines (fraction of a pitch).
+  row: {
+    pitch: 26, dopantShare: 0.4, carrierShare: 0.4, wobble: 0.35,
+    frame: { color: 'axis', alpha: 0.5 },
+    host: { color: 'axis', radius: 3, alpha: 0.35 }, // the neutral lattice, faint
+    ion: { color: 'ink', radius: 6, width: 1.5 }, // ⊕ donor, ⊖ acceptor
+    electron: { color: 'trace1', radius: 3.5 },
+    hole: { color: 'trace1', radius: 3.5, width: 1.5 },
+  },
 
   // ── Labels ──
   label: { color: 'ink', size: 16, subSize: 13 },

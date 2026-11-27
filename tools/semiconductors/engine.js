@@ -18,7 +18,7 @@
 //   wellPotential(x, centres) -> V   the row's potential energy at x (eV, ≤ 0): a well at each
 //       centre (Å), overlapping as they close in, so the barriers between atoms drop
 //
-// Bulk statistics (one isolated slab, undoped for now). Energies are measured from mid-gap:
+// Bulk statistics (one isolated slab; doping below). Energies are measured from mid-gap:
 // the valence band is [−E_g/2 − BAND_WIDTH, −E_g/2] and the conduction band [E_g/2,
 // E_g/2 + BAND_WIDTH]. Both tanks are rectangular (a flat density of states, one state per eV
 // of band per unit), so a band's fill is the fraction of its states that hold an electron.
@@ -43,6 +43,20 @@
 //       that band's states (dimensionless, honest: they underflow to 0 when there are none);
 //       ni = √(np). For an undoped filled band, E_F is mid-gap (0) and n = p = ni.
 //   gapClass(Eg) -> 'semiconductor' | 'insulator'   judged against kT at room temperature
+//
+// Doping (a filled band only; a metal ignores it). Room temperature with every dopant ionized:
+// no freeze-out, no compensation, no hot-intrinsic regime. Concentrations are, like n and p,
+// fractions of a band's states.
+//   DOPING_TYPES                  ['none', 'n', 'p']: donors (n-type) or acceptors (p-type)
+//   N_MIN, N_MAX, N_DEFAULT       the concentration range (log) and default
+//   DOPANT_DEPTH                  how far a dopant level sits inside the gap from its band (eV)
+//   bulkStatistics({ ..., doping, N }) also returns { doping, N, Nd, Na, netCharge, dopantLevel }:
+//       the type actually applied ('none' for a metal or an unknown type), the concentration
+//       (clamped into [N_MIN, N_MAX]; 0 undoped), the ionized donor and acceptor densities (all of
+//       the doping), the net charge p + N_D − n − N_A (0: neutrality sets E_F) and the dopant
+//       level (eV: E_c − DOPANT_DEPTH for donors, E_v + DOPANT_DEPTH for acceptors, null undoped).
+//       A doped slab is at T_ROOM whatever T asks; E_F moves toward E_c (n) or E_v (p), and
+//       np = n_i² (the non-degenerate law, to under 1% at N_MAX); ni is the intrinsic density.
 //
 // Display scaling (drawing only; the physics above stays honest). Real carrier fractions span
 // dozens of decades, so marks are drawn on a log scale:
@@ -148,10 +162,11 @@ function bisect(g, lo, hi) {
   return (lo + hi) / 2;
 }
 
-export function bulkStatistics({ material = 'filled', Eg = EG_DEFAULT, T = T_ROOM } = {}) {
+export function bulkStatistics({ material = 'filled', Eg = EG_DEFAULT, T = T_ROOM, doping = 'none', N = N_DEFAULT } = {}) {
   const mat = MATERIALS.includes(material) ? material : 'filled';
   const edges = bandEdges(Number(Eg));
-  const temp = clamp(Number.isFinite(Number(T)) ? Number(T) : T_ROOM, T_MIN, T_MAX);
+  const dope = dopingOf(mat, doping, N);
+  const temp = dope.type !== 'none' ? T_ROOM : clamp(Number.isFinite(Number(T)) ? Number(T) : T_ROOM, T_MIN, T_MAX);
   const kt = kT(temp);
   const { valence: v, conduction: c } = edges;
   const W = BAND_WIDTH;
@@ -164,6 +179,8 @@ export function bulkStatistics({ material = 'filled', Eg = EG_DEFAULT, T = T_ROO
       const total = (mu) => Math.exp(logElectrons(v.bottom, v.top, mu, kt)) + Math.exp(logElectrons(c.bottom, c.top, mu, kt));
       EF = bisect((mu) => total(mu) - target, lo, hi);
     } else EF = c.bottom + METAL_FILL * W;
+  } else if (dope.type !== 'none') {
+    EF = dopedFermiLevel(c, v, dope.Nd - dope.Na, kt, lo, hi);
   } else if (kt > 0) {
     // Neutrality: the conduction band's electrons equal the valence band's empty states.
     EF = bisect((mu) => logElectrons(c.bottom, c.top, mu, kt) - logEmpty(v.bottom, v.top, mu, kt), lo, hi);
@@ -180,11 +197,47 @@ export function bulkStatistics({ material = 'filled', Eg = EG_DEFAULT, T = T_ROO
   const bands = [band('valence', v), band('conduction', c)];
   const n = bands[1].fill;
   const p = bands[0].empty;
+  const ni = dope.type === 'none' ? Math.sqrt(n * p) : bulkStatistics({ material: mat, Eg, T: temp }).ni;
   return {
-    material: mat, Eg: edges.Ec - edges.Ev, T: temp, kT: kt, Ec: edges.Ec, Ev: edges.Ev, EF, n, p, ni: Math.sqrt(n * p),
+    material: mat, Eg: edges.Ec - edges.Ev, T: temp, kT: kt, Ec: edges.Ec, Ev: edges.Ev, EF, n, p, ni,
     bands,
     f: (E) => fermi(E, EF, kt),
+    ...dopingResult(dope, edges, { n, p }, mat),
   };
+}
+
+// ── Doping (filled band only, room temperature, every dopant ionized) ──
+
+export const DOPING_TYPES = Object.freeze(['none', 'n', 'p']);
+export const N_MIN = 1e-10;
+export const N_MAX = 1e-4;
+export const N_DEFAULT = 1e-7;
+export const DOPANT_DEPTH = 0.05;
+
+function dopingOf(material, doping, N) {
+  const type = material === 'filled' && DOPING_TYPES.includes(doping) ? doping : 'none';
+  if (type === 'none') return { type, N: 0, Nd: 0, Na: 0 };
+  const conc = clamp(Number(N) > 0 ? Number(N) : N_MIN, N_MIN, N_MAX);
+  return { type, N: conc, Nd: type === 'n' ? conc : 0, Na: type === 'p' ? conc : 0 };
+}
+
+// Neutrality with ionized dopants, n + N_A = p + N_D: n − p rises with E_F, so bisect.
+function dopedFermiLevel(c, v, net, kt, lo, hi) {
+  const W = c.top - c.bottom;
+  const n = (mu) => Math.exp(logElectrons(c.bottom, c.top, mu, kt)) / W;
+  const p = (mu) => Math.exp(logEmpty(v.bottom, v.top, mu, kt)) / (v.top - v.bottom);
+  return bisect((mu) => n(mu) - p(mu) - net, lo, hi);
+}
+
+function dopingResult(dope, edges, { n, p }, material) {
+  // A metal's electrons balance its ion cores by construction (n and p there are not a
+  // filled band's carriers), so only a filled band's balance is computed.
+  const residual = material === 'metal' ? 0 : p + dope.Nd - n - dope.Na;
+  // E_F is solved to rounding, so what is left is rounding, not charge.
+  const scale = Math.max(n, p, dope.Nd, dope.Na);
+  const netCharge = Math.abs(residual) <= 1e-9 * scale ? 0 : residual;
+  const dopantLevel = dope.type === 'n' ? edges.Ec - DOPANT_DEPTH : dope.type === 'p' ? edges.Ev + DOPANT_DEPTH : null;
+  return { doping: dope.type, N: dope.N, Nd: dope.Nd, Na: dope.Na, netCharge, dopantLevel };
 }
 
 export const gapClass = (Eg) => (Eg < EG_INSULATOR ? 'semiconductor' : 'insulator');

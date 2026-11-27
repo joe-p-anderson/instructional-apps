@@ -33,6 +33,9 @@
 //   drawSlab(ctx, scene, look, { t, motion })   draws the tanks, the liquid or hatching, the
 //       Textbook carrier marks and the E_c / E_v edges. t is the ambient clock (s)
 //   drawWaterTable(ctx, x0, x1, y, look)          the dashed E_F line between two x (canvas px)
+//   drawDopantLevels(ctx, scene, model, look) -> y | null   the dopant level (model.dopantLevel,
+//       eV; none when null) as short dashes across the slab in the gap, following shift(x), with
+//       no charge marks (charge appears only in the real-space row); returns its y at the left
 //   drawOccupancy(ctx, fs, model, look)           the f(E) strip: frame fs has x = f in [0, 1] and
 //       the slab's energy range; band regions shaded faintly, the f(E) curve, filled under in
 //       Water, with 0, ½ and 1 marked
@@ -226,6 +229,23 @@ export function drawWaterTable(ctx, x0, x1, y, look) {
   ctx.strokeStyle = look.fermi.color; ctx.lineWidth = look.fermi.width; ctx.setLineDash(look.fermi.dash);
   ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
   ctx.restore();
+}
+
+export function drawDopantLevels(ctx, scene, model, look) {
+  const E = model.dopantLevel;
+  if (E == null) return null;
+  const { f } = scene;
+  const shift = model.shift ?? (() => 0);
+  const y = (px) => f.Y(E + shift(f.ix(px)));
+  const { L, R } = f.rect;
+  const [on, off] = look.dopant.dash;
+  ctx.save();
+  ctx.globalAlpha = look.dopant.alpha; ctx.strokeStyle = look.dopant.color; ctx.lineWidth = look.dopant.width;
+  ctx.beginPath();
+  for (let x = L + off / 2; x + on <= R; x += on + off) { ctx.moveTo(x, y(x)); ctx.lineTo(x + on, y(x + on)); }
+  ctx.stroke();
+  ctx.restore();
+  return y(L);
 }
 
 export function drawOccupancy(ctx, fs, model, look) {

@@ -14,6 +14,10 @@
 /* A Mode's Displays stacked in one column (Bulk: the slab, later the real-space row under it). */
 .sc-tool .sc-stack { display: flex; flex-direction: column; gap: 8px; }
 .sc-tool .sc-stack > .fw-display { flex: 1 1 0; }
+/* The real-space row (real-space-row.js): a fixed strip of three lattice rows and a key. */
+.sc-tool .sc-stack > .fw-display.sc-row { flex: 0 0 110px; }
+/* The doping concentration reads in powers of ten ("1.0 × 10⁻⁷"): room for the whole value. */
+.sc-tool [data-control-id="N"] .fw-number { width: 96px; }
 
 /* The gap slider's regions under its track (Bulk): semiconductor, then insulator, blended at the
    boundary because the difference is one of degree. */

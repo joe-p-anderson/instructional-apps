@@ -30,10 +30,10 @@ test('the Standalone page loads all three Mode tabs, opening on Atoms', async ({
   for (const [name, mode] of [['Bulk', 'bulk'], ['Junction', 'junction']]) {
     await page.getByRole('tab', { name }).click();
     await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator(`[data-mode="${mode}"] .fw-display`)).toBeVisible();
+    await expect(page.locator(`[data-mode="${mode}"] .fw-display`).first()).toBeVisible();
   }
   const ids = await page.evaluate(() => window.toolHost.instances.map((i) => i.displays.map((d) => d.id)));
-  expect(ids).toEqual([['atoms'], ['bulk'], ['junction']]);
+  expect(ids).toEqual([['atoms'], ['bulk', 'row'], ['junction']]);
   const shots = await page.evaluate(() => Promise.all(window.toolHost.instances.map((i) => i.displays[0].snapshot())));
   for (const png of shots) expect(png).toMatch(/^data:image\/png;base64,/);
   expect(await state(page, 1)).toMatchObject({ mode: 'bulk' });
@@ -179,7 +179,7 @@ test('Bulk State publishes the material, E_g, T, the view, paused, E_F and both 
     const m = window.toolHost.instances[i];
     return { s: m.state.snapshot(), info: m.state.describe(), ids: m.controls.ids() };
   }, BULK);
-  expect(ids.sort()).toEqual(['Eg', 'T', 'material', 'pause', 'view']);
+  expect(ids.sort()).toEqual(['Eg', 'N', 'T', 'doping', 'material', 'pause', 'view']);
   expect(s).toMatchObject({ mode: 'bulk', material: 'filled', Eg: 1.1, T: 300, view: 'water', paused: false });
   for (const k of ['EF', 'n', 'p', 'Ec', 'Ev']) expect(typeof s[k], k).toBe('number');
   expect(info.Eg.unit).toBe('eV');
@@ -344,9 +344,126 @@ test('Bulk: serialize and restore round-trip its Controls; the loop stops on des
     out.frames = frames;
     return out;
   }, BULK);
-  expect(r.saved).toEqual({ material: 'metal', Eg: 2, T: 100, view: 'textbook', paused: true });
+  expect(r.saved).toEqual({ material: 'metal', Eg: 2, T: 100, doping: 'none', N: 1e-7, view: 'textbook', paused: true });
   expect(r.s).toMatchObject({ material: 'metal', Eg: 2, T: 100, view: 'textbook', paused: true });
   expect(r.a).toMatchObject({ material: 'metal', T: 50, view: 'water', paused: false });
   expect(r.b).toMatchObject({ material: 'filled', Eg: 4, T: 600, view: 'textbook', paused: true });
   expect(r.frames).toBe(0);
+});
+
+// ── Bulk doping and the real-space row ──
+
+const dopingType = (page) => bulk(page).getByRole('combobox', { name: 'Doping', exact: true });
+const concentration = (page) => bulk(page).getByRole('slider', { name: 'Concentration N', exact: true });
+const row = (page) => page.evaluate((i) => window.toolHost.instances[i].displays[1].geometry(), BULK);
+const rowShot = (page) => page.evaluate((i) => window.toolHost.instances[i].displays[1].snapshot(), BULK);
+
+test('Bulk: doping n or p moves E_F toward its band, the minority shrinks with np = n_i², and the net charge reads 0', async ({ page }) => {
+  await openBulk(page);
+  const plain = await state(page, BULK);
+  expect(plain).toMatchObject({ doping: 'none', N: 0, netCharge: 0 });
+  await expect(concentration(page)).toBeHidden();
+  const info = await page.evaluate((i) => window.toolHost.instances[i].state.describe(), BULK);
+  for (const k of ['doping', 'N', 'netCharge']) expect(info[k], k).toBeTruthy();
+
+  await dopingType(page).selectOption('n');
+  await expect(concentration(page)).toBeVisible();
+  const light = await state(page, BULK);
+  expect(light.doping).toBe('n');
+  expect(light.N).toBeGreaterThan(0);
+  expect(light.EF).toBeGreaterThan(plain.EF);
+  await concentration(page).focus();
+  await page.keyboard.press('End');
+  const heavy = await state(page, BULK);
+  expect(heavy.N).toBeGreaterThan(light.N);
+  expect(heavy.EF).toBeGreaterThan(light.EF);
+  expect(heavy.EF).toBeLessThan(heavy.Ec);
+  expect(heavy.n).toBeGreaterThan(light.n);
+  expect(heavy.p).toBeLessThan(light.p);
+  expect(Math.abs(heavy.n * heavy.p / (plain.n * plain.p) - 1)).toBeLessThan(0.01);
+  expect(heavy.netCharge).toBe(0);
+  await expect(bulk(page).getByRole('status', { name: 'Net charge' })).toHaveText('0');
+  const np = await bulk(page).getByRole('status', { name: 'n times p' }).textContent();
+  expect(np).toBe(await bulk(page).getByRole('status', { name: 'n_i squared' }).textContent());
+
+  await dopingType(page).selectOption('p');
+  const p = await state(page, BULK);
+  expect(p.EF).toBeLessThan(plain.EF);
+  expect(p.EF).toBeGreaterThan(p.Ev);
+  expect(p.p).toBeGreaterThan(p.n);
+  expect(p.netCharge).toBe(0);
+});
+
+test('Bulk: doping is at room temperature, and a metal has no doping', async ({ page }) => {
+  await openBulk(page);
+  await temperature(page).focus();
+  await page.keyboard.press('Home');
+  await dopingType(page).selectOption('n');
+  await expect(temperature(page)).toBeHidden();
+  expect((await state(page, BULK)).T).toBe(300);
+  await dopingType(page).selectOption('none');
+  await expect(temperature(page)).toBeVisible();
+  expect((await state(page, BULK)).T).toBe(0);
+
+  await dopingType(page).selectOption('n');
+  await material(page).selectOption('metal');
+  await expect(dopingType(page)).toBeHidden();
+  expect(await state(page, BULK)).toMatchObject({ doping: 'none', N: 0, netCharge: 0 });
+});
+
+test('Bulk: the dopant level is a dashed line in the gap, near its band', async ({ page }) => {
+  await openBulk(page);
+  expect((await geometry(page)).dopant).toBeNull();
+  await dopingType(page).selectOption('n');
+  const n = await geometry(page);
+  expect(n.dopant).toBeGreaterThan(n.Ec);
+  expect(n.dopant - n.Ec).toBeLessThan((n.Ev - n.Ec) / 8);
+  await dopingType(page).selectOption('p');
+  const p = await geometry(page);
+  expect(p.dopant).toBeLessThan(p.Ev);
+  expect(p.Ev - p.dopant).toBeLessThan((p.Ev - p.Ec) / 8);
+});
+
+test('Bulk: the real-space row under the slab shows the lattice, the ions and the carriers, tracking the densities', async ({ page }) => {
+  await openBulk(page);
+  const slab = await geometry(page);
+  const plain = await row(page);
+  expect(plain.rect.L).toBe(slab.slab.L); // the slab's x-axis, shared
+  expect(plain.rect.R).toBe(slab.slab.R);
+  const boxes = await page.evaluate(() => ['bulk', 'row'].map((d) => document.querySelector(`[data-mode="bulk"] [data-display="${d}"]`).getBoundingClientRect().top));
+  expect(boxes[1]).toBeGreaterThan(boxes[0]); // under the slab
+  expect(plain.counts).toMatchObject({ donors: 0, acceptors: 0 });
+  expect(plain.counts.hosts).toBeGreaterThan(20);
+  expect(plain.counts.electrons).toBe(plain.counts.holes);
+
+  const before = await rowShot(page);
+  await dopingType(page).selectOption('n');
+  await concentration(page).focus();
+  await page.keyboard.press('End');
+  const n = await row(page);
+  expect(n.counts.donors).toBeGreaterThan(0);
+  expect(n.counts.acceptors).toBe(0);
+  expect(n.counts.electrons).toBeGreaterThan(plain.counts.electrons);
+  expect(n.counts.holes).toBeLessThan(plain.counts.holes / 2);
+  expect(await rowShot(page)).not.toBe(before);
+  await dopingType(page).selectOption('p');
+  const p = await row(page);
+  expect(p.counts.acceptors).toBe(n.counts.donors);
+  expect(p.counts.holes).toBe(n.counts.electrons);
+  // The same row in both views.
+  await bulk(page).getByRole('radio', { name: 'Textbook' }).check();
+  expect(await row(page)).toEqual(p);
+});
+
+test('Bulk: serialize and restore round-trip the doping', async ({ page }) => {
+  await openBulk(page);
+  const r = await page.evaluate((i) => {
+    const m = window.toolHost.instances[i];
+    m.restore({ doping: 'p', N: 1e-5 });
+    const saved = m.serialize();
+    m.restore({ doping: 'bogus', N: 'x' });
+    return { saved, s: m.state.snapshot() };
+  }, BULK);
+  expect(r.saved).toMatchObject({ doping: 'p', N: 1e-5 });
+  expect(r.s).toMatchObject({ doping: 'p', N: 1e-5 });
 });

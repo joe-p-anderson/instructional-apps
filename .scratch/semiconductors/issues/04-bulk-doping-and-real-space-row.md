@@ -21,16 +21,16 @@ See [spec](../spec.md): Shared conventions (real-space row, dopant levels), Bulk
 
 **Status:** ready-for-agent
 
-- [ ] The engine handles doping:
+- [x] The engine handles doping:
   - n-type moves E_F toward E_c and p-type toward E_v, monotonically with concentration.
   - np = n_i² across doping levels.
   - The ionized dopant density equals the doping.
   - Net charge = 0 for every doping.
 
   Unit tests cover this.
-- [ ] Dopant-level dashes are drawn in the gap, with no charge marks.
-- [ ] The real-space row shows the faint neutral lattice, the ⊕/⊖ dopant substitutions and the mobile carriers. Their counts track the engine's densities, with minorities visibly shrinking.
-- [ ] The real-space row is a reusable Display piece that the Junction Mode (ticket 06) can stack under its band diagram on a shared x-axis.
-- [ ] The net-charge readout shows 0.
-- [ ] The State publishes the doping type, the concentration, E_F, both densities and the net charge.
-- [ ] The Display still passes display-fit.
+- [x] Dopant-level dashes are drawn in the gap, with no charge marks.
+- [x] The real-space row shows the faint neutral lattice, the ⊕/⊖ dopant substitutions and the mobile carriers. Their counts track the engine's densities, with minorities visibly shrinking.
+- [x] The real-space row is a reusable Display piece that the Junction Mode (ticket 06) can stack under its band diagram on a shared x-axis.
+- [x] The net-charge readout shows 0.
+- [x] The State publishes the doping type, the concentration, E_F, both densities and the net charge.
+- [x] The Display still passes display-fit.
