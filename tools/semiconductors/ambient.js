@@ -1,12 +1,12 @@
-// Semiconductors Tool: the one ambient animation loop a Mode runs for its ripples, droplets and
-// bubbles (after the Phasors and Fourier play loops: one requestAnimationFrame chain per
+// Semiconductors Tool: the one ambient animation loop a Mode runs for its liquid shimmer and
+// ripples (after the Phasors and Fourier play loops: one requestAnimationFrame chain per
 // instance, cancelled on destroy).
 //
 //   prefersReducedMotion() -> boolean
 //   ambientLoop(onFrame) -> { time(), motion(), setPaused(on), destroy() }
 //     time()     the animation clock in seconds; it advances only while the loop runs
 //     motion()   false under prefers-reduced-motion: the clock stays at 0 and nothing moves, so
-//                surfaces are drawn as static wavy lines
+//                surfaces are drawn flat and still
 //     setPaused(on)  stops or resumes the loop (the clock keeps its value, so a paused picture
 //                is frozen, not reset)
 //     destroy()  cancels the loop for good

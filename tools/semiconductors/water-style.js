@@ -1,5 +1,5 @@
 // Semiconductors Tool: every styling knob of the band diagrams in one place (colours, the
-// liquid, ripples, droplets, bubbles, the static wavy surface, the textbook marks). Tweak the
+// liquid, the exaggerated film, the shimmer and travelling ripples, the textbook marks). Tweak the
 // numbers in STYLE; nothing here changes geometry, which slab-draw.js computes once for both
 // views.
 //
@@ -27,38 +27,36 @@ export const STYLE = {
     surfaceAlpha: 0.95, // its surface line
     surfaceWidth: 2,
   },
-  // Ripples on a surface that has carriers and headroom (engine rippleLevel > 0). The surface is
-  // the sum of two travelling sines; amplitudes are in px at full ripple level.
+  // The exaggerated film (drawing only; the physics stays honest). Carriers are the liquid
+  // itself, never droplets or bubbles: a band holding a small fraction x of carriers (electrons
+  // in a nearly empty band, holes in a nearly full one) is drawn with a film above its bottom (or
+  // a missing layer under its top) lerp(minPx, maxPx, engine displayLevel(x)) deep, or its honest
+  // depth if that is deeper; 0 when displayLevel(x) is 0 (T = 0, a wide gap). A silicon-like gap
+  // at 300 K draws ~8 px, at 900 K ~12 px.
+  film: { minPx: 2, maxPx: 14 },
+  // At equilibrium a surface with carriers and headroom (engine rippleLevel > 0) shimmers: two
+  // standing waves (sin(kx)·cos(ωt), no net direction), faint, scaled by the ripple level and by
+  // kT / kT(room) (capped at 1), so a cold metal lies still. Amplitudes in px at full level.
+  shimmer: {
+    amplitude: 0.8, wavelength: 47, rate: 1.1, // rate: cycles per second
+    amplitude2: 0.4, wavelength2: 19, rate2: 1.7,
+  },
+  // Travelling ripples mean moving carriers: off until a band is given a drift (ticket 03's
+  // tilt), and only where it has carriers and headroom. Two travelling sines; amplitudes in px at
+  // ripple level 1 and |drift| 1; the sign of drift sets the direction (+ is rightward).
   ripple: {
-    amplitude: 3.5, // px, first sine, at ripple level 1
-    wavelength: 52, // px
-    speed: 0.9, // wavelengths per second
-    amplitude2: 1.6, // px, second sine
-    wavelength2: 21,
-    speed2: -1.4,
+    amplitude: 3.5, wavelength: 52, speed: 0.9, // speed: wavelengths per second
+    amplitude2: 1.6, wavelength2: 21, speed2: 1.4,
     floor: 0.45, // the faintest ripple (the lowest visible level) as a fraction of full
+    filmShare: 0.4, // on a film or a missing layer, waves stay within this share of its depth
   },
-  // A thin layer of conduction electrons is drawn as a film, exaggerated to be visible.
-  film: { minPx: 2, maxPx: 6, thin: 0.05 }, // thin: below this fill a band is drawn as a film
-  droplet: {
-    color: 'trace1', radius: 4.5, max: 18, // max droplets drawn (engine carrierMarks)
-    highlight: 'rgba(255,255,255,0.75)',
-    jiggle: 3, // px of side-to-side jiggle
-    jiggleSpeed: 1.6, // rad/s
-  },
-  bubble: {
-    stroke: 'trace1', fill: 'background', fillAlpha: 0.9, radius: 4.5, width: 1.5, max: 18,
-    depth: 16, // px band under the surface where bubbles sit
-    wobble: 1.5, wobbleSpeed: 2.1,
-  },
-  // Droplets thermally sprayed across the gap (animation only, never under reduced motion).
-  spray: { share: 0.34, period: 2.8, flight: 0.4, arc: 26, alpha: 0.85 },
 
   // ── Textbook view ──
   textbook: {
     hatch: 'axis', hatchAlpha: 0.5, hatchGap: 7, hatchWidth: 1, // occupied states, hatched
-    electron: { color: 'ink', radius: 3 },
-    hole: { color: 'ink', radius: 3.5, width: 1.5 },
+    // Plain carrier marks, up to max of each (engine carrierMarks).
+    electron: { color: 'ink', radius: 3, max: 18 },
+    hole: { color: 'ink', radius: 3.5, width: 1.5, max: 18, depth: 16 }, // depth: px band under E_v
   },
 
   // ── The f(E) strip ──
@@ -70,7 +68,7 @@ export const STYLE = {
 
 const THEME_KEYS = { trace1: (t) => t.traces[0], trace2: (t) => t.traces[1], trace3: (t) => t.traces[2] };
 const colourOf = (theme, v) => (THEME_KEYS[v] ? THEME_KEYS[v](theme) : theme[v] ?? v);
-const COLOUR_FIELDS = new Set(['color', 'fill', 'stroke', 'highlight', 'hatch', 'curve', 'guide']);
+const COLOUR_FIELDS = new Set(['color', 'fill', 'stroke', 'hatch', 'curve', 'guide']);
 
 function resolve(theme, obj) {
   const out = Array.isArray(obj) ? [] : {};

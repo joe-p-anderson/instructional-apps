@@ -85,9 +85,9 @@ test('carrier marks: none for no carriers, more for more, capped at the maximum,
   assert.equal(carrierMarks(0.5, 20), 20);
   const si = bulkStatistics({ material: 'filled', Eg: 1.1, T: T_ROOM });
   const marks = carrierMarks(si.n, 20);
-  assert.ok(marks > 0 && marks < 20, `silicon at room temperature shows a few droplets: ${marks}`);
+  assert.ok(marks > 0 && marks < 20, `silicon at room temperature shows a few textbook marks: ${marks}`);
   assert.ok(si.n < 1e-8, 'while its real density stays tiny');
-  assert.equal(carrierMarks(si.p, 20), marks, 'each droplet leaves a bubble');
+  assert.equal(carrierMarks(si.p, 20), marks, 'each electron leaves a hole');
   const xs = [1e-18, 1e-12, 1e-6, 1e-3];
   const levels = xs.map(displayLevel);
   for (let i = 1; i < levels.length; i++) assert.ok(levels[i] > levels[i - 1]);

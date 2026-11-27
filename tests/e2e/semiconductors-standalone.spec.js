@@ -298,6 +298,26 @@ test('Bulk: ripples only where a band has carriers and headroom', async ({ page 
   expect(metal[1]).toBe(0);
 });
 
+test('Bulk: carriers are drawn as liquid: a thin film above E_c and missing liquid under E_v, none when cold or insulating', async ({ page }) => {
+  await openBulk(page);
+  const liquid = async () => {
+    const g = await geometry(page);
+    const c = g.bands.find((b) => b.id === 'conduction'); const v = g.bands.find((b) => b.id === 'valence');
+    return { film: c.bottom - c.surface, gap: v.surface - v.top, height: c.bottom - c.top };
+  };
+  const room = await liquid();
+  expect(room.film).toBeGreaterThanOrEqual(2);
+  expect(room.film).toBeLessThan(room.height / 4);
+  expect(room.gap).toBeCloseTo(room.film, 6);
+  await temperature(page).focus();
+  await page.keyboard.press('End');
+  expect((await liquid()).film).toBeGreaterThan(room.film);
+  await page.keyboard.press('Home');
+  expect(await liquid()).toMatchObject({ film: 0, gap: 0 });
+  await page.evaluate((i) => window.toolHost.instances[i].restore({ T: 300, Eg: 5 }), BULK);
+  expect(await liquid()).toMatchObject({ film: 0, gap: 0 });
+});
+
 test('Bulk: serialize and restore round-trip its Controls; the loop stops on destroy; it mounts twice independently', async ({ page }) => {
   await openBulk(page);
   const r = await page.evaluate(async (i) => {

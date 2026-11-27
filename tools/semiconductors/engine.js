@@ -47,7 +47,8 @@
 // dozens of decades, so marks are drawn on a log scale:
 //   displayLevel(x) -> [0, 1]     0 for x ≤ 10^LOG_FLOOR (none worth drawing), 1 at 10^LOG_CEIL
 //       or more, linear in log10(x) between
-//   carrierMarks(x, max) -> count the number of droplets (or bubbles) to draw for density x
+//   carrierMarks(x, max) -> count the number of Textbook carrier marks (dots or circles) to
+//       draw for density x (the Water view draws the film depth from displayLevel instead)
 //   rippleLevel(band) -> [0, 1]   how strongly a band's surface ripples: a ripple needs both
 //       carriers and headroom, so it is displayLevel(min(band.fill, band.empty)): 0 for a full
 //       or an empty band
