@@ -7,7 +7,7 @@ const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''
 test('in a partly filled band (metal), E_F lies inside that band, at any temperature', () => {
   for (const T of [0, 100, T_ROOM, T_MAX]) {
     const s = bulkStatistics({ material: 'metal', Eg: 1.1, T });
-    const band = s.bands.find((b) => b.id === 'valence');
+    const band = s.bands.find((b) => b.id === 'conduction');
     assert.ok(band.bottom < s.EF && s.EF < band.top, `T = ${T}: E_F ${s.EF} in [${band.bottom}, ${band.top}]`);
     assert.ok(band.fill > 0.4 && band.fill < 0.6, `about half full, ${band.fill}`);
   }
@@ -72,7 +72,8 @@ test('a full band and an empty band never ripple; a band with carriers and headr
   const cold = bulkStatistics({ material: 'filled', Eg: 1.1, T: 0 });
   assert.deepEqual(cold.bands.map((b) => rippleLevel(b)), [0, 0], 'a cold filled band: neither band ripples');
   const metal = bulkStatistics({ material: 'metal', Eg: 1.1, T: 0 });
-  assert.equal(rippleLevel(metal.bands[0]), 1, 'the half-full metal band ripples fully');
+  assert.equal(rippleLevel(metal.bands[1]), 1, 'the half-full metal band ripples fully');
+  assert.equal(rippleLevel(metal.bands[0]), 0, 'and its full lower band does not');
   const warm = bulkStatistics({ material: 'filled', Eg: 1.1, T: T_ROOM });
   for (const b of warm.bands) assert.ok(rippleLevel(b) > 0, `a warm semiconductor's ${b.id} band ripples`);
   const insulator = bulkStatistics({ material: 'filled', Eg: 5, T: T_ROOM });

@@ -51,8 +51,8 @@ test('heating deepens the film and the missing liquid; a wider gap thins them', 
 
 test('a metal\'s partly filled band is drawn at its honest level', () => {
   const s = bulkStatistics({ material: 'metal', Eg: 1.1, T: T_ROOM });
-  const v = geometryOf(slabScene(f, s, lookOf(theme, 'water'))).bands.find((b) => b.id === 'valence');
-  const honest = f.Y(s.bands[0].bottom + s.bands[0].fill * BAND_WIDTH);
+  const v = geometryOf(slabScene(f, s, lookOf(theme, 'water'))).bands.find((b) => b.id === 'conduction');
+  const honest = f.Y(s.bands[1].bottom + s.bands[1].fill * BAND_WIDTH);
   assert.ok(Math.abs(v.surface - honest) < 1e-9, `${v.surface} vs ${honest}`);
 });
 
@@ -82,7 +82,7 @@ test('full and empty bands are perfectly flat and still', () => {
 
 test('at equilibrium a band with carriers and headroom shimmers faintly, standing rather than travelling', () => {
   const look = lookOf(theme, 'water');
-  const band = bandOf(sceneOf({ material: 'metal', Eg: 1.1, T: T_ROOM }), 'valence');
+  const band = bandOf(sceneOf({ material: 'metal', Eg: 1.1, T: T_ROOM }), 'conduction');
   const flat = band.base(xs[0]);
   let moved = 0;
   for (const t of [0.13, 0.41, 0.9, 2.2]) {
@@ -99,7 +99,7 @@ test('at equilibrium a band with carriers and headroom shimmers faintly, standin
 
 test('a drift turns on a travelling ripple, only where a band has carriers and headroom', () => {
   const look = lookOf(theme, 'water');
-  const band = bandOf(sceneOf({ material: 'metal', Eg: 1.1, T: T_ROOM }), 'valence');
+  const band = bandOf(sceneOf({ material: 'metal', Eg: 1.1, T: T_ROOM }), 'conduction');
   const fwd = surfaceAt(band, look, { t: 0.37, motion: true, drift: 1 });
   const back = surfaceAt(band, look, { t: -0.37, motion: true, drift: 1 });
   assert.notDeepEqual(fwd.map((y) => y.toFixed(6)), back.map((y) => y.toFixed(6)), 'travelling: not time-symmetric');

@@ -22,8 +22,9 @@
 // the valence band is [−E_g/2 − BAND_WIDTH, −E_g/2] and the conduction band [E_g/2,
 // E_g/2 + BAND_WIDTH]. Both tanks are rectangular (a flat density of states, one state per eV
 // of band per unit), so a band's fill is the fraction of its states that hold an electron.
-//   MATERIALS                     ['metal', 'filled']: a partly filled band (the lower band holds
-//       METAL_FILL of its states' worth of electrons) or a filled band (the lower band's worth)
+//   MATERIALS                     ['metal', 'filled']: a partly filled band (the lower band is
+//       full and the upper band holds METAL_FILL of its states' worth of electrons, so the
+//       carriers sit in the upper, delocalized band) or a filled band (the lower band's worth)
 //   BAND_WIDTH                    each band's width (eV)
 //   EG_MIN, EG_MAX, EG_DEFAULT    the gap range and default (eV)
 //   EG_INSULATOR                  the semiconductor/insulator boundary at room temperature
@@ -158,11 +159,11 @@ export function bulkStatistics({ material = 'filled', Eg = EG_DEFAULT, T = T_ROO
 
   let EF;
   if (mat === 'metal') {
-    const target = METAL_FILL * W;
+    const target = (1 + METAL_FILL) * W;
     if (kt > 0) {
       const total = (mu) => Math.exp(logElectrons(v.bottom, v.top, mu, kt)) + Math.exp(logElectrons(c.bottom, c.top, mu, kt));
       EF = bisect((mu) => total(mu) - target, lo, hi);
-    } else EF = v.bottom + target;
+    } else EF = c.bottom + METAL_FILL * W;
   } else if (kt > 0) {
     // Neutrality: the conduction band's electrons equal the valence band's empty states.
     EF = bisect((mu) => logElectrons(c.bottom, c.top, mu, kt) - logEmpty(v.bottom, v.top, mu, kt), lo, hi);

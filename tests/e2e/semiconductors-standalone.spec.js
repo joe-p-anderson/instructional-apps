@@ -193,7 +193,7 @@ test('Bulk: a metal\'s E_F lies in its band; a cold filled band has no carriers,
   await material(page).selectOption('metal');
   const metal = await state(page, BULK);
   expect(metal.material).toBe('metal');
-  expect(metal.EF).toBeLessThan(metal.Ev);
+  expect(metal.EF).toBeGreaterThan(metal.Ec);
   await expect(gapSlider(page)).toBeHidden();
 
   await material(page).selectOption('filled');
@@ -294,8 +294,8 @@ test('Bulk: ripples only where a band has carriers and headroom', async ({ page 
   expect((await geometry(page)).ripples).toEqual([0, 0]); // a cold filled band: full below, empty above
   await material(page).selectOption('metal');
   const metal = (await geometry(page)).ripples;
-  expect(metal[0]).toBeGreaterThan(0);
-  expect(metal[1]).toBe(0);
+  expect(metal[0]).toBe(0);
+  expect(metal[1]).toBeGreaterThan(0);
 });
 
 test('Bulk: carriers are drawn as liquid: a thin film above E_c and missing liquid under E_v, none when cold or insulating', async ({ page }) => {
