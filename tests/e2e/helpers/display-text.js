@@ -5,7 +5,9 @@
 // bench-scope's front panel) is skipped.
 //
 // Call installCanvasTextRecorder(page) before page.goto(); then `await displayTexts(page)`
-// returns [{ text, px, where }] for what is on screen now.
+// returns [{ text, px, where }] for what is on screen now. `await canvasTextBoxes(page, selector)`
+// returns { boxes: [{ text, L, R, T, B }], W, H }: the ink box of each piece of text now drawn on
+// that canvas, in CSS px from its top left, and the canvas's own size.
 
 export const installCanvasTextRecorder = (page) => page.addInitScript(() => {
   // Per canvas, the text drawn since it was last cleared or resized: what it shows now.
@@ -39,7 +41,16 @@ export const installCanvasTextRecorder = (page) => page.addInitScript(() => {
         // Font size in canvas pixels; scaled to CSS px when measured.
         const px = Number(m[1]) * Math.sqrt(Math.abs(t.a * t.d - t.b * t.c));
         if (!drawn.has(this.canvas)) reset(this.canvas);
-        drawn.get(this.canvas).push({ text: String(text), px });
+        // Its ink box, in canvas pixels (the transformed corners' bounds).
+        const [x, y] = rest;
+        const mt = this.measureText(String(text));
+        const l = x - mt.actualBoundingBoxLeft; const r = x + mt.actualBoundingBoxRight;
+        const top = y - mt.actualBoundingBoxAscent; const bot = y + mt.actualBoundingBoxDescent;
+        const corners = [[l, top], [r, top], [l, bot], [r, bot]]
+          .map(([a, b]) => [t.a * a + t.c * b + t.e, t.b * a + t.d * b + t.f]);
+        const xs = corners.map((c) => c[0]); const ys = corners.map((c) => c[1]);
+        const box = { L: Math.min(...xs), R: Math.max(...xs), T: Math.min(...ys), B: Math.max(...ys) };
+        drawn.get(this.canvas).push({ text: String(text), px, box });
       }
       return draw.call(this, text, ...rest);
     };
@@ -82,4 +93,12 @@ export const displayTexts = (page) => page.evaluate(() => {
     }
   }
   return out;
+});
+
+export const canvasTextBoxes = (page, selector) => page.locator(selector).evaluate((c) => {
+  const scale = c.getBoundingClientRect().width / c.width;
+  const boxes = (window.__fwCanvasText?.get(c) ?? []).map(({ text, box }) => ({
+    text, L: box.L * scale, R: box.R * scale, T: box.T * scale, B: box.B * scale,
+  }));
+  return { boxes, W: c.width * scale, H: c.height * scale };
 });

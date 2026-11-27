@@ -293,23 +293,30 @@ function arrow(ctx, x, y, dir, len, color, look) {
   ctx.closePath(); ctx.fill();
 }
 
-// Draws each indicator inside its band's tank near the right end: "electrons ←  I →".
+// Draws each indicator inside its band's tank near the right end: "electrons ←  I →". In a
+// narrow slab it sheds from the left what doesn't fit: the carriers' name, then their arrow, then
+// the whole indicator.
 export function drawCurrentIndicators(ctx, scene, look) {
   const c = look.current;
-  const { R } = scene.f.rect;
+  const { L, R } = scene.f.rect;
+  const fits = (x) => x >= L + 4;
   for (const ind of currentIndicators(scene)) {
     const band = scene.bands.find((b) => b.id === ind.id);
     const xEnd = R - 12;
-    const y = band.yTop(xEnd) + c.drop * (band.yBot(xEnd) - band.yTop(xEnd));
     const xCarrier = xEnd - c.arrow - 26; // right end of the carriers' arrow
+    if (!fits(xEnd - c.arrow - 14)) continue;
+    const y = band.yTop(xEnd) + c.drop * (band.yBot(xEnd) - band.yTop(xEnd));
     ctx.save();
     ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
     arrow(ctx, xEnd - c.arrow / 2, y, ind.current, c.arrow, c.color, look);
     ctx.fillStyle = c.color; ctx.font = `italic bold ${c.size}px system-ui, sans-serif`;
     ctx.fillText('I', xEnd - c.arrow - 6, y);
-    arrow(ctx, xCarrier - c.arrow / 2, y, ind.carrier, c.arrow, c.carriers.color, look);
-    ctx.fillStyle = c.carriers.color; ctx.font = `${c.size}px system-ui, sans-serif`;
-    ctx.fillText(ind.carriers, xCarrier - c.arrow - 6, y);
+    if (fits(xCarrier - c.arrow)) {
+      arrow(ctx, xCarrier - c.arrow / 2, y, ind.carrier, c.arrow, c.carriers.color, look);
+      ctx.fillStyle = c.carriers.color; ctx.font = `${c.size}px system-ui, sans-serif`;
+      const xName = xCarrier - c.arrow - 6;
+      if (fits(xName - ctx.measureText(ind.carriers).width)) ctx.fillText(ind.carriers, xName, y);
+    }
     ctx.restore();
   }
 }

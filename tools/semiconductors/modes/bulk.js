@@ -16,7 +16,9 @@
 //   the dashed water table across both, with E_c, E_v and E_F labelled between them).
 //   toScreen(x, E) is on the slab, x in [0, 1] across it and E in eV. geometry() returns the
 //   last drawn band-edge geometry in canvas px (the same in both views): { slab, strip, Ec, Ev,
-//   EF, labels, ripples, bands }.
+//   EF, labels, labelBoxes, ripples, bands }. labels is each band-edge label's y (E_c, E_F, E_v,
+//   nudged apart), labelBoxes its box { x, y, w, h } (y the top); strip is null when the Display
+//   is too narrow for the f(E) strip (the slab keeps the room).
 // serialize() is { material, Eg, T, view, paused }; restore() ignores what it can't read and
 //   reports once.
 // Tilt (the applied field; tiltBlock below): Setup and serialize() also carry tilt (−1 … 1, +
@@ -56,10 +58,10 @@ import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { BAND_WIDTH, bulkStatistics, EG_DEFAULT, EG_INSULATOR, EG_MAX, EG_MIN, gapClass, MATERIALS, T_MAX, T_MIN,
   T_ROOM } from '../engine.js';
 import { DOPING_TYPES, N_DEFAULT, N_MAX, N_MIN } from '../engine.js';
-import { energyAxis, frame, prepCanvas, redrawOnResize, screenMapper, snapshotOf, subText, text } from '../draw.js';
+import { energyAxis, frame, prepCanvas, redrawOnResize, screenMapper, snapshotOf, subText, text, textWidth } from '../draw.js';
 import { drawOccupancy, drawSlab, drawWaterTable, geometryOf, slabScene } from '../slab-draw.js';
 import { drawDopantLevels } from '../slab-draw.js';
-import { drawRow, drawRowLegend, rowGeometry, rowScene, uniformRow } from '../real-space-row.js';
+import { drawRow, drawRowLegend, rowGeometry, rowLegendLines, rowScene, uniformRow } from '../real-space-row.js';
 import { TILT_MAX, TILT_MIN, TILT_SPAN, tiltSlab } from '../engine.js';
 import { batteryScene, drawBattery } from '../battery.js';
 import { currentIndicators, drawCurrentIndicators, drawWaterTableAcross, modelAt } from '../slab-draw.js';
@@ -227,6 +229,7 @@ export function mount(container, setup = {}) {
   // ── Layout ──
   const cv = h('canvas', { class: 'sc-canvas' });
   const rowCv = h('canvas', { class: 'sc-canvas' });
+  const rowEl = h('div', { class: 'fw-display sc-row', 'data-display': 'row' }, rowCv);
   const root = h('div', { class: 'fw-tool sc-tool', 'data-tool': 'semiconductors', 'data-mode': id },
     toolStyles(),
     h('aside', { class: 'fw-controls' },
@@ -239,7 +242,7 @@ export function mount(container, setup = {}) {
         h('p', { class: 'fw-hint' }, 'n and p are fractions of each band\'s states; the drawing exaggerates them.'))),
     h('div', { class: 'fw-displays sc-stack' },
       h('div', { class: 'fw-display', 'data-display': 'bulk' }, cv),
-      h('div', { class: 'fw-display sc-row', 'data-display': 'row' }, rowCv)));
+      rowEl));
   container.append(root);
 
   let colors = null;
@@ -249,17 +252,23 @@ export function mount(container, setup = {}) {
   let slabFrame = null;
   let geometry = null;
 
+  // The slab gets what the axis, the label column and the f(E) strip leave. On a narrow Display
+  // (the Standalone page keeps Controls | Display at every width) the strip narrows to a floor,
+  // and goes altogether rather than squeeze the slab under SLAB_MIN.
+  const LEFT = 54; const RIGHT = 12; const LABELS = 42; // LABELS: between slab and strip, for E_c, E_F, E_v
+  const STRIP_MIN = 48; const STRIP_MAX = 130; const SLAB_MIN = 60;
   function layout(W, H) {
-    const stripW = Math.round(Math.min(130, Math.max(80, W * 0.18)));
-    const labels = 46; // the margin between slab and strip that holds E_c, E_v and E_F
     const T = 34; const B = H - 34;
-    const slab = { L: 54, R: W - 16 - stripW - labels, T, B };
-    return { slab, strip: { L: slab.R + labels, R: W - 16, T, B } };
+    const plot = W - LEFT - RIGHT - LABELS;
+    let stripW = Math.round(Math.min(STRIP_MAX, Math.max(STRIP_MIN, W * 0.16)));
+    if (plot - stripW < SLAB_MIN) stripW = 0;
+    const slab = { L: LEFT, R: Math.max(LEFT + 1, LEFT + plot - stripW), T, B };
+    return { slab, strip: stripW ? { L: slab.R + LABELS, R: W - RIGHT, T, B } : null };
   }
 
-  // Label heights, nudged apart so they never overlap.
-  function labelYs(want) {
-    const gap = 18;
+  // Label heights, nudged apart so their boxes (h px tall) never overlap.
+  function labelYs(want, h) {
+    const gap = h + 2;
     const order = Object.keys(want).sort((a, b) => want[a] - want[b]);
     const y = {};
     order.forEach((k, i) => { y[k] = i ? Math.max(want[k], y[order[i - 1]] + gap) : want[k]; });
@@ -273,7 +282,6 @@ export function mount(container, setup = {}) {
     const look = lookOf(colors, views.view());
     const lay = layout(W, H);
     const f = frame(lay.slab, [0, 1], E_RANGE);
-    const fs = frame(lay.strip, [0, 1], E_RANGE);
     const scene = slabScene(f, s, look);
     // The strip and the labels sit at the slab's right edge, so they read the bands there.
     const right = modelAt(s, 1);
@@ -282,40 +290,63 @@ export function mount(container, setup = {}) {
     drawSlab(ctx, scene, look, { t: loop.time(), motion: loop.motion() });
     const dopant = drawDopantLevels(ctx, scene, s, look);
     drawCurrentIndicators(ctx, scene, look);
-    drawOccupancy(ctx, fs, right, look);
+    if (lay.strip) drawOccupancy(ctx, frame(lay.strip, [0, 1], E_RANGE), right, look);
     drawWaterTableAcross(ctx, scene, s, look, 4);
-    drawWaterTable(ctx, lay.strip.L - 4, lay.strip.R, f.Y(right.EF), look);
+    if (lay.strip) drawWaterTable(ctx, lay.strip.L - 4, lay.strip.R, f.Y(right.EF), look);
 
-    const want = { E_c: f.Y(right.Ec), E_v: f.Y(right.Ev), E_F: f.Y(right.EF) };
-    const ys = labelYs(want);
+    // E_c, E_F and E_v: the E on the label's middle line, its subscript lower (draw.js subText).
     const lbl = look.label;
+    const above = lbl.size / 2; const below = lbl.size * 0.3 + lbl.subSize / 2;
+    const ys = labelYs({ E_c: f.Y(right.Ec), E_v: f.Y(right.Ev), E_F: f.Y(right.EF) }, above + below);
+    const labelBoxes = {};
     for (const [k, y] of Object.entries(ys)) {
-      subText(ctx, 'E', k.slice(2), { x: lay.slab.R + 8, y }, colors, { color: lbl.color, size: lbl.size, subSize: lbl.subSize });
+      const x = lay.slab.R + 8;
+      const w = subText(ctx, 'E', k.slice(2), { x, y }, colors, { color: lbl.color, size: lbl.size, subSize: lbl.subSize });
+      labelBoxes[k] = { x, y: y - above, w, h: above + below };
     }
     text(ctx, 'position →', { x: (lay.slab.L + lay.slab.R) / 2, y: lay.slab.B + 16 }, colors);
     text(ctx, s.material === 'metal' ? 'partly filled band' : 'filled band',
       { x: (lay.slab.L + lay.slab.R) / 2, y: lay.slab.T - 16 }, colors, { color: colors.ink });
 
-    geometry = { ...geometryOf(scene), strip: lay.strip, labels: ys, currents: currentIndicators(scene), dopant };
+    geometry = { ...geometryOf(scene), strip: lay.strip, labels: ys, labelBoxes, currents: currentIndicators(scene), dopant };
     slabFrame = laidOut ? f : null;
   }
 
   // The real-space row: its own canvas under the slab, on the slab's x-axis (same L and R), with
   // the battery wired to contacts at its two ends and the circuit line under it, then the key.
+  // On a narrow Display the key wraps and the "V = …" label may need a line of its own; the row
+  // grows by a line for each, so the lattice keeps its three rows.
   let rowGeom = null;
+  const LINE = 20; const ROW_H = 150;
   function drawRowDisplay() {
     if (!colors) readColors();
     const { ctx, W, H } = prepCanvas(rowCv, colors);
     const look = lookOf(colors, views.view());
     const { slab } = layout(W, H);
-    const legendH = 22; const circuitH = 36;
+    const circuitH = 36;
+    const V = tilt.apply(stats()).V;
+    const maxX = W - 4;
+    const fit = { measure: (s) => textWidth(ctx, s, colors, { size: look.battery.label.size }), maxX };
+    const keyX = rowLegendLines(ctx, { x: slab.L, y: 0 }, look, colors, { maxX }) > 1 ? 8 : slab.L;
+    const keyLines = rowLegendLines(ctx, { x: keyX, y: 0 }, look, colors, { maxX, lineH: LINE });
+    const ownLine = batteryScene({ ...slab, wireY: 0 }, V, look, { ...fit, key: { x: 0, y: 0 } }).label.place === 'key';
+    const lines = keyLines + (ownLine ? 1 : 0);
+    const want = `${ROW_H + (lines - 1) * LINE}px`;
+    if (rowEl.style.flexBasis !== want) { // resize the row, then draw both Displays at their new heights
+      rowEl.style.flexBasis = want;
+      draw();
+      drawRowDisplay();
+      return;
+    }
+    const legendH = lines * LINE + 2;
     const rect = { L: slab.L, R: slab.R, T: 4, B: H - legendH - circuitH - 2 };
     const f = frame(rect, [0, 1], [0, 1]);
     const scene = rowScene(f, uniformRow(stats()), look);
-    const battery = batteryScene({ ...rect, wireY: rect.B + circuitH - 12 }, tilt.apply(stats()).V, look);
+    const firstLine = H - legendH + LINE / 2;
+    const battery = batteryScene({ ...rect, wireY: rect.B + circuitH - 12 }, V, look, { ...fit, key: { x: keyX, y: firstLine } });
     drawRow(ctx, scene, look);
     drawBattery(ctx, battery, look);
-    drawRowLegend(ctx, { x: slab.L, y: H - legendH / 2 - 1 }, look, colors);
+    drawRowLegend(ctx, { x: keyX, y: firstLine + (ownLine ? LINE : 0) }, look, colors, { maxX, lineH: LINE });
     rowGeom = { ...rowGeometry(scene), battery };
   }
 

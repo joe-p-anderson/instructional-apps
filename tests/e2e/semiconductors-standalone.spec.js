@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { installCanvasTextRecorder, displayTexts } from './helpers/display-text.js';
+import { installCanvasTextRecorder, displayTexts, canvasTextBoxes } from './helpers/display-text.js';
 
 const PAGE = '/tools/semiconductors/';
 
@@ -597,4 +597,84 @@ test('Bulk: a battery across the slab drives the tilt; its + terminal is where t
   // Back through 0: off again.
   await page.evaluate((i) => window.toolHost.instances[i].controls.get('tilt').set(0), BULK);
   expect(await battery()).toMatchObject({ on: false, plus: null });
+});
+
+// ── Bulk on a narrow screen ──
+// The Standalone page keeps Controls | Display at every width (the framework has no phone-width
+// form), so a 560 px window leaves the Display about 310 px and a 390 px one about 140 px. The
+// drawing degrades: the f(E) strip narrows to a floor, the labels de-collide, and nothing leaves
+// its canvas. At 390 px there is no room for a useful slab; the drawing only stays tidy.
+
+// Overlapping by more than a pixel: a symbol's subscript may kiss its letter's ink.
+const overlaps = (a, b) => a.L < b.R - 1 && b.L < a.R - 1 && a.T < b.B - 1 && b.T < a.B - 1;
+const overlapping = (boxes) => boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => overlaps(a, b))
+  .map((b) => `${a.text ?? a.id} / ${b.text ?? b.id}`));
+const outside = ({ boxes, W, H }) => boxes.filter((b) => b.L < -0.5 || b.T < -0.5 || b.R > W + 0.5 || b.B > H + 0.5)
+  .map((b) => `${b.text} [${Math.round(b.L)}, ${Math.round(b.R)}] in ${Math.round(W)}`);
+
+/** n-doped near the top of the slider (E_F just under E_c) with a battery across the slab. */
+async function heavyNWithBattery(page) {
+  await dopingType(page).selectOption('n');
+  await concentration(page).focus();
+  await page.keyboard.press('End');
+  await tiltSlider(page).focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+  expect((await state(page, BULK)).V).toBeGreaterThan(0);
+  await settle(page);
+}
+
+for (const [w, hgt, minShare] of [[1366, 768, 0.6], [560, 880, 0.4], [390, 844, 0]]) {
+  test(`Bulk at ${w}×${hgt}: the slab keeps its width, E_c, E_F and E_v don't overlap, no text collides or leaves its canvas, and no Display scrolls`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: hgt });
+    await openBulk(page);
+    await heavyNWithBattery(page);
+    const g = await geometry(page);
+    const W = await bulk(page).locator('[data-display="bulk"] canvas').evaluate((c) => c.getBoundingClientRect().width);
+    // The slab is drawn inside the canvas, and gets a fair share of it wherever there is room.
+    expect(g.slab.L).toBeGreaterThanOrEqual(0);
+    expect(g.slab.R).toBeGreaterThan(g.slab.L);
+    expect(g.slab.R - g.slab.L, `slab width in a ${Math.round(W)} px canvas`).toBeGreaterThanOrEqual(minShare * W);
+    if (g.strip) expect(g.strip.R).toBeLessThanOrEqual(W);
+
+    // The band-edge labels: one box each, apart, between the slab and the strip.
+    const boxes = Object.entries(g.labelBoxes).map(([id, b]) => ({ id, L: b.x, R: b.x + b.w, T: b.y, B: b.y + b.h }));
+    expect(boxes.map((b) => b.id).sort()).toEqual(['E_F', 'E_c', 'E_v']);
+    expect(overlapping(boxes)).toEqual([]);
+    for (const b of boxes) {
+      expect(b.L).toBeGreaterThanOrEqual(g.slab.R);
+      if (g.strip) expect(b.R).toBeLessThanOrEqual(g.strip.L);
+    }
+
+    // Every piece of canvas text, in both Displays, stays clear of the others and inside its canvas.
+    for (const d of ['bulk', 'row']) {
+      const t = await canvasTextBoxes(page, `[data-mode="bulk"] [data-display="${d}"] canvas`);
+      expect(t.boxes.length, d).toBeGreaterThan(0);
+      expect(overlapping(t.boxes), `${d}: overlapping text`).toEqual([]);
+      expect(outside(t), `${d}: text outside the canvas`).toEqual([]);
+    }
+    // The battery's label stays off its wires and contacts.
+    const { battery } = await row(page);
+    const label = (await canvasTextBoxes(page, '[data-mode="bulk"] [data-display="row"] canvas')).boxes
+      .find((b) => b.text === battery.label.text);
+    for (const c of battery.contacts) {
+      const x = (c.x0 + c.x1) / 2;
+      expect(label.L > c.x1 || label.R < c.x0 || label.B < c.B || label.T > battery.wireY, `label clear of the ${c.side} contact`).toBe(true);
+      expect(label.L > x || label.R < x || label.T > battery.wireY || label.B < c.B, `label clear of the ${c.side} wire`).toBe(true);
+    }
+
+    expect(await page.locator('.fw-displays:visible').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
+  });
+}
+
+test('Atoms at 560×880: no text collides or leaves its canvas, and no Display scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 560, height: 880 });
+  await open(page);
+  await settle(page);
+  for (const c of await page.locator('[data-mode="atoms"] .fw-displays canvas').all()) {
+    const t = await c.evaluate((el) => el.closest('[data-display]').dataset.display);
+    const boxes = await canvasTextBoxes(page, `[data-mode="atoms"] [data-display="${t}"] canvas`);
+    expect(overlapping(boxes.boxes), `${t}: overlapping text`).toEqual([]);
+    expect(outside(boxes), `${t}: text outside the canvas`).toEqual([]);
+  }
+  expect(await page.locator('.fw-displays:visible').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
 });

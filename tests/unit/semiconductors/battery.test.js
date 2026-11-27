@@ -39,3 +39,20 @@ test('at 0 V the battery is off: no signs, and the label says so', () => {
   assert.match(off.label.text, /0 V/);
   assert.doesNotThrow(() => JSON.stringify(off));
 });
+
+test('on a narrow slab the "V = …" label moves past the right contact, then to the caller\'s spare line', () => {
+  const measure = () => 80; // px
+  const key = { x: 8, y: 140 };
+  const wide = batteryScene(at, 0.8, look, { measure, maxX: 600, key });
+  assert.equal(wide.label.place, 'cell');
+  assert.ok(wide.label.x > wide.cell.x && wide.label.x + 80 <= at.R);
+
+  const narrow = { ...at, R: 178 };
+  const outside = batteryScene(narrow, 0.8, look, { measure, maxX: 276, key });
+  assert.equal(outside.label.place, 'outside');
+  assert.ok(outside.label.x > outside.contacts[1].x1);
+  assert.ok(outside.label.x + 80 <= 276);
+
+  const key2 = batteryScene({ ...at, R: 56 }, 0.8, look, { measure, maxX: 106, key });
+  assert.deepEqual([key2.label.place, key2.label.x, key2.label.y], ['key', 8, 140]);
+});

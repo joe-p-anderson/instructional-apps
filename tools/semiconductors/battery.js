@@ -12,10 +12,13 @@
 //       T). Returns, JSON-safe: { V, on, plus, wireY,
 //         contacts: [{ side: 'left' | 'right', x0, x1, T, B, sign: '+' | '−' | null }],
 //         cell: { x, y, plates: [{ kind: 'long' | 'short', x, half }] },
-//         label: { text, x, y } }
+//         label: { text, x, y, w, place } }
 //       The contacts are plates just outside L and R; the wires run from each plate's centre to
 //       the circuit line and along it to the cell in the middle, whose long (+) plate faces the
-//       + contact.
+//       + contact. fit (optional) = { measure(text) -> px, maxX, key: { x, y } } lets a narrow
+//       slab move the "V = …" label (left, middle; w px wide): place 'cell' beside the cell when
+//       it fits between the cell and the right contact, else 'outside', past the right contact's
+//       wire, when that ends by maxX, else 'key' at fit.key. Without fit it sits by the cell.
 //   drawBattery(ctx, scene, look)   draws the contacts, wires, cell, signs and the "V = …" label
 //       (text ≥ 13 px). Styling knobs: STYLE.battery in water-style.js.
 
@@ -25,7 +28,17 @@ export const batteryPolarity = (V) => (V > 0 ? 'left' : V < 0 ? 'right' : null);
 
 const volts = (V) => `${V > 0 ? '+' : V < 0 ? '−' : ''}${Math.abs(V).toFixed(2)} V`;
 
-export function batteryScene({ L, R, T, B, wireY }, V, look) {
+// The label beside the cell when it fits there, else just past the right contact's wire, else at
+// fit.key (a spare line the caller keeps, such as in its key).
+function labelPlace(text, { x, g, R, cw, wireY }, { measure, maxX = Infinity, key } = {}) {
+  const w = measure ? measure(text) : 0;
+  const y = wireY - 11;
+  if (!measure || x + g + 30 + w <= R - 6) return { text, x: x + g + 30, y, w, place: 'cell' };
+  if (R + cw + 8 + w <= maxX || !key) return { text, x: R + cw + 8, y, w, place: 'outside' };
+  return { text, x: key.x, y: key.y, w, place: 'key' };
+}
+
+export function batteryScene({ L, R, T, B, wireY }, V, look, fit) {
   const st = look.battery;
   const v = Number.isFinite(Number(V)) ? Number(V) + 0 : 0;
   const plus = batteryPolarity(v);
@@ -42,7 +55,7 @@ export function batteryScene({ L, R, T, B, wireY }, V, look) {
     { kind: longLeft ? 'long' : 'short', x: x - g, half: longLeft ? st.cell.long : st.cell.short },
     { kind: longLeft ? 'short' : 'long', x: x + g, half: longLeft ? st.cell.short : st.cell.long },
   ];
-  const label = { text: plus == null ? 'V = 0 V (off)' : `V = ${volts(v)}`, x: x + g + 30, y: wireY - 11 };
+  const label = labelPlace(plus == null ? 'V = 0 V (off)' : `V = ${volts(v)}`, { x, g, R, cw, wireY }, fit);
   return { V: v, on: plus != null, plus, wireY, contacts, cell: { x, y: wireY, plates }, label };
 }
 

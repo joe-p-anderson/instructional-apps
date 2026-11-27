@@ -27,12 +27,14 @@
 //   drawRow(ctx, scene, look)          draws the wash, the lattice and the ions (both views alike:
 //       the row is a real-space picture, not part of the water metaphor). The ⊕/⊖ signs are drawn
 //       as strokes, not text.
-//   drawRowLegend(ctx, at, look, colors) -> width   a one-line key (donor ion, acceptor ion,
-//       electrons, holes) from canvas point at (left, middle)
+//   drawRowLegend(ctx, at, look, colors, { maxX, lineH }) -> { width, lines }   the key (donor
+//       ion, acceptor ion, electrons, holes) from canvas point at (left, middle of its first
+//       line), wrapping onto lines lineH (20) px apart where an item would pass maxX
+//   rowLegendLines(ctx, at, look, colors, { maxX, lineH }) -> lines   how many lines it takes
 // Styling knobs: STYLE.row in water-style.js.
 
 import { displayLevel } from './engine.js';
-import { text } from './draw.js';
+import { text, textWidth } from './draw.js';
 
 const TAU = 2 * Math.PI;
 const frac = (v) => v - Math.floor(v);
@@ -136,28 +138,45 @@ export function drawRow(ctx, scene, look) {
   for (const s of scene.sites) if (s.kind !== 'host') ion(ctx, s.x, s.y, s.kind, st, colors);
 }
 
-export function drawRowLegend(ctx, at, look, colors) {
+const LEGEND = { gap: 8, after: 16 };
+
+// Where each key item goes, wrapping onto a new line (lineH px lower) past maxX.
+function legendLayout(ctx, at, look, colors, { maxX = Infinity, lineH = 20 } = {}) {
   const st = look.row; const w = st.wash;
-  let x = at.x; const { y } = at;
-  const gap = 8; const after = 16;
-  const swatch = (carrier) => (cx) => {
-    const half = w.swatch / 2;
-    ctx.save();
-    ctx.fillStyle = w[carrier].color; ctx.globalAlpha = w[carrier].alpha;
-    ctx.fillRect(cx - half, y - 6, w.swatch, 12);
-    ctx.restore();
-  };
+  // A key item too wide for a line of its own drops "ion".
   const items = [
-    ['donor ion', (cx) => ion(ctx, cx, y, 'donor', st, colors), st.ion.radius],
-    ['acceptor ion', (cx) => ion(ctx, cx, y, 'acceptor', st, colors), st.ion.radius],
-    ['electrons', swatch('electron'), w.swatch / 2],
-    ['holes', swatch('hole'), w.swatch / 2],
+    { label: 'donor ion', short: 'donor', kind: 'donor', r: st.ion.radius },
+    { label: 'acceptor ion', short: 'acceptor', kind: 'acceptor', r: st.ion.radius },
+    { label: 'electrons', kind: 'electron', r: w.swatch / 2 },
+    { label: 'holes', kind: 'hole', r: w.swatch / 2 },
   ];
-  for (const [label, mark, r] of items) {
-    mark(x + r);
-    x += 2 * r + gap;
-    text(ctx, label, { x, y }, colors, { align: 'left' });
-    x += ctx.measureText(label).width + after;
+  let x = at.x; let line = 0; let width = 0;
+  for (const it of items) {
+    const spanOf = (s) => 2 * it.r + LEGEND.gap + textWidth(ctx, s, colors);
+    if (it.short && at.x + spanOf(it.label) > maxX) it.label = it.short;
+    const span = spanOf(it.label);
+    if (x > at.x && x + span > maxX) { x = at.x; line += 1; }
+    Object.assign(it, { x, y: at.y + line * lineH });
+    width = Math.max(width, x + span - at.x);
+    x += span + LEGEND.after;
   }
-  return x - at.x - after;
+  return { items, lines: line + 1, width };
+}
+
+export const rowLegendLines = (ctx, at, look, colors, opts) => legendLayout(ctx, at, look, colors, opts).lines;
+
+export function drawRowLegend(ctx, at, look, colors, opts) {
+  const st = look.row; const w = st.wash;
+  const { items, lines, width } = legendLayout(ctx, at, look, colors, opts);
+  for (const { label, kind, r, x, y } of items) {
+    if (kind === 'donor' || kind === 'acceptor') ion(ctx, x + r, y, kind, st, colors);
+    else {
+      ctx.save();
+      ctx.fillStyle = w[kind].color; ctx.globalAlpha = w[kind].alpha;
+      ctx.fillRect(x, y - 6, w.swatch, 12);
+      ctx.restore();
+    }
+    text(ctx, label, { x: x + 2 * r + LEGEND.gap, y }, colors, { align: 'left' });
+  }
+  return { width, lines };
 }
