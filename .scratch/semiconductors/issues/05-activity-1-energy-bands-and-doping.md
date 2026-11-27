@@ -8,9 +8,9 @@
   - **Prediction gate:** the tilt stays hidden until the student Submits "which tank will carry current?"
   - Then they tilt the metal and the full band, and see that only the partly filled band ripples and drifts.
 - **Part 3, Gap and temperature** (Bulk Mode, filled band).
-  - Students compare insulator and semiconductor by E_g against kT, and see thermal droplets and bubbles.
+  - Students compare insulator and semiconductor by E_g against kT, and see a thermal electron film and hole layer appear.
   - E_F sits in the gap, defined as the 50% level with f(E). An inline caveat says the water table is not a surface.
-  - Students tilt the semiconductor. A Task asks why droplets and bubbles moving opposite ways give current in the same direction.
+  - Students apply a voltage to the semiconductor (the `tilt` Control, drawn as a battery). A Task asks why electrons and holes moving opposite ways give current in the same direction.
 - **Part 4, Doping** (Bulk Mode, room temperature).
   - **Prediction gate:** the doping Controls stay hidden until the student Submits "where will the water table move?" and/or "will the slab be charged?"
   - Then they add donors and acceptors.

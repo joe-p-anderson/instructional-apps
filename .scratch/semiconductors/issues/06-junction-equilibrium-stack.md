@@ -9,7 +9,7 @@
   4. E(x).
 - **What it shows:**
   - E_F is a flat water table and the bands bend.
-  - Fullness varies with position: an electron puddle on the n side, bubbles on the p side, and a middle that is dry above and full below, with no ripples in either band.
+  - Fullness varies with position: an electron puddle on the n side, missing liquid (holes) on the p side, and a middle that is dry above and full below, with no ripples in either band.
   - The real-space row shows ions with no partner in the depletion region.
   - Two opposing flow arrows across the junction (climbers n → p, rollers p → n) are equal in width.
   - A one-line note says the bent band edge already is the potential, in electron-energy units. No V(x) plot is drawn.
@@ -32,7 +32,7 @@ See [spec](../spec.md): Junction Mode, The band engine (Junction profile, Flows,
   - the climber and roller flows are equal.
 - [ ] The junction is defined from a list of regions and contacts, not a hard-coded two-sided shape.
 - [ ] The Display stacks the band diagram, the real-space row, ρ(x) and E(x) on one x-axis, with depletion-edge guides. The stack never scrolls and passes display-fit. Declare `minDisplayWidth` if it needs one.
-- [ ] In the depletion region the conduction band shows no liquid and the valence band shows no bubbles, so there are no ripples. The real-space row shows unpartnered ions there.
+- [ ] In the depletion region the conduction band shows no liquid and the valence band shows no missing layer, so there are no ripples. The real-space row shows unpartnered ions there.
 - [ ] Two opposing flow arrows of equal width are drawn at equilibrium.
 - [ ] The Water/Textbook toggle keeps the geometry identical in Junction Mode. An e2e test asserts this.
 - [ ] The State publishes the depletion width and edges, the barrier height, and the climber, roller and net flows.

@@ -12,7 +12,7 @@ See [spec](../spec.md): Bulk Mode (Tilt), The band engine (Tilt).
 
 **Blocked by:** 02 (Bulk slab: bands, gap, temperature and water table).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The engine returns sloped band edges and the electron and hole drift for a given field:
   - zero drift for a completely full band and for an empty band;
@@ -23,3 +23,7 @@ See [spec](../spec.md): Bulk Mode (Tilt), The band engine (Tilt).
 - [ ] Bubbles visibly drift opposite to droplets. A current-direction indicator is the same for both.
 - [ ] The State publishes the tilt, the electron and hole drift, and a "tilt applied" flag for Conditions.
 - [ ] The tilt behaves identically in Textbook view, apart from the styling.
+
+## Comments
+
+Done on branch `semiconductors` (ba27cd4, 849c599). Electron and hole motion read as travelling ripples in opposite directions on the electron film and the hole layer (Textbook: drifting dots and circles), not droplets and bubbles. The tilt is driven by a drawn battery across the slab (`battery.js`), labelled "Applied voltage V"; the Control id stays `tilt`. See the spec.

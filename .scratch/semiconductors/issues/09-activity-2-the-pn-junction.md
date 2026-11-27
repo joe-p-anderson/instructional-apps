@@ -15,7 +15,7 @@
   - Then they explore forward and reverse.
   - Tasks cover:
     - the depletion region narrowing but keeping its exposed ions;
-    - the saturation current coming from rolling minority droplets;
+    - the saturation current coming from the minority film draining down the hill;
     - what sets the photon energy (one Task).
   - An inline caveat says the films are exaggerated.
 

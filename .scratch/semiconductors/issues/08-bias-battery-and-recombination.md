@@ -8,10 +8,10 @@
   - The hill drops and the electron film reaches over the top.
   - The depletion region narrows but never vanishes. Its ions stay exposed in the real-space row while the film runs over them.
   - The climber arrow swells.
-  - Droplets fall into bubbles, spread over a fading zone about one diffusion length past each depletion edge, each emitting a photon of energy ≈ E_g.
+  - Injected liquid drops into the missing layer (electrons filling holes), spread over a fading zone about one diffusion length past each depletion edge, each emitting a photon of energy ≈ E_g.
 - **Reverse bias:**
   - The hill grows and the film dies out well below the top.
-  - Only occasional p-side minority droplets roll down.
+  - Only the thin p-side minority film drains down the hill, its ripples travelling downhill.
   - Only a thin roller arrow remains, fixed in size (the saturation current).
 - **Exaggerated film:** minority and injected films are drawn exaggerated so they are visible. The exaggeration applies to the drawing only, never to the physics outputs.
 - **No plots:** there is no I–V plot.

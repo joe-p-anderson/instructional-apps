@@ -5,7 +5,7 @@
 - **Before joining:** both slabs are the same material, so their E_c and E_v line up and their water tables sit at different heights.
 - **Join:** a Join Control brings them together and enables a join timeline, with play/pause and a scrubber over a normalised time τ from 0 to 1.
 - **Scrubbing or playing shows the approach to equilibrium:**
-  - liquid spills n → p and bubbles move p → n;
+  - liquid spills n → p and the missing layer (holes) moves p → n;
   - ions are exposed in the real-space row;
   - ρ(x) and E(x) grow;
   - the band bend (the hill) grows;

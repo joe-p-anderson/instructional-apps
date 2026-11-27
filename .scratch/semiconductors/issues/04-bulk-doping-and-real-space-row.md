@@ -19,7 +19,7 @@ See [spec](../spec.md): Shared conventions (real-space row, dopant levels), Bulk
 
 **Blocked by:** 02 (Bulk slab: bands, gap, temperature and water table).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The engine handles doping:
   - n-type moves E_F toward E_c and p-type toward E_v, monotonically with concentration.
@@ -34,3 +34,7 @@ See [spec](../spec.md): Shared conventions (real-space row, dopant levels), Bulk
 - [x] The net-charge readout shows 0.
 - [x] The State publishes the doping type, the concentration, E_F, both densities and the net charge.
 - [x] The Display still passes display-fit.
+
+## Comments
+
+Done on branch `semiconductors` (7915985, 849c599). The real-space row shows no carrier marks: the ⊕/⊖ ions sit over a per-x carrier wash (blue electrons, rose holes) that balances them; the checkbox above about "mobile carriers" is met through the wash. A doped slab is held at 300 K with the temperature slider hidden; doping is hidden for the metal. See the spec.

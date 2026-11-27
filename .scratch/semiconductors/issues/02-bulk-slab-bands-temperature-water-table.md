@@ -23,7 +23,7 @@ See [spec](../spec.md): Shared conventions, Bulk Mode, The band engine (Bulk sta
 
 **Blocked by:** 01 (Tool shell and Atoms Mode).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] The engine returns E_F, f(E), and the electron and hole densities for a given material, E_g and T:
   - E_F lies inside a partly filled band, and mid-gap for an undoped filled band.
@@ -36,3 +36,7 @@ See [spec](../spec.md): Shared conventions, Bulk Mode, The band engine (Bulk sta
 - [ ] One animation loop drives the ripples. It is cancelled on destroy and stopped by pause. Under prefers-reduced-motion it doesn't run, and static wavy surfaces are drawn.
 - [ ] The State publishes the material, E_g, T, the view, paused, E_F and both carrier densities.
 - [ ] The Display still passes display-fit.
+
+## Comments
+
+Done on branch `semiconductors` (df4ae6f, f64871c, 575243d, 39934a5). Changed while iterating on the design with the user, and recorded in the spec: the Water view draws carriers as the liquid itself (a log-exaggerated film above E_c and missing liquid below E_v), with no droplets, bubbles or spray across the gap; surfaces only shimmer in place at equilibrium; the metal is a full lower band under a half-filled upper band; Bulk degrades gracefully down to a ~560 px window.
