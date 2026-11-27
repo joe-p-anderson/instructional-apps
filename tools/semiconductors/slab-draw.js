@@ -14,9 +14,10 @@
 //   Ev, EF, kT?, f(E), shift(x)? } in energies (eV) from the engine (bulkStatistics), with x
 //   across the frame's x range; shift(x) (default 0) is added to every band energy at x, so a
 //   tilt or a bend slopes the bands (and their liquid) without touching this module. drift (signed,
-//   about [−1, 1], default 0) is the hook for moving carriers (ticket 03): it turns on travelling
-//   ripples in that direction, only where the band has carriers and headroom. At 0 a surface
-//   only shimmers in place.
+//   about [−1, 1], default 0; engine tiltSlab sets it) is the hook for moving carriers: it turns
+//   on travelling ripples in that direction (Water) and slides the dots, circles and a partly
+//   filled band's hatching (Textbook), only where the band has carriers and headroom. At 0 a
+//   surface only shimmers in place.
 //
 //   slabScene(f, model, look) -> scene   the geometry, in canvas px: { Ec, Ev, EF (y at the left
 //       edge), bands: [{ id, mode, ripple, depth, electrons, holes, drift, ... }], ripples } plus
@@ -25,14 +26,26 @@
 //       or 'full'. depth is the drawn film or missing layer (px; the liquid depth for 'level').
 //       ripple is engine rippleLevel: 0 for a full or empty band. electrons/holes are the
 //       Textbook mark counts (engine carrierMarks).
-//   geometryOf(scene) -> the JSON-safe part of a scene, the same in both views
+//   geometryOf(scene) -> the JSON-safe part of a scene, the same in both views (band top/bottom/
+//       surface at the left edge, topRight/bottomRight at the right, so a slope shows)
 //   liquidSurface(band, look, { t, motion, drift }) -> y(x)   a scene band's liquid surface at
 //       clock t (s): flat for a full or empty band and when motion is false (reduced motion);
 //       otherwise a faint standing shimmer plus, for drift ≠ 0 (default band.drift), a travelling
 //       ripple
 //   drawSlab(ctx, scene, look, { t, motion })   draws the tanks, the liquid or hatching, the
 //       Textbook carrier marks and the E_c / E_v edges. t is the ambient clock (s)
+//   markPositions(scene, look, { t, motion }) -> { electrons: [{ x, y }], holes: [{ x, y }] }
+//       the Textbook dots and circles at clock t: each slides with its band's drift (wrapping
+//       round the slab) and sits on its band's sloped edge; still when drift is 0 or motion false
+//   currentIndicators(scene) -> [{ id, carriers: 'electrons' | 'holes', carrier, current }]
+//       the bands whose carriers visibly move (drift ≠ 0 and ripple > 0), with the carriers' and
+//       the current's directions (±1, + rightward); electrons carry current against their motion
+//   drawCurrentIndicators(ctx, scene, look)        draws them in each tank: "electrons ←  I →"
 //   drawWaterTable(ctx, x0, x1, y, look)          the dashed E_F line between two x (canvas px)
+//   drawWaterTableAcross(ctx, scene, model, look, extend)   the E_F line across the slab, sloping
+//       with shift(x), carried flat extend px past its right edge
+//   modelAt(model, x) -> model    the model as seen at x (band energies, E_F and f(E) shifted by
+//       shift(x)), for an f(E) strip beside a tilted slab
 //   drawOccupancy(ctx, fs, model, look)           the f(E) strip: frame fs has x = f in [0, 1] and
 //       the slab's energy range; band regions shaded faintly, the f(E) curve, filled under in
 //       Water, with 0, ½ and 1 marked
@@ -106,6 +119,7 @@ export function geometryOf(scene) {
     slab: { L, R, T, B }, Ec: scene.Ec, Ev: scene.Ev, EF: scene.EF, ripples: scene.ripples,
     bands: scene.bands.map((b) => ({ id: b.id, mode: b.mode, ripple: b.ripple, depth: b.depth,
       electrons: b.electrons, holes: b.holes, top: b.yTop(L), bottom: b.yBot(L), surface: b.base(L),
+      topRight: b.yTop(R), bottomRight: b.yBot(R), drift: b.drift,
       electronX: b.electronX, holeX: b.holeX })),
   };
 }
@@ -130,6 +144,35 @@ export function liquidSurface(band, look, { t = 0, motion = true, drift = band.d
       + sh.amplitude2 * Math.sin(TAU * x / sh.wavelength2 + 1.3) * Math.cos(TAU * sh.rate2 * t))
     + travelA * (rp.amplitude * Math.sin(TAU * (x / rp.wavelength - dir * rp.speed * t))
       + rp.amplitude2 * Math.sin(TAU * (x / rp.wavelength2 - dir * rp.speed2 * t))));
+}
+
+// ── Textbook marks ──
+
+// Where the Textbook carrier marks are at clock t: a band's dots (electrons) or circles (holes)
+// start at their scene positions and, for drift ≠ 0, slide at look.textbook.drift px/s per unit
+// drift, wrapping round the slab; each sits on its band's (possibly sloped) edge.
+export function markPositions(scene, look, { t = 0, motion = true } = {}) {
+  const { L, R } = scene.f.rect;
+  const pad = 10;
+  const span = Math.max(1, R - L - 2 * pad);
+  const move = (x0, drift) => {
+    if (!motion || !drift) return x0;
+    const u = (x0 - L - pad + drift * look.textbook.drift * t) % span;
+    return L + pad + (u < 0 ? u + span : u);
+  };
+  const e = look.textbook.electron; const hole = look.textbook.hole;
+  const electrons = []; const holes = [];
+  for (const band of scene.bands) {
+    for (const x0 of band.electronX) {
+      const x = move(x0, band.drift);
+      electrons.push({ x, y: band.yBot(x) - e.radius - 2 });
+    }
+    band.holeX.forEach((x0, i) => {
+      const x = move(x0, band.drift);
+      holes.push({ x, y: band.yTop(x) + hole.radius + 2 + hole.depth * band.holeDepth[i] });
+    });
+  }
+  return { electrons, holes };
 }
 
 function tankPath(ctx, scene, band) {
@@ -177,23 +220,27 @@ export function drawSlab(ctx, scene, look, { t = 0, motion = true } = {}) {
     } else {
       // Textbook: occupied states hatched (a nearly full band from its top, its few holes marked
       // as circles), a nearly empty band's few electrons as dots.
+      // A partly filled band's hatching slides with its drift (the Textbook stand-in for the
+      // travelling ripple); a full band's stays put.
       if (band.mode === 'full' || band.mode === 'holes') hatch(ctx, scene, band, look, band.yTop);
-      else if (band.mode === 'level') hatch(ctx, scene, band, look, band.base);
-      const hole = look.textbook.hole;
-      band.holeX.forEach((x, i) => {
-        circle(ctx, x, band.yTop(x) + hole.radius + 2 + hole.depth * band.holeDepth[i], hole.radius);
-        ctx.fillStyle = look.theme.background; ctx.fill();
-        ctx.strokeStyle = hole.color; ctx.lineWidth = hole.width; ctx.stroke();
-      });
-    }
-    ctx.restore();
-
-    if (!look.water) {
-      const e = look.textbook.electron;
-      for (const x of band.electronX) {
-        circle(ctx, x, band.yBot(x) - e.radius - 2, e.radius); ctx.fillStyle = e.color; ctx.fill();
+      else if (band.mode === 'level') {
+        const slide = motion && band.ripple > 0 ? band.drift * look.textbook.drift * t : 0;
+        hatch(ctx, scene, band, look, band.base, slide);
       }
     }
+    ctx.restore();
+  }
+
+  // Textbook carrier marks, drifting with their band: holes as circles, electrons as dots.
+  if (!look.water) {
+    const marks = markPositions(scene, look, { t, motion });
+    const e = look.textbook.electron; const hole = look.textbook.hole;
+    for (const p of marks.holes) {
+      circle(ctx, p.x, p.y, hole.radius);
+      ctx.fillStyle = look.theme.background; ctx.fill();
+      ctx.strokeStyle = hole.color; ctx.lineWidth = hole.width; ctx.stroke();
+    }
+    for (const p of marks.electrons) { circle(ctx, p.x, p.y, e.radius); ctx.fillStyle = e.color; ctx.fill(); }
   }
 
   // The band edges facing the gap, E_v and E_c, in both views.
@@ -203,9 +250,11 @@ export function drawSlab(ctx, scene, look, { t = 0, motion = true } = {}) {
   }
 }
 
-function hatch(ctx, scene, band, look, top) {
-  const { L, R, T, B } = scene.f.rect;
+function hatch(ctx, scene, band, look, top, slide = 0) {
+  const { R, T, B } = scene.f.rect;
   const hb = look.textbook;
+  const u = slide % hb.hatchGap;
+  const L = scene.f.rect.L - hb.hatchGap + (u < 0 ? u + hb.hatchGap : u);
   ctx.save();
   ctx.beginPath();
   scene.xs.forEach((x, i) => ctx[i ? 'lineTo' : 'moveTo'](x, top(x)));
@@ -219,6 +268,49 @@ function hatch(ctx, scene, band, look, top) {
   ctx.restore();
 }
 
+// ── The current-direction indicator ──
+
+// The bands whose carriers visibly move (drift ≠ 0 and something to draw), with the direction
+// (±1, + rightward) the carriers go and the current they carry: electrons carry current opposite
+// to their motion, holes along it, so a tilted semiconductor's two rows agree on the current.
+export function currentIndicators(scene) {
+  return scene.bands.filter((b) => b.drift !== 0 && b.ripple > 0).map((b) => {
+    const carrier = Math.sign(b.drift);
+    const electrons = b.id === 'conduction';
+    return { id: b.id, carriers: electrons ? 'electrons' : 'holes', carrier, current: electrons ? -carrier : carrier };
+  });
+}
+
+function arrow(ctx, x, y, dir, len, color, look) {
+  const c = look.current;
+  const x0 = x - (dir * len) / 2; const x1 = x + (dir * len) / 2;
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = c.width;
+  ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1 - dir * c.head, y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x1 - dir * c.head * 1.6, y - c.head); ctx.lineTo(x1 - dir * c.head * 1.6, y + c.head);
+  ctx.closePath(); ctx.fill();
+}
+
+// Draws each indicator inside its band's tank near the right end: "electrons ←  I →".
+export function drawCurrentIndicators(ctx, scene, look) {
+  const c = look.current;
+  const { R } = scene.f.rect;
+  for (const ind of currentIndicators(scene)) {
+    const band = scene.bands.find((b) => b.id === ind.id);
+    const xEnd = R - 12;
+    const y = band.yTop(xEnd) + c.drop * (band.yBot(xEnd) - band.yTop(xEnd));
+    const xCarrier = xEnd - c.arrow - 26; // right end of the carriers' arrow
+    ctx.save();
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+    arrow(ctx, xEnd - c.arrow / 2, y, ind.current, c.arrow, c.color, look);
+    ctx.fillStyle = c.color; ctx.font = `italic bold ${c.size}px system-ui, sans-serif`;
+    ctx.fillText('I', xEnd - c.arrow - 6, y);
+    arrow(ctx, xCarrier - c.arrow / 2, y, ind.carrier, c.arrow, c.carriers.color, look);
+    ctx.fillStyle = c.carriers.color; ctx.font = `${c.size}px system-ui, sans-serif`;
+    ctx.fillText(ind.carriers, xCarrier - c.arrow - 6, y);
+    ctx.restore();
+  }
+}
+
 // ── The water table and the f(E) strip ──
 
 export function drawWaterTable(ctx, x0, x1, y, look) {
@@ -226,6 +318,30 @@ export function drawWaterTable(ctx, x0, x1, y, look) {
   ctx.strokeStyle = look.fermi.color; ctx.lineWidth = look.fermi.width; ctx.setLineDash(look.fermi.dash);
   ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
   ctx.restore();
+}
+
+// The dashed E_F line across a scene's slab, following its shift(x) (so it slopes with a tilt),
+// carried on flat for `extend` px past the right edge.
+export function drawWaterTableAcross(ctx, scene, model, look, extend = 0) {
+  const shift = model.shift ?? (() => 0);
+  const { f, xs } = scene;
+  const y = (x) => f.Y(model.EF + shift(f.ix(x)));
+  ctx.save();
+  ctx.strokeStyle = look.fermi.color; ctx.lineWidth = look.fermi.width; ctx.setLineDash(look.fermi.dash);
+  ctx.beginPath();
+  xs.forEach((x, i) => ctx[i ? 'lineTo' : 'moveTo'](x, y(x)));
+  ctx.lineTo(xs.at(-1) + extend, y(xs.at(-1)));
+  ctx.stroke();
+  ctx.restore();
+}
+
+// A model as seen at one x across the slab: its bands, E_F and f(E) shifted by shift(x), so the
+// f(E) strip beside the slab lines up with the slab's edge next to it.
+export function modelAt(model, x) {
+  const s = (model.shift ?? (() => 0))(x);
+  if (!s) return model;
+  return { ...model, EF: model.EF + s, Ec: model.Ec + s, Ev: model.Ev + s,
+    bands: model.bands.map((b) => ({ ...b, bottom: b.bottom + s, top: b.top + s })), f: (E) => model.f(E - s), shift: () => 0 };
 }
 
 export function drawOccupancy(ctx, fs, model, look) {

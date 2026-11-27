@@ -57,7 +57,16 @@ export const STYLE = {
     // Plain carrier marks, up to max of each (engine carrierMarks).
     electron: { color: 'ink', radius: 3, max: 18 },
     hole: { color: 'ink', radius: 3.5, width: 1.5, max: 18, depth: 16 }, // depth: px band under E_v
+    // Under a tilt, dots, circles and a partly filled band's hatching slide this fast (px/s at
+    // |drift| 1), in the band's drift direction.
+    drift: 40,
   },
+
+  // ── The current-direction indicator (both views, shown under a tilt) ──
+  // Beside each band whose carriers visibly move: the carriers' direction and the current's. The
+  // current arrow has one colour, so "same direction for both" reads at a glance.
+  // drop: how far below the band's top (as a share of the band's height) the row sits.
+  current: { color: 'trace2', carriers: { color: 'ink' }, size: 13, arrow: 26, width: 2, head: 6, drop: 0.2 },
 
   // ── The f(E) strip ──
   strip: { curve: 'ink', curveWidth: 2, fill: 'trace1', fillAlpha: 0.3, guide: 'axis' },
