@@ -20,8 +20,13 @@
 // serialize() is { material, Eg, T, view, paused }; restore() ignores what it can't read and
 //   reports once.
 // Tilt (the applied field; tiltBlock below): Setup and serialize() also carry tilt (−1 … 1, +
-//   rightward, default 0); the Control is 'tilt' (kit slider "Tilt (applied field)", section
-//   "Applied field", with a "Current" readout: →, ← or none). State adds tilt, tiltApplied (tilt
+//   rightward, default 0). It is driven by a battery across the slab: the Control is 'tilt', a kit
+//   slider "Applied voltage V" reading in volts (V = TILT_SPAN · tilt, ±1.6 V) in section
+//   "Battery", with a "Current" readout (→, ← or none); the Control's get and set stay in tilt
+//   units. The 'row' Display draws the battery (../battery.js) wired to contacts at the slab's two
+//   ends, + on the left for V > 0 (where the bands are lower), flipping across 0 and off at 0; its
+//   geometry() adds battery (batteryScene). State adds tilt, V (volts, left contact minus right),
+//   tiltApplied (tilt
 //   ≠ 0), electronDrift and holeDrift (+ rightward; 0 for a full or empty band), electronCurrent,
 //   holeCurrent and current (+ rightward; both carriers give the field's sign). The slab's bands,
 //   liquid and water table slope with it; the f(E) strip and the E_c / E_v / E_F labels read the
@@ -36,7 +41,8 @@
 //   undoped) and netCharge (0), and T is the temperature applied. Readouts n·p, n_i² and the net
 //   charge. The 'bulk' Display draws the dopant level as short dashes in the gap (geometry()
 //   .dopant is its y, null undoped). A second Display, 'row', is the real-space row
-//   (../real-space-row.js) under the slab on its x-axis; its geometry() is rowGeometry().
+//   (../real-space-row.js) under the slab on its x-axis: lattice, ions and the carrier wash, no
+//   carrier marks; its geometry() is rowGeometry() plus battery.
 //
 // Layout: the Displays column is a stack, so ticket 04's real-space row can sit under 'bulk';
 // the slab is drawn by ../slab-draw.js (a shift(x) slopes it) and it also draws one side of the
@@ -54,7 +60,8 @@ import { energyAxis, frame, prepCanvas, redrawOnResize, screenMapper, snapshotOf
 import { drawOccupancy, drawSlab, drawWaterTable, geometryOf, slabScene } from '../slab-draw.js';
 import { drawDopantLevels } from '../slab-draw.js';
 import { drawRow, drawRowLegend, rowGeometry, rowScene, uniformRow } from '../real-space-row.js';
-import { TILT_MAX, TILT_MIN, tiltSlab } from '../engine.js';
+import { TILT_MAX, TILT_MIN, TILT_SPAN, tiltSlab } from '../engine.js';
+import { batteryScene, drawBattery } from '../battery.js';
 import { currentIndicators, drawCurrentIndicators, drawWaterTableAcross, modelAt } from '../slab-draw.js';
 import { lookOf } from '../water-style.js';
 import { viewControls, VIEW_STATE_INFO } from '../view-controls.js';
@@ -103,7 +110,8 @@ const STATE_INFO = {
 
 function tiltStateInfo() {
   return {
-    tilt: { label: 'Tilt: the applied field, + rightward (−1 … 1)', unit: '' },
+    tilt: { label: 'Tilt: the applied field, + rightward (−1 … 1; the battery voltage V over TILT_SPAN)', unit: '' },
+    V: { label: 'Battery voltage V across the slab: left contact minus right contact (+ terminal on the left for V > 0)', unit: 'V' },
     tiltApplied: { label: 'Tilt applied (the field is not 0)', unit: '' },
     electronDrift: { label: 'Electron drift in the conduction band, + rightward (0 for a full or empty band)', unit: '' },
     holeDrift: { label: 'Hole drift in the valence band, + rightward (0 for a full or empty band)', unit: '' },
@@ -115,16 +123,21 @@ function tiltStateInfo() {
 
 const currentArrow = (v) => (v > 0 ? '→' : v < 0 ? '←' : 'none');
 
+// The slider reads in volts (the battery's V); the 'tilt' Control around it keeps the field's
+// units (−1 … 1) for get and set, so Setup, State, serialize and Activities still speak tilt.
 function tiltBlock(setup, onChange) {
-  const ctl = slider({ id: 'tilt', name: 'Tilt (applied field)', label: 'Tilt (applied field)', min: TILT_MIN,
-    max: TILT_MAX, step: 0.05, decimals: 2, value: finite(setup.tilt) ? Number(setup.tilt) : 0, reset: 0, onChange });
+  const toTilt = (v) => Math.round((v / TILT_SPAN) * 1e9) / 1e9 + 0;
+  const volts = slider({ id: 'tilt', name: 'Applied voltage', label: 'Applied voltage <i>V</i>', unit: 'V',
+    min: TILT_MIN * TILT_SPAN, max: TILT_MAX * TILT_SPAN, step: Number((0.05 * TILT_SPAN).toFixed(6)), decimals: 2,
+    value: (finite(setup.tilt) ? Number(setup.tilt) : 0) * TILT_SPAN, reset: 0, onChange: (v) => onChange(toTilt(v)) });
+  const ctl = { ...volts, get: () => toTilt(volts.get()), set: (t) => volts.set(Number(t) * TILT_SPAN) };
   const readout = metric({ name: 'Current', label: 'Current <i>I</i>', format: currentArrow });
-  const el = section('Applied field', ctl.el, h('div', { class: 'sc-readouts' }, readout.el),
-    h('p', { class: 'fw-hint' }, 'The field slopes the bands. Electrons roll down, holes float up; both carry current along the field.'));
+  const el = section('Battery', ctl.el, h('div', { class: 'sc-readouts' }, readout.el),
+    h('p', { class: 'fw-hint' }, 'The battery slopes the bands: they sit lower at its + end. Electrons roll down, holes float up; both carry current the same way.'));
   return {
     ctl, el,
     apply: (stats) => tiltSlab(stats, ctl.get()),
-    state: (t) => ({ tilt: ctl.get(), tiltApplied: t.applied, electronDrift: t.drift.electron, holeDrift: t.drift.hole,
+    state: (t) => ({ tilt: ctl.get(), V: t.V, tiltApplied: t.applied, electronDrift: t.drift.electron, holeDrift: t.drift.hole,
       electronCurrent: t.current.electron, holeCurrent: t.current.hole, current: t.current.total }),
     update: (state) => readout.update(state.current),
     serialize: () => ({ tilt: ctl.get() }),
@@ -287,19 +300,23 @@ export function mount(container, setup = {}) {
     slabFrame = laidOut ? f : null;
   }
 
-  // The real-space row: its own canvas under the slab, on the slab's x-axis (same L and R).
+  // The real-space row: its own canvas under the slab, on the slab's x-axis (same L and R), with
+  // the battery wired to contacts at its two ends and the circuit line under it, then the key.
   let rowGeom = null;
   function drawRowDisplay() {
     if (!colors) readColors();
     const { ctx, W, H } = prepCanvas(rowCv, colors);
     const look = lookOf(colors, views.view());
     const { slab } = layout(W, H);
-    const legendH = 22;
-    const f = frame({ L: slab.L, R: slab.R, T: 4, B: H - legendH - 2 }, [0, 1], [0, 1]);
+    const legendH = 22; const circuitH = 36;
+    const rect = { L: slab.L, R: slab.R, T: 4, B: H - legendH - circuitH - 2 };
+    const f = frame(rect, [0, 1], [0, 1]);
     const scene = rowScene(f, uniformRow(stats()), look);
+    const battery = batteryScene({ ...rect, wireY: rect.B + circuitH - 12 }, tilt.apply(stats()).V, look);
     drawRow(ctx, scene, look);
+    drawBattery(ctx, battery, look);
     drawRowLegend(ctx, { x: slab.L, y: H - legendH / 2 - 1 }, look, colors);
-    rowGeom = rowGeometry(scene);
+    rowGeom = { ...rowGeometry(scene), battery };
   }
 
   function update() {
@@ -339,7 +356,7 @@ export function mount(container, setup = {}) {
     controls: controlRegistry({ ...ctl, tilt: tilt.ctl, ...views.controls }),
     displays: [{ id: 'bulk', label: 'Slab band diagram and f(E)', snapshot: snapshotOf(cv, draw), toScreen,
       geometry: () => structuredClone(geometry) },
-    { id: 'row', label: 'Real-space row: host lattice, dopant ions and carriers', snapshot: snapshotOf(rowCv, drawRowDisplay),
+    { id: 'row', label: 'Real-space row: host lattice, dopant ions, carrier wash and the battery across the slab', snapshot: snapshotOf(rowCv, drawRowDisplay),
       geometry: () => structuredClone(rowGeom) }],
     serialize: () => ({ material: ctl.material.get(), Eg: ctl.Eg.get(), T: ctl.T.get(), doping: ctl.doping.get(),
       N: ctl.N.get(), ...tilt.serialize(), ...views.serialize() }),

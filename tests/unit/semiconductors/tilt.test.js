@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bulkStatistics, T_ROOM, TILT_MAX, TILT_MIN, tiltSlab } from '../../../tools/semiconductors/engine.js';
+import { batteryPolarity } from '../../../tools/semiconductors/battery.js';
 
 const SI = { material: 'filled', Eg: 1.1, T: T_ROOM };
 const band = (s, id) => s.bands.find((b) => b.id === id);
@@ -64,4 +65,17 @@ test('the field is clamped to the tilt range and junk reads as no tilt', () => {
   assert.equal(tiltSlab(s, 5).field, TILT_MAX);
   assert.equal(tiltSlab(s, -5).field, TILT_MIN);
   assert.equal(tiltSlab(s, 'x').field, 0);
+});
+
+test('the tilt is a battery voltage V across the slab: the band rise in eV, + on the side where the bands are lower', () => {
+  const s = tiltSlab(bulkStatistics(SI), 0.5);
+  // A rise of 0.8 eV across the slab for an electron is 0.8 V, the left contact the higher.
+  assert.ok(Math.abs(s.V - (s.shift(1) - s.shift(0))) < 1e-12);
+  assert.ok(Math.abs(s.V - 0.8) < 1e-12);
+  assert.equal(batteryPolarity(s.V), 'left');
+  assert.ok(s.shift(0) < s.shift(1), 'bands lower at the + contact');
+  const r = tiltSlab(bulkStatistics(SI), -0.5);
+  assert.equal(batteryPolarity(r.V), 'right');
+  assert.ok(r.shift(1) < r.shift(0));
+  assert.equal(tiltSlab(bulkStatistics(SI), 0).V, 0);
 });

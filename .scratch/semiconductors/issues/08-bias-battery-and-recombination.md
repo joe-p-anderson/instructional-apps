@@ -2,7 +2,7 @@
 
 **What to build:** A bias slider in Junction Mode runs from reverse through 0 to forward, in units of V_bi.
 
-- **Battery:** drawn across the two contacts, with + and − on the correct sides. It flips when the bias crosses 0.
+- **Battery:** drawn across the two contacts, with + and − on the correct sides. It flips when the bias crosses 0. Reuse Bulk's battery piece (`tools/semiconductors/battery.js`: `batteryScene` and `drawBattery`, V = left contact minus right contact).
 - **Contact water levels:** one tick at each contact, separated by qV. This is the "pump" that holds the two water tables apart. Quasi-Fermi levels are used inside the engine and never named on screen. Inside the junction, only the film depth shows the carrier populations.
 - **Forward bias:**
   - The hill drops and the electron film reaches over the top.

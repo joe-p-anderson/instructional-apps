@@ -81,6 +81,9 @@
 //       drift. Each band's drift is also set on it for drawing (slab-draw's drift hook). current
 //       is signed (+ rightward): electron −n·drift.electron and hole p·drift.hole, so both run
 //       along the field; total is their sum. applied is field ≠ 0.
+//       V (volts) is the battery voltage that sets up this field: the left contact's potential
+//       minus the right's, TILT_SPAN · field, equal to the electron-energy rise across the slab
+//       in eV. So V > 0 puts the + terminal on the left, where the bands are lower (battery.js).
 //
 // Later tickets add tilt, doping and the junction profile here.
 
@@ -289,5 +292,6 @@ export function tiltSlab(stats, field) {
     ...stats, field: F, applied: F !== 0, bands, drift,
     current: { electron, hole, total: electron + hole },
     shift: (x) => TILT_SPAN * F * (x - 0.5) + 0,
+    V: TILT_SPAN * F + 0,
   };
 }

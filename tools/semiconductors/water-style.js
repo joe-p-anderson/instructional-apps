@@ -77,15 +77,37 @@ export const STYLE = {
   // [on, off] in px.
   dopant: { color: 'ink', width: 2, dash: [6, 6], alpha: 0.85 },
   // The real-space row (real-space-row.js), the same in both views. pitch is the lattice spacing
-  // (px); dopantShare and carrierShare are the largest fractions of sites (slots) marked, reached
-  // at engine displayLevel 1; wobble nudges carriers off the grid lines (fraction of a pitch).
+  // (px); dopantShare is the largest fraction of sites substituted, reached at engine
+  // displayLevel 1.
   row: {
-    pitch: 26, dopantShare: 0.4, carrierShare: 0.4, wobble: 0.35,
+    pitch: 26, dopantShare: 0.4,
     frame: { color: 'axis', alpha: 0.5 },
     host: { color: 'axis', radius: 3, alpha: 0.35 }, // the neutral lattice, faint
     ion: { color: 'ink', radius: 6, width: 1.5 }, // ⊕ donor, ⊖ acceptor
-    electron: { color: 'trace1', radius: 3.5 },
-    hole: { color: 'trace1', radius: 3.5, width: 1.5 },
+    // The mobile carriers as a faint continuous wash behind the ions, sampled every step px
+    // across the row: thin horizontal stripes (stripe px tall) alternate electron and hole, each
+    // at opacity alpha · displayLevel(density)^gamma, so a doped slab's majority wash is strong
+    // and its minority faint or gone. Electrons are the liquid's colour; holes a paler rose.
+    wash: {
+      step: 4, stripe: 3, gamma: 1.5,
+      electron: { color: 'trace1', alpha: 0.42 },
+      hole: { color: '#d86fa4', alpha: 0.34 },
+      swatch: 14, // the legend's swatch width (px)
+    },
+  },
+
+  // ── The battery (battery.js): Bulk's applied voltage, Junction's bias ──
+  // contact: the metal plates at the slab's two ends (width px). wire: the leads down to the
+  // circuit line. cell: the battery symbol, a long thin + plate and a short thick − plate, gap px
+  // apart; long and short are half-heights (px). sign: the + and − beside each plate and contact
+  // (px, ≥ 13). off: the whole circuit's opacity at V = 0, when the battery is off.
+  battery: {
+    contact: { color: 'ink', width: 6, alpha: 0.75 },
+    wire: { color: 'ink', width: 1.5 },
+    cell: { color: 'ink', gap: 8, long: 13, short: 7, width: 2, shortWidth: 5 },
+    sign: { color: 'ink', size: 16 },
+    label: { color: 'ink', size: 14 },
+    off: { alpha: 0.45 },
   },
 
   // ── Labels ──

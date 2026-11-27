@@ -4,7 +4,7 @@
 
 - **The stack:** a vertical stack sharing one x-axis, with depletion-edge guides through all of it:
   1. band diagram;
-  2. real-space row (reused from ticket 04);
+  2. real-space row (reused from ticket 04): ions plus a per-x carrier wash, no carrier marks; feed it the junction profile through `sample(x)` so the depletion region shows ions with no wash behind them;
   3. ρ(x);
   4. E(x).
 - **What it shows:**

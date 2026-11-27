@@ -424,7 +424,7 @@ test('Bulk: the dopant level is a dashed line in the gap, near its band', async 
   expect(p.Ev - p.dopant).toBeLessThan((p.Ev - p.Ec) / 8);
 });
 
-test('Bulk: the real-space row under the slab shows the lattice, the ions and the carriers, tracking the densities', async ({ page }) => {
+test('Bulk: the real-space row under the slab shows the lattice, the ions and a carrier wash, tracking the densities', async ({ page }) => {
   await openBulk(page);
   const slab = await geometry(page);
   const plain = await row(page);
@@ -434,7 +434,9 @@ test('Bulk: the real-space row under the slab shows the lattice, the ions and th
   expect(boxes[1]).toBeGreaterThan(boxes[0]); // under the slab
   expect(plain.counts).toMatchObject({ donors: 0, acceptors: 0 });
   expect(plain.counts.hosts).toBeGreaterThan(20);
-  expect(plain.counts.electrons).toBe(plain.counts.holes);
+  const wash = (g) => g.wash[Math.floor(g.wash.length / 2)];
+  expect(wash(plain).electron).toBeGreaterThan(0);
+  expect(wash(plain).electron).toBe(wash(plain).hole);
 
   const before = await rowShot(page);
   await dopingType(page).selectOption('n');
@@ -443,16 +445,36 @@ test('Bulk: the real-space row under the slab shows the lattice, the ions and th
   const n = await row(page);
   expect(n.counts.donors).toBeGreaterThan(0);
   expect(n.counts.acceptors).toBe(0);
-  expect(n.counts.electrons).toBeGreaterThan(plain.counts.electrons);
-  expect(n.counts.holes).toBeLessThan(plain.counts.holes / 2);
+  expect(wash(n).electron).toBeGreaterThan(wash(plain).electron);
+  expect(wash(n).hole).toBeLessThan(wash(plain).hole / 3);
   expect(await rowShot(page)).not.toBe(before);
   await dopingType(page).selectOption('p');
   const p = await row(page);
   expect(p.counts.acceptors).toBe(n.counts.donors);
-  expect(p.counts.holes).toBe(n.counts.electrons);
+  expect(wash(p).hole).toBe(wash(n).electron);
   // The same row in both views.
   await bulk(page).getByRole('radio', { name: 'Textbook' }).check();
   expect(await row(page)).toEqual(p);
+  await expect(bulk(page).getByRole('status', { name: 'Net charge' })).toHaveText('0');
+});
+
+test('Bulk: the real-space row draws no carrier marks, only the ions and the wash, in both views', async ({ page }) => {
+  await openBulk(page);
+  await dopingType(page).selectOption('n');
+  for (const view of ['Water', 'Textbook']) {
+    await bulk(page).getByRole('radio', { name: view }).check();
+    const g = await row(page);
+    expect(g.electrons, view).toBeUndefined();
+    expect(g.holes, view).toBeUndefined();
+    expect(Object.keys(g.counts).sort()).toEqual(['acceptors', 'donors', 'hosts']);
+    expect(g.wash.length).toBeGreaterThan(10);
+    expect(g.wash[0].L).toBe(g.rect.L);
+    expect(g.wash.at(-1).R).toBe(g.rect.R);
+    // The key names the washes, not marks.
+    const texts = (await displayTexts(page)).map((t) => t.text);
+    for (const t of ['electrons', 'holes']) expect(texts, t).toContain(t);
+    for (const t of ['electron', 'hole']) expect(texts, t).not.toContain(t);
+  }
 });
 
 test('Bulk: serialize and restore round-trip the doping', async ({ page }) => {
@@ -470,7 +492,7 @@ test('Bulk: serialize and restore round-trip the doping', async ({ page }) => {
 
 // ── Bulk: the tilt ──
 
-const tiltSlider = (page) => bulk(page).getByRole('slider', { name: 'Tilt (applied field)', exact: true });
+const tiltSlider = (page) => bulk(page).getByRole('slider', { name: 'Applied voltage (V)', exact: true });
 
 test('Bulk: the tilt publishes the field, a "tilt applied" flag, the electron and hole drift and the current, each described', async ({ page }) => {
   await openBulk(page);
@@ -538,4 +560,41 @@ test('Bulk: the tilt round-trips through serialize and restore', async ({ page }
   }, BULK);
   expect(r.saved.tilt).toBe(-0.5);
   expect(r.s.tilt).toBe(-0.5);
+});
+
+test('Bulk: a battery across the slab drives the tilt; its + terminal is where the bands are lower, and it flips across 0', async ({ page }) => {
+  await openBulk(page);
+  const battery = async () => (await row(page)).battery;
+  expect(await battery()).toMatchObject({ on: false, plus: null, V: 0 });
+  expect((await state(page, BULK)).V).toBe(0);
+  const info = await page.evaluate((i) => window.toolHost.instances[i].state.describe(), BULK);
+  expect(info.V.unit).toBe('V');
+
+  await tiltSlider(page).focus();
+  await page.keyboard.press('End');
+  const s = await state(page, BULK);
+  expect(s.tilt).toBe(1);
+  expect(s.V).toBeGreaterThan(0);
+  const on = await battery();
+  expect(on).toMatchObject({ on: true, plus: 'left', V: s.V });
+  expect(on.contacts.map((c) => c.sign)).toEqual(['+', '−']);
+  // The + contact is at the slab's left end, where the bands are lower (further down the canvas).
+  const g = await geometry(page);
+  const c = g.bands.find((b) => b.id === 'conduction');
+  expect(c.top).toBeGreaterThan(c.topRight);
+  expect(on.contacts[0].x1).toBeLessThanOrEqual(g.slab.L);
+  expect(on.contacts[1].x0).toBeGreaterThanOrEqual(g.slab.R);
+  expect((await displayTexts(page)).map((t) => t.text)).toContain(on.label.text);
+
+  await page.keyboard.press('Home');
+  expect((await state(page, BULK)).V).toBeLessThan(0);
+  const flipped = await battery();
+  expect(flipped).toMatchObject({ on: true, plus: 'right' });
+  expect(flipped.contacts.map((x) => x.sign)).toEqual(['−', '+']);
+  const cr = (await geometry(page)).bands.find((b) => b.id === 'conduction');
+  expect(cr.topRight).toBeGreaterThan(cr.top);
+
+  // Back through 0: off again.
+  await page.evaluate((i) => window.toolHost.instances[i].controls.get('tilt').set(0), BULK);
+  expect(await battery()).toMatchObject({ on: false, plus: null });
 });

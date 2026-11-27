@@ -50,9 +50,9 @@ Two Activities are built on the Tool, each about 50 minutes, listed under PHY/EG
 - **The real-space row:** a strip under the band diagram, in Bulk and in Junction. It shows:
   - a faint grid of neutral host-lattice atoms, with no charge marks;
   - dopants as substitutions in that grid, drawn as ⊕ (donor) and ⊖ (acceptor);
-  - mobile carriers: electron dots and hole circles.
+  - the mobile charge that balances the ions, as a faint continuous carrier wash behind them (blue for electrons, a paler tone for holes), never as individual carrier marks. Its opacity follows the local density on the display scale, so a doped slab's majority wash balances its ions and the minority wash is faint or gone. The wash is given per x.
 
-  Ions never move; carriers do. A depletion region reads as "ions with no partner nearby."
+  Ions never move; carriers do. A depletion region reads as "ions with no wash behind them."
 - **Dopant levels:** short dashes in the gap, with no charge marks. Donor levels sit just below E_c and acceptor levels just above E_v. Charge appears only in the real-space row.
 - **Animation:**
   - Ripples, droplets and bubbles animate continuously, with a pause Control.
@@ -86,7 +86,7 @@ Two Activities are built on the Tool, each about 50 minutes, listed under PHY/EG
 - **Controls:**
   - **Material picker:** "partly filled band" (metal) or "filled band." For a filled band, a gap slider has a semiconductor region and an insulator region marked on it, judged against kT, so the boundary reads as a matter of degree.
   - **Temperature slider.** Raising it sprays droplets across the gap and leaves bubbles behind. f(E) smears.
-  - **Tilt slider (applied field):** slopes the bands.
+  - **Tilt slider (applied field):** labelled "Applied voltage V" and driven by a battery drawn across the slab, wired to contacts at its two ends (in the real-space row). The + terminal is on the side where the bands are lower; the battery flips when V crosses 0 and is drawn off at 0. The Control id stays `tilt`. The tilt slopes the bands.
     - The liquid in a partly filled band drifts and ripples.
     - A full tank doesn't move.
     - In a semiconductor, droplets roll one way and bubbles drift the other.
@@ -311,7 +311,7 @@ A new pure module inside the Tool, with no DOM, so that it can be tested in Node
   - Pause stops it.
   - Under prefers-reduced-motion it doesn't run, and surfaces are drawn as static wavy lines.
   - The join timeline is separate from the ambient animation; it is driven by τ.
-- **Battery:** drawn on the Junction band diagram across the contacts. Its polarity follows the sign of the bias.
+- **Battery:** a shared drawing piece (`battery.js`) wired across the contacts; Bulk draws it for its applied voltage, the Junction for its bias. Its polarity follows the sign of the voltage.
 
 ### State
 
