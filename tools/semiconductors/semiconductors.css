@@ -1,0 +1,13 @@
+/* Semiconductors Tool: styles on top of the v1 theme, linked inside each Mode's root (styles.js);
+   every rule is scoped to .sc-tool. */
+
+/* Each Display takes whatever height is left and never scrolls. */
+.sc-tool .fw-display { position: relative; min-width: 0; min-height: 0; }
+.sc-tool .sc-canvas { display: block; width: 100%; height: 100%; }
+
+/* The atom-count slider (count-slider.js): positions 1, 2, 4 … many, labelled under the track. */
+.sc-tool .sc-count .fw-slider-header .fw-metric-value { color: var(--fw-blue); font-size: 16px; font-weight: bold; }
+.sc-tool .sc-ticks { display: flex; justify-content: space-between; font-size: 13px; color: var(--fw-text-dim); margin-top: 2px; }
+
+.sc-tool .sc-readouts .fw-metric { line-height: 1.6; }
+.sc-tool [hidden] { display: none !important; }
