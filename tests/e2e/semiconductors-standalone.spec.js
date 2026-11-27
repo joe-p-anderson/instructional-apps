@@ -156,3 +156,177 @@ test('serialize and restore round-trip N and the spacing, and the Mode mounts tw
   expect(r.a).toMatchObject({ N: 1, spacing: 5 });
   expect(r.b).toMatchObject({ N: 8, spacing: 4 });
 });
+
+// ── Bulk Mode ──
+
+const BULK = 1;
+const bulk = (page) => page.locator('[data-mode="bulk"]');
+async function openBulk(page) {
+  await open(page);
+  await page.getByRole('tab', { name: 'Bulk' }).click();
+  await settle(page);
+}
+const material = (page) => bulk(page).getByRole('combobox', { name: 'Material', exact: true });
+const gapSlider = (page) => bulk(page).getByRole('slider', { name: 'Gap Eg (eV)', exact: true });
+const temperature = (page) => bulk(page).getByRole('slider', { name: 'Temperature T (K)', exact: true });
+const bulkShot = (page) => page.evaluate((i) => window.toolHost.instances[i].displays[0].snapshot(), BULK);
+const geometry = (page) => page.evaluate((i) => window.toolHost.instances[i].displays[0].geometry(), BULK);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('Bulk State publishes the material, E_g, T, the view, paused, E_F and both carrier densities, each described', async ({ page }) => {
+  await openBulk(page);
+  const { s, info, ids } = await page.evaluate((i) => {
+    const m = window.toolHost.instances[i];
+    return { s: m.state.snapshot(), info: m.state.describe(), ids: m.controls.ids() };
+  }, BULK);
+  expect(ids.sort()).toEqual(['Eg', 'T', 'material', 'pause', 'view']);
+  expect(s).toMatchObject({ mode: 'bulk', material: 'filled', Eg: 1.1, T: 300, view: 'water', paused: false });
+  for (const k of ['EF', 'n', 'p', 'Ec', 'Ev']) expect(typeof s[k], k).toBe('number');
+  expect(info.Eg.unit).toBe('eV');
+  expect(info.T.unit).toBe('K');
+  expect(info.EF.unit).toBe('eV');
+  for (const k of Object.keys(s)) expect(info[k], k).toBeTruthy();
+});
+
+test('Bulk: a metal\'s E_F lies in its band; a cold filled band has no carriers, and warming it adds them with E_F mid-gap', async ({ page }) => {
+  await openBulk(page);
+  await material(page).selectOption('metal');
+  const metal = await state(page, BULK);
+  expect(metal.material).toBe('metal');
+  expect(metal.EF).toBeLessThan(metal.Ev);
+  await expect(gapSlider(page)).toBeHidden();
+
+  await material(page).selectOption('filled');
+  await expect(gapSlider(page)).toBeVisible();
+  await temperature(page).focus();
+  await page.keyboard.press('Home');
+  const cold = await state(page, BULK);
+  expect(cold.T).toBe(0);
+  expect(cold.n).toBe(0);
+  expect(cold.p).toBe(0);
+  await page.keyboard.press('End');
+  const hot = await state(page, BULK);
+  expect(hot.n).toBeGreaterThan(0);
+  expect(hot.EF).toBeCloseTo((hot.Ec + hot.Ev) / 2, 6);
+
+  // A wider gap at the same temperature holds fewer carriers.
+  await gapSlider(page).focus();
+  await page.keyboard.press('End');
+  const wide = await state(page, BULK);
+  expect(wide.Eg).toBe(6);
+  expect(wide.n).toBeLessThan(hot.n);
+});
+
+test('Bulk: the gap slider marks a semiconductor region and an insulator region, and names the current one', async ({ page }) => {
+  await openBulk(page);
+  const regions = bulk(page).locator('.sc-gap-regions');
+  await expect(regions).toContainText('semiconductor');
+  await expect(regions).toContainText('insulator');
+  const cls = bulk(page).getByRole('status', { name: 'Gap class' });
+  await expect(cls).toContainText('semiconductor');
+  await gapSlider(page).focus();
+  await page.keyboard.press('End');
+  await expect(cls).toContainText('insulator');
+  expect((await state(page, BULK)).gapClass).toBe('insulator');
+});
+
+test('Bulk: the Display draws the slab, the f(E) strip and the labelled E_c, E_v and E_F lines', async ({ page }) => {
+  await openBulk(page);
+  const drawn = (await displayTexts(page)).map((t) => t.text);
+  for (const label of ['f(E)', 'E', 'c', 'v', 'F']) expect(drawn, label).toContain(label);
+  const g = await geometry(page);
+  expect(Object.keys(g.labels).sort()).toEqual(['E_F', 'E_c', 'E_v']);
+  // E_c above E_F above E_v (energy up), and the strip sits to the slab's right.
+  expect(g.Ec).toBeLessThan(g.EF);
+  expect(g.EF).toBeLessThan(g.Ev);
+  expect(g.strip.L).toBeGreaterThan(g.slab.R);
+  expect(g.strip.T).toBe(g.slab.T);
+  expect(g.strip.B).toBe(g.slab.B);
+});
+
+test('Bulk: the Water/Textbook toggle changes the styling but not the band-edge geometry', async ({ page }) => {
+  await openBulk(page);
+  await bulk(page).getByRole('button', { name: 'Pause' }).click();
+  expect((await state(page, BULK)).paused).toBe(true);
+  const water = { g: await geometry(page), png: await bulkShot(page) };
+  expect(water.g.Ec).toBeLessThan(water.g.Ev); // energy points up: E_c is drawn above E_v
+  await bulk(page).getByRole('radio', { name: 'Textbook' }).check();
+  expect((await state(page, BULK)).view).toBe('textbook');
+  const book = { g: await geometry(page), png: await bulkShot(page) };
+  expect(book.g).toEqual(water.g);
+  expect(book.png).not.toBe(water.png);
+  // The toggle is keyboard-operable: arrow back to Water.
+  await bulk(page).getByRole('radio', { name: 'Textbook' }).focus();
+  await page.keyboard.press('ArrowLeft');
+  expect((await state(page, BULK)).view).toBe('water');
+});
+
+test('Bulk: the ripples animate, and pause stops them', async ({ page }) => {
+  await openBulk(page);
+  await material(page).selectOption('metal');
+  const a = await bulkShot(page);
+  await wait(250);
+  const b = await bulkShot(page);
+  expect(b).not.toBe(a);
+  await bulk(page).getByRole('button', { name: 'Pause' }).click();
+  await expect(bulk(page).getByRole('button', { name: 'Pause' })).toHaveAttribute('aria-pressed', 'true');
+  const c = await bulkShot(page);
+  await wait(250);
+  expect(await bulkShot(page)).toBe(c);
+  await page.evaluate((i) => window.toolHost.instances[i].controls.get('pause').set(false), BULK);
+  expect((await state(page, BULK)).paused).toBe(false);
+});
+
+test('Bulk: under prefers-reduced-motion nothing animates, and surfaces are still drawn', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openBulk(page);
+  await material(page).selectOption('metal');
+  const a = await bulkShot(page);
+  await wait(250);
+  expect(await bulkShot(page)).toBe(a);
+  expect((await geometry(page)).ripples.some((r) => r > 0)).toBe(true);
+});
+
+test('Bulk: ripples only where a band has carriers and headroom', async ({ page }) => {
+  await openBulk(page);
+  await temperature(page).focus();
+  await page.keyboard.press('Home');
+  expect((await geometry(page)).ripples).toEqual([0, 0]); // a cold filled band: full below, empty above
+  await material(page).selectOption('metal');
+  const metal = (await geometry(page)).ripples;
+  expect(metal[0]).toBeGreaterThan(0);
+  expect(metal[1]).toBe(0);
+});
+
+test('Bulk: serialize and restore round-trip its Controls; the loop stops on destroy; it mounts twice independently', async ({ page }) => {
+  await openBulk(page);
+  const r = await page.evaluate(async (i) => {
+    const m = window.toolHost.instances[i];
+    m.controls.get('pause').set(true);
+    m.restore({ material: 'metal', Eg: 2, T: 100, view: 'textbook', paused: true });
+    const saved = m.serialize();
+    const { default: tool } = await import('/tools/semiconductors/semiconductors.js');
+    const box = document.createElement('div');
+    box.style.cssText = 'width:600px;height:400px';
+    document.body.append(box);
+    const a = tool.mount(box, 'bulk', { material: 'metal' });
+    const b = tool.mount(box, 'bulk', { Eg: 4, T: 600, view: 'textbook' });
+    b.controls.get('pause').set(true);
+    a.controls.get('T').set(50);
+    const out = { saved, s: m.state.snapshot(), a: a.state.snapshot(), b: b.state.snapshot() };
+    // Count animation frames requested once both are gone.
+    a.destroy(); b.destroy(); box.remove();
+    let frames = 0;
+    const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = (fn) => { frames += 1; return raf(fn); };
+    await new Promise((res) => setTimeout(res, 200));
+    window.requestAnimationFrame = raf;
+    out.frames = frames;
+    return out;
+  }, BULK);
+  expect(r.saved).toEqual({ material: 'metal', Eg: 2, T: 100, view: 'textbook', paused: true });
+  expect(r.s).toMatchObject({ material: 'metal', Eg: 2, T: 100, view: 'textbook', paused: true });
+  expect(r.a).toMatchObject({ material: 'metal', T: 50, view: 'water', paused: false });
+  expect(r.b).toMatchObject({ material: 'filled', Eg: 4, T: 600, view: 'textbook', paused: true });
+  expect(r.frames).toBe(0);
+});

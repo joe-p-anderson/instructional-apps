@@ -7,6 +7,7 @@
 //       maps plot units ↔ canvas px inside rect { L, R, T, B } (canvas px)
 //   energyAxis(ctx, f, colors, title)   the energy ticks and title down the left of frame f
 //   text(ctx, s, at, colors, { color, align, baseline, size })   text at a canvas point
+//   subText(ctx, main, sub, at, colors, { color, size, subSize }) -> width   E_c-style symbols
 //   line(ctx, a, b, color, { width, dashed })                    a line between canvas points
 //   screenMapper(cv, get) -> toScreen(x, y)  the Display contract's toScreen for the frame get()
 //       returns (null until the canvas is laid out at its size)
@@ -49,6 +50,20 @@ export function text(ctx, s, at, colors, { color = colors.text, align = 'center'
   ctx.textAlign = align;
   ctx.textBaseline = baseline;
   ctx.fillText(s, at.x, at.y);
+}
+
+// A symbol with a subscript, such as E_c: main at `size`, sub at `subSize` (both ≥ 13 px), drawn
+// left-aligned from `at` on the middle baseline. Returns the width drawn.
+export function subText(ctx, main, sub, at, colors, { color = colors.text, size = 16, subSize = 13 } = {}) {
+  ctx.fillStyle = color;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = fontOf(colors, size);
+  ctx.fillText(main, at.x, at.y);
+  const w = ctx.measureText(main).width;
+  ctx.font = fontOf(colors, subSize);
+  ctx.fillText(sub, at.x + w + 1, at.y + size * 0.3);
+  return w + 1 + ctx.measureText(sub).width;
 }
 
 export function line(ctx, a, b, color, { width = 1, dashed = false } = {}) {

@@ -18,7 +18,41 @@
 //   wellPotential(x, centres) -> V   the row's potential energy at x (eV, ≤ 0): a well at each
 //       centre (Å), overlapping as they close in, so the barriers between atoms drop
 //
-// Later tickets add Bulk statistics, tilt and the junction profile here.
+// Bulk statistics (one isolated slab, undoped for now). Energies are measured from mid-gap:
+// the valence band is [−E_g/2 − BAND_WIDTH, −E_g/2] and the conduction band [E_g/2,
+// E_g/2 + BAND_WIDTH]. Both tanks are rectangular (a flat density of states, one state per eV
+// of band per unit), so a band's fill is the fraction of its states that hold an electron.
+//   MATERIALS                     ['metal', 'filled']: a partly filled band (the lower band holds
+//       METAL_FILL of its states' worth of electrons) or a filled band (the lower band's worth)
+//   BAND_WIDTH                    each band's width (eV)
+//   EG_MIN, EG_MAX, EG_DEFAULT    the gap range and default (eV)
+//   EG_INSULATOR                  the semiconductor/insulator boundary at room temperature
+//       (eV): gaps above it hold essentially no carriers at T_ROOM (E_g/kT ≳ 120)
+//   T_MIN, T_MAX, T_ROOM          the temperature range and room temperature (K)
+//   K_B                           Boltzmann's constant (eV/K); kT(T) -> kT (eV)
+//   bandEdges(Eg) -> { Ev, Ec, valence: { bottom, top }, conduction: { bottom, top } }
+//   fermi(E, EF, kT) -> f         the occupancy of a state at E: 1/(1 + e^((E−E_F)/kT)); at
+//       kT = 0 a step (1 below E_F, 0 above, ½ at E_F)
+//   bulkStatistics({ material, Eg, T }) -> { material, Eg, T, kT, Ec, Ev, EF, n, p, ni,
+//       bands: [{ id: 'valence' | 'conduction', bottom, top, fill, empty }], f(E) }
+//       (fill and empty are each band's filled and empty fractions, computed separately so a
+//       nearly full band's few empty states are not lost to rounding)
+//       E_F is set by charge neutrality: the electron count is fixed by the material. n is the
+//       conduction band's electrons and p the valence band's empty states, each as a fraction of
+//       that band's states (dimensionless, honest: they underflow to 0 when there are none);
+//       ni = √(np). For an undoped filled band, E_F is mid-gap (0) and n = p = ni.
+//   gapClass(Eg) -> 'semiconductor' | 'insulator'   judged against kT at room temperature
+//
+// Display scaling (drawing only; the physics above stays honest). Real carrier fractions span
+// dozens of decades, so marks are drawn on a log scale:
+//   displayLevel(x) -> [0, 1]     0 for x ≤ 10^LOG_FLOOR (none worth drawing), 1 at 10^LOG_CEIL
+//       or more, linear in log10(x) between
+//   carrierMarks(x, max) -> count the number of droplets (or bubbles) to draw for density x
+//   rippleLevel(band) -> [0, 1]   how strongly a band's surface ripples: a ripple needs both
+//       carriers and headroom, so it is displayLevel(min(band.fill, band.empty)): 0 for a full
+//       or an empty band
+//
+// Later tickets add tilt, doping and the junction profile here.
 
 export const ATOMIC_LEVELS = Object.freeze([
   Object.freeze({ id: 'lower', E: -8, t: 0.65 }),
@@ -63,3 +97,106 @@ export function wellPotential(x, centres) {
   for (const c of centres) V -= WELL_DEPTH / (1 + ((x - c) / WELL_WIDTH) ** 2);
   return V;
 }
+
+// ── Bulk statistics ──
+
+export const MATERIALS = Object.freeze(['metal', 'filled']);
+export const BAND_WIDTH = 2;
+export const METAL_FILL = 0.5;
+export const EG_MIN = 0.2;
+export const EG_MAX = 6;
+export const EG_DEFAULT = 1.1;
+export const EG_INSULATOR = 3;
+export const T_MIN = 0;
+export const T_MAX = 900;
+export const T_ROOM = 300;
+export const K_B = 8.617e-5;
+
+export const kT = (T) => K_B * Math.max(0, Number(T) || 0);
+
+export function bandEdges(Eg) {
+  const g = clamp(Number.isFinite(Eg) ? Eg : EG_DEFAULT, EG_MIN, EG_MAX);
+  const Ev = -g / 2; const Ec = g / 2;
+  return { Ev, Ec, valence: { bottom: Ev - BAND_WIDTH, top: Ev }, conduction: { bottom: Ec, top: Ec + BAND_WIDTH } };
+}
+
+export function fermi(E, EF, kt) {
+  if (!(kt > 0)) return E < EF ? 1 : E > EF ? 0 : 0.5;
+  return 1 / (1 + Math.exp((E - EF) / kt));
+}
+
+// ln(1 + e^x), without overflow.
+const softplus = (x) => (x > 0 ? x + Math.log1p(Math.exp(-x)) : Math.log1p(Math.exp(x)));
+// ln(softplus(x1) − softplus(x2)) for x1 > x2, kept finite deep in the Boltzmann tail.
+function logSoftplusDiff(x1, x2) {
+  if (x1 < -30) return x1 + Math.log1p(-Math.exp(x2 - x1));
+  return Math.log(softplus(x1) - softplus(x2));
+}
+// ln of the electrons in [a, b] (∫ f dE) and of the empty states in [a, b] (∫ (1 − f) dE).
+const logElectrons = (a, b, mu, kt) => Math.log(kt) + logSoftplusDiff((mu - a) / kt, (mu - b) / kt);
+const logEmpty = (a, b, mu, kt) => Math.log(kt) + logSoftplusDiff((b - mu) / kt, (a - mu) / kt);
+// Electrons in [a, b] at kT = 0.
+const stepElectrons = (a, b, mu) => (mu >= b ? b - a : mu <= a ? 0 : mu - a);
+
+function bisect(g, lo, hi) {
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2;
+    if (g(mid) > 0) hi = mid; else lo = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+export function bulkStatistics({ material = 'filled', Eg = EG_DEFAULT, T = T_ROOM } = {}) {
+  const mat = MATERIALS.includes(material) ? material : 'filled';
+  const edges = bandEdges(Number(Eg));
+  const temp = clamp(Number.isFinite(Number(T)) ? Number(T) : T_ROOM, T_MIN, T_MAX);
+  const kt = kT(temp);
+  const { valence: v, conduction: c } = edges;
+  const W = BAND_WIDTH;
+  const lo = v.bottom - 1; const hi = c.top + 1;
+
+  let EF;
+  if (mat === 'metal') {
+    const target = METAL_FILL * W;
+    if (kt > 0) {
+      const total = (mu) => Math.exp(logElectrons(v.bottom, v.top, mu, kt)) + Math.exp(logElectrons(c.bottom, c.top, mu, kt));
+      EF = bisect((mu) => total(mu) - target, lo, hi);
+    } else EF = v.bottom + target;
+  } else if (kt > 0) {
+    // Neutrality: the conduction band's electrons equal the valence band's empty states.
+    EF = bisect((mu) => logElectrons(c.bottom, c.top, mu, kt) - logEmpty(v.bottom, v.top, mu, kt), lo, hi);
+  } else EF = (edges.Ev + edges.Ec) / 2;
+
+  // Each band's filled and empty fractions, each computed directly so neither is lost to
+  // rounding as 1 − (the other).
+  const band = (id, b) => {
+    const w = b.top - b.bottom;
+    const fill = kt > 0 ? Math.exp(logElectrons(b.bottom, b.top, EF, kt)) / w : stepElectrons(b.bottom, b.top, EF) / w;
+    const empty = kt > 0 ? Math.exp(logEmpty(b.bottom, b.top, EF, kt)) / w : (w - stepElectrons(b.bottom, b.top, EF)) / w;
+    return { id, bottom: b.bottom, top: b.top, fill: clamp(fill, 0, 1), empty: clamp(empty, 0, 1) };
+  };
+  const bands = [band('valence', v), band('conduction', c)];
+  const n = bands[1].fill;
+  const p = bands[0].empty;
+  return {
+    material: mat, Eg: edges.Ec - edges.Ev, T: temp, kT: kt, Ec: edges.Ec, Ev: edges.Ev, EF, n, p, ni: Math.sqrt(n * p),
+    bands,
+    f: (E) => fermi(E, EF, kt),
+  };
+}
+
+export const gapClass = (Eg) => (Eg < EG_INSULATOR ? 'semiconductor' : 'insulator');
+
+// ── Display scaling ──
+
+export const LOG_FLOOR = -20;
+export const LOG_CEIL = -2;
+
+export function displayLevel(x) {
+  if (!(x > 0)) return 0;
+  return clamp((Math.log10(x) - LOG_FLOOR) / (LOG_CEIL - LOG_FLOOR), 0, 1);
+}
+
+export const carrierMarks = (x, max) => Math.round(displayLevel(x) * max);
+
+export const rippleLevel = (band) => displayLevel(Math.min(band.fill, band.empty));
