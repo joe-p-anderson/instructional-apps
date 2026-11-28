@@ -160,7 +160,7 @@
 //       exactly. Along τ the transferred charge, exposed ions, W, the peak field and the barrier
 //       grow and the net flow falls to 0: the climbers face a growing hill from a falling water
 //       table, the rollers a fixed drop. joined false: the slabs apart, τ 0, no flows, no
-//       depletion (width 0, edges at the junction) and nothing transferred.
+//       depletion (width 0, edges at the junction), ρ and E zero, and nothing transferred.
 //   Extension points (tickets 07 and 08 build on these, not around them):
 //     - Bias (08): a `bias` argument (units of V_bi) moves the contacts' water levels apart by qV
 //       (contactLevel in solveDevice), which moves the two Dirichlet ends' neutral bends. The
@@ -690,12 +690,16 @@ export function joinProfile({ tau = 0, joined = true } = {}, { regions, contacts
   }
   const out = { ...J, Vbi: eq.Vbi, EF: water.n, water, tau: t, joined: Boolean(joined), fraction: s,
     transferred, exposed };
+  // Exactly on the abrupt step the doping is the p side's while the carriers fill from the mean
+  // level, a one-point spike in ρ before the bend has grown; there ρ is the mean of its two sides.
+  if (s < 1) out.rho = (x) => (x === at ? (J.rho(x - 1e-12) + J.rho(x + 1e-12)) / 2 : J.rho(x));
   if (!joined) {
     // Apart: two bulk slabs, no junction between them, so nothing flows and nothing is depleted.
     out.flows = { climber: 0, roller: 0, net: 0 };
     out.depletion = { edges: [at, at], width: 0 };
     out.junctions = J.junctions.map((j) => ({ ...j, edges: [j.at, j.at], width: 0, xl: 0, xr: 0 }));
     out.depleted = () => false;
+    out.rho = () => 0; out.E = () => 0; // two separate neutral slabs: no charge, no field
     out.transferred = 0; out.exposed = 0;
   }
   return out;

@@ -47,3 +47,11 @@
 .sc-tool .sc-stack > .fw-display.sc-plot { flex: 0 0 72px; }
 .sc-tool .sc-stack > .fw-display.sc-plot-axis { flex: 0 0 92px; }
 .sc-tool .sc-note { flex: 0 0 auto; margin: 0; font-size: 13px; color: var(--fw-text-dim); }
+
+/* The join timeline (join-controls.js): Join, then play/pause and the τ scrubber in one fieldset,
+   disabled until the slabs are joined. */
+.sc-tool .sc-join[aria-pressed="true"] { background: var(--fw-blue); color: #fff; }
+.sc-tool .sc-timeline { border: 0; margin: 6px 0 0; padding: 0; min-width: 0; }
+.sc-tool .sc-timeline-name { padding: 0; font-size: 14px; color: var(--fw-text-dim); margin-bottom: 4px; }
+.sc-tool .sc-timeline:disabled { opacity: 0.55; }
+.sc-tool .sc-timeline .sc-play { margin-bottom: 4px; }
