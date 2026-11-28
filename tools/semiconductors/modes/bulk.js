@@ -73,6 +73,8 @@ import { toolStyles } from '../styles.js';
 export const id = 'bulk';
 export const title = 'Bulk';
 
+// Every Setup value is State.
+export const setupKeys = ['material', 'Eg', 'T', 'tilt', 'doping', 'N', 'view', 'paused'];
 const DEFAULTS = { material: 'filled', Eg: EG_DEFAULT, T: T_ROOM, doping: 'none', N: N_DEFAULT };
 const E_HALF = EG_MAX / 2 + BAND_WIDTH + 0.3;
 const E_RANGE = [-E_HALF, E_HALF]; // fixed, so changing the gap moves only the bands
