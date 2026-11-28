@@ -3,23 +3,23 @@
 // climber and roller flow arrows, and the ρ(x) and E(x) plots. One render path for both views:
 // the geometry is computed here once and the view only switches the styling (water-style.js).
 //
-// The band diagram is drawn in the profile's segments (each region's neutral part and each
-// depletion region), each a slab-draw slab on its own piece of the shared x-axis, all bent by the
-// profile's shift(x); the tanks are drawn once across the device so the pieces read as one. A
-// depleted piece has no conduction liquid and no missing layer, so nothing ripples there.
+// The band diagram is one slab-draw slab across the device, bent by the profile's shift(x), whose
+// bands carry the profile's smooth n(x) and p(x) per x (slab-draw's fillAt / emptyAt). So the
+// electron film is one connected liquid: it thins up the hill on Bulk's display scale and carries
+// on over the p side as the thin minority film, and the missing layer mirrors it. The depletion
+// edges (the guides) are where the ion charge puts them, not where the liquid ends.
 //
 //   JUNCTION_E_RANGE                the band diagram's fixed energy range (eV), so the join (07)
 //       and bias (08) move only the bands
 //   junctionScene(f, profile, look, { reference }) -> scene   f is the band diagram's frame (x
 //       in [0, 1] across the device, E in eV). reference is the flow drawn at the standard width
 //       (default: the larger of the profile's two flows, so at equilibrium both are standard).
-//       { f, tanks (a slab scene across the device), segments: [{ kind, from, to, scene }],
-//       edges: [px, px] (the depletion edges), junction (px), EF (y; flat), flows: { climber,
-//       roller } } with each flow { dir (+1 rightward), x0, x1, y, width (px; 0 for no flow) }
+//       { f, slab (a slab-draw scene across the device), edges: [px, px] (the depletion edges),
+//       junction (px), EF (y; flat), flows: { climber, roller } } with each flow { dir (+1 rightward), x0, x1, y, width (px; 0 for no flow) }
 //   junctionGeometry(scene) -> JSON-safe, the same in both views: { plot, edges, junction, EF,
-//       segments: [{ kind, ...slab-draw geometryOf }], flows }
-//   drawJunction(ctx, scene, look, { t, motion }) -> { labels }   the tanks, each piece's liquid
-//       (or hatching and marks), the flat water table and the flow arrows, each labelled beside
+//       slab (slab-draw geometryOf: each band's profile is its film depth per column), flows }
+//   drawJunction(ctx, scene, look, { t, motion }) -> { labels }   the slab (tanks, liquid or
+//       hatching and marks), the flat water table and the flow arrows, each labelled beside
 //       its tail ("climbers", "rollers"), else beside its tip, else under its middle; labels lists the drawn
 //       labels' boxes { text, x, y, w, h } (y the top)
 //   flowWidth(flow, reference, look) -> px   an arrow's thickness: look.junction.flow.width at the
@@ -32,22 +32,24 @@
 
 import { bandEdges, fermi } from './engine.js';
 import { line, text, textWidth } from './draw.js';
-import { drawSlab, drawTanks, drawWaterTable, geometryOf, slabScene } from './slab-draw.js';
-import { frame } from './draw.js';
+import { drawSlab, drawWaterTable, geometryOf, slabScene } from './slab-draw.js';
 
 export const JUNCTION_E_RANGE = Object.freeze([-2.9, 4.1]);
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-// A uniform slab model for one segment: bands with the segment's drawn densities, bent by the
-// profile's shift (the slab-draw model shape; n is the conduction fill, p the valence empty).
-function segmentModel(profile, { n, p }) {
+// The slab-draw model for the whole device: the bands bent by the profile's shift, each carrying
+// the profile's smooth densities per x (n is the conduction fill, p the valence empty).
+function deviceModel(profile) {
   const { conduction: c, valence: v, Ec, Ev } = bandEdges(profile.Eg);
   // bandEdges centres the gap on 0; the profile's energies are from its first region's mid-gap,
   // which is also 0, so they agree.
+  const n0 = profile.n(0); const p0 = profile.p(0);
   return {
-    bands: [{ id: 'valence', bottom: v.bottom, top: v.top, fill: 1 - p, empty: p },
-      { id: 'conduction', bottom: c.bottom, top: c.top, fill: n, empty: 1 - n }],
+    bands: [{ id: 'valence', bottom: v.bottom, top: v.top, fill: 1 - p0, empty: p0,
+      fillAt: (x) => 1 - profile.p(x), emptyAt: profile.p },
+    { id: 'conduction', bottom: c.bottom, top: c.top, fill: n0, empty: 1 - n0,
+      fillAt: profile.n, emptyAt: (x) => 1 - profile.n(x) }],
     Ec, Ev, EF: profile.EF, kT: profile.kT, f: (E) => fermi(E, profile.EF, profile.kT), shift: profile.shift,
   };
 }
@@ -59,12 +61,8 @@ export function flowWidth(flow, reference, look) {
 }
 
 export function junctionScene(f, profile, look, { reference } = {}) {
-  const { L, R, T, B } = f.rect;
-  const segments = profile.segments.map((seg) => {
-    const sf = frame({ L: f.X(seg.from), R: f.X(seg.to), T, B }, [seg.from, seg.to], f.yr);
-    return { kind: seg.kind, from: seg.from, to: seg.to, scene: slabScene(sf, segmentModel(profile, seg), look) };
-  });
-  const tanks = slabScene(f, segmentModel(profile, { n: 0, p: 0 }), look);
+  const { L, R } = f.rect;
+  const slab = slabScene(f, deviceModel(profile), look);
   const [a, b] = profile.depletion.edges;
   const edges = [f.X(a), f.X(b)];
   const at = profile.junctions[0]?.at ?? 0.5;
@@ -80,14 +78,14 @@ export function junctionScene(f, profile, look, { reference } = {}) {
     climber: arrow(profile.flows.climber, nLeft ? 1 : -1, 0),
     roller: arrow(profile.flows.roller, nLeft ? -1 : 1, 1),
   };
-  return { f, tanks, segments, edges, junction: f.X(at), EF: f.Y(profile.EF), flows };
+  return { f, slab, edges, junction: f.X(at), EF: f.Y(profile.EF), flows };
 }
 
 export function junctionGeometry(scene) {
   const { L, R, T, B } = scene.f.rect;
   return {
     plot: { L, R, T, B }, edges: [...scene.edges], junction: scene.junction, EF: scene.EF,
-    segments: scene.segments.map((s) => ({ kind: s.kind, ...geometryOf(s.scene) })),
+    slab: geometryOf(scene.slab),
     flows: structuredClone(scene.flows),
   };
 }
@@ -106,8 +104,7 @@ function drawArrow(ctx, { dir, x0, x1, y, width }, fl) {
 
 export function drawJunction(ctx, scene, look, { t = 0, motion = true } = {}) {
   const { L, R } = scene.f.rect;
-  drawTanks(ctx, scene.tanks, look);
-  for (const s of scene.segments) drawSlab(ctx, s.scene, look, { t, motion, tanks: false });
+  drawSlab(ctx, scene.slab, look, { t, motion });
   drawWaterTable(ctx, L, R, scene.EF, look);
 
   const fl = look.junction.flow;

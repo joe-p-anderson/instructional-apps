@@ -107,22 +107,22 @@
 //           contacts: [{ id, at, region, EF }], junctions: [{ at, left, right, drop, Vbi, xl, xr,
 //           edges: [a, b], width, Emax }], depletion: { edges, width } (the first junction's),
 //           shift(x), Ec(x), Ev(x), n(x), p(x), Nd(x), Na(x), rho(x), E(x), depleted(x),
-//           drawn(x), sample(x), segments, flows: { climber, roller, net } }
+//           sample(x), flows: { climber, roller, net } }
 //       shift(x) is the bend ψ(x): the electron energy added to every band at x, so the bent band
 //       edge is the potential energy (no separate V(x)); E(x) = dψ/dx (+ rightward: an
 //       electron's energy rises along the field). E_F is flat at V = 0: every contact's water
 //       level is EF. Vbi (= barrier at V = 0) is the first junction's hill, its two sides' bulk
-//       E_F apart. n(x) and p(x) are honest (Fermi–Dirac over the bent bands); rho(x) is the
-//       exposed ion charge N_D − N_A inside each depletion region, 0 outside, so ∫ρ dx = 0.
-//       drawn(x) -> { n, p } is the display rule (the physics stays in n, p): inside a depletion
-//       region carriers are scarce next to the ions, so nothing is drawn there; outside, the
-//       honest densities. sample(x) -> { Nd, Na, n, p } feeds the real-space row (ions, plus the
-//       drawn wash). segments: [{ from, to, kind: 'neutral' | 'depleted', region, n, p }] tile
-//       [0, 1] left to right for the band diagram: each region's neutral part with its bulk n and
-//       p, and each depletion region with n = p = 0 (no conduction liquid, no missing layer, so
-//       no ripples there). flows: at the first junction, electrons that can cross the hill, counted as
-//       those above its top in a band-wide window: climbers from the n side (n → p) and rollers
-//       from the p side (p → n), in one shared velocity unit; net = climber − roller (+ n → p).
+//       E_F apart. n(x) and p(x) are honest (Fermi–Dirac over the bent bands) and smooth: at V = 0
+//       n falls monotonically up the hill and carries on past it as the minority density, and p
+//       mirrors it. They are what the drawings draw, per x (the band diagram's film and missing
+//       layer, the Textbook marks, the real-space row's wash), each on its display scale; there
+//       is no separate drawn density and no cut at the depletion edges. depleted(x) and the
+//       edges are about charge, not carriers: rho(x) is the exposed ion charge N_D − N_A inside
+//       each depletion region, 0 outside, so ∫ρ dx = 0. sample(x) -> { Nd, Na, n, p } feeds the
+//       real-space row (each region's ions and the honest densities). flows: at the first
+//       junction, electrons that can cross the hill, counted as those above its top in a
+//       band-wide window: climbers from the n side (n → p) and rollers from the p side (p → n),
+//       in one shared velocity unit; net = climber − roller (+ n → p).
 //       They are the same count at V = 0, so they balance exactly.
 //   Extension points (tickets 07 and 08 build on these, not around them):
 //     - Bias (08): a `bias` argument (units of V_bi) moves the contacts' EF apart by qV (the
@@ -130,9 +130,10 @@
 //       the drop, so W narrows or widens with it), and parts the quasi-Fermi levels Fn(x) and
 //       Fp(x) inside junctionProfile (n(x), p(x) and the flows read them already: the climber
 //       grows as Fn(n side) rises toward the lowered hill top, the roller stays fixed). Minority
-//       injection makes segments finer (a decaying film past each edge), and a recombination
-//       profile sits beside drawn(). Film exaggeration stays in the drawing (displayLevel),
-//       never in n(x), p(x) or segments.
+//       injection then shows by itself in n(x) and p(x) (the film running over the hill and a
+//       decaying minority film past each edge), since the drawings sample them per x; a
+//       recombination profile sits beside them. Film exaggeration stays in the drawing
+//       (displayLevel), never in n(x) or p(x).
 //     - Join timeline (07): a relaxation fraction s(τ) scales each junction's drop (and so its
 //       exposed charge, field and bend) from 0 to V_bi, with the far sides' water tables apart by
 //       (1 − s)·V_bi; the same profile shape comes back at every τ, and τ = 1 is this one.
@@ -417,7 +418,6 @@ export function junctionProfile({ regions, contacts, Eg = EG_DEFAULT, T = T_ROOM
   const p = (x) => Math.exp(logEmpty(v.bottom + shift(x), v.top + shift(x), Fp(x), kt)) / (v.top - v.bottom);
   const Nd = (x) => stats[regionAt(x)].Nd;
   const Na = (x) => stats[regionAt(x)].Na;
-  const drawn = (x) => (depleted(x) ? { n: 0, p: 0 } : { n: n(x), p: p(x) });
 
   // Flows at the first junction: the electrons above the hill top, from each side's water table.
   let flows = { climber: 0, roller: 0, net: 0 };
@@ -431,23 +431,6 @@ export function junctionProfile({ regions, contacts, Eg = EG_DEFAULT, T = T_ROOM
     flows = { climber, roller, net: climber - roller + 0 };
   }
 
-  // The drawing's pieces: each region's neutral part (its bulk densities) and each depletion
-  // region (nothing drawn), cut at the region boundaries and the depletion edges.
-  const cuts = [...new Set([0, 1, ...regs.flatMap((r) => [r.from, r.to]), ...junctions.flatMap((j) => j.edges)]
-    .map((x) => clamp(x, 0, 1)))].sort((a, b) => a - b);
-  const segments = [];
-  for (let i = 1; i < cuts.length; i++) {
-    const from = cuts[i - 1]; const to = cuts[i];
-    if (!(to > from)) continue;
-    const mid = (from + to) / 2;
-    const region = regionAt(mid);
-    const kind = depleted(mid) ? 'depleted' : 'neutral';
-    const last = segments.at(-1);
-    if (last && last.kind === kind && (kind === 'depleted' || last.region === region)) { last.to = to; continue; }
-    segments.push(kind === 'depleted' ? { from, to, kind, region, n: 0, p: 0 }
-      : { from, to, kind, region, n: stats[region].n, p: stats[region].p });
-  }
-
   const contactsOut = (Array.isArray(contacts) ? contacts : [])
     .map((ct) => ({ id: ct.id, at: Number(ct.at), region: regionAt(Number(ct.at)), EF }));
   const plain = ({ rho: _r, E: _e, shift: _s, ...j }) => j;
@@ -457,8 +440,8 @@ export function junctionProfile({ regions, contacts, Eg = EG_DEFAULT, T = T_ROOM
     regions: regionsOut, contacts: contactsOut, junctions: junctions.map(plain),
     depletion: first ? { edges: [...first.edges], width: first.width } : { edges: [0.5, 0.5], width: 0 },
     shift, Ec: (x) => Ec0 + shift(x), Ev: (x) => Ev0 + shift(x),
-    n, p, Nd, Na, rho: sum('rho'), E: sum('E'), depleted, drawn,
-    sample: (x) => ({ Nd: Nd(x), Na: Na(x), ...drawn(x) }),
-    segments, flows,
+    n, p, Nd, Na, rho: sum('rho'), E: sum('E'), depleted,
+    sample: (x) => ({ Nd: Nd(x), Na: Na(x), n: n(x), p: p(x) }),
+    flows,
   };
 }

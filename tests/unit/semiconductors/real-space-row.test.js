@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bulkStatistics, T_ROOM } from '../../../tools/semiconductors/engine.js';
+import { bulkStatistics, junctionProfile, T_ROOM } from '../../../tools/semiconductors/engine.js';
 import { frame } from '../../../tools/semiconductors/draw.js';
 import { rowGeometry, rowScene, uniformRow } from '../../../tools/semiconductors/real-space-row.js';
 import { lookOf } from '../../../tools/semiconductors/water-style.js';
@@ -14,6 +14,7 @@ const SI = { material: 'filled', Eg: 1.1, T: T_ROOM };
 const rowOf = (setup) => rowGeometry(rowScene(f, uniformRow(bulkStatistics(setup)), look));
 // The wash strip over canvas x px, and its level for one carrier.
 const stripAt = (g, x) => g.wash.find((s) => s.L <= f.X(x) && s.R >= f.X(x));
+const near = (v, w, tol, msg) => assert.ok(Math.abs(v - w) <= tol, `${msg}: ${v} vs ${w}`);
 const mid = (g, carrier) => stripAt(g, 0.5)[carrier];
 
 test('an undoped slab shows a neutral host lattice across the row, and an electron wash as strong as the hole wash', () => {
@@ -67,16 +68,24 @@ test('acceptors are ⊖ substitutions, and p-type swaps the roles of the electro
 });
 
 test('the wash is per x: where the carriers are swept out, ions stand with no wash behind them', () => {
-  const nSide = bulkStatistics({ ...SI, doping: 'n', N: 1e-6 });
-  const pSide = bulkStatistics({ ...SI, doping: 'p', N: 1e-6 });
-  // A junction-like profile: p | depleted | n.
-  const sample = (x) => (x < 0.4 ? pSide : x > 0.6 ? nSide
-    : { Nd: x > 0.5 ? nSide.Nd : 0, Na: x < 0.5 ? pSide.Na : 0, n: 0, p: 0 });
-  const g = rowGeometry(rowScene(f, sample, look));
-  assert.ok(stripAt(g, 0.2).hole > stripAt(g, 0.2).electron, 'holes on the p side');
-  assert.ok(stripAt(g, 0.8).electron > stripAt(g, 0.8).hole, 'electrons on the n side');
-  for (const x of [0.45, 0.55]) assert.deepEqual([stripAt(g, x).electron, stripAt(g, x).hole], [0, 0], `x ${x}`);
-  const inside = g.sites.filter((s) => s.x > f.X(0.42) && s.x < f.X(0.58)).map((s) => s.kind);
+  // The Junction's sample: n | depleted | p, with the honest smooth densities all along.
+  const J = junctionProfile();
+  const [a, b] = J.depletion.edges;
+  const g = rowGeometry(rowScene(f, J.sample, look));
+  assert.ok(stripAt(g, 0.1).electron > stripAt(g, 0.1).hole, 'electrons on the n side');
+  assert.ok(stripAt(g, 0.9).hole > stripAt(g, 0.9).electron, 'holes on the p side');
+  // Deep in the depletion region (its middle half) there is no wash worth seeing (under ~1%
+  // opacity)...
+  const q = (b - a) / 4;
+  for (const s of g.wash.filter((s) => s.L >= f.X(a + q) && s.R <= f.X(b - q))) {
+    assert.ok(s.electron < 0.03 && s.hole < 0.03, `no wash at ${s.L}: ${s.electron} / ${s.hole}`);
+  }
+  // ...and the majority wash fades smoothly into it from each edge, rather than stopping there.
+  const inner = g.wash.filter((s) => s.L >= f.X(a) && s.R <= f.X(J.junctions[0].at));
+  for (let i = 1; i < inner.length; i++) assert.ok(inner[i].electron <= inner[i - 1].electron + 1e-9, `fades at ${inner[i].L}`);
+  near(stripAt(g, a - 0.01).electron, stripAt(g, 0.1).electron, 0.02, 'full strength just outside the edge');
+  assert.ok(stripAt(g, a + 0.01).electron > 0.25 * stripAt(g, 0.1).electron, 'still there just inside');
+  const inside = g.sites.filter((s) => s.x > f.X(a + 0.02) && s.x < f.X(b - 0.02)).map((s) => s.kind);
   assert.ok(inside.includes('acceptor') && inside.includes('donor'), 'the depleted ions are still drawn');
 });
 

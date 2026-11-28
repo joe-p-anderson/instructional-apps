@@ -17,21 +17,31 @@
 //   about [−1, 1], default 0; engine tiltSlab sets it) is the hook for moving carriers: it turns
 //   on travelling ripples in that direction (Water) and slides the dots, circles and a partly
 //   filled band's hatching (Textbook), only where the band has carriers and headroom. At 0 a
-//   surface only shimmers in place.
+//   surface only shimmers in place. A band may also carry fillAt(x) and emptyAt(x) (x in the frame's
+//   x range; the Junction's smooth n(x) and p(x)): then its film or missing layer is a per-x
+//   profile, sampled every column (depth from displayLevel at each x, so no seams), its shimmer
+//   follows the local level and depth, and its Textbook marks thin out where the carriers do. Its
+//   fill and empty are then its values at the left edge; it keeps the left edge's side (a film
+//   from the bottom or a missing layer from the top) all across, and its mode is read where the
+//   film is deepest.
 //
 //   slabScene(f, model, look) -> scene   the geometry, in canvas px: { Ec, Ev, EF (y at the left
 //       edge), bands: [{ id, mode, ripple, depth, electrons, holes, drift, ... }], ripples } plus
 //       functions for drawing. mode is 'empty', 'film' (a few electrons, an exaggerated film),
 //       'level' (filled to its honest level), 'holes' (a few holes, an exaggerated missing layer)
-//       or 'full'. depth is the drawn film or missing layer (px; the liquid depth for 'level').
-//       ripple is engine rippleLevel: 0 for a full or empty band. electrons/holes are the
-//       Textbook mark counts (engine carrierMarks).
+//       or 'full'. depth is the drawn film or missing layer (px; the liquid depth for 'level') at
+//       the left edge, depthAt(px) the same at any x. ripple is engine rippleLevel (a profiled
+//       band's largest), 0 for a full or empty band; rippleAt(px) the local one. electrons/holes
+//       are the Textbook mark counts: engine carrierMarks, or for a profiled band those of
+//       evenly spread candidates (one per look.textbook.profileSpacing px) whose thresholds fall
+//       under the local displayLevel.
 //   geometryOf(scene) -> the JSON-safe part of a scene, the same in both views (band top/bottom/
-//       surface at the left edge, topRight/bottomRight at the right, so a slope shows)
+//       surface at the left edge, topRight/bottomRight at the right, so a slope shows, and
+//       profile: [{ x, depth }], the film or missing layer at every column)
 //   liquidSurface(band, look, { t, motion, drift }) -> y(x)   a scene band's liquid surface at
 //       clock t (s): flat for a full or empty band and when motion is false (reduced motion);
 //       otherwise a faint standing shimmer plus, for drift ≠ 0 (default band.drift), a travelling
-//       ripple
+//       ripple, each scaled by the local ripple level and kept within the local film's room
 //   drawSlab(ctx, scene, look, { t, motion, tanks })   draws the tanks (unless tanks is false),
 //       the liquid or hatching, the Textbook carrier marks and the E_c / E_v edges. t is the
 //       ambient clock (s)
@@ -63,6 +73,8 @@ const COL = 3; // px between sampled columns
 const TAU = 2 * Math.PI;
 const hash = (i, salt) => { const v = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453; return v - Math.floor(v); };
 const lerp = (a, b, u) => a + (b - a) * u;
+const frac = (v) => v - Math.floor(v);
+const GOLDEN = 0.6180339887498949;
 const KT_ROOM = kT(T_ROOM);
 
 // The drawn depth (px) of a small carrier fraction x in a band bandPx tall: exaggerated, never
@@ -87,26 +99,50 @@ export function slabScene(f, model, look) {
     const yTop = (px) => f.Y(b.top + sAt(px));
     const yBot = (px) => f.Y(b.bottom + sAt(px));
     const bandPx = yBot(L) - yTop(L);
+    // A band's carriers at canvas x: uniform, or a per-x profile (fillAt / emptyAt).
+    const profiled = typeof b.fillAt === 'function' || typeof b.emptyAt === 'function';
+    const fillAt = b.fillAt ? (px) => b.fillAt(f.ix(px)) : () => b.fill;
+    const emptyAt = b.emptyAt ? (px) => b.emptyAt(f.ix(px)) : () => b.empty;
     // A mostly empty band: electrons as liquid from the bottom. A mostly full band: holes as
-    // liquid missing from the top.
-    const fromBottom = b.fill <= b.empty;
-    const depth = fromBottom ? filmPx(look, b.fill, bandPx) : filmPx(look, b.empty, bandPx);
-    const honest = fromBottom ? b.fill * bandPx : b.empty * bandPx;
-    const mode = fromBottom ? (depth === 0 ? 'empty' : depth > honest ? 'film' : 'level')
-      : (depth === 0 ? 'full' : depth > honest ? 'holes' : 'level');
-    const base = fromBottom ? (px) => yBot(px) - depth : (px) => yTop(px) + depth;
+    // liquid missing from the top. A profiled band keeps the side its left edge is on.
+    const fromBottom = fillAt(L) <= emptyAt(L);
+    const carriersAt = fromBottom ? fillAt : emptyAt;
+    const depthAt = profiled ? (px) => filmPx(look, carriersAt(px), bandPx) : (() => { const d = filmPx(look, carriersAt(L), bandPx); return () => d; })();
+    // The mode is read where the film (or missing layer) is deepest.
+    const deepest = profiled ? xs.reduce((a, x) => (depthAt(x) > depthAt(a) ? x : a), L) : L;
+    const depth = depthAt(L);
+    const honest = carriersAt(deepest) * bandPx;
+    const dMax = depthAt(deepest);
+    const mode = fromBottom ? (dMax === 0 ? 'empty' : dMax > honest ? 'film' : 'level')
+      : (dMax === 0 ? 'full' : dMax > honest ? 'holes' : 'level');
+    const base = fromBottom ? (px) => yBot(px) - depthAt(px) : (px) => yTop(px) + depthAt(px);
     // The room the surface's waves may use: a share of a film or missing layer, else unbounded.
-    const room = mode === 'film' || mode === 'holes' ? look.ripple.filmShare * depth : Infinity;
+    const thin = mode === 'film' || mode === 'holes';
+    const roomAt = (px) => (thin ? look.ripple.filmShare * depthAt(px) : Infinity);
+    const rippleAt = profiled ? (px) => rippleLevel({ fill: fillAt(px), empty: emptyAt(px) })
+      : (() => { const r = rippleLevel(b); return () => r; })();
+    const ripple = profiled ? Math.max(...xs.map(rippleAt)) : rippleAt(L);
 
-    // Textbook marks: a nearly empty band's electrons as dots, a nearly full band's holes as circles.
-    const electrons = mode === 'film' ? carrierMarks(b.fill, look.textbook.electron.max) : 0;
-    const holes = mode === 'holes' ? carrierMarks(b.empty, look.textbook.hole.max) : 0;
+    // Textbook marks: a nearly empty band's electrons as dots, a nearly full band's holes as
+    // circles. Uniform: carrierMarks of them, scattered. Profiled: one candidate per
+    // look.textbook.profileSpacing px, evenly spread across the slab, each kept where its threshold falls under the local
+    // display level, so the marks thin out where the carriers do.
     const span = Math.max(1, R - L - 2 * pad);
-    const electronX = Array.from({ length: electrons }, (_, i) => L + pad + span * hash(i, 1 + k));
-    const holeX = Array.from({ length: holes }, (_, i) => L + pad + span * hash(i, 3 + k));
-    const holeDepth = Array.from({ length: holes }, (_, i) => hash(i, 5 + k));
-    return { id: b.id, mode, ripple: rippleLevel(b), thermal, drift: Number(b.drift) || 0, depth, room,
-      electrons, holes, yTop, yBot, base, electronX, holeX, holeDepth };
+    const scatter = (count, salt) => Array.from({ length: count }, (_, i) => L + pad + span * hash(i, salt));
+    const marks = (on, max, salt) => {
+      if (!on) return [];
+      if (!profiled) return scatter(carrierMarks(carriersAt(L), max), salt);
+      // One candidate per cell, jittered inside it; golden-ratio thresholds, so any run of
+      // cells keeps about the local level's share of them.
+      const N = Math.max(1, Math.round(span / look.textbook.profileSpacing));
+      return Array.from({ length: N }, (_, i) => ({ x: L + pad + (span * (i + 0.2 + 0.6 * hash(i, salt))) / N, u: frac((i + salt) * GOLDEN) }))
+        .filter(({ x, u }) => u < displayLevel(carriersAt(x))).map(({ x }) => x);
+    };
+    const electronX = marks(mode === 'film', look.textbook.electron.max, 1 + k);
+    const holeX = marks(mode === 'holes', look.textbook.hole.max, 3 + k);
+    const holeDepth = holeX.map((_, i) => hash(i, 5 + k));
+    return { id: b.id, mode, ripple, rippleAt, thermal, drift: Number(b.drift) || 0, depth, depthAt, room: roomAt(L), roomAt,
+      electrons: electronX.length, holes: holeX.length, yTop, yBot, base, electronX, holeX, holeDepth };
   });
 
   const edgeOf = (id) => model.bands.find((b) => b.id === id);
@@ -126,30 +162,38 @@ export function geometryOf(scene) {
     bands: scene.bands.map((b) => ({ id: b.id, mode: b.mode, ripple: b.ripple, depth: b.depth,
       electrons: b.electrons, holes: b.holes, top: b.yTop(L), bottom: b.yBot(L), surface: b.base(L),
       topRight: b.yTop(R), bottomRight: b.yBot(R), drift: b.drift,
-      electronX: b.electronX, holeX: b.holeX })),
+      electronX: b.electronX, holeX: b.holeX, profile: scene.xs.map((x) => ({ x, depth: b.depthAt(x) })) })),
   };
 }
 
 // ── Surfaces ──
 
 export function liquidSurface(band, look, { t = 0, motion = true, drift = band.drift } = {}) {
-  const r = band.ripple;
-  if (!motion || !(r > 0)) return band.base;
+  if (!motion || !(band.ripple > 0)) return band.base;
   const sh = look.shimmer; const rp = look.ripple;
-  const level = rp.floor + (1 - rp.floor) * r;
   const d = Math.max(-1, Math.min(1, Number(drift) || 0));
-  const standA = level * band.thermal;
-  const travelA = level * Math.abs(d);
-  const peak = standA * (sh.amplitude + sh.amplitude2) + travelA * (rp.amplitude + rp.amplitude2);
-  const scale = peak > band.room ? band.room / peak : 1;
-  if (!(scale * peak > 0)) return band.base;
   const dir = Math.sign(d);
-  // Standing: symmetric in t, so no net direction. Travelling: moves toward sign(drift).
-  return (x) => band.base(x) + scale * (
-    standA * (sh.amplitude * Math.sin(TAU * x / sh.wavelength) * Math.cos(TAU * sh.rate * t)
-      + sh.amplitude2 * Math.sin(TAU * x / sh.wavelength2 + 1.3) * Math.cos(TAU * sh.rate2 * t))
-    + travelA * (rp.amplitude * Math.sin(TAU * (x / rp.wavelength - dir * rp.speed * t))
-      + rp.amplitude2 * Math.sin(TAU * (x / rp.wavelength2 - dir * rp.speed2 * t))));
+  const rippleAt = band.rippleAt ?? (() => band.ripple);
+  const roomAt = band.roomAt ?? (() => band.room);
+  // Standing: symmetric in t, so no net direction. Travelling: moves toward sign(drift). Both
+  // scale with the local ripple level and stay within the local room (a share of a thin film).
+  const stand = Math.cos(TAU * sh.rate * t); const stand2 = Math.cos(TAU * sh.rate2 * t);
+  return (x) => {
+    const r = rippleAt(x);
+    if (!(r > 0)) return band.base(x);
+    const level = rp.floor + (1 - rp.floor) * r;
+    const standA = level * band.thermal;
+    const travelA = level * Math.abs(d);
+    const peak = standA * (sh.amplitude + sh.amplitude2) + travelA * (rp.amplitude + rp.amplitude2);
+    const room = roomAt(x);
+    const scale = peak > room ? room / peak : 1;
+    if (!(scale * peak > 0)) return band.base(x);
+    return band.base(x) + scale * (
+      standA * (sh.amplitude * Math.sin(TAU * x / sh.wavelength) * stand
+        + sh.amplitude2 * Math.sin(TAU * x / sh.wavelength2 + 1.3) * stand2)
+      + travelA * (rp.amplitude * Math.sin(TAU * (x / rp.wavelength - dir * rp.speed * t))
+        + rp.amplitude2 * Math.sin(TAU * (x / rp.wavelength2 - dir * rp.speed2 * t))));
+  };
 }
 
 // ── Textbook marks ──
