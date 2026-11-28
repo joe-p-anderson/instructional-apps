@@ -27,5 +27,7 @@ export default defineTool({
   title: 'Bands and Junctions',
   modes: modesOf(MODES),
   layout: 'side',
+  // Past this the band diagrams stretch thin and the stack reads as a strip.
+  maxDisplayWidth: 900,
   mount,
 });
