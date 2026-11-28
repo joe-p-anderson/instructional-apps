@@ -139,8 +139,38 @@
 //       those above its top (the higher side's neutral E_c) in a band-wide window: climbers from
 //       the n side (n → p) and rollers from the p side (p → n), in one shared velocity unit;
 //       net = climber − roller (+ n → p). They are the same count at V = 0, so they balance.
-//       solver: the grid size, the Newton steps taken, whether it converged and the largest
-//       Poisson residual |ε ψ'' − ρ| as a fraction of the largest doping.
+//       solver: the grid size, the Newton steps taken (all passes), the passes, whether it
+//       converged and the largest Poisson residual |ε ψ'' − ρ| as a fraction of the largest doping.
+//   Bias (ticket 08): junctionProfile({ ...desc, bias }) with bias in units of V_bi (clamped into
+//       [BIAS_MIN, BIAS_MAX] = [−2, 0.9]; junk reads 0), + forward. qV = bias · V_bi (eV). The
+//       first region's type keeps the water table EF (so shift(0) = 0 still); regions of the other
+//       type have theirs moved so the n side's level sits qV above the p side's, which moves the
+//       Dirichlet ends' neutral bends: forward bias drops the hill by qV, reverse raises it. Each
+//       contact's EF is its region's level, so the two contacts are qV apart (the water-level
+//       ticks; the quasi-Fermi levels are never drawn). Inside, the quasi-Fermi levels take the
+//       standard assumption (quasiFermi below): flat across each depletion region (F_n the n
+//       side's level, F_p the p side's), and past each edge the minority level relaxes back to its
+//       region's own over DIFFUSION_LENGTH (the short-diode sinh form, at equilibrium again at the
+//       contact), so the minority densities decay over L to their equilibrium values; that decay
+//       is in F_n and F_p only. The edges and the quasi-Fermi levels depend on each other, so the
+//       solve is repeated (warm-started) until the edges settle: 3–5 passes, ≈ 3–6 ms; at zero bias
+//       one pass, as before. W narrows forward (never to 0 in the range: the middle's carriers stay
+//       under N/2 until ≈ 0.95 V_bi) and widens in reverse; the exposed ions stay.
+//       The profile adds { bias, qV, recombination(x), photonEnergy, diffusionLength,
+//       carrierMotion(x) }, and each junction { barrier } (the hill now; Vbi stays the equilibrium
+//       one; drop is the signed hill):
+//         flows: the climber from the n side's level (grows as e^(qV/kT)), the roller from the p
+//           side's (independent of the bias); barrier = V_bi − qV.
+//         recombination(x): the net rate (np − n_i²)/(n + p) (lifetime 1) in the neutral regions,
+//           0 inside a depletion region (the little there is ignored) and exactly 0 at V = 0; in
+//           forward bias it peaks just past each edge and fades over DIFFUSION_LENGTH; negative in
+//           reverse (generation). photonEnergy = E_g + kT/2, the band-to-band photon.
+//         carrierMotion(x) -> { electron, hole }: signed weights (+ rightward, in [−1, 1]) for
+//           drawing travelling ripples. 0 at V = 0. Forward: electrons run n → p from the n side
+//           over the hill, fading past the p-side edge as they recombine (the decay weight); holes
+//           mirror them. Reverse: only the p side's minority electrons draining down the hill and
+//           the n side's minority holes floating up it, strongest at each edge.
+//       Film exaggeration stays in the drawing (displayLevel), never in n(x) or p(x).
 //
 // Join timeline (ticket 07): the n and p slabs apart, then just joined, relaxing to the profile
 // above.
@@ -161,19 +191,7 @@
 //       grow and the net flow falls to 0: the climbers face a growing hill from a falling water
 //       table, the rollers a fixed drop. joined false: the slabs apart, τ 0, no flows, no
 //       depletion (width 0, edges at the junction), ρ and E zero, and nothing transferred.
-//   Extension points (tickets 07 and 08 build on these, not around them):
-//     - Bias (08): a `bias` argument (units of V_bi) moves the contacts' water levels apart by qV
-//       (contactLevel in solveDevice), which moves the two Dirichlet ends' neutral bends. The
-//       quasi-Fermi levels take the standard assumption: flat across the depletion region and
-//       stepping at the contacts, so F_n is the n-side contact's level and F_p the p-side
-//       contact's (Fn and Fp in solveDevice, sampled per node into the solve). n uses F_n and p
-//       uses F_p; the Newton solve is otherwise unchanged, so W narrows (forward) or widens
-//       (reverse) by itself, and the edges, ρ, E and flows follow (the climber grows as F_n on
-//       the n side rises toward the lowered hill top, the roller stays fixed). Minority injection
-//       then shows in n(x) and p(x); the spec's diffusion-length decay past each edge is a
-//       relaxation of F_n (F_p) back toward the majority level over L_diff in the neutral
-//       regions, a change to Fn and Fp only. A recombination profile sits beside them. Film
-//       exaggeration stays in the drawing (displayLevel), never in n(x) or p(x).
+//   Extension points:
 //     - Join timeline (07, built: joinProfile below): a relaxation fraction s(τ) from 0 (just
 //       joined: flat bands, water tables V_bi apart) to 1 (this profile). The same solve at every
 //       τ, with the regions' water levels (1 − s)·V_bi apart (solveDevice's `water`): each side's
@@ -181,7 +199,9 @@
 //       which at s = 0 would flood the p side with the n side's electrons, so the slabs would not
 //       start as two Bulk slabs). τ = 1 is this profile exactly.
 //     - BJT: more regions and contacts; each junction's own drop comes from its contacts' levels
-//       (two biases), the base contact setting the base's majority quasi-Fermi level.
+//       (two biases), the base contact setting the base's majority quasi-Fermi level. Today one
+//       bias moves every region of the other type (Fmaj in solveDevice); two biases would set
+//       Fmaj per contact instead, and quasiFermi already handles any row of regions.
 
 export const ATOMIC_LEVELS = Object.freeze([
   Object.freeze({ id: 'lower', E: -8, t: 0.65 }),
@@ -397,6 +417,13 @@ export function tiltSlab(stats, field) {
 export const JUNCTION_N = 1e-5;
 export const W_EQ = 0.24;
 export const GRID_POINTS = 401;
+// Bias (ticket 08), in units of V_bi: reverse down to BIAS_MIN, forward up to BIAS_MAX (past
+// ≈ 0.95 V_bi the middle floods with carriers, high injection, out of scope). DIFFUSION_LENGTH is
+// how far injected minority carriers get past each depletion edge before recombining (device
+// widths).
+export const BIAS_MIN = -2;
+export const BIAS_MAX = 0.9;
+export const DIFFUSION_LENGTH = 0.12;
 
 export function pnJunction({ N = JUNCTION_N, at = 0.5 } = {}) {
   return {
@@ -409,6 +436,8 @@ const regionStats = (r, Eg, T) => bulkStatistics({ material: 'filled', Eg, T, do
 
 const NEWTON_MAX = 100;
 const NEWTON_TOL = 1e-13; // eV: the largest Newton step left at convergence
+const PASSES_MAX = 12; // under bias: solves of the edges ↔ quasi-Fermi levels loop
+const EDGE_TOL = 1e-7; // device widths: the depletion edges have settled
 
 // The band statistics over bent bands: n and p (as Bulk computes them) for bands lifted by ψ and
 // a (quasi-)Fermi level F, and their exact slopes in ψ (the band-edge occupancies).
@@ -537,40 +566,92 @@ function crossing(maj, target, from, to, h) {
   }
 }
 
-function solveDevice({ regions, contacts, Eg, T }, eps, water = null) {
+// ── Bias: the quasi-Fermi levels (ticket 08) ──
+//
+// Each region's majority carriers fill from its own water level, Fmaj (its contact's level).
+// Across a depletion region both quasi-Fermi levels are flat: F_n is the n side's level and F_p
+// the p side's. In a neutral region the minority level relaxes from the neighbour's level at a
+// junction-facing end back to the region's own over DIFFUSION_LENGTH (the short-diode sinh form,
+// so it is back to equilibrium at a contact): the minority density is its equilibrium value times
+// w(x) = 1 + u(x), u the excess as a fraction of it, e^(ΔF/kT) − 1 at the edge. The two ends'
+// weights are kept apart (wLo, wHi), so w is summed from positive terms only and stays exact deep
+// in reverse bias (w → 0).
+function quasiFermi({ regs, Fmaj, junctions, kt, L = DIFFUSION_LENGTH }) {
+  const regionAt = (x) => regs.findIndex((r, i) => x < r.to || i === regs.length - 1);
+  // Each region's neutral segment [lo, hi] and the minority's edge factor at each end: e^(ΔF/kT)
+  // facing a junction (ΔF the neighbour's level against its own, signed for the minority
+  // carrier), 1 at a contact.
+  const segs = regs.map((r, i) => {
+    const left = junctions.find((j) => j.right === i); const right = junctions.find((j) => j.left === i);
+    const lo = left ? left.edges[1] : r.from; const hi = right ? right.edges[0] : r.to;
+    const factor = (q) => Math.exp((r.type === 'p' ? Fmaj[q] - Fmaj[i] : Fmaj[i] - Fmaj[q]) / kt);
+    return { lo, hi, eLo: left ? factor(left.left) : 1, eHi: right ? factor(right.right) : 1 };
+  });
+  const inside = (x) => junctions.find((j) => x >= j.edges[0] && x <= j.edges[1]);
+  // The decay weights at x in region i's neutral segment, from its low end and from its high end.
+  const weights = (i, x) => {
+    const { lo, hi } = segs[i];
+    const span = (hi - lo) / L;
+    const S = Math.sinh(span);
+    if (!(span > 0) || !(S > 0)) return { wLo: 0, wHi: 0 };
+    return { wLo: Math.sinh(clamp((hi - x) / L, 0, span)) / S, wHi: Math.sinh(clamp((x - lo) / L, 0, span)) / S };
+  };
+  const wOf = (i, x) => {
+    const { eLo, eHi } = segs[i]; const { wLo, wHi } = weights(i, x);
+    return Math.max(0, 1 - wLo - wHi) + eLo * wLo + eHi * wHi;
+  };
+  const levels = (x) => {
+    const j = inside(x);
+    if (j) {
+      const nSide = regs[j.left].type === 'n' ? j.left : j.right; const pSide = nSide === j.left ? j.right : j.left;
+      return { Fn: Fmaj[nSide], Fp: Fmaj[pSide] };
+    }
+    const i = regionAt(x);
+    const minority = kt * Math.log(wOf(i, x));
+    return regs[i].type === 'n' ? { Fn: Fmaj[i], Fp: Fmaj[i] - minority } : { Fn: Fmaj[i] + minority, Fp: Fmaj[i] };
+  };
+  return { levels, weights, regionAt };
+}
+
+function solveDevice({ regions, contacts, Eg, T, bias = 0 }, eps, water = null) {
   const regs = normaliseRegions(regions);
   const stats = regs.map((r) => regionStats(r, Eg, T));
   const { kT: kt, Ec: Ec0, Ev: Ev0, Eg: gap, T: temp, EF } = stats[0];
-  // The join timeline (07) gives each region its own water level, water.levels[i]; else every
-  // region sits at the one water table EF.
-  const level = (i) => (water ? water.levels[i] : EF);
-  // Each region's neutral bend: what lifts its bulk E_F onto its water level.
-  const regionsOut = regs.map((r, i) => ({ ...r, EF: stats[i].EF, offset: level(i) - stats[i].EF }));
   const regionAt = (x) => regs.findIndex((r, i) => x < r.to || i === regs.length - 1);
   const car = carrierModel(gap, kt);
 
-  // The quasi-Fermi levels: one water table at V = 0 (ticket 08 parts them under bias), and each
-  // contact's water level.
+  // The bias, in units of the first junction's V_bi (its two sides' bulk water tables apart):
+  // regions of the first region's type keep the water table EF, the others move by qV, so the n
+  // side's level sits qV above the p side's (forward, bias > 0).
+  // The join timeline (07) gives each region its own water level instead (water.levels[i]), and
+  // then the bias is not applied: both carriers fill from their own region's level (joinLevel).
+  const b0 = water ? 0 : Number(bias);
+  const biasV = clamp(Number.isFinite(b0) ? b0 : 0, BIAS_MIN, BIAS_MAX) + 0;
+  const k0 = regs.findIndex((r) => r.type !== regs[0].type);
+  const qV = biasV * (k0 > 0 ? Math.abs(stats[k0].EF - stats[k0 - 1].EF) : 0) + 0;
+  const Fmaj = water ? regs.map((_, i) => water.levels[i])
+    : regs.map((r) => (r.type === regs[0].type ? EF : EF + (regs[0].type === 'n' ? -qV : qV)));
+  // Each region's neutral bend: what lifts its bulk E_F onto its own water level.
+  const regionsOut = regs.map((r, i) => ({ ...r, EF: stats[i].EF, offset: Fmaj[i] - stats[i].EF }));
+  // Each contact's water level is its region's.
+  const contactLevel = (ct) => Fmaj[regionAt(Number(ct.at))];
   // Join timeline (07): both carriers fill from their own region's water level, stepping at each
   // region boundary (the mean of the two levels exactly on it).
   const joinLevel = (x) => {
     const i = regionAt(x);
-    if (i > 0 && x === regs[i].from) return (level(i - 1) + level(i)) / 2;
-    return level(i);
+    const F = i > 0 && x === regs[i].from ? (Fmaj[i - 1] + Fmaj[i]) / 2 : Fmaj[i];
+    return { Fn: F, Fp: F };
   };
-  const Fn = water ? joinLevel : () => EF; const Fp = Fn;
-  const contactLevel = water ? (ct) => level(regionAt(Number(ct.at))) : () => EF;
 
   // The grid, the doping, the Dirichlet nodes (the device's two ends, each held at its region's
   // neutral bend for its contact's level) and the neutral-slab guess.
   const M = GRID_POINTS; const h = 1 / (M - 1);
   const nodeX = (i) => i * h;
   const net = new Float64Array(M); const FnI = new Float64Array(M); const FpI = new Float64Array(M);
-  const fixed = new Uint8Array(M); const guess = new Float64Array(M);
+  const fixed = new Uint8Array(M); let guess = new Float64Array(M);
   for (let i = 0; i < M; i++) {
     const x = nodeX(i);
     net[i] = cellDoping(regs, x, h);
-    FnI[i] = Fn(x); FpI[i] = Fp(x);
     guess[i] = regionsOut[regionAt(x)].offset;
   }
   const contactsOut = (Array.isArray(contacts) ? contacts : [])
@@ -581,60 +662,117 @@ function solveDevice({ regions, contacts, Eg, T }, eps, water = null) {
     const x = nodeX(i);
     const ct = contactsOut.find((c) => Math.abs(c.at - x) <= h);
     fixed[i] = 1;
-    guess[i] = (ct ? ct.EF : EF) - stats[regionAt(x)].EF;
+    guess[i] = (ct ? ct.EF : Fmaj[regionAt(x)]) - stats[regionAt(x)].EF;
   };
   hold(0); hold(M - 1);
 
-  const sol = solvePoisson({ M, h, net, Fn: FnI, Fp: FpI, fixed, guess, eps, car, kt });
-  const bend = hermite(sol.psi, h);
+  // The junctions (each pair of unlike neighbours) and their depletion edges for densities n, p:
+  // on each side, where that side's majority carrier density falls to half its net doping,
+  // walking out from the junction.
+  const pairs = [];
+  for (let i = 1; i < regs.length; i++) if (regs[i].type !== regs[i - 1].type) pairs.push({ left: i - 1, right: i, at: regs[i].from });
+  const edgesOf = (nf, pf) => pairs.map(({ left, right, at }) => {
+    const L = regs[left]; const R = regs[right];
+    const maj = (r) => (r.type === 'n' ? nf : pf);
+    return { left, right, at, edges: [crossing(maj(L), L.N / 2, at, L.from, h), crossing(maj(R), R.N / 2, at, R.to, h)] };
+  });
+
+  // The solve. At zero bias the quasi-Fermi levels are the one water table, and one solve does.
+  // Under bias they depend on the depletion edges, which depend on the solve: iterate from edges
+  // at each junction itself until the edges settle (a few passes, each warm-started).
+  let found = pairs.map((pr) => ({ ...pr, edges: [pr.at, pr.at] }));
+  let qf; let sol; let bend;
+  let passes = 0; let iterations = 0; let settled = qV === 0;
+  for (;;) {
+    passes++;
+    qf = quasiFermi({ regs, Fmaj, junctions: found, kt });
+    if (water) qf = { ...qf, levels: joinLevel };
+    for (let i = 0; i < M; i++) { const lv = qf.levels(nodeX(i)); FnI[i] = lv.Fn; FpI[i] = lv.Fp; }
+    sol = solvePoisson({ M, h, net, Fn: FnI, Fp: FpI, fixed, guess, eps, car, kt });
+    iterations += sol.iterations;
+    bend = hermite(sol.psi, h);
+    if (settled || passes >= PASSES_MAX) break;
+    const lv = qf.levels;
+    const next = edgesOf((x) => car.n(bend.value(x), lv(x).Fn), (x) => car.p(bend.value(x), lv(x).Fp));
+    const moved = Math.max(0, ...next.map((j, k) => Math.max(...j.edges.map((e, s) => Math.abs(e - found[k].edges[s])))));
+    found = next;
+    guess = sol.psi;
+    settled = moved < EDGE_TOL;
+  }
+
   const shift = (x) => bend.value(x) + 0;
   const E = (x) => bend.slope(x) + 0;
+  const Fn = (x) => qf.levels(x).Fn;
+  const Fp = (x) => qf.levels(x).Fp;
   const n = (x) => car.n(shift(x), Fn(x));
   const p = (x) => car.p(shift(x), Fp(x));
   const Nd = (x) => stats[regionAt(x)].Nd;
   const Na = (x) => stats[regionAt(x)].Na;
   const rho = (x) => Nd(x) - Na(x) + p(x) - n(x);
 
-  // Each junction's depletion edges: on each side, where that side's majority carrier density
-  // falls to half its net doping, walking out from the junction.
-  const junctions = [];
-  for (let i = 1; i < regs.length; i++) {
-    const L = regs[i - 1]; const R = regs[i];
-    if (R.type === L.type) continue;
-    const at = R.from;
-    const maj = (r) => (r.type === 'n' ? n : p);
-    const a = crossing(maj(L), L.N / 2, at, L.from, h);
-    const b = crossing(maj(R), R.N / 2, at, R.to, h);
-    const drop = regionsOut[i].offset - regionsOut[i - 1].offset;
-    junctions.push({ at, left: L.type, right: R.type, drop, Vbi: Math.abs(drop), xl: at - a, xr: b - at,
-      edges: [a, b], width: b - a, Emax: Math.abs(E(at)), top: Ec0 + Math.max(regionsOut[i].offset, regionsOut[i - 1].offset),
-      far: [L.from, R.to] });
-  }
+  const junctions = edgesOf(n, p).map(({ left: i0, right: i, at, edges: [a, b] }) => {
+    const L = regs[i0]; const R = regs[i];
+    const drop = regionsOut[i].offset - regionsOut[i0].offset;
+    return { at, left: L.type, right: R.type, drop, Vbi: Math.abs(stats[i].EF - stats[i0].EF), barrier: Math.abs(drop),
+      xl: at - a, xr: b - at, edges: [a, b], width: b - a, Emax: Math.abs(E(at)),
+      top: Ec0 + Math.max(regionsOut[i].offset, regionsOut[i0].offset), nSide: L.type === 'n' ? i0 : i, pSide: L.type === 'n' ? i : i0 };
+  });
   const depleted = (x) => junctions.some((j) => x >= j.edges[0] && x <= j.edges[1]);
 
-  // Flows at the first junction: the electrons above the hill top, from each side's water table.
+  // Flows at the first junction: the electrons above the hill top, each side's from its own water
+  // level. Climbers come from the n side, whose level rises toward the lowered top in forward bias
+  // (so they grow as e^(qV/kT)); rollers are the p side's minority electrons, whose count above
+  // the top is the p side's alone (independent of the bias).
   let flows = { climber: 0, roller: 0, net: 0 };
   const first = junctions[0];
   if (first) {
-    const [a, b] = first.edges;
     const over = (F) => Math.exp(logElectrons(first.top, first.top + BAND_WIDTH, F, kt));
-    // Each side's water table: at its edge, or (join timeline) its region's level, from its far end.
-    const side = water ? first.far : [a, b];
-    const nSide = first.left === 'n' ? side[0] : side[1]; const pSide = first.left === 'n' ? side[1] : side[0];
-    const climber = over(Fn(nSide)); const roller = over(Fn(pSide));
+    const climber = over(Fmaj[first.nSide]); const roller = over(Fmaj[first.pSide]);
     flows = { climber, roller, net: climber - roller + 0 };
   }
 
+  // Recombination: the net rate (np − n_i²)/(τ(n + p)), τ = 1, in the neutral regions (the little
+  // inside a depletion region is ignored). Under Boltzmann statistics np − n_i² is
+  // np(1 − e^(−(F_n − F_p)/kT)), exactly 0 where the levels meet. In forward bias it peaks just
+  // outside each edge and fades over DIFFUSION_LENGTH; in reverse it is negative (thermal
+  // generation, which feeds the saturation current).
+  const recombination = (x) => {
+    if (depleted(x)) return 0;
+    const nx = n(x); const px = p(x);
+    if (!(nx + px > 0)) return 0;
+    return (nx * px * -Math.expm1(-(Fn(x) - Fp(x)) / kt)) / (nx + px) + 0;
+  };
+
+  // Which way the carriers move, for drawing travelling ripples: a signed weight per carrier (+
+  // rightward, within [−1, 1]), 0 at zero bias. Forward: electrons run from the n side over the
+  // hill and on into the p side, fading there as they recombine (the decay weight from the edge);
+  // holes mirror them. Reverse: only the minority carriers past each edge move, the p side's
+  // electrons draining down the hill and the n side's holes floating up it, strongest at the edge.
+  const carrierMotion = (x) => {
+    if (!first || qV === 0) return { electron: 0, hole: 0 };
+    const toP = regs[first.nSide].from < regs[first.pSide].from ? 1 : -1;
+    const seg = depleted(x) ? -1 : qf.regionAt(x);
+    // The decay weight from the junction-facing end of region i's neutral segment.
+    const decay = (i) => {
+      const w = qf.weights(i, x);
+      return (i === first.pSide) === (toP > 0) ? w.wLo : w.wHi;
+    };
+    if (qV > 0) {
+      return { electron: toP * (seg === first.pSide ? decay(seg) : 1) + 0, hole: -toP * (seg === first.nSide ? decay(seg) : 1) + 0 };
+    }
+    return { electron: seg === first.pSide ? -toP * decay(seg) + 0 : 0, hole: seg === first.nSide ? toP * decay(seg) + 0 : 0 };
+  };
+
   return {
-    Eg: gap, T: temp, kT: kt, EF,
-    Vbi: first ? first.Vbi : 0, barrier: first ? first.Vbi : 0,
-    regions: regionsOut, contacts: contactsOut, junctions: junctions.map(({ top: _t, far: _f, ...j }) => j),
+    Eg: gap, T: temp, kT: kt, EF, bias: biasV, qV,
+    Vbi: first ? first.Vbi : 0, barrier: first ? first.barrier : 0,
+    regions: regionsOut, contacts: contactsOut, junctions: junctions.map(({ top: _t, nSide: _n, pSide: _p, ...j }) => j),
     depletion: first ? { edges: [...first.edges], width: first.width } : { edges: [0.5, 0.5], width: 0 },
     shift, Ec: (x) => Ec0 + shift(x), Ev: (x) => Ev0 + shift(x),
     n, p, Nd, Na, rho, E, depleted,
     sample: (x) => ({ Nd: Nd(x), Na: Na(x), n: n(x), p: p(x) }),
-    flows,
-    solver: { points: M, iterations: sol.iterations, converged: sol.converged, residual: sol.residual },
+    flows, recombination, photonEnergy: gap + kt / 2, diffusionLength: DIFFUSION_LENGTH, carrierMotion,
+    solver: { points: M, iterations, passes, converged: sol.converged && settled, residual: sol.residual },
   };
 }
 
@@ -652,8 +790,8 @@ function calibrateEps() {
 }
 export const EPS = calibrateEps();
 
-export function junctionProfile({ regions, contacts, Eg = EG_DEFAULT, T = T_ROOM } = pnJunction()) {
-  return solveDevice({ regions, contacts, Eg, T }, EPS);
+export function junctionProfile({ regions, contacts, Eg = EG_DEFAULT, T = T_ROOM, bias = 0 } = pnJunction()) {
+  return solveDevice({ regions, contacts, Eg, T, bias }, EPS);
 }
 
 // ── Join timeline (ticket 07) ──

@@ -13,7 +13,7 @@
 //   4. 'field': E(x), with the x-axis title under it.
 // Under the stack a one-line note says the bent band edge already is the potential (no V(x)).
 //
-// Setup: { view, paused, joined, tau } (setupKeys). Doping is fixed and symmetric (engine JUNCTION_N).
+// Setup: { view, paused, joined, tau, bias } (setupKeys). Doping is fixed and symmetric (engine JUNCTION_N).
 // Join timeline (ticket 07; ../join-controls.js, engine joinProfile): the Setup may start with
 //   the slabs apart (joined false: two flat Bulk slabs with a gap between them, E_c and E_v
 //   aligned, each with its own water table, no guides, no flows) or joined at a τ (default
@@ -31,7 +31,18 @@
 //   junction: junction-draw junctionGeometry plus labels (the flow labels' boxes), labelBoxes
 //     (E_c, E_F, E_v) and regionLabels; row: rowGeometry plus edges and gap (null once joined); rho: { rect, zero, edges,
 //     peakPlus, peakMinus }; field: { rect, zero, edges, peak }.
-// serialize() is { view, paused, joined, tau }; restore() ignores what it can't read and reports once.
+// serialize() is { view, paused, joined, tau, bias }; restore() ignores what it can't read and reports once.
+// Bias (ticket 08; the "Bias (08)" blocks below, engine junctionProfile with bias): Setup key
+//   'bias' (units of V_bi, + forward, default 0); the Control 'bias' is a slider "Bias" in
+//   section "Battery", in its own fieldset (so an Activity can hide it), disabled until the slabs
+//   are joined and settled (τ = 1) and only then applied. The 'row' Display draws the battery
+//   (../battery.js) wired to contacts at the row's ends, V = left (n) minus right (p) = −qV, so
+//   forward bias puts its + terminal on the p side; its label names the bias ("Forward, 0.51 V").
+//   The band diagram then shows the contacts' water-level ticks qV apart (no line inside), the
+//   flow arrows on 08's mapping, travelling ripples and, in forward bias, recombination; its
+//   geometry adds contacts, waterTable and recombination, and row's adds battery. State adds
+//   bias (the bias applied: 0 until joined at τ = 1) and qV (eV); barrier, the depletion edges and
+//   width and the flows follow it. A readout shows qV ("Water levels apart").
 //
 // Tickets 07 and 08 extend this Mode: the join timeline's τ and the bias feed junctionProfile,
 // and the scales below (JUNCTION_E_RANGE, RHO_SCALE, FIELD_SCALE) are fixed so that only the
@@ -40,9 +51,11 @@
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h, metric, section } from '../../../framework/v1/ui-kit.js';
+import { h, metric, section, slider } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { JUNCTION_N, joinProfile, junctionProfile } from '../engine.js';
+import { BIAS_MAX, BIAS_MIN, pnJunction } from '../engine.js';
+import { batteryScene, drawBattery } from '../battery.js';
 import { energyAxis, frame, prepCanvas, redrawOnResize, screenMapper, snapshotOf, subText, text, textWidth } from '../draw.js';
 import { drawGuides, drawJunction, drawPlot, JUNCTION_E_RANGE, junctionGeometry, junctionScene, plotScene } from '../junction-draw.js';
 import { drawRow, drawRowLegend, rowGeometry, rowLegendLines, rowScene } from '../real-space-row.js';
@@ -54,7 +67,47 @@ import { toolStyles } from '../styles.js';
 
 export const id = 'junction';
 export const title = 'Junction';
-export const setupKeys = ['view', 'paused', 'joined', 'tau'];
+export const setupKeys = ['view', 'paused', 'joined', 'tau', 'bias'];
+
+// ── Bias (08): its Control block and State ──
+// 'bias' is a kit slider "Bias" in units of V_bi (BIAS_MIN … BIAS_MAX, + forward), in its own
+// fieldset (so an Activity can hide it as a prediction gate), disabled until the slabs are joined
+// and settled (τ = 1). Its State is the bias applied (0 while it is disabled) and qV.
+const BIAS_STATE_INFO = {
+  bias: { label: 'Bias, in units of V_bi (+ forward: the p side to the battery\'s + terminal; 0 until joined at τ = 1)', unit: 'V_bi' },
+  qV: { label: 'qV: how far the contacts\' water levels are held apart by the battery (the n side\'s higher in forward bias)', unit: 'eV' },
+};
+const finite = (v) => v !== null && v !== '' && Number.isFinite(Number(v));
+const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}`;
+
+function biasControls({ bias: start, onChange }) {
+  const ctl = slider({ id: 'bias', name: 'Bias', label: 'Bias', unit: '× V_bi', min: BIAS_MIN, max: BIAS_MAX, step: 0.05,
+    decimals: 2, value: finite(start) ? Number(start) : 0, reset: 0, onChange: () => onChange() });
+  const readout = metric({ name: 'Water levels apart', label: 'Water levels apart <i>qV</i>', format: (v) => `${signed(v)} eV` });
+  const hint = h('p', { class: 'fw-hint' });
+  const box = h('fieldset', { class: 'sc-bias', 'aria-label': 'Bias' }, ctl.el,
+    h('div', { class: 'sc-readouts' }, readout.el), hint);
+  const el = section('Battery', box);
+  let on = true;
+  return {
+    ctl, el,
+    value: () => ctl.get(),
+    enable(v) {
+      on = Boolean(v);
+      box.disabled = !on;
+      hint.textContent = on
+        ? 'Forward (+): the battery lowers the hill. Reverse (−): it raises it. The contacts\' water levels sit qV apart.'
+        : 'The battery is connected once the slabs are joined and settled (τ = 1).';
+    },
+    state: (J) => ({ bias: on ? ctl.get() : 0, qV: J.qV ?? 0 }),
+    update: (s) => readout.update(s.qV),
+    serialize: () => ({ bias: ctl.get() }),
+    restore: (saved) => { if (finite(saved?.bias)) ctl.set(Number(saved.bias)); },
+  };
+}
+// The battery's label: which way, in volts (qV in eV is V in volts).
+const biasLabel = (qV) => (qV > 0 ? `Forward, ${qV.toFixed(2)} V` : qV < 0 ? `Reverse, ${(-qV).toFixed(2)} V` : '0 V (off)');
+// ── end bias ──
 
 const STATE_INFO = {
   mode: { label: 'Mode', unit: '' },
@@ -67,12 +120,13 @@ const STATE_INFO = {
   climber: { label: 'Climber flow: electrons from the n side climbing the hill, n → p', unit: '' },
   roller: { label: 'Roller flow: electrons from the p side rolling down the hill, p → n', unit: '' },
   netFlow: { label: 'Net flow, climber − roller (+ n → p; 0 at equilibrium)', unit: '' },
+  ...BIAS_STATE_INFO,
 };
 
-// The equilibrium profile sets the plots' fixed scales.
-const EQ = junctionProfile();
+// The plots' fixed scales.
 const RHO_SCALE = 1.25 * JUNCTION_N;
-const FIELD_SCALE = 1.3 * EQ.junctions[0].Emax;
+// E(x) keeps one scale across the bias range: the largest field is at full reverse bias.
+const FIELD_SCALE = 1.15 * junctionProfile({ ...pnJunction(), bias: BIAS_MIN }).junctions[0].Emax;
 
 const eV = (v) => `${v.toFixed(2).replace('-', '−')} eV`;
 const fraction = (v) => v.toFixed(2);
@@ -92,15 +146,33 @@ export function mount(container, setup = {}) {
   // ── Join timeline (07) ──
   const join = joinControls({ joined: setup.joined ?? true, tau: setup.tau, onChange: changed });
   let cached = null; // the profile at the current joined and τ (one solve per change)
-  const profile = () => {
+  const timelineProfile = () => {
     const key = `${join.joined()}|${join.tau()}`;
     if (cached?.key !== key) cached = { key, J: joinProfile({ joined: join.joined(), tau: join.tau() }) };
     return cached.J;
   };
   // ── end join timeline ──
+
+  // ── Bias (08) ──
+  // Applied only once joined and settled (τ = 1); before that the slider is disabled and the
+  // profile is the timeline's.
+  const bias = biasControls({ bias: setup.bias, onChange: changed });
+  const settled = () => join.joined() && join.tau() === 1;
+  const applied = () => (settled() ? bias.value() : 0);
+  const profile = () => {
+    const b = applied();
+    if (b === 0) return timelineProfile();
+    if (cached?.key !== `bias|${b}`) {
+      const J = junctionProfile({ ...pnJunction(), bias: b });
+      const level = (at) => J.contacts.find((c) => c.at === at).EF;
+      cached = { key: `bias|${b}`, J: { ...J, joined: true, tau: 1, water: { n: level(0), p: level(1) } } };
+    }
+    return cached.J;
+  };
+  // ── end bias ──
   const getState = () => {
     const J = profile();
-    return { mode: id, ...views.state(), ...join.state(), barrier: J.barrier, depletionLeft: J.depletion.edges[0],
+    return { mode: id, ...views.state(), ...join.state(), ...bias.state(J), barrier: J.barrier, depletionLeft: J.depletion.edges[0],
       depletionRight: J.depletion.edges[1], depletionWidth: J.depletion.width,
       climber: J.flows.climber, roller: J.flows.roller, netFlow: J.flows.net };
   };
@@ -121,10 +193,11 @@ export function mount(container, setup = {}) {
     toolStyles(),
     h('aside', { class: 'fw-controls' },
       section('Junction',
-        h('p', { class: 'fw-hint' }, 'A symmetric p–n junction with no battery: the same doping on both sides, every dopant ionized, at room temperature.'),
+        h('p', { class: 'fw-hint' }, 'A symmetric p–n junction: the same doping on both sides, every dopant ionized, at room temperature. A battery across its contacts sets the bias.'),
         h('div', { class: 'sc-readouts' }, readouts.barrier.el, readouts.width.el, readouts.net.el),
         h('p', { class: 'fw-hint' }, 'W is a fraction of the device width. The flows are in one shared unit.')),
       join.el,
+      bias.el,
       views.el),
     h('div', { class: 'fw-displays sc-stack sc-junction' },
       h('div', { class: 'fw-display', 'data-display': 'junction' }, bandCv),
@@ -133,6 +206,7 @@ export function mount(container, setup = {}) {
       h('div', { class: 'fw-display sc-plot sc-plot-axis', 'data-display': 'field' }, fieldCv),
       h('p', { class: 'sc-note' }, 'The bent band edge already is the potential, as an electron\'s energy in eV, so no V(x) is drawn.')));
   container.append(root);
+  loop.watch(root); // no frames while this Mode's tab (or the page) is hidden
 
   let colors = null;
   const readColors = () => { colors = plotTheme(root); };
@@ -195,7 +269,7 @@ export function mount(container, setup = {}) {
   }
 
   // The real-space row: three lattice rows and the key, growing a line for each extra key line.
-  const LINE = 20; const ROW_H = 112;
+  const LINE = 20; const ROW_H = 112; const CIRCUIT = 36;
   function drawRowDisplay() {
     if (!colors) readColors();
     const { ctx, W, H } = prepCanvas(rowCv, colors);
@@ -203,13 +277,22 @@ export function mount(container, setup = {}) {
     const { L, R } = xSpan(W);
     const maxX = W - 4;
     const keyX = rowLegendLines(ctx, { x: L, y: 0 }, look, colors, { maxX }) > 1 ? 8 : L;
-    const lines = rowLegendLines(ctx, { x: keyX, y: 0 }, look, colors, { maxX, lineH: LINE });
-    const want = `${ROW_H + (lines - 1) * LINE}px`;
+    const keyLines = rowLegendLines(ctx, { x: keyX, y: 0 }, look, colors, { maxX, lineH: LINE });
+    // Bias (08): the battery wired to contacts at the row's two ends, its circuit under the row;
+    // its label takes a key line of its own when it fits nowhere else.
+    const J = profile();
+    const fit = { measure: (s) => textWidth(ctx, s, colors, { size: look.battery.label.size }), maxX, label: biasLabel(J.qV ?? 0) };
+    const ownLine = batteryScene({ L, R, T: 0, B: 0, wireY: 0 }, -(J.qV ?? 0), look, { ...fit, key: { x: 0, y: 0 } }).label.place === 'key';
+    const lines = keyLines + (ownLine ? 1 : 0);
+    const want = `${ROW_H + CIRCUIT + (lines - 1) * LINE}px`;
     if (rowEl.style.flexBasis !== want) { rowEl.style.flexBasis = want; drawAll(); return; }
     const legendH = lines * LINE + 2;
-    const rect = { L, R, T: 4, B: H - legendH - 2 };
+    const rect = { L, R, T: 4, B: H - legendH - CIRCUIT - 2 };
     const f = frame(rect, [0, 1], [0, 1]);
-    const J = profile();
+    const firstLine = H - legendH + LINE / 2;
+    // V is the left (n) contact's potential minus the right (p) contact's: −qV, so forward bias
+    // puts the + terminal on the p side.
+    const battery = batteryScene({ ...rect, wireY: rect.B + CIRCUIT - 12 }, -(J.qV ?? 0), look, { ...fit, key: { x: keyX, y: firstLine } });
     const scene = rowScene(f, J.sample, look);
     const gap = J.joined ? null : gapOf(f);
     ctx.save();
@@ -222,8 +305,9 @@ export function mount(container, setup = {}) {
     ctx.restore();
     const edges = J.depletion.edges.map(f.X);
     if (J.joined) drawGuides(ctx, edges, 0, rect.B + 2, look);
-    drawRowLegend(ctx, { x: keyX, y: H - legendH + LINE / 2 }, look, colors, { maxX, lineH: LINE });
-    geoms.row = { ...rowGeometry(scene), edges, gap };
+    drawBattery(ctx, battery, look);
+    drawRowLegend(ctx, { x: keyX, y: firstLine + (ownLine ? LINE : 0) }, look, colors, { maxX, lineH: LINE });
+    geoms.row = { ...rowGeometry(scene), edges, gap, battery };
   }
 
   function drawProfilePlot(cv, key, fn, yr, name, axisTitle) {
@@ -261,7 +345,9 @@ export function mount(container, setup = {}) {
   function drawAll() { drawBand(); drawRowDisplay(); drawRho(); drawField(); }
 
   function update() {
+    bias.enable(settled());
     const s = getState();
+    bias.update(s);
     readouts.barrier.update(s.barrier);
     readouts.width.update(s.depletionWidth);
     readouts.net.update(s.netFlow);
@@ -283,17 +369,17 @@ export function mount(container, setup = {}) {
       describe: () => structuredClone(STATE_INFO),
       onChange: (fn) => changes.on(fn),
     },
-    controls: controlRegistry({ ...views.controls, ...join.controls }),
+    controls: controlRegistry({ ...views.controls, ...join.controls, bias: bias.ctl }),
     displays: [
       { ...display('junction', 'Junction band diagram with the water table and the flow arrows', bandCv, drawBand), toScreen },
       display('row', 'Real-space row: host lattice, dopant ions and the carrier wash across the junction', rowCv, drawRowDisplay),
       display('rho', 'Charge density ρ(x)', rhoCv, drawRho),
       display('field', 'Electric field E(x)', fieldCv, drawField),
     ],
-    serialize: () => ({ ...views.serialize(), ...join.serialize() }),
+    serialize: () => ({ ...views.serialize(), ...join.serialize(), ...bias.serialize() }),
     restore(saved = {}) {
       quiet = true;
-      try { views.restore(saved); join.restore(saved); } finally { quiet = false; }
+      try { views.restore(saved); join.restore(saved); bias.restore(saved); } finally { quiet = false; }
       loop.setPaused(views.paused());
       update();
     },

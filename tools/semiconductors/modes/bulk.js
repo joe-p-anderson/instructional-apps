@@ -246,6 +246,7 @@ export function mount(container, setup = {}) {
       h('div', { class: 'fw-display', 'data-display': 'bulk' }, cv),
       rowEl));
   container.append(root);
+  loop.watch(root); // no frames while this Mode's tab (or the page) is hidden
 
   let colors = null;
   const readColors = () => { colors = plotTheme(root); };

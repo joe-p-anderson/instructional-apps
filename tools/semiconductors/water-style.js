@@ -127,8 +127,35 @@ export const STYLE = {
   junction: {
     gap: 28,
     guide: { color: 'axis', width: 1.5, dash: [4, 4], alpha: 0.9 },
-    flow: { color: 'trace1', width: 6, min: 1.5, max: 18, decades: 3, head: 2.2, pad: 14, at: [0.45, 1.15],
+    // flow (08's mapping): width px at the reference (the roller flow, the same at every bias, so
+    // the equilibrium pair and the reverse roller are this thin), perDecade px more per decade of
+    // climbers over rollers (forward bias swells it: ≈ 11 decades at 0.9 V_bi), at most max; an
+    // arrow thinner than min is dropped (the climbers a little way into reverse). The head's
+    // half-height is width/2 + headOver, at least headMin.
+    flow: { color: 'trace1', width: 4, perDecade: 1.8, min: 1.5, max: 26, headMin: 6, headOver: 4, pad: 14, at: [0.45, 1.15],
       label: { color: 'ink', size: 13 } },
+    // Bias (08). tick: each contact's water level, a short solid stroke in the water table's
+    // colour, length px in from the plot's end, width px thick (no level is drawn inside).
+    tick: { length: 22, width: 3 },
+    // motion: travelling ripples and drifting Textbook marks under bias (engine carrierMotion
+    // times a gain): forward at most `forward`, reached once the climbers outnumber the rollers by
+    // `decades` decades; reverse `reverse` once the net flow reaches the saturation flow.
+    motion: { forward: 1, decades: 8, reverse: 0.9 },
+    // recombination (forward bias; an idea to iterate on): drops every spacing px from each
+    // depletion edge out to reach diffusion lengths, each at alpha · strength (strength the local
+    // rate over the zone's peak, times the forward gain over `decades` decades; dropped under
+    // minStrength); width px thin with a head px landing mark; in Water a pulse px long runs down
+    // each at rate per second. Every photon.every-th drop emits a photon: a wavy arrow length px
+    // long, starting start px out along it, at angle (radians above the horizontal, away from the
+    // junction), amplitude and wavelength px, its wave running outward at rate per second. label:
+    // "hν ≈ E_g" in the gap, gap px past the p-side zone (else before the n-side zone).
+    recombination: {
+      spacing: 15, reach: 2, decades: 8, minStrength: 0.08, alpha: 0.6, width: 1.5, head: 3.5,
+      pulse: 6, rate: 0.9,
+      photon: { every: 2, color: '#2e9e5b', alpha: 0.95, width: 1.5, length: 16, start: 3, angle: 0.9,
+        amplitude: 2.5, wavelength: 6, rate: 1.4 },
+      label: { text: 'hν ≈ E_g', size: 13, gap: 8 }, // drawn with g as a subscript
+    },
     rho: { color: '#c0504d', fillAlpha: 0.3, width: 2 },
     field: { color: '#7a5fb0', fillAlpha: 0.2, width: 2 },
   },

@@ -19,6 +19,7 @@
 //       slab move the "V = …" label (left, middle; w px wide): place 'cell' beside the cell when
 //       it fits between the cell and the right contact, else 'outside', past the right contact's
 //       wire, when that ends by maxX, else 'key' at fit.key. Without fit it sits by the cell.
+//       fit.label (optional) replaces the label's text (the Junction names the bias instead).
 //   drawBattery(ctx, scene, look)   draws the contacts, wires, cell, signs and the "V = …" label
 //       (text ≥ 13 px). Styling knobs: STYLE.battery in water-style.js.
 
@@ -55,7 +56,7 @@ export function batteryScene({ L, R, T, B, wireY }, V, look, fit) {
     { kind: longLeft ? 'long' : 'short', x: x - g, half: longLeft ? st.cell.long : st.cell.short },
     { kind: longLeft ? 'short' : 'long', x: x + g, half: longLeft ? st.cell.short : st.cell.long },
   ];
-  const label = labelPlace(plus == null ? 'V = 0 V (off)' : `V = ${volts(v)}`, { x, g, R, cw, wireY }, fit);
+  const label = labelPlace(fit?.label ?? (plus == null ? 'V = 0 V (off)' : `V = ${volts(v)}`), { x, g, R, cw, wireY }, fit);
   return { V: v, on: plus != null, plus, wireY, contacts, cell: { x, y: wireY, plates }, label };
 }
 
