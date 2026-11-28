@@ -171,12 +171,33 @@
 //           mirror them. Reverse: only the p side's minority electrons draining down the hill and
 //           the n side's minority holes floating up it, strongest at each edge.
 //       Film exaggeration stays in the drawing (displayLevel), never in n(x) or p(x).
+//
+// Join timeline (ticket 07): the n and p slabs apart, then just joined, relaxing to the profile
+// above.
+//   JOIN_RATE, joinFraction(τ) -> s   the relaxation fraction, an exponential approach:
+//       s = (1 − e^(−JOIN_RATE·τ)) / (1 − e^(−JOIN_RATE)), 0 at τ = 0 and 1 at τ = 1, so the
+//       early moments move fast (big flow, small hill) and the late ones settle
+//   joinProfile({ tau, joined = true }, device = pnJunction()) -> profile   the junction profile
+//       (the same fields as junctionProfile) at normalised time τ (clamped into [0, 1]; junk
+//       reads 0), solved self-consistently with the n region's water level V_bi·(1 − s)/2 above
+//       the equilibrium EF and the p region's as far below it, each side's carriers filling from
+//       its own level (so the water table steps at the junction until τ = 1). Adds { tau,
+//       joined, fraction (s), water: { n, p } (the two sides' water levels, eV), transferred (the
+//       charge moved n → p, ∫ρ over the n side), exposed (the ions no majority carrier stands
+//       behind, ∫ over the device) }; EF is the n side's level and Vbi stays the equilibrium one,
+//       while barrier is the hill so far (s·V_bi). τ = 0: flat bands at V_bi/2, E_c and E_v
+//       aligned, each side its own Bulk slab, the water tables V_bi apart. τ = 1: junctionProfile()
+//       exactly. Along τ the transferred charge, exposed ions, W, the peak field and the barrier
+//       grow and the net flow falls to 0: the climbers face a growing hill from a falling water
+//       table, the rollers a fixed drop. joined false: the slabs apart, τ 0, no flows, no
+//       depletion (width 0, edges at the junction), ρ and E zero, and nothing transferred.
 //   Extension points:
-//     - Join timeline (07): a relaxation fraction s(τ) from 0 (just joined: flat bands, water
-//       tables V_bi apart) to 1 (this profile). Either scale the solution toward equilibrium,
-//       ψ_τ(x) = ψ_flat(x) + s·(ψ_eq(x) − ψ_flat(x)) with ψ_flat each region's own unbent level,
-//       or, more physically, solve with the two ends' water levels (1 − s)·V_bi apart, which is
-//       the bias path above: the same solve at every τ, and τ = 1 is this one.
+//     - Join timeline (07, built: joinProfile below): a relaxation fraction s(τ) from 0 (just
+//       joined: flat bands, water tables V_bi apart) to 1 (this profile). The same solve at every
+//       τ, with the regions' water levels (1 − s)·V_bi apart (solveDevice's `water`): each side's
+//       carriers fill from its own side's level (not the bias path's flat quasi-Fermi levels,
+//       which at s = 0 would flood the p side with the n side's electrons, so the slabs would not
+//       start as two Bulk slabs). τ = 1 is this profile exactly.
 //     - BJT: more regions and contacts; each junction's own drop comes from its contacts' levels
 //       (two biases), the base contact setting the base's majority quasi-Fermi level. Today one
 //       bias moves every region of the other type (Fmaj in solveDevice); two biases would set
@@ -592,7 +613,7 @@ function quasiFermi({ regs, Fmaj, junctions, kt, L = DIFFUSION_LENGTH }) {
   return { levels, weights, regionAt };
 }
 
-function solveDevice({ regions, contacts, Eg, T, bias = 0 }, eps) {
+function solveDevice({ regions, contacts, Eg, T, bias = 0 }, eps, water = null) {
   const regs = normaliseRegions(regions);
   const stats = regs.map((r) => regionStats(r, Eg, T));
   const { kT: kt, Ec: Ec0, Ev: Ev0, Eg: gap, T: temp, EF } = stats[0];
@@ -602,15 +623,25 @@ function solveDevice({ regions, contacts, Eg, T, bias = 0 }, eps) {
   // The bias, in units of the first junction's V_bi (its two sides' bulk water tables apart):
   // regions of the first region's type keep the water table EF, the others move by qV, so the n
   // side's level sits qV above the p side's (forward, bias > 0).
-  const b0 = Number(bias);
+  // The join timeline (07) gives each region its own water level instead (water.levels[i]), and
+  // then the bias is not applied: both carriers fill from their own region's level (joinLevel).
+  const b0 = water ? 0 : Number(bias);
   const biasV = clamp(Number.isFinite(b0) ? b0 : 0, BIAS_MIN, BIAS_MAX) + 0;
   const k0 = regs.findIndex((r) => r.type !== regs[0].type);
   const qV = biasV * (k0 > 0 ? Math.abs(stats[k0].EF - stats[k0 - 1].EF) : 0) + 0;
-  const Fmaj = regs.map((r) => (r.type === regs[0].type ? EF : EF + (regs[0].type === 'n' ? -qV : qV)));
+  const Fmaj = water ? regs.map((_, i) => water.levels[i])
+    : regs.map((r) => (r.type === regs[0].type ? EF : EF + (regs[0].type === 'n' ? -qV : qV)));
   // Each region's neutral bend: what lifts its bulk E_F onto its own water level.
   const regionsOut = regs.map((r, i) => ({ ...r, EF: stats[i].EF, offset: Fmaj[i] - stats[i].EF }));
   // Each contact's water level is its region's.
   const contactLevel = (ct) => Fmaj[regionAt(Number(ct.at))];
+  // Join timeline (07): both carriers fill from their own region's water level, stepping at each
+  // region boundary (the mean of the two levels exactly on it).
+  const joinLevel = (x) => {
+    const i = regionAt(x);
+    const F = i > 0 && x === regs[i].from ? (Fmaj[i - 1] + Fmaj[i]) / 2 : Fmaj[i];
+    return { Fn: F, Fp: F };
+  };
 
   // The grid, the doping, the Dirichlet nodes (the device's two ends, each held at its region's
   // neutral bend for its contact's level) and the neutral-slab guess.
@@ -655,6 +686,7 @@ function solveDevice({ regions, contacts, Eg, T, bias = 0 }, eps) {
   for (;;) {
     passes++;
     qf = quasiFermi({ regs, Fmaj, junctions: found, kt });
+    if (water) qf = { ...qf, levels: joinLevel };
     for (let i = 0; i < M; i++) { const lv = qf.levels(nodeX(i)); FnI[i] = lv.Fn; FpI[i] = lv.Fp; }
     sol = solvePoisson({ M, h, net, Fn: FnI, Fp: FpI, fixed, guess, eps, car, kt });
     iterations += sol.iterations;
@@ -760,4 +792,53 @@ export const EPS = calibrateEps();
 
 export function junctionProfile({ regions, contacts, Eg = EG_DEFAULT, T = T_ROOM, bias = 0 } = pnJunction()) {
   return solveDevice({ regions, contacts, Eg, T, bias }, EPS);
+}
+
+// ── Join timeline (ticket 07) ──
+// The n and p slabs just joined (τ = 0) relaxing to the equilibrium junction (τ = 1). At each τ
+// the device is solved self-consistently, as above, with each side's carriers filling from its
+// own water level, the two levels (1 − s)·V_bi apart about the equilibrium water table's
+// midpoint path: the n side's starts V_bi/2 above EF and falls to it, the p side's starts V_bi/2
+// below and rises to it. s(τ) is the relaxation fraction, an exponential approach.
+export const JOIN_RATE = 3;
+export const joinFraction = (tau) => (1 - Math.exp(-JOIN_RATE * tau)) / (1 - Math.exp(-JOIN_RATE));
+
+export function joinProfile({ tau = 0, joined = true } = {}, { regions, contacts, Eg = EG_DEFAULT, T = T_ROOM } = pnJunction()) {
+  const t = joined && Number.isFinite(Number(tau)) ? clamp(Number(tau), 0, 1) : 0;
+  const eq = solveDevice({ regions, contacts, Eg, T }, EPS);
+  const s = t === 1 ? 1 : joinFraction(t);
+  const half = ((1 - s) * eq.Vbi) / 2;
+  const regs = normaliseRegions(regions);
+  // Every region at EF, ± half the gap still between the water tables (n above, p below).
+  const levels = regs.map((r) => eq.EF + (r.type === 'n' ? half : -half));
+  const J = s === 1 ? eq : solveDevice({ regions, contacts, Eg, T }, EPS, { levels });
+  const first = regs.findIndex((r) => r.type === 'n');
+  const pIdx = regs.findIndex((r) => r.type === 'p');
+  const water = { n: levels[first] ?? eq.EF, p: levels[pIdx] ?? eq.EF };
+
+  // The charge moved n → p (∫ρ over the n side of the first junction) and the exposed ions (the
+  // dopant charge no majority carrier stands behind), by the midpoint rule on the solver's grid.
+  const at = J.junctions[0]?.at ?? 0.5;
+  const steps = 2 * (GRID_POINTS - 1); const dx = 1 / steps;
+  let transferred = 0; let exposed = 0;
+  for (let i = 0; i < steps; i++) {
+    const x = (i + 0.5) * dx;
+    if (x < at) transferred += J.rho(x) * dx;
+    exposed += (Math.max(0, J.Nd(x) - J.Na(x) - J.n(x)) + Math.max(0, J.Na(x) - J.Nd(x) - J.p(x))) * dx;
+  }
+  const out = { ...J, Vbi: eq.Vbi, EF: water.n, water, tau: t, joined: Boolean(joined), fraction: s,
+    transferred, exposed };
+  // Exactly on the abrupt step the doping is the p side's while the carriers fill from the mean
+  // level, a one-point spike in ρ before the bend has grown; there ρ is the mean of its two sides.
+  if (s < 1) out.rho = (x) => (x === at ? (J.rho(x - 1e-12) + J.rho(x + 1e-12)) / 2 : J.rho(x));
+  if (!joined) {
+    // Apart: two bulk slabs, no junction between them, so nothing flows and nothing is depleted.
+    out.flows = { climber: 0, roller: 0, net: 0 };
+    out.depletion = { edges: [at, at], width: 0 };
+    out.junctions = J.junctions.map((j) => ({ ...j, edges: [j.at, j.at], width: 0, xl: 0, xr: 0 }));
+    out.depleted = () => false;
+    out.rho = () => 0; out.E = () => 0; // two separate neutral slabs: no charge, no field
+    out.transferred = 0; out.exposed = 0;
+  }
+  return out;
 }

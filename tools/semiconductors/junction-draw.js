@@ -16,10 +16,14 @@
 //       (default: the larger of the profile's two flows, so at equilibrium both are standard).
 //       { f, slab (a slab-draw scene across the device), edges: [px, px] (the depletion edges),
 //       junction (px), EF (y; flat), flows: { climber, roller } } with each flow { dir (+1 rightward), x0, x1, y, width (px; 0 for no flow) }
+//       Join timeline (07; engine joinProfile): water { n, p } is each side's water-table y (the
+//       same y, EF, once they match), and gap is [px, px], the space between the slabs while
+//       they are apart (profile.joined false; look.junction.gap px wide), else null.
 //   junctionGeometry(scene) -> JSON-safe, the same in both views: { plot, edges, junction, EF,
-//       slab (slab-draw geometryOf: each band's profile is its film depth per column), flows }
+//       water, gap, slab (slab-draw geometryOf: each band's profile is its film depth per column), flows }
 //   drawJunction(ctx, scene, look, { t, motion }) -> { labels }   the slab (tanks, liquid or
-//       hatching and marks), the flat water table and the flow arrows, each labelled beside
+//       hatching and marks; apart, cut at the gap and walled on each side of it), the water
+//       table (flat, or stepping at the junction while the sides' levels differ) and the flow arrows, each labelled beside
 //       its tail ("climbers", "rollers"), else beside its tip, else under its middle; labels lists the drawn
 //       labels' boxes { text, x, y, w, h } (y the top)
 //   flowWidth(flow, reference, look) -> px   an arrow's thickness: look.junction.flow.width at the
@@ -78,13 +82,17 @@ export function junctionScene(f, profile, look, { reference } = {}) {
     climber: arrow(profile.flows.climber, nLeft ? 1 : -1, 0),
     roller: arrow(profile.flows.roller, nLeft ? -1 : 1, 1),
   };
-  return { f, slab, edges, junction: f.X(at), EF: f.Y(profile.EF), flows };
+  const water = { n: f.Y(profile.water?.n ?? profile.EF), p: f.Y(profile.water?.p ?? profile.EF) };
+  const half = look.junction.gap / 2;
+  const gap = profile.joined === false ? [f.X(at) - half, f.X(at) + half] : null;
+  return { f, slab, edges, junction: f.X(at), EF: f.Y(profile.EF), water, gap, flows };
 }
 
 export function junctionGeometry(scene) {
   const { L, R, T, B } = scene.f.rect;
   return {
     plot: { L, R, T, B }, edges: [...scene.edges], junction: scene.junction, EF: scene.EF,
+    water: { ...scene.water }, gap: scene.gap ? [...scene.gap] : null,
     slab: geometryOf(scene.slab),
     flows: structuredClone(scene.flows),
   };
@@ -103,9 +111,27 @@ function drawArrow(ctx, { dir, x0, x1, y, width }, fl) {
 }
 
 export function drawJunction(ctx, scene, look, { t = 0, motion = true } = {}) {
-  const { L, R } = scene.f.rect;
+  const { L, R, T, B } = scene.f.rect;
+  const { gap, water } = scene;
+  ctx.save();
+  if (gap) { // apart: everything but the gap between the slabs
+    ctx.beginPath(); ctx.rect(0, T - 1, gap[0], B - T + 2); ctx.rect(gap[1], T - 1, ctx.canvas.width, B - T + 2); ctx.clip();
+  }
   drawSlab(ctx, scene.slab, look, { t, motion });
-  drawWaterTable(ctx, L, R, scene.EF, look);
+  if (water.n === water.p) drawWaterTable(ctx, L, R, water.n, look);
+  else {
+    drawWaterTable(ctx, L, scene.junction, water.n, look);
+    drawWaterTable(ctx, scene.junction, R, water.p, look);
+  }
+  ctx.restore();
+  if (gap) { // each slab's end wall at the gap
+    ctx.save();
+    ctx.strokeStyle = look.tank.stroke; ctx.lineWidth = look.tank.width;
+    ctx.beginPath();
+    for (const b of scene.slab.bands) for (const x of gap) { ctx.moveTo(x, b.yTop(x)); ctx.lineTo(x, b.yBot(x)); }
+    ctx.stroke();
+    ctx.restore();
+  }
 
   const fl = look.junction.flow;
   const colors = look.theme;
