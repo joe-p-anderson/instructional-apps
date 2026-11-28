@@ -85,7 +85,53 @@
 //       minus the right's, TILT_SPAN · field, equal to the electron-energy rise across the slab
 //       in eV. So V > 0 puts the + terminal on the left, where the bands are lower (battery.js).
 //
-// Later tickets add tilt, doping and the junction profile here.
+// Junction profile (ticket 06: equilibrium, V = 0). A device is a row of doped regions with
+// contacts, x in [0, 1] across it; a p–n junction is two regions, an n–p–n BJT three, so the BJT
+// is a longer list, not a new model. Each boundary between unlike regions is a junction, solved
+// in the depletion approximation (box charge, linear field, parabolic bend); a device's bend is
+// the sum of its junctions' bends, which holds while their depletion regions don't overlap.
+// Electrostatics are in the engine's qualitative units (q = 1, densities as fractions of a band's
+// states, x in device widths), with one permittivity EPS tuned so that the default junction's
+// depletion region is W_EQ wide.
+//   JUNCTION_N                    the fixed, symmetric doping on both sides (Junction Mode)
+//   W_EQ, EPS                     the default junction's depletion width at V = 0, and the
+//       permittivity that gives it
+//   pnJunction({ N, at }) -> { regions, contacts }   the symmetric p–n description: n on
+//       [0, at], p on [at, 1] (at 0.5), contacts 'n' at 0 and 'p' at 1
+//   junctionProfile({ regions, contacts, Eg, T } = pnJunction()) -> profile
+//       regions: [{ type: 'n' | 'p', from, to, N }], contiguous, left to right; contacts:
+//       [{ id, at }]. Each region is its own bulk slab far from a junction (bulkStatistics,
+//       room temperature, every dopant ionized). Energies are from the first region's mid-gap,
+//       which is unbent (shift 0). Returns:
+//         { Eg, T, kT, EF, Vbi, barrier, regions: [{ ...region, EF (its bulk level), offset }],
+//           contacts: [{ id, at, region, EF }], junctions: [{ at, left, right, drop, Vbi, xl, xr,
+//           edges: [a, b], width, Emax }], depletion: { edges, width } (the first junction's),
+//           shift(x), Ec(x), Ev(x), n(x), p(x), Nd(x), Na(x), rho(x), E(x), depleted(x),
+//           drawn(x), sample(x), flows: { climber, roller, net } }
+//       shift(x) is the bend ψ(x): the electron energy added to every band at x, so the bent band
+//       edge is the potential energy (no separate V(x)); E(x) = dψ/dx (+ rightward: an
+//       electron's energy rises along the field). E_F is flat at V = 0: every contact's water
+//       level is EF. Vbi (= barrier at V = 0) is the first junction's hill, its two sides' bulk
+//       E_F apart. n(x) and p(x) are honest (Fermi–Dirac over the bent bands); rho(x) is the
+//       exposed ion charge N_D − N_A inside each depletion region, 0 outside, so ∫ρ dx = 0.
+//       drawn(x) -> { n, p } is the display rule (the physics stays in n, p): inside a depletion
+//       region carriers are scarce next to the ions, so nothing is drawn there; outside, the
+//       honest densities. sample(x) -> { Nd, Na, n, p } feeds the real-space row (ions, plus the
+//       drawn wash). flows: at the first junction, electrons that can cross the hill, counted as
+//       those above its top in a band-wide window: climbers from the n side (n → p) and rollers
+//       from the p side (p → n), in one shared velocity unit; net = climber − roller (+ n → p).
+//       They are the same count at V = 0, so they balance exactly.
+//   Extension points (tickets 07 and 08 build on these, not around them):
+//     - Bias (08): each side's quasi-Fermi level is quasiFermi(profile parts, x) below; bias V
+//       (units of V_bi) moves the contacts' EF apart by qV, sets each junction's drop to
+//       Vbi − V (depletionOf takes the drop, so W narrows or widens with it), lets F_n and F_p
+//       part across the depletion region (n(x), p(x) and the flows read them already), and
+//       adds the recombination profile beside drawn(). Film exaggeration stays in drawn() and
+//       the drawing (displayLevel), never in n(x) or p(x).
+//     - Join timeline (07): a relaxation fraction s(τ) scales each junction's drop (and so its
+//       exposed charge, field and bend) from 0 to V_bi, with the far sides' water tables apart by
+//       (1 − s)·V_bi; the same profile shape comes back at every τ, and τ = 1 is this one.
+//     - BJT: more regions and contacts; each junction gets its own drop (two biases).
 
 export const ATOMIC_LEVELS = Object.freeze([
   Object.freeze({ id: 'lower', E: -8, t: 0.65 }),
@@ -293,5 +339,104 @@ export function tiltSlab(stats, field) {
     current: { electron, hole, total: electron + hole },
     shift: (x) => TILT_SPAN * F * (x - 0.5) + 0,
     V: TILT_SPAN * F + 0,
+  };
+}
+
+// ── Junction profile ──
+
+export const JUNCTION_N = 1e-5;
+export const W_EQ = 0.24;
+
+export function pnJunction({ N = JUNCTION_N, at = 0.5 } = {}) {
+  return {
+    regions: [{ type: 'n', from: 0, to: at, N }, { type: 'p', from: at, to: 1, N }],
+    contacts: [{ id: 'n', at: 0 }, { id: 'p', at: 1 }],
+  };
+}
+
+const regionStats = (r, Eg, T) => bulkStatistics({ material: 'filled', Eg, T, doping: r.type, N: r.N });
+
+// The default junction's built-in voltage, and the permittivity that makes its depletion region
+// W_EQ wide: for a symmetric junction W² = 4·EPS·V_bi / N.
+const DEFAULT_VBI = regionStats({ type: 'n', N: JUNCTION_N }).EF - regionStats({ type: 'p', N: JUNCTION_N }).EF;
+export const EPS = (W_EQ ** 2 * JUNCTION_N) / (4 * DEFAULT_VBI);
+
+// One junction's depletion region for a drop (eV, the electron-energy rise from its left side to
+// its right; |drop| is what the exposed ions hold up): the widths into each side, the peak field
+// and its ρ, E and bend. The bias (ticket 08) and the join timeline (ticket 07) enter here,
+// through the drop.
+function depletionOf(at, left, right, drop) {
+  const Nl = left.N; const Nr = right.N;
+  const W = Math.sqrt((2 * EPS * Math.abs(drop) * (Nl + Nr)) / (Nl * Nr));
+  const xl = (W * Nr) / (Nl + Nr); const xr = (W * Nl) / (Nl + Nr);
+  const sign = left.type === 'n' ? 1 : -1; // n on the left: + ions on the left, field rightward
+  const a = at - xl; const b = at + xr;
+  return {
+    at, left: left.type, right: right.type, drop, Vbi: Math.abs(drop), xl, xr, edges: [a, b], width: W,
+    Emax: (Nl * xl) / EPS,
+    rho: (x) => (x < a || x > b ? 0 : x < at ? sign * Nl : x > at ? -sign * Nr : 0),
+    E: (x) => (x <= a || x >= b ? 0 : x <= at ? (sign * Nl * (x - a)) / EPS : (sign * Nr * (b - x)) / EPS),
+    shift: (x) => (x <= a ? 0 : x >= b ? drop
+      : x <= at ? (sign * Nl * (x - a) ** 2) / (2 * EPS) : drop - (sign * Nr * (b - x) ** 2) / (2 * EPS)),
+  };
+}
+
+function normaliseRegions(regions) {
+  const out = (Array.isArray(regions) ? regions : []).filter((r) => r && (r.type === 'n' || r.type === 'p'))
+    .map((r) => ({ type: r.type, from: Number(r.from), to: Number(r.to),
+      N: clamp(Number(r.N) > 0 ? Number(r.N) : JUNCTION_N, N_MIN, N_MAX) }))
+    .sort((a, b) => a.from - b.from);
+  if (!out.length) throw new Error('junctionProfile: no regions');
+  return out;
+}
+
+export function junctionProfile({ regions, contacts, Eg = EG_DEFAULT, T = T_ROOM } = pnJunction()) {
+  const regs = normaliseRegions(regions);
+  const stats = regs.map((r) => regionStats(r, Eg, T));
+  const { kT: kt, Ec: Ec0, Ev: Ev0, Eg: gap, T: temp, EF } = stats[0];
+  // Each region's far-side bend: what lifts its bulk E_F onto the shared water table.
+  const regionsOut = regs.map((r, i) => ({ ...r, EF: stats[i].EF, offset: EF - stats[i].EF }));
+  const junctions = [];
+  for (let i = 1; i < regs.length; i++) {
+    if (regs[i].type === regs[i - 1].type) continue;
+    junctions.push(depletionOf(regs[i].from, regs[i - 1], regs[i], regionsOut[i].offset - regionsOut[i - 1].offset));
+  }
+  const regionAt = (x) => regs.findIndex((r, i) => x < r.to || i === regs.length - 1);
+  const sum = (key) => (x) => junctions.reduce((s, j) => s + j[key](x), 0) + 0;
+  const shift = sum('shift');
+  const depleted = (x) => junctions.some((j) => x >= j.edges[0] && x <= j.edges[1]);
+  const { conduction: c, valence: v } = bandEdges(gap);
+  // The quasi-Fermi levels: one water table at V = 0 (ticket 08 parts them under bias).
+  const Fn = () => EF; const Fp = () => EF;
+  const n = (x) => Math.exp(logElectrons(c.bottom + shift(x), c.top + shift(x), Fn(x), kt)) / (c.top - c.bottom);
+  const p = (x) => Math.exp(logEmpty(v.bottom + shift(x), v.top + shift(x), Fp(x), kt)) / (v.top - v.bottom);
+  const Nd = (x) => stats[regionAt(x)].Nd;
+  const Na = (x) => stats[regionAt(x)].Na;
+  const drawn = (x) => (depleted(x) ? { n: 0, p: 0 } : { n: n(x), p: p(x) });
+
+  // Flows at the first junction: the electrons above the hill top, from each side's water table.
+  let flows = { climber: 0, roller: 0, net: 0 };
+  const first = junctions[0];
+  if (first) {
+    const [a, b] = first.edges;
+    const top = Ec0 + Math.max(shift(a), shift(b));
+    const over = (F) => Math.exp(logElectrons(top, top + BAND_WIDTH, F, kt));
+    const nSide = first.left === 'n' ? a : b; const pSide = first.left === 'n' ? b : a;
+    const climber = over(Fn(nSide)); const roller = over(Fn(pSide));
+    flows = { climber, roller, net: climber - roller + 0 };
+  }
+
+  const contactsOut = (Array.isArray(contacts) ? contacts : [])
+    .map((ct) => ({ id: ct.id, at: Number(ct.at), region: regionAt(Number(ct.at)), EF }));
+  const plain = ({ rho: _r, E: _e, shift: _s, ...j }) => j;
+  return {
+    Eg: gap, T: temp, kT: kt, EF,
+    Vbi: first ? first.Vbi : 0, barrier: first ? first.Vbi : 0,
+    regions: regionsOut, contacts: contactsOut, junctions: junctions.map(plain),
+    depletion: first ? { edges: [...first.edges], width: first.width } : { edges: [0.5, 0.5], width: 0 },
+    shift, Ec: (x) => Ec0 + shift(x), Ev: (x) => Ev0 + shift(x),
+    n, p, Nd, Na, rho: sum('rho'), E: sum('E'), depleted, drawn,
+    sample: (x) => ({ Nd: Nd(x), Na: Na(x), ...drawn(x) }),
+    flows,
   };
 }
