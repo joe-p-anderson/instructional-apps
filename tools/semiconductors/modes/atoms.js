@@ -38,6 +38,8 @@ export const title = 'Atoms';
 export const COUNTS = Object.freeze([1, 2, 4, 8, 16]);
 export const N_MANY = 1000;
 const DEFAULTS = { N: 2, spacing: A_CRYSTAL };
+// Every Setup value is State.
+export const setupKeys = ['N', 'spacing'];
 const E_RANGE = [-11, 0];
 const MANY_WELLS = 12; // wells drawn for "many", the outer ones cut off at the panel edges
 
