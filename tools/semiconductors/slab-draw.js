@@ -32,8 +32,11 @@
 //       clock t (s): flat for a full or empty band and when motion is false (reduced motion);
 //       otherwise a faint standing shimmer plus, for drift ≠ 0 (default band.drift), a travelling
 //       ripple
-//   drawSlab(ctx, scene, look, { t, motion })   draws the tanks, the liquid or hatching, the
-//       Textbook carrier marks and the E_c / E_v edges. t is the ambient clock (s)
+//   drawSlab(ctx, scene, look, { t, motion, tanks })   draws the tanks (unless tanks is false),
+//       the liquid or hatching, the Textbook carrier marks and the E_c / E_v edges. t is the
+//       ambient clock (s)
+//   drawTanks(ctx, scene, look)   just the tanks (the Junction draws them once across the
+//       device, then each piece's liquid over them with tanks: false)
 //   markPositions(scene, look, { t, motion }) -> { electrons: [{ x, y }], holes: [{ x, y }] }
 //       the Textbook dots and circles at clock t: each slides with its band's drift (wrapping
 //       round the slab) and sits on its band's sloped edge; still when drift is 0 or motion false
@@ -196,14 +199,20 @@ function circle(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); }
 
 // ── The slab ──
 
-export function drawSlab(ctx, scene, look, { t = 0, motion = true } = {}) {
-  const { xs } = scene;
-
+export function drawTanks(ctx, scene, look) {
   for (const band of scene.bands) {
-    // The tank, in both views.
     tankPath(ctx, scene, band);
     ctx.globalAlpha = look.tank.fillAlpha; ctx.fillStyle = look.tank.fill; ctx.fill(); ctx.globalAlpha = 1;
     ctx.strokeStyle = look.tank.stroke; ctx.lineWidth = look.tank.width; ctx.stroke();
+  }
+}
+
+export function drawSlab(ctx, scene, look, { t = 0, motion = true, tanks = true } = {}) {
+  const { xs } = scene;
+  // The tanks, in both views (the Junction draws them once across the device: tanks false).
+  if (tanks) drawTanks(ctx, scene, look);
+
+  for (const band of scene.bands) {
 
     ctx.save();
     tankPath(ctx, scene, band);
@@ -257,7 +266,8 @@ function hatch(ctx, scene, band, look, top, slide = 0) {
   const { R, T, B } = scene.f.rect;
   const hb = look.textbook;
   const u = slide % hb.hatchGap;
-  const L = scene.f.rect.L - hb.hatchGap + (u < 0 ? u + hb.hatchGap : u);
+  // On a fixed canvas grid, so a Junction's pieces hatch as one.
+  const L = Math.floor(scene.f.rect.L / hb.hatchGap) * hb.hatchGap - hb.hatchGap + (u < 0 ? u + hb.hatchGap : u);
   ctx.save();
   ctx.beginPath();
   scene.xs.forEach((x, i) => ctx[i ? 'lineTo' : 'moveTo'](x, top(x)));

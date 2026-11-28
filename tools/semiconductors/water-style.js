@@ -110,6 +110,22 @@ export const STYLE = {
     off: { alpha: 0.45 },
   },
 
+  // ── The Junction stack (junction-draw.js), the same in both views ──
+  // guide: the depletion-edge guides through every Display of the stack. flow: the climber
+  // (n → p) and roller (p → n) arrows across the junction, in the conduction band above the hill
+  // top (at: each arrow's height above it, eV). Their thickness is width px when a flow equals the
+  // reference (the equilibrium flow), growing by width per `decades` decades of flow, between min
+  // and max; head is the arrowhead's size over the thickness (at least 5 px); pad is how far each
+  // arrow reaches past the depletion edges (px). rho and field: the ρ(x) and E(x) plots, each one
+  // colour, filled under the curve at fillAlpha.
+  junction: {
+    guide: { color: 'axis', width: 1.5, dash: [4, 4], alpha: 0.9 },
+    flow: { color: 'trace1', width: 6, min: 1.5, max: 18, decades: 3, head: 2.2, pad: 14, at: [0.45, 1.15],
+      label: { color: 'ink', size: 13 } },
+    rho: { color: '#c0504d', fillAlpha: 0.3, width: 2 },
+    field: { color: '#7a5fb0', fillAlpha: 0.2, width: 2 },
+  },
+
   // ── Labels ──
   label: { color: 'ink', size: 16, subSize: 13 },
 };
