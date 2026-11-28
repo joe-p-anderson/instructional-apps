@@ -334,10 +334,9 @@ test('Bulk: serialize and restore round-trip its Controls; the loop stops on des
     b.controls.get('pause').set(true);
     a.controls.get('T').set(50);
     const out = { saved, s: m.state.snapshot(), a: a.state.snapshot(), b: b.state.snapshot() };
-    // Count animation frames requested once both are gone (the page's other animated Mode, the
-    // Junction, paused too).
+    // Count animation frames requested once both are gone (the page's own Bulk is paused, and the
+    // Junction's tab is hidden, so its loop is stopped).
     a.destroy(); b.destroy(); box.remove();
-    window.toolHost.instances[2].controls.get('pause').set(true);
     let frames = 0;
     const raf = window.requestAnimationFrame;
     window.requestAnimationFrame = (fn) => { frames += 1; return raf(fn); };
@@ -808,8 +807,8 @@ test('Junction: serialize and restore round-trip the view and pause; it mounts t
     const b = tool.mount(box, 'junction', {});
     const out = { saved: m.serialize(), a: a.state.snapshot(), b: b.state.snapshot() };
     a.destroy(); b.destroy(); box.remove();
-    // Once both are gone and the page's own instances are paused, no frames are requested.
-    for (const k of [1, 2]) window.toolHost.instances[k].controls.get('pause').set(true);
+    // Once both are gone, the page's own Junction is paused and Bulk's tab is hidden, no frames
+    // are requested.
     let frames = 0;
     const raf = window.requestAnimationFrame;
     window.requestAnimationFrame = (fn) => { frames += 1; return raf(fn); };
@@ -822,6 +821,38 @@ test('Junction: serialize and restore round-trip the view and pause; it mounts t
   expect(r.saved).toEqual({ view: 'textbook', paused: true });
   expect(r.a).toMatchObject({ view: 'textbook' });
   expect(r.b).toMatchObject({ view: 'water' });
+});
+
+test('the ambient loops request no animation frames while their tab or the page is hidden', async ({ page }) => {
+  await open(page); // on Atoms: Bulk's and Junction's tabs are hidden
+  const frames = () => page.evaluate(async () => {
+    let n = 0;
+    const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = (fn) => { n += 1; return raf(fn); };
+    await new Promise((res) => setTimeout(res, 250));
+    window.requestAnimationFrame = raf;
+    return n;
+  });
+  await settle(page);
+  expect(await frames(), 'both animated tabs hidden').toBe(0);
+  await page.getByRole('tab', { name: 'Junction' }).click();
+  await settle(page);
+  expect(await frames(), 'the Junction shown').toBeGreaterThan(0);
+  // The page itself hidden (another browser tab in front).
+  const setHidden = (on) => page.evaluate((hidden) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, on);
+  await setHidden(true);
+  await settle(page).catch(() => {});
+  expect(await frames(), 'the page hidden').toBe(0);
+  await setHidden(false);
+  expect(await frames(), 'the page shown again').toBeGreaterThan(0);
+  await page.getByRole('tab', { name: 'Bulk' }).click();
+  await settle(page);
+  expect(await frames(), 'Bulk shown').toBeGreaterThan(0);
+  expect((await state(page, JUNCTION)).paused, 'hiding is not pausing').toBe(false);
 });
 
 for (const [w, hgt] of [[1366, 768], [560, 880]]) {

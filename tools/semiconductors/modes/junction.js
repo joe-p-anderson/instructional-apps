@@ -115,6 +115,7 @@ export function mount(container, setup = {}) {
       h('div', { class: 'fw-display sc-plot sc-plot-axis', 'data-display': 'field' }, fieldCv),
       h('p', { class: 'sc-note' }, 'The bent band edge already is the potential, as an electron\'s energy in eV, so no V(x) is drawn.')));
   container.append(root);
+  loop.watch(root); // no frames while this Mode's tab (or the page) is hidden
 
   let colors = null;
   const readColors = () => { colors = plotTheme(root); };
