@@ -122,8 +122,10 @@ export const STYLE = {
   // reference (the equilibrium flow), growing by width per `decades` decades of flow, between min
   // and max; head is the arrowhead's size over the thickness (at least 5 px); pad is how far each
   // arrow reaches past the depletion edges (px). rho and field: the ρ(x) and E(x) plots, each one
-  // colour, filled under the curve at fillAlpha.
+  // colour, filled under the curve at fillAlpha. gap: the space between the n and p slabs while
+  // they are apart, before the join (px).
   junction: {
+    gap: 28,
     guide: { color: 'axis', width: 1.5, dash: [4, 4], alpha: 0.9 },
     flow: { color: 'trace1', width: 6, min: 1.5, max: 18, decades: 3, head: 2.2, pad: 14, at: [0.45, 1.15],
       label: { color: 'ink', size: 13 } },

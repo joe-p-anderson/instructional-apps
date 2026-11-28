@@ -13,18 +13,25 @@
 //   4. 'field': E(x), with the x-axis title under it.
 // Under the stack a one-line note says the bent band edge already is the potential (no V(x)).
 //
-// Setup: { view, paused } (setupKeys). Doping is fixed and symmetric (engine JUNCTION_N).
+// Setup: { view, paused, joined, tau } (setupKeys). Doping is fixed and symmetric (engine JUNCTION_N).
+// Join timeline (ticket 07; ../join-controls.js, engine joinProfile): the Setup may start with
+//   the slabs apart (joined false: two flat Bulk slabs with a gap between them, E_c and E_v
+//   aligned, each with its own water table, no guides, no flows) or joined at a τ (default
+//   joined at τ = 1, the equilibrium junction). Every Display draws the profile at the current
+//   joined and τ, and the State's derived values follow it.
 // State (state.snapshot(), each described in describe()): mode ('junction'), view, paused,
+//   joined and tau (the join timeline),
 //   barrier (eV: the hill, V_bi at zero bias), depletionLeft and depletionRight (the depletion
 //   edges, x as a fraction of the device width) and depletionWidth, climber and roller (the two
 //   flows across the junction, in one shared unit) and netFlow (climber − roller, + n → p).
-// Controls: the shared 'view' and 'pause' (../view-controls.js), the same ids as in Bulk.
+// Controls: the shared 'view' and 'pause' (../view-controls.js), the same ids as in Bulk; the
+//   join timeline's 'join', 'play' and 'tau' (../join-controls.js).
 // Displays: 'junction', 'row', 'rho' and 'field'. Each geometry() is in canvas px and the same
 //   in both views; every one carries plot rect L and R (shared) and edges (the guides' x):
 //   junction: junction-draw junctionGeometry plus labels (the flow labels' boxes), labelBoxes
-//     (E_c, E_F, E_v) and regionLabels; row: rowGeometry plus edges; rho: { rect, zero, edges,
+//     (E_c, E_F, E_v) and regionLabels; row: rowGeometry plus edges and gap (null once joined); rho: { rect, zero, edges,
 //     peakPlus, peakMinus }; field: { rect, zero, edges, peak }.
-// serialize() is { view, paused }; restore() ignores what it can't read and reports once.
+// serialize() is { view, paused, joined, tau }; restore() ignores what it can't read and reports once.
 //
 // Tickets 07 and 08 extend this Mode: the join timeline's τ and the bias feed junctionProfile,
 // and the scales below (JUNCTION_E_RANGE, RHO_SCALE, FIELD_SCALE) are fixed so that only the
@@ -35,22 +42,24 @@ import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { h, metric, section } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
-import { JUNCTION_N, junctionProfile } from '../engine.js';
+import { JUNCTION_N, joinProfile, junctionProfile } from '../engine.js';
 import { energyAxis, frame, prepCanvas, redrawOnResize, screenMapper, snapshotOf, subText, text, textWidth } from '../draw.js';
 import { drawGuides, drawJunction, drawPlot, JUNCTION_E_RANGE, junctionGeometry, junctionScene, plotScene } from '../junction-draw.js';
 import { drawRow, drawRowLegend, rowGeometry, rowLegendLines, rowScene } from '../real-space-row.js';
 import { lookOf } from '../water-style.js';
 import { viewControls, VIEW_STATE_INFO } from '../view-controls.js';
 import { ambientLoop } from '../ambient.js';
+import { joinControls, JOIN_STATE_INFO } from '../join-controls.js';
 import { toolStyles } from '../styles.js';
 
 export const id = 'junction';
 export const title = 'Junction';
-export const setupKeys = ['view', 'paused'];
+export const setupKeys = ['view', 'paused', 'joined', 'tau'];
 
 const STATE_INFO = {
   mode: { label: 'Mode', unit: '' },
   ...VIEW_STATE_INFO,
+  ...JOIN_STATE_INFO,
   barrier: { label: 'Barrier height: the hill in E_c from the n side to the p side (V_bi at zero bias)', unit: 'eV' },
   depletionLeft: { label: 'Depletion region\'s left (n-side) edge, as a fraction of the device width', unit: '' },
   depletionRight: { label: 'Depletion region\'s right (p-side) edge, as a fraction of the device width', unit: '' },
@@ -80,16 +89,24 @@ export function mount(container, setup = {}) {
     changed();
   } });
 
-  const profile = () => junctionProfile();
+  // ── Join timeline (07) ──
+  const join = joinControls({ joined: setup.joined ?? true, tau: setup.tau, onChange: changed });
+  let cached = null; // the profile at the current joined and τ (one solve per change)
+  const profile = () => {
+    const key = `${join.joined()}|${join.tau()}`;
+    if (cached?.key !== key) cached = { key, J: joinProfile({ joined: join.joined(), tau: join.tau() }) };
+    return cached.J;
+  };
+  // ── end join timeline ──
   const getState = () => {
     const J = profile();
-    return { mode: id, ...views.state(), barrier: J.barrier, depletionLeft: J.depletion.edges[0],
+    return { mode: id, ...views.state(), ...join.state(), barrier: J.barrier, depletionLeft: J.depletion.edges[0],
       depletionRight: J.depletion.edges[1], depletionWidth: J.depletion.width,
       climber: J.flows.climber, roller: J.flows.roller, netFlow: J.flows.net };
   };
 
   const readouts = {
-    barrier: metric({ name: 'Barrier', label: 'Barrier <i>qV</i><sub>bi</sub>', format: eV }),
+    barrier: metric({ name: 'Barrier', label: 'Barrier (the hill)', format: eV }),
     width: metric({ name: 'Depletion width', label: 'Depletion width <i>W</i>', format: fraction }),
     net: metric({ name: 'Net flow', label: 'Net flow', format: flowText }),
   };
@@ -104,9 +121,10 @@ export function mount(container, setup = {}) {
     toolStyles(),
     h('aside', { class: 'fw-controls' },
       section('Junction',
-        h('p', { class: 'fw-hint' }, 'A symmetric p–n junction, joined, with no battery: the same doping on both sides, every dopant ionized, at room temperature.'),
+        h('p', { class: 'fw-hint' }, 'A symmetric p–n junction with no battery: the same doping on both sides, every dopant ionized, at room temperature.'),
         h('div', { class: 'sc-readouts' }, readouts.barrier.el, readouts.width.el, readouts.net.el),
         h('p', { class: 'fw-hint' }, 'W is a fraction of the device width. The flows are in one shared unit.')),
+      join.el,
       views.el),
     h('div', { class: 'fw-displays sc-stack sc-junction' },
       h('div', { class: 'fw-display', 'data-display': 'junction' }, bandCv),
@@ -137,12 +155,12 @@ export function mount(container, setup = {}) {
 
   // The region names over the band diagram: n and p over their neutral parts, the depletion
   // region's name over it where it fits between them (shortened, then dropped).
-  function regionLabels(ctx, edges, at, L, R, y) {
+  function regionLabels(ctx, edges, at, L, R, y, joined = true) {
     const place = (s, cx) => { const w = textWidth(ctx, s, colors); return { text: s, x: cx - w / 2, w }; };
     const n = place('n side', Math.max(L + textWidth(ctx, 'n side', colors) / 2 + 2, (L + edges[0]) / 2));
     const p = place('p side', Math.min(R - textWidth(ctx, 'p side', colors) / 2 - 2, (edges[1] + R) / 2));
     const out = [n, p];
-    for (const s of ['depletion region', 'depletion']) {
+    for (const s of joined ? ['depletion region', 'depletion'] : []) {
       const d = place(s, at);
       if (d.x > n.x + n.w + 8 && d.x + d.w < p.x - 8) { out.push(d); break; }
     }
@@ -159,13 +177,13 @@ export function mount(container, setup = {}) {
     const f = frame(rect, [0, 1], JUNCTION_E_RANGE);
     const scene = junctionScene(f, J, look);
     energyAxis(ctx, f, colors, 'E (eV)');
-    drawGuides(ctx, scene.edges, rect.T - 4, rect.B, look); // under the drawing, so labels stay clear
+    if (J.joined) drawGuides(ctx, scene.edges, rect.T - 4, rect.B, look); // under the drawing, so labels stay clear
     const { labels } = drawJunction(ctx, scene, look, { t: loop.time(), motion: loop.motion() });
-    const regions = regionLabels(ctx, scene.edges, scene.junction, rect.L, rect.R, rect.T - 16);
+    const regions = regionLabels(ctx, scene.edges, scene.junction, rect.L, rect.R, rect.T - 16, J.joined);
 
     const lbl = look.label;
     const above = lbl.size / 2; const below = lbl.size * 0.3 + lbl.subSize / 2;
-    const ys = labelYs({ E_c: f.Y(J.Ec(1)), E_v: f.Y(J.Ev(1)), E_F: f.Y(J.EF) }, above + below);
+    const ys = labelYs({ E_c: f.Y(J.Ec(1)), E_v: f.Y(J.Ev(1)), E_F: f.Y(J.water.p) }, above + below); // the p side's
     const labelBoxes = {};
     for (const [k, y] of Object.entries(ys)) {
       const x = rect.R + 8;
@@ -193,11 +211,19 @@ export function mount(container, setup = {}) {
     const f = frame(rect, [0, 1], [0, 1]);
     const J = profile();
     const scene = rowScene(f, J.sample, look);
+    const gap = J.joined ? null : gapOf(f);
+    ctx.save();
+    if (gap) { // apart: the wash cut at the gap, and no lattice site in it or cut by it
+      ctx.beginPath(); ctx.rect(0, 0, gap[0], H); ctx.rect(gap[1], 0, W, H); ctx.clip();
+      const r = look.row.ion.radius + 1;
+      scene.sites = scene.sites.filter((s) => s.x + r <= gap[0] || s.x - r >= gap[1]);
+    }
     drawRow(ctx, scene, look);
+    ctx.restore();
     const edges = J.depletion.edges.map(f.X);
-    drawGuides(ctx, edges, 0, rect.B + 2, look);
+    if (J.joined) drawGuides(ctx, edges, 0, rect.B + 2, look);
     drawRowLegend(ctx, { x: keyX, y: H - legendH + LINE / 2 }, look, colors, { maxX, lineH: LINE });
-    geoms.row = { ...rowGeometry(scene), edges };
+    geoms.row = { ...rowGeometry(scene), edges, gap };
   }
 
   function drawProfilePlot(cv, key, fn, yr, name, axisTitle) {
@@ -210,7 +236,7 @@ export function mount(container, setup = {}) {
     const scene = plotScene(f, fn(J));
     drawPlot(ctx, scene, look.junction[key], colors, name);
     const edges = J.depletion.edges.map(f.X);
-    drawGuides(ctx, edges, 0, rect.B, look);
+    if (J.joined) drawGuides(ctx, edges, 0, rect.B, look);
     if (axisTitle) text(ctx, axisTitle, { x: (rect.L + rect.R) / 2, y: H - 11 }, colors);
     const top = scene.pts.reduce((a, b) => (b.y < a.y ? b : a));
     const bottom = scene.pts.reduce((a, b) => (b.y > a.y ? b : a));
@@ -225,6 +251,12 @@ export function mount(container, setup = {}) {
     const g = drawProfilePlot(fieldCv, 'field', (J) => J.E, [-0.15 * FIELD_SCALE, FIELD_SCALE], 'E(x)', 'position x →');
     geoms.field = { rect: g.rect, zero: g.zero, edges: g.edges, peak: g.top };
   }
+
+  // The space between the slabs while they are apart, at the junction (canvas px), as in the band diagram.
+  const gapOf = (f) => {
+    const x = f.X(profile().junctions[0]?.at ?? 0.5); const half = lookOf(colors, views.view()).junction.gap / 2;
+    return [x - half, x + half];
+  };
 
   function drawAll() { drawBand(); drawRowDisplay(); drawRho(); drawField(); }
 
@@ -251,23 +283,24 @@ export function mount(container, setup = {}) {
       describe: () => structuredClone(STATE_INFO),
       onChange: (fn) => changes.on(fn),
     },
-    controls: controlRegistry({ ...views.controls }),
+    controls: controlRegistry({ ...views.controls, ...join.controls }),
     displays: [
       { ...display('junction', 'Junction band diagram with the water table and the flow arrows', bandCv, drawBand), toScreen },
       display('row', 'Real-space row: host lattice, dopant ions and the carrier wash across the junction', rowCv, drawRowDisplay),
       display('rho', 'Charge density ρ(x)', rhoCv, drawRho),
       display('field', 'Electric field E(x)', fieldCv, drawField),
     ],
-    serialize: () => ({ ...views.serialize() }),
+    serialize: () => ({ ...views.serialize(), ...join.serialize() }),
     restore(saved = {}) {
       quiet = true;
-      try { views.restore(saved); } finally { quiet = false; }
+      try { views.restore(saved); join.restore(saved); } finally { quiet = false; }
       loop.setPaused(views.paused());
       update();
     },
     resize: () => { readColors(); drawAll(); },
     destroy() {
       loop.destroy();
+      join.destroy();
       stopResizing();
       changes.clear();
       root.remove();

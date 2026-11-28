@@ -714,8 +714,8 @@ test('Junction State publishes the depletion width and edges, the barrier and th
   expect(s.netFlow).toBe(0);
   // The shared Controls, with Bulk's ids.
   const bulkIds = await page.evaluate((i) => window.toolHost.instances[i].controls.ids(), BULK);
-  expect(ids).toEqual(['view', 'pause']);
-  for (const id of ids) expect(bulkIds).toContain(id);
+  expect(ids.slice(0, 2)).toEqual(['view', 'pause']);
+  for (const id of ['view', 'pause']) expect(bulkIds).toContain(id);
 });
 
 test('Junction: the band diagram, real-space row, ρ(x) and E(x) stack on one x-axis with depletion-edge guides', async ({ page }) => {
@@ -819,7 +819,7 @@ test('Junction: serialize and restore round-trip the view and pause; it mounts t
     return out;
   }, JUNCTION);
   expect(r.frames).toBe(0);
-  expect(r.saved).toEqual({ view: 'textbook', paused: true });
+  expect(r.saved).toMatchObject({ view: 'textbook', paused: true });
   expect(r.a).toMatchObject({ view: 'textbook' });
   expect(r.b).toMatchObject({ view: 'water' });
 });
