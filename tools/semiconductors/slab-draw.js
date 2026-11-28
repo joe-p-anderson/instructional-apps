@@ -140,8 +140,13 @@ export function slabScene(f, model, look) {
     };
     const electronX = marks(mode === 'film', look.textbook.electron.max, 1 + k);
     const holeX = marks(mode === 'holes', look.textbook.hole.max, 3 + k);
+    // A per-x drift (the Junction under bias): the local drift at canvas x, else none.
+    const driftAt = typeof b.driftAt === 'function' ? (px) => Number(b.driftAt(f.ix(px))) || 0 : null;
+    // Each profiled mark's cell, so under a per-x drift it slides within its own cell.
+    const cellW = profiled ? span / Math.max(1, Math.round(span / look.textbook.profileSpacing)) : 0;
+    const cellOf = (x) => (profiled ? L + pad + Math.floor((x - L - pad) / cellW) * cellW : 0);
     const holeDepth = holeX.map((_, i) => hash(i, 5 + k));
-    return { id: b.id, mode, ripple, rippleAt, thermal, drift: Number(b.drift) || 0, depth, depthAt, room: roomAt(L), roomAt,
+    return { id: b.id, mode, ripple, rippleAt, thermal, drift: Number(b.drift) || 0, driftAt, cellW, cellOf, depth, depthAt, room: roomAt(L), roomAt,
       electrons: electronX.length, holes: holeX.length, yTop, yBot, base, electronX, holeX, holeDepth };
   });
 
@@ -162,7 +167,7 @@ export function geometryOf(scene) {
     bands: scene.bands.map((b) => ({ id: b.id, mode: b.mode, ripple: b.ripple, depth: b.depth,
       electrons: b.electrons, holes: b.holes, top: b.yTop(L), bottom: b.yBot(L), surface: b.base(L),
       topRight: b.yTop(R), bottomRight: b.yBot(R), drift: b.drift,
-      electronX: b.electronX, holeX: b.holeX, profile: scene.xs.map((x) => ({ x, depth: b.depthAt(x) })) })),
+      electronX: b.electronX, holeX: b.holeX, profile: scene.xs.map((x) => (b.driftAt ? { x, depth: b.depthAt(x), drift: b.driftAt(x) } : { x, depth: b.depthAt(x) })) })),
   };
 }
 
@@ -171,8 +176,9 @@ export function geometryOf(scene) {
 export function liquidSurface(band, look, { t = 0, motion = true, drift = band.drift } = {}) {
   if (!motion || !(band.ripple > 0)) return band.base;
   const sh = look.shimmer; const rp = look.ripple;
-  const d = Math.max(-1, Math.min(1, Number(drift) || 0));
-  const dir = Math.sign(d);
+  const d0 = Math.max(-1, Math.min(1, Number(drift) || 0));
+  // A per-x drift (band.driftAt, the Junction under bias) unless a drift is passed explicitly.
+  const dAt = band.driftAt && drift === band.drift ? (x) => Math.max(-1, Math.min(1, band.driftAt(x))) : () => d0;
   const rippleAt = band.rippleAt ?? (() => band.ripple);
   const roomAt = band.roomAt ?? (() => band.room);
   // Standing: symmetric in t, so no net direction. Travelling: moves toward sign(drift). Both
@@ -181,6 +187,7 @@ export function liquidSurface(band, look, { t = 0, motion = true, drift = band.d
   return (x) => {
     const r = rippleAt(x);
     if (!(r > 0)) return band.base(x);
+    const d = dAt(x); const dir = Math.sign(d);
     const level = rp.floor + (1 - rp.floor) * r;
     const standA = level * band.thermal;
     const travelA = level * Math.abs(d);
@@ -212,13 +219,22 @@ export function markPositions(scene, look, { t = 0, motion = true } = {}) {
   };
   const e = look.textbook.electron; const hole = look.textbook.hole;
   const electrons = []; const holes = [];
+  // Under a per-x drift each mark slides within its own cell at the local speed, wrapping there:
+  // still where the drift is 0, a marching row where it is not.
+  const inCell = (band, x0) => {
+    const v = band.driftAt(x0);
+    if (!motion || !v) return x0;
+    const c = band.cellOf(x0);
+    return c + band.cellW * frac((x0 - c + v * look.textbook.drift * t) / band.cellW);
+  };
+  const place = (band, x0) => (band.driftAt ? inCell(band, x0) : move(x0, band.drift));
   for (const band of scene.bands) {
     for (const x0 of band.electronX) {
-      const x = move(x0, band.drift);
+      const x = place(band, x0);
       electrons.push({ x, y: band.yBot(x) - e.radius - 2 });
     }
     band.holeX.forEach((x0, i) => {
-      const x = move(x0, band.drift);
+      const x = place(band, x0);
       holes.push({ x, y: band.yTop(x) + hole.radius + 2 + hole.depth * band.holeDepth[i] });
     });
   }
