@@ -9,7 +9,11 @@
 // fainter wash rather than none at all, while an intrinsic slab's two washes match. Everything is
 // given per x, so the same row sits under Bulk's uniform slab or under the Junction's band diagram
 // (ticket 06) on a shared x-axis: give the row a frame with the diagram's x range and its own L
-// and R. Where sample(x) has no carriers (a depletion region), the ions stand with no wash behind.
+// and R. The wash is also scaled by how much of the local ion charge the carriers cover,
+// min(1, (n + p) / (N_D + N_A)) (1 with no ions): 1 in any neutral slab, so Bulk is unchanged,
+// and falling exponentially into a depletion region, so there the ions stand with no wash behind
+// them. (The log display scale alone would leave a wash about half the majority's in the middle
+// of the junction, where n = p = n_i.)
 //
 //   uniformRow(stats) -> sample        a sample for one uniform slab (engine bulkStatistics)
 //   rowScene(f, sample, look) -> scene the marks, in canvas px. f is a frame (draw.js) whose rect
@@ -23,7 +27,8 @@
 //       sites: [{ x, y, kind: 'host' | 'donor' | 'acceptor' }],
 //       wash: [{ L, R, electron, hole }] }   JSON-safe; counts.hosts counts the neutral host atoms
 //       left. wash tiles the row from rect.L to rect.R; electron and hole are each strip's wash
-//       level in [0, 1] (displayLevel(density)^gamma; the drawn opacity is that times its alpha).
+//       level in [0, 1] (displayLevel(density)^gamma times the cover above; the drawn opacity is
+//       that times its alpha).
 //   drawRow(ctx, scene, look)          draws the wash, the lattice and the ions (both views alike:
 //       the row is a real-space picture, not part of the water metaphor). The ⊕/⊖ signs are drawn
 //       as strokes, not text.
@@ -45,6 +50,11 @@ export const uniformRow = (stats) => {
   const at = { Nd: stats.Nd ?? 0, Na: stats.Na ?? 0, n: stats.n, p: stats.p };
   return () => at;
 };
+
+// How much of the local ion charge the mobile carriers cover: (n + p) / (N_D + N_A), at most 1
+// (1 with no ions). It is 1 in a neutral region and falls exponentially into a depletion region,
+// where the carriers are scarce next to the ions.
+const coverOf = ({ Nd = 0, Na = 0, n, p }) => (Nd + Na > 0 ? Math.min(1, (n + p) / (Nd + Na)) : 1);
 
 export function rowScene(f, sample, look) {
   const { L, R, T, B } = f.rect;
@@ -70,12 +80,13 @@ export function rowScene(f, sample, look) {
   }
   // The carrier wash, strip by strip, each sampled at its middle.
   const w = st.wash;
-  const level = (v) => round6(displayLevel(v) ** w.gamma);
+  const level = (v, cover) => round6(displayLevel(v) ** w.gamma * cover);
   const wash = [];
   for (let a = L; a < R; a += w.step) {
     const b = Math.min(R, a + w.step);
     const d = at((a + b) / 2);
-    wash.push({ L: a, R: b, electron: level(d.n), hole: level(d.p) });
+    const cover = coverOf(d);
+    wash.push({ L: a, R: b, electron: level(d.n, cover), hole: level(d.p, cover) });
   }
   return { f, pitch, sites, wash };
 }

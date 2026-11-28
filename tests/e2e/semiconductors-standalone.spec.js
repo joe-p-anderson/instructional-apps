@@ -729,19 +729,25 @@ test('Junction: the band diagram, real-space row, ρ(x) and E(x) stack on one x-
     expect(g.R, name).toBe(band.plot.R);
   }
   for (const g of [row, rho, field]) expect(g.edges).toEqual(band.edges);
-  // The middle is dry above and full below; a puddle on the n side, missing liquid on the p side.
-  const [nSide, middle, pSide] = band.segments;
-  const by = (s, id) => s.bands.find((b) => b.id === id);
-  expect(middle.kind).toBe('depleted');
-  expect([by(middle, 'conduction').mode, by(middle, 'valence').mode]).toEqual(['empty', 'full']);
-  expect(middle.ripples).toEqual([0, 0]);
-  expect(by(nSide, 'conduction').depth).toBeGreaterThan(0);
-  expect(by(pSide, 'valence').depth).toBeGreaterThan(0);
-  // The real-space row: ions all along, no wash behind those in the depletion region.
+  // One connected film: the electron film thins up the hill and carries on over the p side as a
+  // thin minority film; the missing layer mirrors it. No seam at the depletion edges.
+  const by = (id) => band.slab.bands.find((b) => b.id === id);
+  const depthAt = (id, x) => by(id).profile.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a)).depth;
+  expect([by('conduction').mode, by('valence').mode]).toEqual(['film', 'holes']);
+  expect(depthAt('conduction', band.plot.L)).toBeGreaterThan(depthAt('conduction', band.junction));
+  expect(depthAt('conduction', band.junction)).toBeGreaterThan(depthAt('conduction', band.plot.R));
+  expect(depthAt('conduction', band.plot.R)).toBeGreaterThan(0);
+  expect(depthAt('valence', band.plot.L)).toBeGreaterThan(0);
+  for (const e of band.edges) expect(Math.abs(depthAt('conduction', e - 3) - depthAt('conduction', e + 3))).toBeLessThan(1);
+  // The real-space row: ions all along; the wash fades into the depletion region from each edge,
+  // with none worth seeing behind the ions in its middle.
   const inside = (x) => x > band.edges[0] + 2 && x < band.edges[1] - 2;
   const ions = row.sites.filter((s) => s.kind !== 'host' && inside(s.x));
   expect(ions.some((s) => s.kind === 'donor') && ions.some((s) => s.kind === 'acceptor')).toBe(true);
-  for (const w of row.wash.filter((w) => inside(w.L) && inside(w.R))) expect([w.electron, w.hole]).toEqual([0, 0]);
+  const q = (band.edges[1] - band.edges[0]) / 4;
+  const deep = row.wash.filter((w) => w.L >= band.edges[0] + q && w.R <= band.edges[1] - q);
+  expect(deep.length).toBeGreaterThan(0);
+  for (const w of deep) expect(Math.max(w.electron, w.hole)).toBeLessThan(0.03); // under ~1% opacity
   expect(row.wash[0].electron).toBeGreaterThan(0);
   expect(row.wash.at(-1).hole).toBeGreaterThan(0);
   // ρ: + on the n side, − on the p side; E peaks at the junction.

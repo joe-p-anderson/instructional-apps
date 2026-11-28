@@ -87,15 +87,28 @@ test('the climber and roller flows are equal at equilibrium, so the net flow is 
   assert.equal(net, 0);
 });
 
-test('in the depletion region carriers are scarce next to the ions: the drawn densities are 0 there and honest outside', () => {
+test('depleted is about charge, not zero carriers: n(x) and p(x) are smooth, scarce mid-junction but not zero', () => {
   const at = J.junctions[0].at;
-  assert.ok(J.n(at) < 1e-3 * JUNCTION_N && J.p(at) < 1e-3 * JUNCTION_N, 'physics: scarce, not zero');
-  assert.ok(J.n(at) > 0);
-  assert.deepEqual(J.drawn(at), { n: 0, p: 0 });
-  assert.deepEqual(J.drawn(0.05), { n: J.n(0.05), p: J.p(0.05) });
-  // The real-space row's sample: ions everywhere in their region, wash only outside depletion.
-  assert.deepEqual(J.sample(at - 0.01), { Nd: JUNCTION_N, Na: 0, n: 0, p: 0 });
+  assert.ok(J.n(at) < 1e-3 * JUNCTION_N && J.p(at) < 1e-3 * JUNCTION_N, 'scarce next to the ions');
+  assert.ok(J.n(at) > 0 && J.p(at) > 0, 'but not zero');
+  // At V = 0 the electrons thin monotonically up the hill (n → p) and the holes down it.
+  for (let i = 1; i < xs.length; i++) {
+    assert.ok(J.n(xs[i]) <= J.n(xs[i - 1]) * (1 + 1e-12), `n falls at ${xs[i]}`);
+    assert.ok(J.p(xs[i]) >= J.p(xs[i - 1]) * (1 - 1e-12), `p rises at ${xs[i]}`);
+  }
+  // No step at either depletion edge: just inside matches just outside.
+  for (const e of J.depletion.edges) {
+    near(Math.log(J.n(e - 1e-6)), Math.log(J.n(e + 1e-6)), 1e-3, `n continuous at ${e}`);
+    near(Math.log(J.p(e - 1e-6)), Math.log(J.p(e + 1e-6)), 1e-3, `p continuous at ${e}`);
+  }
+});
+
+test('the sample for the real-space row is the ions of each region plus the honest carrier densities', () => {
+  const at = J.junctions[0].at;
+  assert.deepEqual(J.sample(at - 0.01), { Nd: JUNCTION_N, Na: 0, n: J.n(at - 0.01), p: J.p(at - 0.01) });
   assert.deepEqual(J.sample(0.95), { Nd: 0, Na: JUNCTION_N, n: J.n(0.95), p: J.p(0.95) });
+  assert.equal(J.drawn, undefined, 'no separate display rule in the engine');
+  assert.equal(J.segments, undefined);
 });
 
 test('the junction is built from a list of regions and contacts: pnJunction() is one such list', () => {
@@ -118,18 +131,4 @@ test('an n–p–n description gives two junctions, each depleted, with the p ba
   near(npn.Ec(1), npn.Ec(0), 1e-9, 'collector back down');
   for (const c of npn.contacts) assert.equal(c.EF, npn.EF);
   assert.ok(npn.depleted(0.35) && npn.depleted(0.65) && !npn.depleted(0.5));
-});
-
-test('the drawn segments tile the device: neutral regions with their bulk densities, a depleted middle with none', () => {
-  const segs = J.segments;
-  assert.deepEqual(segs.map((s) => s.kind), ['neutral', 'depleted', 'neutral']);
-  assert.equal(segs[0].from, 0);
-  assert.equal(segs.at(-1).to, 1);
-  for (let i = 1; i < segs.length; i++) assert.equal(segs[i].from, segs[i - 1].to);
-  assert.deepEqual([segs[1].from, segs[1].to], J.depletion.edges);
-  assert.deepEqual([segs[1].n, segs[1].p], [0, 0]);
-  const n = bulkStatistics({ material: 'filled', Eg: J.Eg, T: T_ROOM, doping: 'n', N: JUNCTION_N });
-  near(segs[0].n, n.n, 1e-6 * n.n, 'n side film');
-  near(segs[0].p, n.p, 1e-6 * n.p, 'n side minority');
-  near(segs[2].p, n.n, 1e-6 * n.n, 'p side missing layer (symmetric)');
 });

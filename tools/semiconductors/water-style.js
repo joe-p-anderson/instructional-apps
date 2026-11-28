@@ -33,7 +33,8 @@ export const STYLE = {
   // a missing layer under its top) lerp(minPx, maxPx, engine displayLevel(x)) deep, or its honest
   // depth if that is deeper; 0 when displayLevel(x) is 0 (T = 0, a wide gap). A silicon-like gap
   // at 300 K draws ~13 px, at 900 K ~21 px; doped (ticket 04) the majority deepens to ~22 px at
-  // N_MAX and the minority thins to ~3 px.
+  // N_MAX and the minority thins to ~3 px. Across a junction (ticket 06) the same rule is
+  // applied per x, so the film thins continuously up the hill.
   film: { minPx: 2, maxPx: 24 },
   // At equilibrium a surface with carriers and headroom (engine rippleLevel > 0) shimmers: two
   // standing waves (sin(kx)·cos(ωt), no net direction), faint, scaled by the ripple level and by
@@ -58,6 +59,10 @@ export const STYLE = {
     // Plain carrier marks, up to max of each (engine carrierMarks).
     electron: { color: 'ink', radius: 3, max: 18 },
     hole: { color: 'ink', radius: 3.5, width: 1.5, max: 18, depth: 16 }, // depth: px band under E_v
+    // A band whose density varies across the slab (the Junction): one candidate mark per
+    // profileSpacing px, evenly spread, each kept where the local display level is above its
+    // threshold, so the marks thin out where the carriers do.
+    profileSpacing: 12,
     // Under a tilt, dots, circles and a partly filled band's hatching slide this fast (px/s at
     // |drift| 1), in the band's drift direction.
     drift: 40,
