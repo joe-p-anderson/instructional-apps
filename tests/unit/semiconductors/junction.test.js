@@ -119,3 +119,17 @@ test('an n–p–n description gives two junctions, each depleted, with the p ba
   for (const c of npn.contacts) assert.equal(c.EF, npn.EF);
   assert.ok(npn.depleted(0.35) && npn.depleted(0.65) && !npn.depleted(0.5));
 });
+
+test('the drawn segments tile the device: neutral regions with their bulk densities, a depleted middle with none', () => {
+  const segs = J.segments;
+  assert.deepEqual(segs.map((s) => s.kind), ['neutral', 'depleted', 'neutral']);
+  assert.equal(segs[0].from, 0);
+  assert.equal(segs.at(-1).to, 1);
+  for (let i = 1; i < segs.length; i++) assert.equal(segs[i].from, segs[i - 1].to);
+  assert.deepEqual([segs[1].from, segs[1].to], J.depletion.edges);
+  assert.deepEqual([segs[1].n, segs[1].p], [0, 0]);
+  const n = bulkStatistics({ material: 'filled', Eg: J.Eg, T: T_ROOM, doping: 'n', N: JUNCTION_N });
+  near(segs[0].n, n.n, 1e-6 * n.n, 'n side film');
+  near(segs[0].p, n.p, 1e-6 * n.p, 'n side minority');
+  near(segs[2].p, n.n, 1e-6 * n.n, 'p side missing layer (symmetric)');
+});
