@@ -7,7 +7,7 @@
 // bands carry the profile's smooth n(x) and p(x) per x (slab-draw's fillAt / emptyAt). So the
 // electron film is one connected liquid: it thins up the hill on Bulk's display scale and carries
 // on over the p side as the thin minority film, and the missing layer mirrors it. The depletion
-// edges (the guides) are where the ion charge puts them, not where the liquid ends.
+// edges (the guides) are the engine's (majority at half the doping), not where the liquid ends.
 //
 //   JUNCTION_E_RANGE                the band diagram's fixed energy range (eV), so the join (07)
 //       and bias (08) move only the bands

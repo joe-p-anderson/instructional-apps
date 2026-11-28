@@ -83,7 +83,10 @@ test('the wash is per x: where the carriers are swept out, ions stand with no wa
   // ...and the majority wash fades smoothly into it from each edge, rather than stopping there.
   const inner = g.wash.filter((s) => s.L >= f.X(a) && s.R <= f.X(J.junctions[0].at));
   for (let i = 1; i < inner.length; i++) assert.ok(inner[i].electron <= inner[i - 1].electron + 1e-9, `fades at ${inner[i].L}`);
-  near(stripAt(g, a - 0.01).electron, stripAt(g, 0.1).electron, 0.02, 'full strength just outside the edge');
+  // The edge is where the majority is half the doping, so the wash reaches full strength a few
+  // Debye lengths out from it (a soft shoulder), and is already over half strength just outside.
+  near(stripAt(g, a - 0.1).electron, stripAt(g, 0.1).electron, 0.02, 'full strength a few Debye lengths outside the edge');
+  assert.ok(stripAt(g, a - 0.01).electron > 0.5 * stripAt(g, 0.1).electron, 'over half strength just outside');
   assert.ok(stripAt(g, a + 0.01).electron > 0.25 * stripAt(g, 0.1).electron, 'still there just inside');
   const inside = g.sites.filter((s) => s.x > f.X(a + 0.02) && s.x < f.X(b - 0.02)).map((s) => s.kind);
   assert.ok(inside.includes('acceptor') && inside.includes('donor'), 'the depleted ions are still drawn');

@@ -751,8 +751,12 @@ test('Junction: the band diagram, real-space row, ρ(x) and E(x) stack on one x-
   expect(row.wash[0].electron).toBeGreaterThan(0);
   expect(row.wash.at(-1).hole).toBeGreaterThan(0);
   // ρ: + on the n side, − on the p side; E peaks at the junction.
+  // (Self-consistently the carriers are scarcest at the junction itself, so each extreme sits
+  // at the junction's own side of the step: the minus one may be the junction's pixel.)
   expect(rho.peakPlus.x).toBeLessThan(band.junction);
-  expect(rho.peakMinus.x).toBeGreaterThan(band.junction);
+  expect(rho.peakMinus.x).toBeGreaterThanOrEqual(band.junction);
+  expect(rho.peakPlus.y).toBeLessThan(rho.zero);
+  expect(rho.peakMinus.y).toBeGreaterThan(rho.zero);
   expect(Math.abs(field.peak.x - band.junction)).toBeLessThanOrEqual(3);
   // The note: the band edge is the potential, so no V(x).
   await expect(junction(page).getByText(/bent band edge .*is.* the potential/i)).toBeVisible();
