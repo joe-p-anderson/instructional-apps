@@ -106,7 +106,7 @@ export function mount(container, setup = {}) {
   };
 
   const readouts = {
-    barrier: metric({ name: 'Barrier', label: 'Barrier <i>qV</i><sub>bi</sub>', format: eV }),
+    barrier: metric({ name: 'Barrier', label: 'Barrier (the hill)', format: eV }),
     width: metric({ name: 'Depletion width', label: 'Depletion width <i>W</i>', format: fraction }),
     net: metric({ name: 'Net flow', label: 'Net flow', format: flowText }),
   };
