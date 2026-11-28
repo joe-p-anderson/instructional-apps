@@ -13,7 +13,7 @@
 //   4. 'field': E(x), with the x-axis title under it.
 // Under the stack a one-line note says the bent band edge already is the potential (no V(x)).
 //
-// Setup: { view, paused, joined, tau } (setupKeys). Doping is fixed and symmetric (engine JUNCTION_N).
+// Setup: { view, paused, joined, tau, bias } (setupKeys). Doping is fixed and symmetric (engine JUNCTION_N).
 // Join timeline (ticket 07; ../join-controls.js, engine joinProfile): the Setup may start with
 //   the slabs apart (joined false: two flat Bulk slabs with a gap between them, E_c and E_v
 //   aligned, each with its own water table, no guides, no flows) or joined at a τ (default
@@ -31,7 +31,18 @@
 //   junction: junction-draw junctionGeometry plus labels (the flow labels' boxes), labelBoxes
 //     (E_c, E_F, E_v) and regionLabels; row: rowGeometry plus edges and gap (null once joined); rho: { rect, zero, edges,
 //     peakPlus, peakMinus }; field: { rect, zero, edges, peak }.
-// serialize() is { view, paused, joined, tau }; restore() ignores what it can't read and reports once.
+// serialize() is { view, paused, joined, tau, bias }; restore() ignores what it can't read and reports once.
+// Bias (ticket 08; the "Bias (08)" blocks below, engine junctionProfile with bias): Setup key
+//   'bias' (units of V_bi, + forward, default 0); the Control 'bias' is a slider "Bias" in
+//   section "Battery", in its own fieldset (so an Activity can hide it), disabled until the slabs
+//   are joined and settled (τ = 1) and only then applied. The 'row' Display draws the battery
+//   (../battery.js) wired to contacts at the row's ends, V = left (n) minus right (p) = −qV, so
+//   forward bias puts its + terminal on the p side; its label names the bias ("Forward, 0.51 V").
+//   The band diagram then shows the contacts' water-level ticks qV apart (no line inside), the
+//   flow arrows on 08's mapping, travelling ripples and, in forward bias, recombination; its
+//   geometry adds contacts, waterTable and recombination, and row's adds battery. State adds
+//   bias (the bias applied: 0 until joined at τ = 1) and qV (eV); barrier, the depletion edges and
+//   width and the flows follow it. A readout shows qV ("Water levels apart").
 //
 // Tickets 07 and 08 extend this Mode: the join timeline's τ and the bias feed junctionProfile,
 // and the scales below (JUNCTION_E_RANGE, RHO_SCALE, FIELD_SCALE) are fixed so that only the
@@ -74,7 +85,7 @@ function biasControls({ bias: start, onChange }) {
     decimals: 2, value: finite(start) ? Number(start) : 0, reset: 0, onChange: () => onChange() });
   const readout = metric({ name: 'Water levels apart', label: 'Water levels apart <i>qV</i>', format: (v) => `${signed(v)} eV` });
   const hint = h('p', { class: 'fw-hint' });
-  const box = h('fieldset', { class: 'sc-bias' }, h('legend', { class: 'sc-timeline-name' }, 'Bias'), ctl.el,
+  const box = h('fieldset', { class: 'sc-bias', 'aria-label': 'Bias' }, ctl.el,
     h('div', { class: 'sc-readouts' }, readout.el), hint);
   const el = section('Battery', box);
   let on = true;
@@ -112,10 +123,10 @@ const STATE_INFO = {
   ...BIAS_STATE_INFO,
 };
 
-// The equilibrium profile sets the plots' fixed scales.
-const EQ = junctionProfile();
+// The plots' fixed scales.
 const RHO_SCALE = 1.25 * JUNCTION_N;
-const FIELD_SCALE = 1.3 * EQ.junctions[0].Emax;
+// E(x) keeps one scale across the bias range: the largest field is at full reverse bias.
+const FIELD_SCALE = 1.15 * junctionProfile({ ...pnJunction(), bias: BIAS_MIN }).junctions[0].Emax;
 
 const eV = (v) => `${v.toFixed(2).replace('-', '−')} eV`;
 const fraction = (v) => v.toFixed(2);
@@ -182,7 +193,7 @@ export function mount(container, setup = {}) {
     toolStyles(),
     h('aside', { class: 'fw-controls' },
       section('Junction',
-        h('p', { class: 'fw-hint' }, 'A symmetric p–n junction with no battery: the same doping on both sides, every dopant ionized, at room temperature.'),
+        h('p', { class: 'fw-hint' }, 'A symmetric p–n junction: the same doping on both sides, every dopant ionized, at room temperature. A battery across its contacts sets the bias.'),
         h('div', { class: 'sc-readouts' }, readouts.barrier.el, readouts.width.el, readouts.net.el),
         h('p', { class: 'fw-hint' }, 'W is a fraction of the device width. The flows are in one shared unit.')),
       join.el,

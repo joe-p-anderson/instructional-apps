@@ -23,7 +23,10 @@
 //   follows the local level and depth, and its Textbook marks thin out where the carriers do. Its
 //   fill and empty are then its values at the left edge; it keeps the left edge's side (a film
 //   from the bottom or a missing layer from the top) all across, and its mode is read where the
-//   film is deepest.
+//   film is deepest. A band may also carry driftAt(x) (the Junction under bias): a per-x drift
+//   in place of drift, so the travelling ripple's strength and direction follow it along the
+//   band, and each Textbook mark slides within its own profileSpacing cell at the local drift
+//   (still where it is 0); the scene band keeps driftAt(px), and geometryOf adds each column's drift.
 //
 //   slabScene(f, model, look) -> scene   the geometry, in canvas px: { Ec, Ev, EF (y at the left
 //       edge), bands: [{ id, mode, ripple, depth, electrons, holes, drift, ... }], ripples } plus

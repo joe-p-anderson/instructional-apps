@@ -13,21 +13,35 @@
 //       and bias (08) move only the bands
 //   junctionScene(f, profile, look, { reference }) -> scene   f is the band diagram's frame (x
 //       in [0, 1] across the device, E in eV). reference is the flow drawn at the standard width
-//       (default: the larger of the profile's two flows, so at equilibrium both are standard).
+//       (default: the roller flow, the same at every bias, so at equilibrium both are standard).
 //       { f, slab (a slab-draw scene across the device), edges: [px, px] (the depletion edges),
 //       junction (px), EF (y; flat), flows: { climber, roller } } with each flow { dir (+1 rightward), x0, x1, y, width (px; 0 for no flow) }
 //       Join timeline (07; engine joinProfile): water { n, p } is each side's water-table y (the
 //       same y, EF, once they match), and gap is [px, px], the space between the slabs while
 //       they are apart (profile.joined false; look.junction.gap px wide), else null.
+//       Bias (08; engine junctionProfile with bias): contacts [{ id, x0, x1, y }] are the end
+//       contacts' water-level ticks (qV apart); waterTable is false under bias (the water table
+//       is drawn across only when no bias parts the contacts: no quasi-Fermi level is ever drawn
+//       inside); each band of slab carries driftAt(px) under bias (engine carrierMotion times
+//       look.junction.motion's gain), so ripples travel (electrons n → p and holes p → n forward;
+//       only the minority past each edge, downhill, in reverse); recombination { drops: [{ x,
+//       top, bottom, strength, phase }], photons: [{ x, y, dir, strength, phase }], label: { text,
+//       anchors } | null } is empty except in forward bias.
+//   forwardGain(profile, decades), reverseGain(profile) -> [0, 1]   how strongly the picture
+//       shows the bias (drawing only): decades of climbers over rollers; net over saturation flow
 //   junctionGeometry(scene) -> JSON-safe, the same in both views: { plot, edges, junction, EF,
-//       water, gap, slab (slab-draw geometryOf: each band's profile is its film depth per column), flows }
+//       water, gap, slab (slab-draw geometryOf: each band's profile is its film depth, and under
+//       bias its drift, per column), flows, contacts, waterTable, recombination }
 //   drawJunction(ctx, scene, look, { t, motion }) -> { labels }   the slab (tanks, liquid or
 //       hatching and marks; apart, cut at the gap and walled on each side of it), the water
 //       table (flat, or stepping at the junction while the sides' levels differ) and the flow arrows, each labelled beside
 //       its tail ("climbers", "rollers"), else beside its tip, else under its middle; labels lists the drawn
-//       labels' boxes { text, x, y, w, h } (y the top)
+//       labels' boxes { text, x, y, w, h } (y the top); under bias the contacts' ticks instead of
+//       the water table, and in forward bias the recombination drops and photons with the
+//       "hν ≈ E_g" label (in labels too; dropped where it does not fit). Under reduced motion
+//       (motion false) the drops and photons are drawn still.
 //   flowWidth(flow, reference, look) -> px   an arrow's thickness: look.junction.flow.width at the
-//       reference, growing by that much per `decades` decades of flow, within [min, max]
+//       reference plus perDecade px per decade above it, at most max; 0 (not drawn) under min
 //   drawGuides(ctx, edges, T, B, look)   the dashed depletion-edge guides at canvas x edges
 //   plotScene(f, fn) -> { f, pts: [{ x, y }], zero }   a profile function (ρ or E) sampled every
 //       2 px across frame f
@@ -35,7 +49,7 @@
 //       line and the axis, with the quantity's name in the left margin
 
 import { bandEdges, fermi } from './engine.js';
-import { line, text, textWidth } from './draw.js';
+import { line, subText, text, textWidth } from './draw.js';
 import { drawSlab, drawWaterTable, geometryOf, slabScene } from './slab-draw.js';
 
 // Tall enough for the whole range of bias (08): the p side's tanks at full reverse bias (−2 V_bi)
@@ -253,12 +267,15 @@ export function drawJunction(ctx, scene, look, { t = 0, motion = true } = {}) {
   const lab = scene.recombination.label;
   if (lab) {
     const rl = look.junction.recombination.label;
-    const w = textWidth(ctx, lab.text, colors, { size: rl.size });
+    // 'hν ≈ E_g': what follows the underscore is a subscript.
+    const [main, sub = ''] = lab.text.split('_');
+    const w = textWidth(ctx, main, colors, { size: rl.size }) + (sub ? 1 + textWidth(ctx, sub, colors, { size: rl.size }) : 0);
     const spot = lab.anchors.map((a) => ({ x: a.align === 'left' ? a.x : a.x - w, y: a.y }))
       .find((a) => a.x >= L + 2 && a.x + w <= R - 2);
     if (spot) {
       const color = look.water ? look.junction.recombination.photon.color : colors.ink;
-      text(ctx, lab.text, spot, colors, { color, size: rl.size, align: 'left' });
+      if (sub) subText(ctx, main, sub, spot, colors, { color, size: rl.size, subSize: rl.size });
+      else text(ctx, main, spot, colors, { color, size: rl.size, align: 'left' });
       labels.push({ text: lab.text, x: spot.x, y: spot.y - rl.size / 2 - 2, w, h: rl.size + 4 });
     }
   }

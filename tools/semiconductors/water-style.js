@@ -150,11 +150,11 @@ export const STYLE = {
     // junction), amplitude and wavelength px, its wave running outward at rate per second. label:
     // "hν ≈ E_g" in the gap, gap px past the p-side zone (else before the n-side zone).
     recombination: {
-      spacing: 9, reach: 2.2, decades: 8, minStrength: 0.06, alpha: 0.75, width: 1.5, head: 3.5,
+      spacing: 15, reach: 2, decades: 8, minStrength: 0.08, alpha: 0.6, width: 1.5, head: 3.5,
       pulse: 6, rate: 0.9,
-      photon: { every: 3, color: '#2e9e5b', alpha: 0.95, width: 1.5, length: 16, start: 3, angle: 0.9,
+      photon: { every: 2, color: '#2e9e5b', alpha: 0.95, width: 1.5, length: 16, start: 3, angle: 0.9,
         amplitude: 2.5, wavelength: 6, rate: 1.4 },
-      label: { text: 'hν ≈ E_g', size: 13, gap: 8 },
+      label: { text: 'hν ≈ E_g', size: 13, gap: 8 }, // drawn with g as a subscript
     },
     rho: { color: '#c0504d', fillAlpha: 0.3, width: 2 },
     field: { color: '#7a5fb0', fillAlpha: 0.2, width: 2 },

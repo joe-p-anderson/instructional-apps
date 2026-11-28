@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { installCanvasTextRecorder, canvasTextBoxes } from './helpers/display-text.js';
 
 // Junction Mode's bias (ticket 08): the bias slider, the battery across the contacts, the
 // contacts' water-level ticks, the flow arrows and recombination.
@@ -144,3 +145,29 @@ test('serialize and restore round-trip the bias; the Water/Textbook toggle keeps
   });
   expect(s.bias).toBe(0.5);
 });
+
+// Overlapping by more than a pixel: a symbol's subscript may kiss its letter's ink.
+const overlaps = (a, b) => a.L < b.R - 1 && b.L < a.R - 1 && a.T < b.B - 1 && b.T < a.B - 1;
+const overlapping = (boxes) => boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => overlaps(a, b))
+  .map((b) => `${a.text} / ${b.text}`));
+const outside = ({ boxes, W, H }) => boxes.filter((b) => b.L < -0.5 || b.T < -0.5 || b.R > W + 0.5 || b.B > H + 0.5)
+  .map((b) => b.text);
+
+for (const [w, hgt] of [[1366, 768], [560, 880]]) {
+  test(`at ${w}×${hgt}, forward and reverse, in both views: the stack fits and no text collides or leaves its canvas`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: hgt });
+    await installCanvasTextRecorder(page);
+    await openJunction(page);
+    for (const view of ['water', 'textbook']) {
+      for (const bias of [0.9, 0.7, -1.5, -2]) {
+        await restore(page, { view, bias, paused: true });
+        for (const d of ['junction', 'row', 'rho', 'field']) {
+          const t = await canvasTextBoxes(page, `[data-mode="junction"] [data-display="${d}"] canvas`);
+          expect(overlapping(t.boxes), `${view} ${bias} ${d}: overlapping text`).toEqual([]);
+          expect(outside(t), `${view} ${bias} ${d}: text outside`).toEqual([]);
+        }
+        expect(await page.locator('.fw-displays:visible').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+}
