@@ -4,12 +4,13 @@
 //   1. 'junction': the band diagram, bent, with the flat dashed water table E_F: one connected
 //      electron film, deep on the n side, thinning up the hill and carrying on over the p side as
 //      the thin minority film, and the missing layer (holes) mirroring it; the depletion edges
-//      are where the ion charge puts them; two opposing flow arrows across the junction
+//      are where the majority carriers fall to half the doping (engine); two opposing flow arrows across the junction
 //      (climbers n → p, rollers p → n), equal at equilibrium; E_c, E_v and E_F labelled at the
 //      right (the p side's levels).
 //   2. 'row': the real-space row (../real-space-row.js) fed the profile's sample(x): ions all
 //      along, the carrier wash fading into the depletion region from each edge, none in its middle.
-//   3. 'rho': ρ(x), the exposed ion charge. 4. 'field': E(x), with the x-axis title under it.
+//   3. 'rho': ρ(x), the net charge (exposed ions and the carriers left), with soft shoulders.
+//   4. 'field': E(x), with the x-axis title under it.
 // Under the stack a one-line note says the bent band edge already is the potential (no V(x)).
 //
 // Setup: { view, paused } (setupKeys). Doping is fixed and symmetric (engine JUNCTION_N).
