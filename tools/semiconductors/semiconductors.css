@@ -40,3 +40,10 @@
 .sc-tool .sc-view-option input:checked:focus-visible + span { outline-color: #fff; }
 .sc-tool .sc-pause { vertical-align: top; }
 .sc-tool [hidden] { display: none !important; }
+
+/* The Junction stack (modes/junction.js): the band diagram takes what is left over the real-space
+   row, the ρ(x) and E(x) strips (E(x) also carries the x-axis title) and the one-line note. */
+.sc-tool .sc-junction { gap: 4px; }
+.sc-tool .sc-stack > .fw-display.sc-plot { flex: 0 0 72px; }
+.sc-tool .sc-stack > .fw-display.sc-plot-axis { flex: 0 0 92px; }
+.sc-tool .sc-note { flex: 0 0 auto; margin: 0; font-size: 13px; color: var(--fw-text-dim); }

@@ -33,7 +33,7 @@ test('the Standalone page loads all three Mode tabs, opening on Atoms', async ({
     await expect(page.locator(`[data-mode="${mode}"] .fw-display`).first()).toBeVisible();
   }
   const ids = await page.evaluate(() => window.toolHost.instances.map((i) => i.displays.map((d) => d.id)));
-  expect(ids).toEqual([['atoms'], ['bulk', 'row'], ['junction']]);
+  expect(ids).toEqual([['atoms'], ['bulk', 'row'], ['junction', 'row', 'rho', 'field']]);
   const shots = await page.evaluate(() => Promise.all(window.toolHost.instances.map((i) => i.displays[0].snapshot())));
   for (const png of shots) expect(png).toMatch(/^data:image\/png;base64,/);
   expect(await state(page, 1)).toMatchObject({ mode: 'bulk' });
@@ -334,8 +334,10 @@ test('Bulk: serialize and restore round-trip its Controls; the loop stops on des
     b.controls.get('pause').set(true);
     a.controls.get('T').set(50);
     const out = { saved, s: m.state.snapshot(), a: a.state.snapshot(), b: b.state.snapshot() };
-    // Count animation frames requested once both are gone.
+    // Count animation frames requested once both are gone (the page's other animated Mode, the
+    // Junction, paused too).
     a.destroy(); b.destroy(); box.remove();
+    window.toolHost.instances[2].controls.get('pause').set(true);
     let frames = 0;
     const raf = window.requestAnimationFrame;
     window.requestAnimationFrame = (fn) => { frames += 1; return raf(fn); };
@@ -678,3 +680,157 @@ test('Atoms at 560×880: no text collides or leaves its canvas, and no Display s
   }
   expect(await page.locator('.fw-displays:visible').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
 });
+
+// ── Junction Mode: the equilibrium stack ──
+
+const JUNCTION = 2;
+const junction = (page) => page.locator('[data-mode="junction"]');
+async function openJunction(page) {
+  await open(page);
+  await page.getByRole('tab', { name: 'Junction' }).click();
+  await settle(page);
+}
+const jGeometry = (page, d = 0) => page.evaluate(([i, k]) => window.toolHost.instances[i].displays[k].geometry(), [JUNCTION, d]);
+const jShot = (page, d = 0) => page.evaluate(([i, k]) => window.toolHost.instances[i].displays[k].snapshot(), [JUNCTION, d]);
+const jAll = (page) => page.evaluate((i) => window.toolHost.instances[i].displays.map((d) => d.geometry()), JUNCTION);
+
+test('Junction State publishes the depletion width and edges, the barrier and the climber, roller and net flows, each described', async ({ page }) => {
+  await openJunction(page);
+  const { s, info, ids } = await page.evaluate((i) => {
+    const m = window.toolHost.instances[i];
+    return { s: m.state.snapshot(), info: m.state.describe(), ids: m.controls.ids() };
+  }, JUNCTION);
+  expect(s).toMatchObject({ mode: 'junction', view: 'water', paused: false });
+  for (const k of ['depletionWidth', 'depletionLeft', 'depletionRight', 'barrier', 'climber', 'roller', 'netFlow']) {
+    expect(typeof s[k], k).toBe('number');
+    expect(info[k]?.label, k).toBeTruthy();
+  }
+  expect(s.depletionLeft).toBeLessThan(0.5);
+  expect(s.depletionRight).toBeGreaterThan(0.5);
+  expect(s.depletionWidth).toBeCloseTo(s.depletionRight - s.depletionLeft, 9);
+  expect(s.barrier).toBeGreaterThan(0);
+  expect(s.climber).toBeGreaterThan(0);
+  expect(s.climber).toBe(s.roller);
+  expect(s.netFlow).toBe(0);
+  // The shared Controls, with Bulk's ids.
+  const bulkIds = await page.evaluate((i) => window.toolHost.instances[i].controls.ids(), BULK);
+  expect(ids).toEqual(['view', 'pause']);
+  for (const id of ids) expect(bulkIds).toContain(id);
+});
+
+test('Junction: the band diagram, real-space row, ρ(x) and E(x) stack on one x-axis with depletion-edge guides', async ({ page }) => {
+  await openJunction(page);
+  const [band, row, rho, field] = await jAll(page);
+  const tops = await page.evaluate(() => ['junction', 'row', 'rho', 'field']
+    .map((d) => document.querySelector(`[data-mode="junction"] [data-display="${d}"]`).getBoundingClientRect().top));
+  expect([...tops].sort((a, b) => a - b)).toEqual(tops); // top to bottom in that order
+  for (const [name, g] of [['row', row.rect], ['rho', rho.rect], ['field', field.rect]]) {
+    expect(g.L, name).toBe(band.plot.L);
+    expect(g.R, name).toBe(band.plot.R);
+  }
+  for (const g of [row, rho, field]) expect(g.edges).toEqual(band.edges);
+  // The middle is dry above and full below; a puddle on the n side, missing liquid on the p side.
+  const [nSide, middle, pSide] = band.segments;
+  const by = (s, id) => s.bands.find((b) => b.id === id);
+  expect(middle.kind).toBe('depleted');
+  expect([by(middle, 'conduction').mode, by(middle, 'valence').mode]).toEqual(['empty', 'full']);
+  expect(middle.ripples).toEqual([0, 0]);
+  expect(by(nSide, 'conduction').depth).toBeGreaterThan(0);
+  expect(by(pSide, 'valence').depth).toBeGreaterThan(0);
+  // The real-space row: ions all along, no wash behind those in the depletion region.
+  const inside = (x) => x > band.edges[0] + 2 && x < band.edges[1] - 2;
+  const ions = row.sites.filter((s) => s.kind !== 'host' && inside(s.x));
+  expect(ions.some((s) => s.kind === 'donor') && ions.some((s) => s.kind === 'acceptor')).toBe(true);
+  for (const w of row.wash.filter((w) => inside(w.L) && inside(w.R))) expect([w.electron, w.hole]).toEqual([0, 0]);
+  expect(row.wash[0].electron).toBeGreaterThan(0);
+  expect(row.wash.at(-1).hole).toBeGreaterThan(0);
+  // ρ: + on the n side, − on the p side; E peaks at the junction.
+  expect(rho.peakPlus.x).toBeLessThan(band.junction);
+  expect(rho.peakMinus.x).toBeGreaterThan(band.junction);
+  expect(Math.abs(field.peak.x - band.junction)).toBeLessThanOrEqual(3);
+  // The note: the band edge is the potential, so no V(x).
+  await expect(junction(page).getByText(/bent band edge .*is.* the potential/i)).toBeVisible();
+});
+
+test('Junction: two opposing flow arrows of equal width cross the junction', async ({ page }) => {
+  await openJunction(page);
+  const { flows, junction: at, labels } = await jGeometry(page);
+  expect(flows.climber.dir).toBe(1);
+  expect(flows.roller.dir).toBe(-1);
+  expect(flows.climber.width).toBeGreaterThan(0);
+  expect(flows.climber.width).toBe(flows.roller.width);
+  for (const f of [flows.climber, flows.roller]) expect(f.x0 < at && at < f.x1).toBe(true);
+  expect(labels.map((l) => l.text).sort()).toEqual(['climbers', 'rollers']);
+});
+
+test('Junction: the Water/Textbook toggle changes the styling but leaves every Display\'s geometry identical', async ({ page }) => {
+  await openJunction(page);
+  await junction(page).getByRole('button', { name: 'Pause' }).click();
+  const water = { g: await jAll(page), png: await jShot(page) };
+  await junction(page).getByRole('radio', { name: 'Textbook' }).check();
+  expect((await state(page, JUNCTION)).view).toBe('textbook');
+  const book = { g: await jAll(page), png: await jShot(page) };
+  expect(book.g).toEqual(water.g);
+  expect(book.png).not.toBe(water.png);
+});
+
+test('Junction: the n-side film shimmers, and pause freezes it', async ({ page }) => {
+  await openJunction(page);
+  const a = await jShot(page);
+  await wait(250);
+  expect(await jShot(page)).not.toBe(a);
+  await junction(page).getByRole('button', { name: 'Pause' }).click();
+  const c = await jShot(page);
+  await wait(250);
+  expect(await jShot(page)).toBe(c);
+});
+
+test('Junction: serialize and restore round-trip the view and pause; it mounts twice independently', async ({ page }) => {
+  await openJunction(page);
+  const r = await page.evaluate(async (i) => {
+    const m = window.toolHost.instances[i];
+    m.restore({ view: 'textbook', paused: true });
+    const { default: tool } = await import('/tools/semiconductors/semiconductors.js');
+    const box = document.createElement('div');
+    box.style.cssText = 'width:600px;height:500px';
+    document.body.append(box);
+    const a = tool.mount(box, 'junction', { view: 'textbook' });
+    const b = tool.mount(box, 'junction', {});
+    const out = { saved: m.serialize(), a: a.state.snapshot(), b: b.state.snapshot() };
+    a.destroy(); b.destroy(); box.remove();
+    // Once both are gone and the page's own instances are paused, no frames are requested.
+    for (const k of [1, 2]) window.toolHost.instances[k].controls.get('pause').set(true);
+    let frames = 0;
+    const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = (fn) => { frames += 1; return raf(fn); };
+    await new Promise((res) => setTimeout(res, 200));
+    window.requestAnimationFrame = raf;
+    out.frames = frames;
+    return out;
+  }, JUNCTION);
+  expect(r.frames).toBe(0);
+  expect(r.saved).toEqual({ view: 'textbook', paused: true });
+  expect(r.a).toMatchObject({ view: 'textbook' });
+  expect(r.b).toMatchObject({ view: 'water' });
+});
+
+for (const [w, hgt] of [[1366, 768], [560, 880]]) {
+  test(`Junction at ${w}×${hgt}: the stack fits without scrolling, and no text collides or leaves its canvas`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: hgt });
+    await openJunction(page);
+    const band = await jGeometry(page);
+    const W = await junction(page).locator('[data-display="junction"] canvas').evaluate((c) => c.getBoundingClientRect().width);
+    expect(band.plot.R - band.plot.L, `plot width in a ${Math.round(W)} px canvas`).toBeGreaterThanOrEqual(0.5 * W);
+    expect(band.edges[1] - band.edges[0]).toBeGreaterThan(20);
+    expect(band.labels.map((l) => l.text).sort(), 'both flow arrows stay labelled').toEqual(['climbers', 'rollers']);
+    for (const d of ['junction', 'row', 'rho', 'field']) {
+      const t = await canvasTextBoxes(page, `[data-mode="junction"] [data-display="${d}"] canvas`);
+      expect(t.boxes.length, d).toBeGreaterThan(0);
+      expect(overlapping(t.boxes), `${d}: overlapping text`).toEqual([]);
+      expect(outside(t), `${d}: text outside the canvas`).toEqual([]);
+      const h = await junction(page).locator(`[data-display="${d}"]`).evaluate((e) => e.getBoundingClientRect().height);
+      expect(h, `${d} height`).toBeGreaterThan(40);
+    }
+    expect(await page.locator('.fw-displays:visible').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
+  });
+}

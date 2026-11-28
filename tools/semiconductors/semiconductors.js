@@ -5,7 +5,8 @@
 // which returns a v1 ToolInstance; a page may mount each Mode many times (one per Part). To add
 // a Mode, write its module and list it in MODES.
 // Shared pieces: engine.js (the band engine, the Tool's only physics, no DOM), draw.js (canvas
-// helpers and Display plumbing), styles.js. See each Mode module's header for its Setup, State,
+// helpers and Display plumbing), styles.js; slab-draw.js, junction-draw.js, real-space-row.js,
+// battery.js and water-style.js draw the band diagrams. See each Mode module's header for its Setup, State,
 // Controls and Displays.
 
 import { defineTool, modesOf } from '../../framework/v1/tool.js';

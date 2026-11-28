@@ -1,10 +1,274 @@
-// Semiconductors Tool, Junction Mode: the p–n junction's band diagram, real-space row, ρ(x) and E(x).
-// A placeholder for now (./placeholder.js): Display 'junction', State { mode: 'junction' }, no Controls.
+// Semiconductors Tool, Junction Mode: a symmetric p–n junction, already joined, at zero bias
+// (ticket 06), drawn as a stack on one shared x-axis (n on the left, p on the right) with dashed
+// depletion-edge guides through all of it:
+//   1. 'junction': the band diagram, bent, with the flat dashed water table E_F: an electron
+//      puddle on the n side, missing liquid on the p side, and a depletion region that is dry
+//      above and full below (nothing ripples there); two opposing flow arrows across the junction
+//      (climbers n → p, rollers p → n), equal at equilibrium; E_c, E_v and E_F labelled at the
+//      right (the p side's levels).
+//   2. 'row': the real-space row (../real-space-row.js) fed the profile's sample(x): ions all
+//      along, with the carrier wash only outside the depletion region.
+//   3. 'rho': ρ(x), the exposed ion charge. 4. 'field': E(x), with the x-axis title under it.
+// Under the stack a one-line note says the bent band edge already is the potential (no V(x)).
+//
+// Setup: { view, paused } (setupKeys). Doping is fixed and symmetric (engine JUNCTION_N).
+// State (state.snapshot(), each described in describe()): mode ('junction'), view, paused,
+//   barrier (eV: the hill, V_bi at zero bias), depletionLeft and depletionRight (the depletion
+//   edges, x as a fraction of the device width) and depletionWidth, climber and roller (the two
+//   flows across the junction, in one shared unit) and netFlow (climber − roller, + n → p).
+// Controls: the shared 'view' and 'pause' (../view-controls.js), the same ids as in Bulk.
+// Displays: 'junction', 'row', 'rho' and 'field'. Each geometry() is in canvas px and the same
+//   in both views; every one carries plot rect L and R (shared) and edges (the guides' x):
+//   junction: junction-draw junctionGeometry plus labels (the flow labels' boxes), labelBoxes
+//     (E_c, E_F, E_v) and regionLabels; row: rowGeometry plus edges; rho: { rect, zero, edges,
+//     peakPlus, peakMinus }; field: { rect, zero, edges, peak }.
+// serialize() is { view, paused }; restore() ignores what it can't read and reports once.
+//
+// Tickets 07 and 08 extend this Mode: the join timeline's τ and the bias feed junctionProfile,
+// and the scales below (JUNCTION_E_RANGE, RHO_SCALE, FIELD_SCALE) are fixed so that only the
+// picture moves. All physics is the engine's (../engine.js); styling knobs live in
+// ../water-style.js (STYLE.junction).
 
-import { mountPlaceholder } from './placeholder.js';
+import { controlRegistry } from '../../../framework/v1/control.js';
+import { createEmitter } from '../../../framework/v1/tool.js';
+import { h, metric, section } from '../../../framework/v1/ui-kit.js';
+import { plotTheme } from '../../../framework/v1/plot-theme.js';
+import { JUNCTION_N, junctionProfile } from '../engine.js';
+import { energyAxis, frame, prepCanvas, redrawOnResize, screenMapper, snapshotOf, subText, text, textWidth } from '../draw.js';
+import { drawGuides, drawJunction, drawPlot, JUNCTION_E_RANGE, junctionGeometry, junctionScene, plotScene } from '../junction-draw.js';
+import { drawRow, drawRowLegend, rowGeometry, rowLegendLines, rowScene } from '../real-space-row.js';
+import { lookOf } from '../water-style.js';
+import { viewControls, VIEW_STATE_INFO } from '../view-controls.js';
+import { ambientLoop } from '../ambient.js';
+import { toolStyles } from '../styles.js';
 
 export const id = 'junction';
 export const title = 'Junction';
+export const setupKeys = ['view', 'paused'];
 
-export const mount = (container) => mountPlaceholder(container, { id, title, label: 'Junction band diagram',
-  message: 'Junction Mode: coming soon' });
+const STATE_INFO = {
+  mode: { label: 'Mode', unit: '' },
+  ...VIEW_STATE_INFO,
+  barrier: { label: 'Barrier height: the hill in E_c from the n side to the p side (V_bi at zero bias)', unit: 'eV' },
+  depletionLeft: { label: 'Depletion region\'s left (n-side) edge, as a fraction of the device width', unit: '' },
+  depletionRight: { label: 'Depletion region\'s right (p-side) edge, as a fraction of the device width', unit: '' },
+  depletionWidth: { label: 'Depletion width, as a fraction of the device width', unit: '' },
+  climber: { label: 'Climber flow: electrons from the n side climbing the hill, n → p', unit: '' },
+  roller: { label: 'Roller flow: electrons from the p side rolling down the hill, p → n', unit: '' },
+  netFlow: { label: 'Net flow, climber − roller (+ n → p; 0 at equilibrium)', unit: '' },
+};
+
+// The equilibrium profile sets the plots' fixed scales.
+const EQ = junctionProfile();
+const RHO_SCALE = 1.25 * JUNCTION_N;
+const FIELD_SCALE = 1.3 * EQ.junctions[0].Emax;
+
+const eV = (v) => `${v.toFixed(2).replace('-', '−')} eV`;
+const fraction = (v) => v.toFixed(2);
+const flowText = (v) => (v === 0 ? '0 (balanced)' : v.toExponential(1));
+
+export function mount(container, setup = {}) {
+  const changes = createEmitter();
+  let quiet = false;
+  const changed = () => { if (!quiet) update(); };
+
+  const loop = ambientLoop(() => { if (bandCv.getBoundingClientRect().width > 0) drawBand(); });
+  const views = viewControls({ view: setup.view, paused: setup.paused, onChange: ({ paused }) => {
+    loop.setPaused(paused);
+    changed();
+  } });
+
+  const profile = () => junctionProfile();
+  const getState = () => {
+    const J = profile();
+    return { mode: id, ...views.state(), barrier: J.barrier, depletionLeft: J.depletion.edges[0],
+      depletionRight: J.depletion.edges[1], depletionWidth: J.depletion.width,
+      climber: J.flows.climber, roller: J.flows.roller, netFlow: J.flows.net };
+  };
+
+  const readouts = {
+    barrier: metric({ name: 'Barrier', label: 'Barrier <i>qV</i><sub>bi</sub>', format: eV }),
+    width: metric({ name: 'Depletion width', label: 'Depletion width <i>W</i>', format: fraction }),
+    net: metric({ name: 'Net flow', label: 'Net flow', format: flowText }),
+  };
+
+  // ── Layout ──
+  const bandCv = h('canvas', { class: 'sc-canvas' });
+  const rowCv = h('canvas', { class: 'sc-canvas' });
+  const rhoCv = h('canvas', { class: 'sc-canvas' });
+  const fieldCv = h('canvas', { class: 'sc-canvas' });
+  const rowEl = h('div', { class: 'fw-display sc-row', 'data-display': 'row' }, rowCv);
+  const root = h('div', { class: 'fw-tool sc-tool', 'data-tool': 'semiconductors', 'data-mode': id },
+    toolStyles(),
+    h('aside', { class: 'fw-controls' },
+      section('Junction',
+        h('p', { class: 'fw-hint' }, 'A symmetric p–n junction, joined, with no battery: the same doping on both sides, every dopant ionized, at room temperature.'),
+        h('div', { class: 'sc-readouts' }, readouts.barrier.el, readouts.width.el, readouts.net.el),
+        h('p', { class: 'fw-hint' }, 'W is a fraction of the device width. The flows are in one shared unit.')),
+      views.el),
+    h('div', { class: 'fw-displays sc-stack sc-junction' },
+      h('div', { class: 'fw-display', 'data-display': 'junction' }, bandCv),
+      rowEl,
+      h('div', { class: 'fw-display sc-plot', 'data-display': 'rho' }, rhoCv),
+      h('div', { class: 'fw-display sc-plot sc-plot-axis', 'data-display': 'field' }, fieldCv),
+      h('p', { class: 'sc-note' }, 'The bent band edge already is the potential, as an electron\'s energy in eV, so no V(x) is drawn.')));
+  container.append(root);
+
+  let colors = null;
+  const readColors = () => { colors = plotTheme(root); };
+
+  // One x-axis for the whole stack: every canvas is the column's width, so the same margins give
+  // the same plot L and R. LABELS is the column right of the plot for E_c, E_F and E_v.
+  const LEFT = 54; const LABELS = 44;
+  const xSpan = (W) => ({ L: LEFT, R: Math.max(LEFT + 1, W - LABELS) });
+
+  let bandFrame = null;
+  let geoms = { junction: null, row: null, rho: null, field: null };
+
+  function labelYs(want, hgt) {
+    const gap = hgt + 2;
+    const order = Object.keys(want).sort((a, b) => want[a] - want[b]);
+    const y = {};
+    order.forEach((k, i) => { y[k] = i ? Math.max(want[k], y[order[i - 1]] + gap) : want[k]; });
+    return y;
+  }
+
+  // The region names over the band diagram: n and p over their neutral parts, the depletion
+  // region's name over it where it fits between them (shortened, then dropped).
+  function regionLabels(ctx, edges, at, L, R, y) {
+    const place = (s, cx) => { const w = textWidth(ctx, s, colors); return { text: s, x: cx - w / 2, w }; };
+    const n = place('n side', Math.max(L + textWidth(ctx, 'n side', colors) / 2 + 2, (L + edges[0]) / 2));
+    const p = place('p side', Math.min(R - textWidth(ctx, 'p side', colors) / 2 - 2, (edges[1] + R) / 2));
+    const out = [n, p];
+    for (const s of ['depletion region', 'depletion']) {
+      const d = place(s, at);
+      if (d.x > n.x + n.w + 8 && d.x + d.w < p.x - 8) { out.push(d); break; }
+    }
+    for (const l of out) text(ctx, l.text, { x: l.x + l.w / 2, y }, colors, { color: colors.ink });
+    return out.map((l) => ({ ...l, y }));
+  }
+
+  function drawBand() {
+    if (!colors) readColors();
+    const { ctx, W, H, laidOut } = prepCanvas(bandCv, colors);
+    const J = profile();
+    const look = lookOf(colors, views.view());
+    const rect = { ...xSpan(W), T: 32, B: H - 6 };
+    const f = frame(rect, [0, 1], JUNCTION_E_RANGE);
+    const scene = junctionScene(f, J, look);
+    energyAxis(ctx, f, colors, 'E (eV)');
+    drawGuides(ctx, scene.edges, rect.T - 4, rect.B, look); // under the drawing, so labels stay clear
+    const { labels } = drawJunction(ctx, scene, look, { t: loop.time(), motion: loop.motion() });
+    const regions = regionLabels(ctx, scene.edges, scene.junction, rect.L, rect.R, rect.T - 16);
+
+    const lbl = look.label;
+    const above = lbl.size / 2; const below = lbl.size * 0.3 + lbl.subSize / 2;
+    const ys = labelYs({ E_c: f.Y(J.Ec(1)), E_v: f.Y(J.Ev(1)), E_F: f.Y(J.EF) }, above + below);
+    const labelBoxes = {};
+    for (const [k, y] of Object.entries(ys)) {
+      const x = rect.R + 8;
+      const w = subText(ctx, 'E', k.slice(2), { x, y }, colors, { color: lbl.color, size: lbl.size, subSize: lbl.subSize });
+      labelBoxes[k] = { x, y: y - above, w, h: above + below };
+    }
+    geoms.junction = { ...junctionGeometry(scene), labels, labelBoxes, regionLabels: regions };
+    bandFrame = laidOut ? f : null;
+  }
+
+  // The real-space row: three lattice rows and the key, growing a line for each extra key line.
+  const LINE = 20; const ROW_H = 112;
+  function drawRowDisplay() {
+    if (!colors) readColors();
+    const { ctx, W, H } = prepCanvas(rowCv, colors);
+    const look = lookOf(colors, views.view());
+    const { L, R } = xSpan(W);
+    const maxX = W - 4;
+    const keyX = rowLegendLines(ctx, { x: L, y: 0 }, look, colors, { maxX }) > 1 ? 8 : L;
+    const lines = rowLegendLines(ctx, { x: keyX, y: 0 }, look, colors, { maxX, lineH: LINE });
+    const want = `${ROW_H + (lines - 1) * LINE}px`;
+    if (rowEl.style.flexBasis !== want) { rowEl.style.flexBasis = want; drawAll(); return; }
+    const legendH = lines * LINE + 2;
+    const rect = { L, R, T: 4, B: H - legendH - 2 };
+    const f = frame(rect, [0, 1], [0, 1]);
+    const J = profile();
+    const scene = rowScene(f, J.sample, look);
+    drawRow(ctx, scene, look);
+    const edges = J.depletion.edges.map(f.X);
+    drawGuides(ctx, edges, 0, rect.B + 2, look);
+    drawRowLegend(ctx, { x: keyX, y: H - legendH + LINE / 2 }, look, colors, { maxX, lineH: LINE });
+    geoms.row = { ...rowGeometry(scene), edges };
+  }
+
+  function drawProfilePlot(cv, key, fn, yr, name, axisTitle) {
+    if (!colors) readColors();
+    const { ctx, W, H } = prepCanvas(cv, colors);
+    const look = lookOf(colors, views.view());
+    const rect = { ...xSpan(W), T: 6, B: H - (axisTitle ? 24 : 6) };
+    const f = frame(rect, [0, 1], yr);
+    const J = profile();
+    const scene = plotScene(f, fn(J));
+    drawPlot(ctx, scene, look.junction[key], colors, name);
+    const edges = J.depletion.edges.map(f.X);
+    drawGuides(ctx, edges, 0, rect.B, look);
+    if (axisTitle) text(ctx, axisTitle, { x: (rect.L + rect.R) / 2, y: H - 11 }, colors);
+    const top = scene.pts.reduce((a, b) => (b.y < a.y ? b : a));
+    const bottom = scene.pts.reduce((a, b) => (b.y > a.y ? b : a));
+    return { rect, zero: scene.zero, edges, top, bottom };
+  }
+
+  function drawRho() {
+    const g = drawProfilePlot(rhoCv, 'rho', (J) => J.rho, [-RHO_SCALE, RHO_SCALE], 'ρ(x)');
+    geoms.rho = { rect: g.rect, zero: g.zero, edges: g.edges, peakPlus: g.top, peakMinus: g.bottom };
+  }
+  function drawField() {
+    const g = drawProfilePlot(fieldCv, 'field', (J) => J.E, [-0.15 * FIELD_SCALE, FIELD_SCALE], 'E(x)', 'position x →');
+    geoms.field = { rect: g.rect, zero: g.zero, edges: g.edges, peak: g.top };
+  }
+
+  function drawAll() { drawBand(); drawRowDisplay(); drawRho(); drawField(); }
+
+  function update() {
+    const s = getState();
+    readouts.barrier.update(s.barrier);
+    readouts.width.update(s.depletionWidth);
+    readouts.net.update(s.netFlow);
+    drawAll();
+    changes.emit(s);
+  }
+
+  loop.setPaused(views.paused());
+  const stopResizing = redrawOnResize(root, drawAll);
+  const toScreen = screenMapper(bandCv, () => bandFrame);
+  readColors();
+  update();
+
+  const display = (did, label, cv, draw) => ({ id: did, label, snapshot: snapshotOf(cv, draw),
+    geometry: () => structuredClone(geoms[did]) });
+  return {
+    state: {
+      snapshot: getState,
+      describe: () => structuredClone(STATE_INFO),
+      onChange: (fn) => changes.on(fn),
+    },
+    controls: controlRegistry({ ...views.controls }),
+    displays: [
+      { ...display('junction', 'Junction band diagram with the water table and the flow arrows', bandCv, drawBand), toScreen },
+      display('row', 'Real-space row: host lattice, dopant ions and the carrier wash across the junction', rowCv, drawRowDisplay),
+      display('rho', 'Charge density ρ(x)', rhoCv, drawRho),
+      display('field', 'Electric field E(x)', fieldCv, drawField),
+    ],
+    serialize: () => ({ ...views.serialize() }),
+    restore(saved = {}) {
+      quiet = true;
+      try { views.restore(saved); } finally { quiet = false; }
+      loop.setPaused(views.paused());
+      update();
+    },
+    resize: () => { readColors(); drawAll(); },
+    destroy() {
+      loop.destroy();
+      stopResizing();
+      changes.clear();
+      root.remove();
+    },
+  };
+}
