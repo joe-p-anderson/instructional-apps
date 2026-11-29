@@ -25,12 +25,15 @@
 //   fizeauShift(m, { v, n, L, lambda })   Fizeau's reversal shift ΔN_rev (fringes), exact in v
 //   fizeauLine(f, setup) -> fringes/(m/s) the plotted line's slope for a drag coefficient f,
 //       8Ln²f/(λc); dragOfLine(slope, setup) is its inverse
+//   MM                                    the historical Michelson–Morley setup { L, v, lambda, phi }
+//   mmShift(m, theta, { L, v, lambda, phi }) the M–M fringe shift ΔN(θ) (fringes), exact in v
+//   mmPeakToPeak(k, setup) -> fringes     the curve's peak-to-peak for a normalized M–M
+//       prediction k, k·2Lv²/(λc²); mmFactor(pp, setup) is its inverse
 //   noisyReading(nature, sigma, random) a reading: nature + Gaussian noise of sd sigma, from an
 //       injectable uniform source (default Math.random)
 //   csvText(title, parts, cols, rows)     Copy CSV's text: a '# ' header line, column names, rows;
 //       fizeauCsv(readings, { L, lambda, n }) is the Fizeau one (v (m/s), ΔN_rev (fringes))
-//
-// Extension points (later tickets): the M–M shift, M–M normalization and the M–M CSV.
+//       and mmCsv(readings, { L, lambda, v }) the M–M one (mark, θ (degrees), reading (fringes))
 
 /** Fringes past the fiducial for a mirror displacement dd (m) at wavelength lambda (m). */
 export function mirrorFringes(dd, lambda) {
@@ -155,6 +158,47 @@ export function dragOfLine(slope, { n, L, lambda }) {
   return (slope * lambda * C) / (8 * L * n * n);
 }
 
+// ── Michelson–Morley ──
+
+/**
+ * The historical Michelson–Morley setup (1887): each arm's light path L (m, folded by repeated
+ * reflections), the aether wind v (m/s, Earth's orbital speed only), λ (m), and the wind's fixed
+ * azimuth phi (rad) in the lab: the slab angle θ at which arm 1 points along the wind.
+ */
+export const MM = Object.freeze({ L: 11, v: 30e3, lambda: 550e-9, phi: 0 });
+
+/**
+ * The M–M fringe shift ΔN(θ) (fringes) for Model m with the slab turned to θ (rad): c(t₁ − t₂)/λ,
+ * from the exact round-trip times of arm 1 (at θ) and arm 2 (at θ + 90°), each of length L, in an
+ * in-plane aether wind v at azimuth phi. An arm at angle α to the wind takes
+ * (2L/c)·√(1 − β² sin²α)/(1 − β²), β = v/c, so ΔN = (2L/λ)·β² cos 2α/((1 − β²)(√a + √b)) with
+ * a, b = 1 − β² sin²α, 1 − β² cos²α (the difference of roots worked out, so it keeps its digits).
+ * To second order (Lv²/λc²)·cos 2(θ − φ), period 180°. Scaled by the Model's mm factor, so Total
+ * drag and Lorentz/Einstein give 0 (Fresnel's drag is nil in air, so it matches Stationary).
+ * setup: { L (m), v (m/s), lambda (m), phi (rad, default 0) }.
+ */
+export function mmShift(m, theta, { L, v, lambda, phi = 0 }) {
+  const factor = modelOf(m)?.mm;
+  if (factor === undefined) throw new Error(`aether: unknown Model '${m}'`);
+  if (!factor) return 0;
+  const b2 = (v / C) ** 2;
+  const a = theta - phi;
+  const roots = Math.sqrt(1 - b2 * Math.sin(a) ** 2) + Math.sqrt(1 - b2 * Math.cos(a) ** 2);
+  return (factor * 2 * L * b2 * Math.cos(2 * a)) / (lambda * (1 - b2) * roots);
+}
+
+// ── Normalization: a normalized M–M prediction to the cos 2θ curve the plot draws ──
+
+/** The peak-to-peak M–M shift (fringes) for a normalized prediction k: k·2Lv²/(λc²). */
+export function mmPeakToPeak(k, { L, v, lambda }) {
+  return (k * 2 * L * v * v) / (lambda * C * C);
+}
+
+/** The normalized M–M prediction whose peak-to-peak shift is pp (fringes): mmPeakToPeak's inverse. */
+export function mmFactor(pp, { L, v, lambda }) {
+  return (pp * lambda * C * C) / (2 * L * v * v);
+}
+
 // ── Noisy readings ──
 
 /**
@@ -190,4 +234,15 @@ export function fizeauCsv(readings, { L, lambda, n }) {
   return csvText('Fizeau readings', [`L = ${L} m (each arm)`, `λ = ${tidyNumber(lambda * 1e9, 3)} nm`, `n = ${n}`],
     [{ name: 'v (m/s)', digits: 2 }, { name: 'ΔN_rev (fringes)', digits: 3 }],
     readings.map((r) => [r.v, r.dN]));
+}
+
+/**
+ * The M–M readings ([{ mark, theta (degrees), reading (fringes) }], one per mark) as CSV in mark
+ * order, headed by setup { L (m), lambda (m), v (m/s) }; the light is in air, n = 1.
+ */
+export function mmCsv(readings, { L, lambda, v }) {
+  return csvText('Michelson–Morley readings',
+    [`L = ${L} m (each arm)`, `λ = ${tidyNumber(lambda * 1e9, 3)} nm`, `v = ${tidyNumber(v / 1000, 3)} km/s (aether wind)`, 'n = 1 (air)'],
+    [{ name: 'mark', digits: 0 }, { name: 'θ (degrees)', digits: 1 }, { name: 'reading (fringes)', digits: 3 }],
+    [...readings].sort((a, b) => a.mark - b.mark).map((r) => [r.mark, r.theta, r.reading]));
 }

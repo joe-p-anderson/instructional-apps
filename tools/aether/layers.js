@@ -3,4 +3,5 @@
 // Activity tests can check their hide/show lists against it.
 export const LAYERS = Object.freeze({
   fizeau: Object.freeze(['lineStationary', 'lineTotal', 'lineFresnel', 'lineLorentz']),
+  mm: Object.freeze(['curveStationary', 'curveTotal', 'curveFresnel', 'curveLorentz']),
 });

@@ -1,7 +1,7 @@
 // The aether engine's noisy readings and CSV text (the engine seam, tools/aether/engine.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIZEAU, fizeauCsv, noisyReading } from '../../../tools/aether/engine.js';
+import { FIZEAU, MM, fizeauCsv, mmCsv, noisyReading } from '../../../tools/aether/engine.js';
 
 // A small seeded uniform source on [0, 1) (mulberry32), so the tests can inject randomness.
 function seeded(seed) {
@@ -59,4 +59,19 @@ test('the Fizeau CSV text has a short header with L, λ and n, then v (m/s) and 
 test('the Fizeau CSV text with no readings is the header alone', () => {
   assert.equal(fizeauCsv([], { L: 2, lambda: 500e-9, n: 1.5 }),
     '# Fizeau readings: L = 2 m (each arm), λ = 500 nm, n = 1.5\nv (m/s),ΔN_rev (fringes)');
+});
+
+test('the M–M CSV text has a short header with L, λ, v and n, then mark, θ (degrees) and reading (fringes), in mark order', () => {
+  const text = mmCsv([{ mark: 4, theta: 67.5, reading: 0.2734 }, { mark: 1, theta: 0, reading: -0.0451 },
+    { mark: 16, theta: 337.5, reading: 1.1 }], MM);
+  assert.equal(text, [
+    '# Michelson–Morley readings: L = 11 m (each arm), λ = 550 nm, v = 30 km/s (aether wind), n = 1 (air)',
+    'mark,θ (degrees),reading (fringes)',
+    '1,0,-0.045',
+    '4,67.5,0.273',
+    '16,337.5,1.1',
+  ].join('\n'));
+  assert.equal(mmCsv([], { L: 1.2, lambda: 589e-9, v: 3e4 }),
+    '# Michelson–Morley readings: L = 1.2 m (each arm), λ = 589 nm, v = 30 km/s (aether wind), n = 1 (air)\n'
+    + 'mark,θ (degrees),reading (fringes)');
 });
