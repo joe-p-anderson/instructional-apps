@@ -1,0 +1,93 @@
+/* Aether Tool: styles on top of the v1 theme, linked inside each Mode's root (styles.js);
+   every rule is scoped to .ae-tool. */
+
+/* The Displays sit side by side, and stack once there is no room for two; they take whatever
+   height is left and never scroll. */
+.ae-tool .ae-displays {
+  flex: 1; min-height: 0; display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); grid-auto-rows: minmax(0, 1fr);
+}
+.ae-tool .ae-displays .fw-display { position: relative; min-width: 0; min-height: 0; }
+.ae-tool .ae-canvas { display: block; width: 100%; height: 100%; }
+.ae-tool .ae-eyepiece { background: #050505; display: flex; flex-direction: column; }
+.ae-tool .ae-eyepiece > .ae-canvas { flex: 1 1 0; height: auto; min-height: 0; }
+
+/* The micrometer drum (drum.js), below the eyepiece's field. */
+.ae-tool .ae-drum { flex: none; background: var(--fw-surface); border-top: 1px solid var(--fw-border); padding: 6px 8px 4px; }
+.ae-tool .ae-drum-strip { display: block; width: 100%; height: 44px; cursor: ew-resize; touch-action: none; border-radius: 3px; }
+.ae-tool .ae-drum-strip:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: 2px; }
+.ae-tool .ae-drum.fw-locked .ae-drum-strip { cursor: not-allowed; opacity: 0.55; }
+.ae-tool .ae-drum-caption {
+  display: flex; align-items: baseline; justify-content: center; gap: 8px; color: var(--fw-text); font-size: 13px;
+}
+.ae-tool .ae-drum-readout { font: 700 24px ui-monospace, 'Cascadia Mono', Consolas, monospace; min-width: 4.5ch; text-align: right; }
+
+/* Fizeau and Michelson–Morley Modes: the apparatus (or slab) over the plot on the left, the
+   eyepiece (with its drum) down the right; the eyepiece beside the plot under the apparatus when
+   narrower, and one column when narrow. */
+.ae-tool[data-mode="fizeau"] .fw-displays, .ae-tool[data-mode="mm"] .fw-displays { container-type: inline-size; }
+.ae-tool .ae-displays.ae-fizeau, .ae-tool .ae-displays.ae-mm {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-rows: minmax(0, 4fr) minmax(0, 5fr);
+  grid-template-areas: "apparatus eyepiece" "plot eyepiece";
+}
+.ae-tool :is(.ae-fizeau, .ae-mm) > .ae-apparatus { grid-area: apparatus; }
+.ae-tool :is(.ae-fizeau, .ae-mm) > .ae-eyepiece { grid-area: eyepiece; }
+.ae-tool :is(.ae-fizeau, .ae-mm) > .ae-plot { grid-area: plot; }
+@container (max-width: 760px) {
+  .ae-tool .ae-displays.ae-fizeau, .ae-tool .ae-displays.ae-mm {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-areas: "apparatus apparatus" "eyepiece plot";
+  }
+}
+@container (max-width: 560px) {
+  .ae-tool .ae-displays.ae-fizeau, .ae-tool .ae-displays.ae-mm {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-areas: "apparatus" "eyepiece" "plot";
+  }
+}
+
+/* The Model-line toggles: a swatch in the line's style, a label that wraps, and the Model's note
+   under it. */
+.ae-tool .ae-layer { align-items: flex-start; }
+.ae-tool .ae-layer .fw-control-name { flex-shrink: 1; min-width: 0; }
+.ae-tool .ae-swatch { display: inline-block; margin-right: 6px; vertical-align: middle; background: var(--ae-swatch); }
+.ae-tool .ae-swatch-dashed { background: repeating-linear-gradient(90deg, var(--ae-swatch) 0 7px, transparent 7px 12px); }
+.ae-tool .ae-model-note { margin: 2px 0 8px 28px; font-size: 13px; line-height: 1.35; color: var(--fw-text-dim); }
+
+/* Recorded readings (readings.js): the plot Display is the canvas over a short readings table;
+   Copy CSV sits with its status in the Controls panel. */
+.ae-tool .ae-plot { display: flex; flex-direction: column; }
+.ae-tool .ae-plot > .ae-canvas { flex: 1 1 0; height: auto; min-height: 0; }
+.ae-tool .ae-readings {
+  flex: none; max-height: 84px; overflow-y: auto; border-top: 1px solid var(--fw-border);
+  background: var(--fw-surface); font-size: 13px;
+}
+.ae-tool .ae-readings table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ae-tool .ae-readings th, .ae-tool .ae-readings td { padding: 1px 8px; text-align: right; }
+.ae-tool .ae-readings thead th { position: sticky; top: 0; background: var(--fw-surface); color: var(--fw-text-dim); font-weight: 600; }
+.ae-tool .ae-readings .ae-readings-empty td { text-align: center; color: var(--fw-text-muted); }
+.ae-tool .ae-copy { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ae-tool .ae-copy-status { font-size: 13px; color: var(--fw-text-dim); }
+
+/* The prediction entries (predictions.js): the Model's label, wrapping, with a number box at the
+   right; the plot draws each entered value as a dotted line in the Model's colour. */
+.ae-tool .ae-prediction { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
+.ae-tool .ae-prediction[hidden] { display: none; }
+.ae-tool .ae-prediction-label { flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 1.3; }
+.ae-tool .ae-prediction-box { flex: none; width: 5.5em; }
+
+/* Moving medium Mode: the four Model panels side by side; two by two when narrower. Each panel
+   is a title over its canvas. */
+.ae-tool[data-mode="medium"] .fw-displays { container-type: inline-size; }
+.ae-tool .ae-displays.ae-medium { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+@container (max-width: 900px) {
+  .ae-tool .ae-displays.ae-medium { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.ae-tool .ae-panel { display: flex; flex-direction: column; }
+.ae-tool .ae-panel > .ae-canvas { flex: 1 1 0; height: auto; min-height: 0; }
+.ae-tool .ae-panel-head { flex: none; min-height: 62px; padding: 6px 8px 4px; border-bottom: 1px solid var(--fw-border); }
+.ae-tool .ae-panel-title { margin: 0; font-size: 14px; line-height: 1.25; color: var(--fw-text); }
+.ae-tool .ae-panel-sub { margin: 2px 0 0; font-size: 13px; line-height: 1.25; color: var(--fw-text-dim); }
