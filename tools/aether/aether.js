@@ -1,7 +1,7 @@
 // Aether Tool (framework v1): interferometric precursors to relativity. A Michelson
-// interferometer's fringes (Interference Mode); later tickets add the Moving medium, Fizeau and
-// Michelson–Morley Modes (ids 'medium', 'fizeau', 'mm'). Fizeau Mode: the moving-water
-// apparatus, its reversal shift in the eyepiece, and each Model's ΔN_rev-vs-v line.
+// interferometer's fringes (Interference Mode); later tickets add the Michelson–Morley Mode
+// ('mm'). Moving medium Mode: light crossing moving water, one panel per Model. Fizeau Mode: the
+// moving-water apparatus, its reversal shift in the eyepiece, and each Model's ΔN_rev-vs-v line.
 //
 // Each Mode is its own module in ./modes/ exporting { id, title, setupKeys, mount(container,
 // setup) }, which returns a v1 ToolInstance. To add a Mode, write its module and list it in MODES.
@@ -13,9 +13,10 @@
 
 import { defineTool, modesOf } from '../../framework/v1/tool.js';
 import * as interference from './modes/interference.js';
+import * as medium from './modes/medium.js';
 import * as fizeau from './modes/fizeau.js';
 
-const MODES = [interference, fizeau];
+const MODES = [interference, medium, fizeau];
 
 function mount(container, modeId = MODES[0].id, setup = {}) {
   const mode = MODES.find((m) => m.id === modeId);
