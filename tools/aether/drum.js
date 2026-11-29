@@ -16,7 +16,8 @@
 //          against a fixed index at the strip's centre.
 //   Locked: aria-disabled, out of the tab order, ignores pointer and keys; set() still applies.
 //   Hidden: el.hidden. set(v) clamps, redraws and calls onChange(v); refresh() redraws (after a
-//   resize or theme change).
+//   resize or theme change). mark(v | null) draws (or clears) a mark on the scale at reading v:
+//   Fizeau's locked first placement.
 
 import { h } from '../../framework/v1/ui-kit.js';
 import { createControl } from '../../framework/v1/control.js';
@@ -37,6 +38,7 @@ export const formatReading = (v) => {
 
 export function micrometerDrum({ id = 'drum', name = 'Micrometer', min = -2, max = 2, value = 0, onChange = () => {} } = {}) {
   let current = clamp(Number(value) || 0, min, max);
+  let marked = null; // a reading marked on the scale (Fizeau's first placement), or null
 
   const strip = h('canvas', {
     class: 'ae-drum-strip', role: 'slider', tabindex: '0', 'aria-label': `${name} (fringes)`,
@@ -72,6 +74,13 @@ export function micrometerDrum({ id = 'drum', name = 'Micrometer', min = -2, max
       const len = k % 50 === 0 ? 20 : k % 10 === 0 ? 14 : k % 5 === 0 ? 10 : 6;
       ctx.fillRect(Math.round(x) - 0.5, 0, 1, len);
       if (k % 50 === 0) ctx.fillText(formatReading(k * STEP).replace(/0$/, ''), x, H - 6);
+    }
+    if (marked != null) {
+      // The mark: a blue tick down the strip's full height, a notch at its foot.
+      const x = Math.round(cx + (marked - current) * PX_PER_FRINGE);
+      ctx.fillStyle = '#1b4f8a';
+      ctx.fillRect(x - 1.5, 0, 3, H);
+      ctx.beginPath(); ctx.moveTo(x - 6, H); ctx.lineTo(x + 6, H); ctx.lineTo(x, H - 9); ctx.closePath(); ctx.fill();
     }
     // The fixed index the scale is read against.
     ctx.fillStyle = '#b81c1c';
@@ -130,5 +139,11 @@ export function micrometerDrum({ id = 'drum', name = 'Micrometer', min = -2, max
     },
   });
   render();
-  return Object.assign(ctl, { refresh: drawStrip });
+  function mark(v) {
+    marked = v == null || !Number.isFinite(Number(v)) ? null : Number(v);
+    if (marked == null) strip.removeAttribute('aria-description');
+    else strip.setAttribute('aria-description', `Marked at ${formatReading(marked)} fringe`);
+    drawStrip();
+  }
+  return Object.assign(ctl, { refresh: drawStrip, mark });
 }

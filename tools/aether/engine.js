@@ -25,9 +25,12 @@
 //   fizeauShift(m, { v, n, L, lambda })   Fizeau's reversal shift ΔN_rev (fringes), exact in v
 //   fizeauLine(f, setup) -> fringes/(m/s) the plotted line's slope for a drag coefficient f,
 //       8Ln²f/(λc); dragOfLine(slope, setup) is its inverse
+//   noisyReading(nature, sigma, random) a reading: nature + Gaussian noise of sd sigma, from an
+//       injectable uniform source (default Math.random)
+//   csvText(title, parts, cols, rows)     Copy CSV's text: a '# ' header line, column names, rows;
+//       fizeauCsv(readings, { L, lambda, n }) is the Fizeau one (v (m/s), ΔN_rev (fringes))
 //
-// Extension points (later tickets): the M–M shift, noisy readings with an injectable random
-// source, M–M normalization and CSV text.
+// Extension points (later tickets): the M–M shift, M–M normalization and the M–M CSV.
 
 /** Fringes past the fiducial for a mirror displacement dd (m) at wavelength lambda (m). */
 export function mirrorFringes(dd, lambda) {
@@ -150,4 +153,41 @@ export function fizeauLine(f, { n, L, lambda }) {
 /** The drag coefficient f whose line has this slope (fringes per m/s): fizeauLine's inverse. */
 export function dragOfLine(slope, { n, L, lambda }) {
   return (slope * lambda * C) / (8 * L * n * n);
+}
+
+// ── Noisy readings ──
+
+/**
+ * A reading of a quantity whose nature value is `nature`, with Gaussian noise of standard
+ * deviation sigma (same units). random is the uniform source on [0, 1) (default Math.random;
+ * inject a seeded one for deterministic tests). Each call is a fresh draw: a Mode calls it once
+ * per presented configuration (each Fizeau flow reversal, each M–M mark), never seeded per Run.
+ */
+export function noisyReading(nature, sigma, random = Math.random) {
+  if (!sigma) return nature;
+  // Box–Muller; 1 − u keeps the logarithm's argument in (0, 1].
+  const u1 = 1 - random();
+  const u2 = random();
+  return nature + sigma * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+}
+
+// ── CSV text, for Copy CSV ──
+
+const tidyNumber = (x, digits) => String(Number(Number(x).toFixed(digits)));
+
+/**
+ * CSV text: one '# ' header line (`title: part, part, ...`) the student can keep, a column-name
+ * line, then one line per row. rows are arrays of numbers, cols [{ name, digits }] (digits: the
+ * decimals each value keeps, trailing zeros trimmed). Shared by the Fizeau and M–M CSVs.
+ */
+export function csvText(title, parts, cols, rows) {
+  return [`# ${title}: ${parts.join(', ')}`, cols.map((c) => c.name).join(','),
+    ...rows.map((r) => r.map((x, i) => tidyNumber(x, cols[i].digits)).join(','))].join('\n');
+}
+
+/** The Fizeau readings ([{ v (m/s), dN (fringes) }]) as CSV, headed by setup { L (m), lambda (m), n }. */
+export function fizeauCsv(readings, { L, lambda, n }) {
+  return csvText('Fizeau readings', [`L = ${L} m (each arm)`, `λ = ${tidyNumber(lambda * 1e9, 3)} nm`, `n = ${n}`],
+    [{ name: 'v (m/s)', digits: 2 }, { name: 'ΔN_rev (fringes)', digits: 3 }],
+    readings.map((r) => [r.v, r.dN]));
 }

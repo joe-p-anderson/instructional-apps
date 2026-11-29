@@ -57,6 +57,21 @@
 .ae-tool .ae-swatch-dashed { background: repeating-linear-gradient(90deg, var(--ae-swatch) 0 7px, transparent 7px 12px); }
 .ae-tool .ae-model-note { margin: 2px 0 8px 28px; font-size: 13px; line-height: 1.35; color: var(--fw-text-dim); }
 
+/* Recorded readings (readings.js): the plot Display is the canvas over a short readings table;
+   Copy CSV sits with its status in the Controls panel. */
+.ae-tool .ae-plot { display: flex; flex-direction: column; }
+.ae-tool .ae-plot > .ae-canvas { flex: 1 1 0; height: auto; min-height: 0; }
+.ae-tool .ae-readings {
+  flex: none; max-height: 84px; overflow-y: auto; border-top: 1px solid var(--fw-border);
+  background: var(--fw-surface); font-size: 13px;
+}
+.ae-tool .ae-readings table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ae-tool .ae-readings th, .ae-tool .ae-readings td { padding: 1px 8px; text-align: right; }
+.ae-tool .ae-readings thead th { position: sticky; top: 0; background: var(--fw-surface); color: var(--fw-text-dim); font-weight: 600; }
+.ae-tool .ae-readings .ae-readings-empty td { text-align: center; color: var(--fw-text-muted); }
+.ae-tool .ae-copy { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ae-tool .ae-copy-status { font-size: 13px; color: var(--fw-text-dim); }
+
 /* The prediction entries (predictions.js): the Model's label, wrapping, with a number box at the
    right; the plot draws each entered value as a dotted line in the Model's colour. */
 .ae-tool .ae-prediction { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
