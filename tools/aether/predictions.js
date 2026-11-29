@@ -4,7 +4,8 @@
 // tests that State name against a State-expression key (for example `1 - 1/n^2` for Fresnel f).
 //
 //   PREDICTIONS[experiment] -> the State names (= Control ids), one per Model in MODELS order.
-//       fizeau: fStationary, fTotal, fFresnel, fLorentz. An experiment's names are its prefix
+//       fizeau: fStationary, fTotal, fFresnel, fLorentz; mm: mmStationary, mmTotal, mmFresnel,
+//       mmLorentz. An experiment's names are its prefix
 //       plus the Model id capitalized (predictionNames(prefix)).
 //   readPrediction(text) -> a finite number, or null for an empty or invalid entry
 //   predictionEntries({ prefix, label(model), name(model), onChange }) -> [{ model, name, ctl }]
@@ -15,11 +16,14 @@
 //       lines (../plot.js MODEL_STYLE): thinner, dotted, in the Model's colour.
 //   fizeauLinePoints(f, fixed, xMax) -> [[0, 0], [xMax, ΔN]] or null when f is null: the same
 //       normalization (engine fizeauLine) the Model lines go through.
+//   mmCurvePoints(k, setup, centre) -> [[θ (degrees), reading], ...] over 0..360° or null when k is
+//       null: the cos 2(θ − φ) curve about centre with peak-to-peak mmPeakToPeak(k, setup) (engine),
+//       for the Model curves and the student's alike.
 // Node-safe: the DOM is touched only when predictionEntries() is called.
 
 import { createControl } from '../../framework/v1/control.js';
 import { h } from '../../framework/v1/ui-kit.js';
-import { MODELS, fizeauLine } from './engine.js';
+import { MODELS, fizeauLine, mmPeakToPeak } from './engine.js';
 import { MODEL_STYLE } from './plot.js';
 
 const capitalized = (s) => s[0].toUpperCase() + s.slice(1);
@@ -27,6 +31,7 @@ export const predictionNames = (prefix) => Object.freeze(MODELS.map((m) => `${pr
 
 export const PREDICTIONS = Object.freeze({
   fizeau: predictionNames('f'),
+  mm: predictionNames('mm'),
 });
 
 export function readPrediction(text) {
@@ -42,6 +47,18 @@ export const PREDICTION_STYLE = Object.freeze(Object.fromEntries(MODELS.map((m) 
 export function fizeauLinePoints(f, fixed, xMax) {
   if (f === null || !Number.isFinite(f)) return null;
   return [[0, 0], [xMax, fizeauLine(f, fixed) * xMax]];
+}
+
+const MM_STEP = 2.5; // degrees between the curve's points
+
+export function mmCurvePoints(k, setup, centre = 0) {
+  if (k === null || !Number.isFinite(k)) return null;
+  const half = mmPeakToPeak(k, setup) / 2;
+  const phi = setup.phi ?? 0;
+  return Array.from({ length: 360 / MM_STEP + 1 }, (_, i) => {
+    const th = i * MM_STEP;
+    return [th, centre + half * Math.cos(2 * ((th * Math.PI) / 180 - phi))];
+  });
 }
 
 export function predictionEntries({ prefix, label = (m) => m.label, name = (m) => `Your prediction, ${m.label}`,
