@@ -1,0 +1,463 @@
+{
+  "id": "pn-junction",
+  "version": 1,
+  "title": "The p–n Junction",
+  "course": "PHY/EGR 3120",
+  "tool": "semiconductors",
+  "notes": "Activity \"The p–n Junction\" (PHY/EGR 3120), on the semiconductors Tool, Junction Mode throughout. Takeaway: carriers spill across until the ions they leave exposed build a hill (the bent bands) that stops them; bias lowers or raises that hill, so current flows easily one way only. Part 1 joins the slabs and scrubs the join timeline (early: big flow, small hill; τ = 1: no net flow, full hill). Part 2 reads the equilibrium junction: fullness with position, depletion = exposed ions, ions → ρ → E → bend, and the balanced climber and roller arrows. Part 3 applies forward and reverse bias: the depletion region narrows but keeps its ions, the saturation current is the minority film draining down the hill, and the photon energy is set by E_g. Doping is fixed and symmetric (Junction Mode has no doping Control).\n\nTwo prediction gates: Part 1's first Task hides Join, and Part 3's first Task hides the bias slider; the Task after each shows it. Gate Questions are text Questions, recorded in the Report and never judged, so any answer passes. The bias slider is hidden from the start of every Part (it becomes usable once the slabs are joined and settled, τ = 1), so forward bias stays locked until Part 3's gate is Submitted. The Water/Textbook toggle (view) and pause are never hidden or locked.\n\nThe treatment is qualitative: conceptual checks are choice Questions, explanations text Questions, and there are no numeric hand calculations. Conditions read the published State (joined, tau, bias in units of V_bi). Choice keys and Conditions are encoded answer keys (framework/v1/authoring/encode-keys.html, or encodeKey() from framework/v1/runner/keys.js); tests/unit/semiconductors/pn-junction-activity.test.js checks them. Points: 1 per Task with a Condition, none for a Task without one, 1 per graded Question.",
+  "parts": [
+    {
+      "id": "join",
+      "title": "Part 1: Join",
+      "mode": "junction",
+      "setup": {
+        "joined": false,
+        "tau": 0,
+        "bias": 0
+      },
+      "notes": "The Setup starts with the n and p slabs apart at zero bias. The gate hides Join until its prediction is Submitted; the next Task shows it. The bias slider stays hidden all Part (it would become usable at τ = 1, before Part 3's gate). The early Task needs joined with τ below 0.2; the late one joined at τ = 1.",
+      "tasks": [
+        {
+          "id": "predict-join",
+          "title": "Predict: the slabs touch",
+          "prompt": "The n slab (left) and the p slab (right) are the same material, so their band edges <i>E</i><sub>c</sub> and <i>E</i><sub>v</sub> line up, but their water tables <i>E</i><sub>F</sub> sit at different heights: the n side has a puddle of liquid on the floor of its conduction band, and the p side is missing a little liquid at the top of its valence band. Before you join them, predict what will happen. The Join button appears once you submit; any answer passes, and your prediction goes in your Report.",
+          "hide": [
+            "join",
+            "bias"
+          ],
+          "questions": [
+            {
+              "id": "flow",
+              "kind": "text",
+              "prompt": "Which way will the liquid flow when the slabs touch, and why?"
+            },
+            {
+              "id": "bands",
+              "kind": "text",
+              "prompt": "What will happen to the n-side bands, compared with the p side?"
+            }
+          ],
+          "points": 0
+        },
+        {
+          "id": "early",
+          "title": "Join: the first moments",
+          "prompt": "Press <b>Join</b>. The join timeline starts at τ = 0, the instant the slabs touch. Scrub τ (or press Play and pause it) to an early moment, τ below 0.2, and look at the two flow arrows, the real-space row and the band diagram. Submit while τ is still early.",
+          "show": [
+            "join"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0MGQg0LEQFQXkcLBVUKCQoZGgcXEEU8aCkCRElAVERNDwRQTgQEUVlDH1kFERFHSFARDwECR0cbXkwcEkcacWpgDBJEUUMBElk6UEIGDVFPQ6OpRAcRCR0FRV5aEkkYJA",
+          "questions": [
+            {
+              "id": "early",
+              "kind": "choice",
+              "prompt": "Just after the join, what do you see?",
+              "choices": [
+                {
+                  "id": "big-flow",
+                  "text": "A large net flow from n to p, and only a small hill in the bands."
+                },
+                {
+                  "id": "no-flow",
+                  "text": "No net flow, and the full hill already in place."
+                },
+                {
+                  "id": "p-to-n",
+                  "text": "A large net flow from p to n, the liquid climbing into the n side."
+                },
+                {
+                  "id": "big-hill",
+                  "text": "A large net flow, with the hill already at its full height."
+                }
+              ],
+              "correct": "enc1:RBVEERxGDw4EVw",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Compare the widths of the two flow arrows, and how far the bands are bent compared with the slabs apart."
+          }
+        },
+        {
+          "id": "late",
+          "title": "Join: equilibrium",
+          "prompt": "Now scrub τ all the way to 1, or let Play run to the end. Watch the net flow fall as the hill grows. Submit at τ = 1.",
+          "condition": "enc1:PQwPBUVBFwRRT0MGQg0LEQFQXkcLBVUKCQoZGgcXEEU8aCkCQ0RRRQNVF1RFQRZDX1cVDV8DAABHSENJTABPB0dDCw5DVVQMYzAzUldVRH0HFUgaExpBrvdVXEwcRhgp",
+          "questions": [
+            {
+              "id": "late",
+              "kind": "choice",
+              "prompt": "At τ = 1, what has happened?",
+              "choices": [
+                {
+                  "id": "level",
+                  "text": "The two water tables are level, the hill is at its full height, and the net flow is zero."
+                },
+                {
+                  "id": "drained",
+                  "text": "All of the n side's liquid has spilled into the p side, so there is nothing left to flow."
+                },
+                {
+                  "id": "slow",
+                  "text": "The liquid still flows from n to p, only more slowly; it stops much later."
+                },
+                {
+                  "id": "flat",
+                  "text": "The bands are flat again, and the water tables still differ."
+                }
+              ],
+              "correct": "enc1:RBtIAFRMQQ",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Look at the dashed water table on each side, and at the two flow arrows."
+          }
+        },
+        {
+          "id": "why-stop",
+          "title": "Why does the flow stop?",
+          "prompt": "The n side still holds far more liquid in its conduction band than the p side does, yet the net flow is zero. Look at the real-space row: the spill left ions exposed near the junction, ⊕ on the n side and ⊖ on the p side, with no carrier wash behind them.",
+          "questions": [
+            {
+              "id": "why",
+              "kind": "text",
+              "prompt": "Why does the liquid stop spilling, even though the n side still holds more of it?"
+            }
+          ],
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "anatomy",
+      "title": "Part 2: Equilibrium anatomy",
+      "mode": "junction",
+      "setup": {
+        "joined": true,
+        "tau": 1,
+        "bias": 0
+      },
+      "notes": "The Setup is the junction joined and settled (τ = 1) at zero bias. The first Task locks the join timeline (join, play, tau) so the junction stays at equilibrium, and hides the bias slider for the whole Part (Part 3's gate comes first). All four Tasks are read off the stack; none has a Condition.",
+      "tasks": [
+        {
+          "id": "fullness",
+          "title": "Fullness across the junction",
+          "prompt": "The slabs are joined and settled, with no battery. Read the band diagram from left (n) to right (p): how full is each band at each position? Watch the liquid surfaces for ripples too; Pause freezes the picture.",
+          "lock": [
+            "join",
+            "play",
+            "tau"
+          ],
+          "hide": [
+            "bias"
+          ],
+          "questions": [
+            {
+              "id": "fullness",
+              "kind": "choice",
+              "prompt": "How does the liquid's fullness change across the junction?",
+              "choices": [
+                {
+                  "id": "puddle-dry",
+                  "text": "A puddle in the conduction band on the n side, missing liquid at the top of the valence band on the p side, and in the middle a dry conduction band over a full valence band, with no ripples in either."
+                },
+                {
+                  "id": "uniform",
+                  "text": "It is the same everywhere: the water table is flat, so every position is equally full."
+                },
+                {
+                  "id": "mixed",
+                  "text": "The middle holds both a puddle and missing liquid, with ripples where they meet."
+                },
+                {
+                  "id": "swapped",
+                  "text": "A puddle on the p side and missing liquid on the n side, since the liquid spilled across."
+                }
+              ],
+              "correct": "enc1:RAdYElVMBkwXBxhO",
+              "points": 1
+            }
+          ],
+          "points": 0,
+          "hint": {
+            "after": 2,
+            "text": "Follow the floor of the conduction band from left to right: where does its film thin out to nothing? Then do the same for the missing layer under the top of the valence band."
+          }
+        },
+        {
+          "id": "depletion",
+          "title": "Depletion = exposed ions",
+          "prompt": "Look at the real-space row under the band diagram, between the dashed depletion-edge guides. \"Depleted\" is about charge: carriers there are scarce compared with the dopant ions, so the ions are left unbalanced.",
+          "questions": [
+            {
+              "id": "depletion",
+              "kind": "choice",
+              "prompt": "What makes the region between the guides a depletion region?",
+              "choices": [
+                {
+                  "id": "exposed",
+                  "text": "Its ions have no carrier wash behind them: they are exposed, so the region holds a net charge."
+                },
+                {
+                  "id": "no-ions",
+                  "text": "It has no dopant ions: the spill carried them away."
+                },
+                {
+                  "id": "no-atoms",
+                  "text": "It has no host atoms, only the gap where the slabs met."
+                },
+                {
+                  "id": "neutral",
+                  "text": "Its carriers and ions still balance there; there are just fewer of both."
+                }
+              ],
+              "correct": "enc1:RBJVBl5TBgVR",
+              "points": 1
+            }
+          ],
+          "points": 0
+        },
+        {
+          "id": "chain",
+          "title": "Ions → ρ → E → bend",
+          "prompt": "Follow the stack down from the real-space row: ρ(x), the net charge, then <i>E</i>(x), the field. The note under the stack says the bent band edge already <em>is</em> the potential, in electron-energy units.",
+          "questions": [
+            {
+              "id": "chain",
+              "kind": "choice",
+              "prompt": "Which chain links the stack?",
+              "choices": [
+                {
+                  "id": "ions-first",
+                  "text": "The exposed ions make ρ(x), + on the n side and − on the p side; ρ makes the field E(x), largest at the junction; and E(x) is the slope of the bent band edges."
+                },
+                {
+                  "id": "bend-first",
+                  "text": "The bent bands push the ions out of place, and the displaced ions make ρ(x)."
+                },
+                {
+                  "id": "field-outside",
+                  "text": "E(x) is largest outside the depletion region, where the carriers are, and zero at the junction."
+                },
+                {
+                  "id": "carriers",
+                  "text": "The mobile carriers in the middle make ρ(x); the ions play no part."
+                }
+              ],
+              "correct": "enc1:RB5CGEINBQgBBhVO",
+              "points": 1
+            }
+          ],
+          "points": 0,
+          "hint": {
+            "after": 2,
+            "text": "Where is E(x) zero, and where is it largest? Compare that with where the band edges are flat and where they are steepest."
+          }
+        },
+        {
+          "id": "balance",
+          "title": "Two arrows, zero net flow",
+          "prompt": "Look at the two flow arrows across the junction: the climbers, electrons from the n side climbing the hill (n → p), and the rollers, electrons from the p side rolling down it (p → n).",
+          "questions": [
+            {
+              "id": "arrows",
+              "kind": "choice",
+              "prompt": "At equilibrium, what do the arrows show?",
+              "choices": [
+                {
+                  "id": "balance",
+                  "text": "They are equal, so the net flow is zero although carriers keep crossing both ways."
+                },
+                {
+                  "id": "none",
+                  "text": "Both are zero: at equilibrium nothing crosses the junction."
+                },
+                {
+                  "id": "climbers",
+                  "text": "The climber arrow is larger, since the n side holds far more liquid."
+                },
+                {
+                  "id": "rollers",
+                  "text": "The roller arrow is larger, since rolling downhill is easier than climbing."
+                }
+              ],
+              "correct": "enc1:RBVMGlBOAARR",
+              "points": 1
+            },
+            {
+              "id": "few-many",
+              "kind": "text",
+              "prompt": "The p side has only a thin film of rollers, while the n side has a deep puddle of would-be climbers. How can the two flows still be equal?"
+            }
+          ],
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "bias",
+      "title": "Part 3: Bias",
+      "mode": "junction",
+      "setup": {
+        "joined": true,
+        "tau": 1,
+        "bias": 0
+      },
+      "notes": "The Setup is the junction joined and settled at zero bias. The gate hides the bias slider (so forward bias stays locked) and locks the join timeline until its prediction is Submitted; the next Task shows the slider. Conditions: bias > 0.5 V_bi for the forward and photon Tasks, bias < −0.5 V_bi for the reverse one (BIAS_MIN = −2, BIAS_MAX = 0.9). The forward Task carries the inline caveat that the films are exaggerated.",
+      "tasks": [
+        {
+          "id": "predict-bias",
+          "title": "Predict: forward bias",
+          "prompt": "A battery across the two contacts can hold the two water tables apart by <i>qV</i>. Forward bias connects the p side to its + terminal. Before you try it, predict what it will do. The Bias slider appears once you submit; any answer passes, and your prediction goes in your Report.",
+          "lock": [
+            "join",
+            "play",
+            "tau"
+          ],
+          "hide": [
+            "bias"
+          ],
+          "questions": [
+            {
+              "id": "hill",
+              "kind": "text",
+              "prompt": "What will forward bias do to the hill, and to the flow across the junction?"
+            }
+          ],
+          "points": 0
+        },
+        {
+          "id": "forward",
+          "title": "Forward bias",
+          "prompt": "Slide the bias forward, past +0.5 <i>V</i><sub>bi</sub>, and watch the hill, the depletion-edge guides, the ions in the real-space row and the flow arrows.<br><b>Where the picture exaggerates:</b> every thin film and missing layer is drawn far thicker than it really is (on a log scale) so that you can see it, while the readouts stay honest. Under forward bias the liquid in the depletion region is still only a small fraction of the dopant ions, which is why it is still a depletion region.",
+          "show": [
+            "bias"
+          ],
+          "condition": "enc1:HVVZD0FFQVtRBwACSgFHWEcBBgQaEQJRRxtSQQBHSQIgJj1WVRIKAUhCAVRFQREGFgEtDU8BCVZfUBAMDwcACgcWTUVTTlUOdGQEf1JZEkw",
+          "questions": [
+            {
+              "id": "forward",
+              "kind": "choice",
+              "prompt": "What does forward bias do?",
+              "choices": [
+                {
+                  "id": "narrows",
+                  "text": "The hill drops by qV, the film reaches over the top, and the depletion region narrows but keeps its exposed ions."
+                },
+                {
+                  "id": "vanishes",
+                  "text": "The depletion region vanishes: the film fills it, so its ions are partnered again."
+                },
+                {
+                  "id": "rises",
+                  "text": "The hill rises, and the depletion region widens."
+                },
+                {
+                  "id": "flat",
+                  "text": "The hill disappears altogether, and the bands go flat."
+                }
+              ],
+              "correct": "enc1:RBlMBENPFBJR",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Watch the dashed depletion-edge guides as you slide: do they meet? And look at the ions between them in the real-space row."
+          }
+        },
+        {
+          "id": "reverse",
+          "title": "Reverse bias",
+          "prompt": "Now slide the bias into reverse, below −0.5 <i>V</i><sub>bi</sub>. The hill grows, and the film dies out well below its top. Watch which flow arrow is left, and whether it changes as you go further into reverse.",
+          "condition": "enc1:HVVZD0FFQVtRBwACSgFHWEcBBgQaEQJRRxtSQQBHSQIjIT5PRxIKHFZZGFoTVAITFBAVIEwGABhHSFAHBxVTSwccV08ERYeo03R8FRBmb1MPVVA",
+          "questions": [
+            {
+              "id": "reverse",
+              "kind": "choice",
+              "prompt": "In reverse bias, what carries the small current that is left?",
+              "choices": [
+                {
+                  "id": "minority",
+                  "text": "The thin minority film on the p side draining down the hill: the roller arrow, the same size at any reverse bias (the saturation current)."
+                },
+                {
+                  "id": "climbers",
+                  "text": "Electrons from the n side climbing the taller hill, fewer as the reverse bias grows."
+                },
+                {
+                  "id": "stored",
+                  "text": "Carriers stored in the depletion region, which widens to hold more of them."
+                },
+                {
+                  "id": "none",
+                  "text": "Nothing: reverse bias stops all current."
+                }
+              ],
+              "correct": "enc1:RBpEGF5SChUKVw",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Compare the roller arrow at −0.5 and at −2 × V_bi. Which side's film can reach the junction by going downhill?"
+          }
+        },
+        {
+          "id": "photons",
+          "title": "What sets the photon energy?",
+          "prompt": "Go back to forward bias, past +0.5 <i>V</i><sub>bi</sub>. Past each depletion edge, injected liquid drops into the missing layer: an electron falls into a hole, and each drop gives off a photon. This is how an LED makes light.",
+          "condition": "enc1:HVVZD0FFQVtRBwACSgFHWEcBBgQaEQJRRxtSQQBHSQIgJj1WVRIKAUhCAVRFQREGFgEtDU8BCVZfUBAMDwcACgcWTUVTTlUOdGQEf1JZEkw",
+          "questions": [
+            {
+              "id": "photon",
+              "kind": "choice",
+              "prompt": "What sets the energy of each photon?",
+              "choices": [
+                {
+                  "id": "gap",
+                  "text": "The band gap E_g: the electron falls from the conduction band into a hole in the valence band."
+                },
+                {
+                  "id": "qV",
+                  "text": "The bias qV: the battery gives each photon its energy."
+                },
+                {
+                  "id": "barrier",
+                  "text": "The height of the hill the electron climbed."
+                },
+                {
+                  "id": "distance",
+                  "text": "How far past the depletion edge the electron travelled before it dropped."
+                }
+              ],
+              "correct": "enc1:RBBMBhM",
+              "points": 1
+            }
+          ],
+          "points": 1
+        },
+        {
+          "id": "one-way",
+          "title": "One way only",
+          "prompt": "Pull the Activity together: joining builds the hill, and the battery lowers or raises it.",
+          "questions": [
+            {
+              "id": "one-way",
+              "kind": "text",
+              "prompt": "Why does current flow easily one way only? Use the hill, the climbers and the rollers."
+            }
+          ],
+          "points": 0
+        }
+      ]
+    }
+  ]
+}
