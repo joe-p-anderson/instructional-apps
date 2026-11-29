@@ -32,3 +32,12 @@ The schematic, eyepiece, drum and plot were settled in the prototype (branch `pr
   - the historical setup gives a Fresnel ΔN_rev of about 0.4 fringe at the top speed, and Total drag gives about 2.3× that;
   - normalization round-trips from f to the fringe line and back.
 - [ ] No new e2e file. Run the existing suite.
+
+## Comments
+
+**Stokes note source (implementer, aether-04).** The Total drag note now reads: "Not historical Stokes. Stokes's dragged aether (1845) was given Fresnel's coefficient inside moving bodies, so it survives both experiments here. It fell to stellar aberration (Lorentz, 1886) and later to rotating-frame experiments." (tools/aether/engine.js, MODELS.)
+
+Checked against:
+- G. G. Stokes, "On the Aberration of Light", Phil. Mag. 27 (1845) 9–15 (primary; https://en.wikisource.org/wiki/On_the_Aberration_of_Light): the aether is dragged, at rest relative to the Earth's surface, with irrotational motion (udx + vdy + wdz an exact differential). Confirms "dragged aether (1845)".
+- E. T. Whittaker, *A History of the Theories of Aether and Electricity* (1910), Chapter XII, opening section (https://en.wikisource.org/wiki/A_History_of_the_Theories_of_Aether_and_Electricity/Chapter_12): Lorentz's objection that irrotational flow and no slip at the surface cannot both hold, so "no motion will in general exist which satisfies Stokes's conditions"; Planck's compressible-aether remedy (the later Stokes–Planck variant) is also described there as unsatisfactory. Confirms "fell to stellar aberration (Lorentz)". The 1886 date is Lorentz's paper "De l'influence du mouvement de la terre sur les phénomènes lumineux" (Arch. Néerl. 21, 1886).
+- Not yet verified verbatim: that Stokes reproduced Fresnel's coefficient inside moving bodies (by aether condensed in matter). Whittaker Chapter IV attributes this to Stokes with a Phil. Mag. 1846 citation, but only a summary of that passage was read. The rotating-frame refutation (Sagnac 1913, Michelson–Gale 1925) postdates Whittaker 1910 and was not checked against a primary source. Someone should read Stokes, "On Fresnel's Theory of the Aberration of Light", Phil. Mag. 28 (1846) 76–81, or Whittaker Chapter IV before treating the note as final.

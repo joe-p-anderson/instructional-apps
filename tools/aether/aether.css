@@ -21,3 +21,38 @@
   display: flex; align-items: baseline; justify-content: center; gap: 8px; color: var(--fw-text); font-size: 13px;
 }
 .ae-tool .ae-drum-readout { font: 700 24px ui-monospace, 'Cascadia Mono', Consolas, monospace; min-width: 4.5ch; text-align: right; }
+
+/* Fizeau Mode: the apparatus over the plot on the left, the eyepiece (with its drum) down the
+   right; the eyepiece beside the plot under the apparatus when
+   narrower, and one column when narrow. */
+.ae-tool[data-mode="fizeau"] .fw-displays { container-type: inline-size; }
+.ae-tool .ae-displays.ae-fizeau {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-rows: minmax(0, 4fr) minmax(0, 5fr);
+  grid-template-areas: "apparatus eyepiece" "plot eyepiece";
+}
+.ae-tool .ae-fizeau > .ae-apparatus { grid-area: apparatus; }
+.ae-tool .ae-fizeau > .ae-eyepiece { grid-area: eyepiece; }
+.ae-tool .ae-fizeau > .ae-plot { grid-area: plot; }
+@container (max-width: 760px) {
+  .ae-tool .ae-displays.ae-fizeau {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-areas: "apparatus apparatus" "eyepiece plot";
+  }
+}
+@container (max-width: 560px) {
+  .ae-tool .ae-displays.ae-fizeau {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-areas: "apparatus" "eyepiece" "plot";
+  }
+}
+
+/* The Model-line toggles: a swatch in the line's style, a label that wraps, and the Model's note
+   under it. */
+.ae-tool .ae-layer { align-items: flex-start; }
+.ae-tool .ae-layer .fw-control-name { flex-shrink: 1; min-width: 0; }
+.ae-tool .ae-swatch { display: inline-block; margin-right: 6px; vertical-align: middle; background: var(--ae-swatch); }
+.ae-tool .ae-swatch-dashed { background: repeating-linear-gradient(90deg, var(--ae-swatch) 0 7px, transparent 7px 12px); }
+.ae-tool .ae-model-note { margin: 2px 0 8px 28px; font-size: 13px; line-height: 1.35; color: var(--fw-text-dim); }
