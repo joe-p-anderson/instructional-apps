@@ -12,7 +12,10 @@
   import aether from './aether.js';
   import { mountStandalone } from '../../framework/v1/tool-host.js';
 
-  window.toolHost = mountStandalone(aether, document.getElementById('app'));
+  // White light is a Standalone extra: no Activity passes the option.
+  window.toolHost = mountStandalone(aether, document.getElementById('app'), {
+    setups: { interference: { whiteLight: true } },
+  });
 </script>
 </body>
 </html>
