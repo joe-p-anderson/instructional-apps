@@ -7,8 +7,13 @@
 //
 // Setup: { L, v, lambda, sigma, mark, reading } (any subset; DEFAULTS below). L in m (each arm's
 //   light path), v (the aether wind) in km/s, lambda in nm, sigma (the reading noise σ, default
-//   SIGMA) in fringes, mark 1 to MARKS, reading in fringes. L, v, λ and σ have no Control here (an
-//   Activity fixes them; Standalone Controls for them are a later ticket).
+//   SIGMA) in fringes, mark 1 to MARKS, reading in fringes. An Activity fixes L, v, λ and σ through
+//   these.
+// Setup option: adjustable: true adds sliders for L, λ and σ ('L', 'lambda', 'sigma', in an
+//   "Apparatus" section), so an instructor can show, say, Michelson's 1881 arms (1.2 m). Only the
+//   Standalone page passes it (index.html); an Activity never does. Changing L or λ redraws the
+//   Model curves and the plot's scale and clears the readings (the CSV header names one
+//   apparatus); changing σ draws fresh noise. It is not State.
 // State (state.snapshot(), each with a label and unit in describe()): mode ('mm'), L (m), v
 //   (km/s), lambda (nm), sigma (fringes), mark (1 to 16), theta (degrees, the slab's angle),
 //   reading (fringes, the micrometer drum), readings (the number of marks recorded; the readings
@@ -35,12 +40,12 @@
 // Nature is the Lorentz/Einstein row: the eyepiece's fringes sit at BASE + ΔN(θ) + noise (ΔN = 0),
 //   the noise (Gaussian, σ = sigma) drawn at mount and afresh on each arrival at a mark, never
 //   seeded per Run.
-// serialize() is { mark, reading, predictions: { mmFresnel: …, … } (entered ones only) }, without
-//   the readings; restore() ignores non-numbers, clamps, and reports once.
+// serialize() is { mark, reading, predictions: { mmFresnel: …, … } (entered ones only) } (plus
+//   apparatus: { L, lambda, sigma } with the adjustable option), without the readings; restore() ignores non-numbers, clamps, and reports once.
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { button, h, section, toggle } from '../../../framework/v1/ui-kit.js';
+import { button, h, section, slider, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { MM, MODELS, mmCsv, mmPeakToPeak, mmShift, noisyReading } from '../engine.js';
 import { createEyepiece } from '../eyepiece.js';
@@ -56,6 +61,7 @@ import { toolStyles } from '../styles.js';
 export const id = 'mm';
 export const title = 'Michelson–Morley';
 export const setupKeys = ['L', 'v', 'lambda', 'sigma', 'mark', 'reading'];
+export const setupOptions = ['adjustable']; // a Setup value that is not State
 
 export const MARKS = 16;
 // The reading noise σ (fringes) on each presented fringe position. Michelson and Morley read the
@@ -91,7 +97,8 @@ export function mount(container, setup = {}) {
   const start = { ...DEFAULTS };
   for (const k of Object.keys(DEFAULTS)) if (finite(setup?.[k])) start[k] = Number(setup[k]);
   const fixed = { L: start.L, v: start.v * 1000, lambda: start.lambda * 1e-9, phi: MM.phi }; // SI, for the engine
-  const sigma = Math.max(0, start.sigma);
+  let lambdaNm = start.lambda;
+  let sigma = Math.max(0, start.sigma);
   let mark = markOf(start.mark);
   const changes = createEmitter();
   let quiet = false;
@@ -103,6 +110,16 @@ export function mount(container, setup = {}) {
     record: button({ id: 'record', name: 'Record', onClick: () => record() }),
     copy: copyButton({ text: () => mmCsv([...readings.values()], fixed) }),
   };
+  // Standalone only: the apparatus and the noise as Controls.
+  const apparatus = setup?.adjustable === true ? {
+    L: slider({ id: 'L', label: 'Arm length L', name: 'Arm length L (each arm)', unit: 'm',
+      min: 0.5, max: 30, step: 0.1, decimals: 1, value: start.L, onChange: () => { if (!quiet) apparatusChanged(); } }),
+    lambda: slider({ id: 'lambda', label: 'Wavelength λ', name: 'Wavelength λ', unit: 'nm',
+      min: 400, max: 700, step: 0.1, decimals: 1, value: start.lambda, onChange: () => { if (!quiet) apparatusChanged(); } }),
+    sigma: slider({ id: 'sigma', label: 'Reading noise σ', name: 'Reading noise σ', unit: 'fringes',
+      min: 0, max: 0.2, step: 0.005, decimals: 3, value: sigma, onChange: () => { if (!quiet) noiseChanged(); } }),
+  } : null;
+  if (apparatus) readApparatus(); // a Setup value outside a slider's range is clamped
   const layers = MODELS.map((m, i) => {
     const style = CURVE_STYLE[m.id];
     const dash = style.dash.length ? ' ae-swatch-dashed' : '';
@@ -120,7 +137,7 @@ export function mount(container, setup = {}) {
   const predicted = () => Object.fromEntries(predictions.map(({ name, ctl: c }) => [name, c.get()]));
 
   const theta = () => degreesOf(mark);
-  const getState = () => ({ mode: id, L: fixed.L, v: start.v, lambda: start.lambda, sigma, mark, theta: theta(),
+  const getState = () => ({ mode: id, L: fixed.L, v: start.v, lambda: lambdaNm, sigma, mark, theta: theta(),
     reading: ctl.reading.get(), readings: readings.size, ...predicted() });
 
   // ── The fringes: nature's position at this mark plus this presentation's noise ──
@@ -133,6 +150,23 @@ export function mount(container, setup = {}) {
   const rows = () => [...readings.values()].sort((a, b) => a.mark - b.mark);
   function goTo(next) {
     mark = next;
+    noise = freshNoise();
+    update();
+  }
+  function readApparatus() {
+    fixed.L = apparatus.L.get();
+    lambdaNm = apparatus.lambda.get();
+    fixed.lambda = lambdaNm * 1e-9;
+    sigma = apparatus.sigma.get();
+  }
+  function apparatusChanged() {
+    readApparatus();
+    readings.clear();
+    table.set([]);
+    update();
+  }
+  function noiseChanged() {
+    readApparatus();
     noise = freshNoise();
     update();
   }
@@ -154,6 +188,7 @@ export function mount(container, setup = {}) {
     h('aside', { class: 'fw-controls' },
       section('Your predictions: normalized M–M shift', ...predictions.map(({ ctl: c }) => c.el)),
       section('Slab', ctl.rotate.el, ctl.record.el, ctl.copy.row),
+      ...(apparatus ? [section('Apparatus', ...Object.values(apparatus).map((c) => c.el))] : []),
       section('Model curves', ...layers.flatMap(({ layer, note }) => (note ? [layer.el, note] : [layer.el])))),
     h('div', { class: 'fw-displays' },
       h('div', { class: 'ae-displays ae-mm' },
@@ -174,7 +209,7 @@ export function mount(container, setup = {}) {
   }
 
   function drawEyepiece() {
-    eyepiece.render({ offset: fringes(), lambda: start.lambda, crosshair: ctl.reading.get() });
+    eyepiece.render({ offset: fringes(), lambda: lambdaNm, crosshair: ctl.reading.get() });
     ctl.reading.refresh();
   }
 
@@ -236,23 +271,26 @@ export function mount(container, setup = {}) {
       onChange: (fn) => changes.on(fn),
     },
     controls: controlRegistry([ctl.rotate, ctl.reading, ctl.record, ctl.copy, ...layers.map(({ layer }) => layer),
-      ...predictions.map(({ ctl: c }) => c)]),
+      ...predictions.map(({ ctl: c }) => c), ...Object.values(apparatus ?? {})]),
     displays: [
       { id: 'slab', label: 'Interferometer on its slab', snapshot: snapshotOf(slabCv, draw) },
       eyepiece.display,
       { id: 'plot', label: 'Fringe reading against slab angle', snapshot: snapshotOf(plotCv, draw) },
     ],
     serialize: () => ({ mark, reading: ctl.reading.get(),
-      predictions: Object.fromEntries(Object.entries(predicted()).filter(([, k]) => k !== null)) }),
+      predictions: Object.fromEntries(Object.entries(predicted()).filter(([, k]) => k !== null)),
+      ...(apparatus ? { apparatus: Object.fromEntries(Object.entries(apparatus).map(([k, c]) => [k, c.get()])) } : {}) }),
     restore(saved = {}) {
       quiet = true;
       try {
         if (finite(saved?.mark)) { mark = markOf(saved.mark); noise = freshNoise(); }
         if (finite(saved?.reading)) ctl.reading.set(Number(saved.reading));
         for (const { name, ctl: c } of predictions) if (finite(saved?.predictions?.[name])) c.set(Number(saved.predictions[name]));
+        if (apparatus) for (const [k, c] of Object.entries(apparatus)) if (finite(saved?.apparatus?.[k])) c.set(Number(saved.apparatus[k]));
       } finally {
         quiet = false;
       }
+      if (apparatus) { readApparatus(); noise = freshNoise(); }
       update();
     },
     resize: () => { readColors(); draw(); },

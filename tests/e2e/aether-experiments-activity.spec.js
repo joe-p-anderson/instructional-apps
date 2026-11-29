@@ -59,3 +59,14 @@ test('Michelson–Morley: Submitting the correct predictions reveals the Model c
   for (const label of MODELS) await expect(part.getByRole('checkbox', { name: `${label} curve` })).toBeVisible();
   await expect(record).toBeEnabled();
 });
+
+test('the Fizeau and Michelson–Morley Parts leave out the Standalone apparatus and noise sliders', async ({ page }) => {
+  await open(page);
+  const extras = /^(Tube length L|Arm length L|Wavelength λ|Refractive index n|Reading noise σ)/;
+  for (const name of [/Part 2: Fizeau/, /Part 3: Michelson–Morley/]) {
+    const part = await openPart(page, name);
+    await expect(part.getByRole('slider', { name: /Micrometer/ })).toBeVisible(); // the Part has rendered
+    await expect(part.getByRole('slider', { name: extras })).toHaveCount(0);
+    await expect(part.getByRole('spinbutton', { name: extras })).toHaveCount(0);
+  }
+});
