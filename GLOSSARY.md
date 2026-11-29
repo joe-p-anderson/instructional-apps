@@ -99,3 +99,7 @@ _Avoid_: submission, PDF, assignment
 **Report Viewer**:
 The page for opening Reports: instructors open a class's Reports together to check for duplicates, score and export grades; students open their own Report to read or print it.
 _Avoid_: grader, dashboard
+
+**Model**:
+One of the theories of light and the aether whose predictions the Aether Tool draws: Stationary aether (no drag), Total drag, Fresnel partial drag, and Lorentz/Einstein.
+_Avoid_: world, theory (in UI)
