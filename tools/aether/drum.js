@@ -10,8 +10,8 @@
 //   Drag   the strip left or right: the reading follows the pointer at PX_PER_FRINGE px per
 //          fringe, the eyepiece's own scale, so the crosshair moves with the finger. There is no
 //          magnifier and no finer mode.
-//   Keys   Left/Right (and Down/Up) step 0.01 fringe, Shift with them 0.1, Home/End go to
-//          min/max.
+//   Keys   Home/End go to min/max. There are no arrow-key steps: the spec rules out a fine
+//          nudge, so a reading is set by dragging, as on the bench.
 //   Scale  a tick every 0.01 fringe, longer every 0.05 and 0.1, labelled every 0.5, read
 //          against a fixed index at the strip's centre.
 //   Locked: aria-disabled, out of the tab order, ignores pointer and keys; set() still applies.
@@ -23,9 +23,11 @@ import { h } from '../../framework/v1/ui-kit.js';
 import { createControl } from '../../framework/v1/control.js';
 import { PX_PER_FRINGE } from './eyepiece.js';
 import { prepCanvas } from './draw.js';
+import { STYLE } from './styles.js';
 
-const STEP = 0.01;
-const COARSE = 0.1;
+const LOOK = STYLE.drum;
+
+const STEP = 0.01; // fringes between the scale's ticks
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const tidy = (v) => Number(v.toPrecision(12));
@@ -57,13 +59,13 @@ export function micrometerDrum({ id = 'drum', name = 'Micrometer', min = -2, max
   }
 
   function drawStrip() {
-    const { ctx, W, H } = prepCanvas(strip, '#d8d8d8');
+    const { ctx, W, H } = prepCanvas(strip, LOOK.face);
     const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#8a8a8a'); g.addColorStop(0.5, '#f0f0f0'); g.addColorStop(1, '#8a8a8a');
+    g.addColorStop(0, LOOK.shade); g.addColorStop(0.5, LOOK.shine); g.addColorStop(1, LOOK.shade);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#1a1a1a';
-    ctx.font = '13px system-ui, sans-serif';
+    ctx.fillStyle = LOOK.ticks;
+    ctx.font = LOOK.font;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     const cx = W / 2;
@@ -78,12 +80,12 @@ export function micrometerDrum({ id = 'drum', name = 'Micrometer', min = -2, max
     if (marked != null) {
       // The mark: a blue tick down the strip's full height, a notch at its foot.
       const x = Math.round(cx + (marked - current) * PX_PER_FRINGE);
-      ctx.fillStyle = '#1b4f8a';
+      ctx.fillStyle = LOOK.mark;
       ctx.fillRect(x - 1.5, 0, 3, H);
       ctx.beginPath(); ctx.moveTo(x - 6, H); ctx.lineTo(x + 6, H); ctx.lineTo(x, H - 9); ctx.closePath(); ctx.fill();
     }
     // The fixed index the scale is read against.
-    ctx.fillStyle = '#b81c1c';
+    ctx.fillStyle = LOOK.index;
     ctx.beginPath(); ctx.moveTo(cx - 6, 0); ctx.lineTo(cx + 6, 0); ctx.lineTo(cx, 9); ctx.closePath(); ctx.fill();
     ctx.fillRect(cx - 1, 0, 2, H);
   }
@@ -117,14 +119,7 @@ export function micrometerDrum({ id = 'drum', name = 'Micrometer', min = -2, max
 
   strip.addEventListener('keydown', (e) => {
     if (ctl.isLocked() || ctl.isHidden()) return;
-    // A step lands on the next scale division, so an off-scale drag reading snaps onto the scale.
-    const n = current / STEP;
-    const k = Math.round((e.shiftKey ? COARSE : STEP) / STEP);
-    const up = () => set(tidy((Math.floor(n + 1e-9) + k) * STEP));
-    const down = () => set(tidy((Math.ceil(n - 1e-9) - k) * STEP));
-    const moves = { ArrowRight: up, ArrowUp: up, ArrowLeft: down, ArrowDown: down };
-    if (e.key in moves) moves[e.key]();
-    else if (e.key === 'Home') set(min);
+    if (e.key === 'Home') set(min);
     else if (e.key === 'End') set(max);
     else return;
     e.preventDefault();

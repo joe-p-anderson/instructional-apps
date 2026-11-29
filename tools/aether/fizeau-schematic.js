@@ -16,16 +16,11 @@
 // runs with the flow in both arms. The figure scales to fit; its text stays at the font's size.
 
 import { label } from './draw.js';
+import { STYLE } from './styles.js';
 
-export const BEAMS = Object.freeze({ green: '#15803d', orange: '#c2410c' });
-
-const WATER = '#bfdbfe';
-const WATER_EDGE = '#60a5fa';
-const DASH = '#1d4ed8';
-const GLASS = '#f3e7c9';
-const GLASS_EDGE = '#cdb98a';
-const METAL = '#cfd5de';
-const METAL_EDGE = '#8a93a3';
+const { beams: BEAMS, glass: GLASS, metal: METAL, lamp: LAMP } = STYLE;
+const { water: WATER, waterEdge: WATER_EDGE, dash: DASH, glassEdge: GLASS_EDGE, metalEdge: METAL_EDGE,
+  slits: SLITS, rays: RAYS, eye: EYE } = STYLE.fizeau;
 
 // The figure's own coordinates (the box below is what has to fit).
 const BOX = { x: 10, y: 70, w: 780, h: 360 };
@@ -72,7 +67,7 @@ export function drawFizeauSchematic(ctx, W, H, { flow = 1, phase = 0, colors, fo
   // The v arrows beside the inlet and the outlet.
   for (const y of [125, 355]) vArrow(ctx, 268, y, plus, colors.ink);
   // The slit plate.
-  ctx.fillStyle = '#3b82f6';
+  ctx.fillStyle = SLITS;
   ctx.fillRect(375, 132, 6, 66); ctx.fillRect(375, 216, 6, 64); ctx.fillRect(375, 300, 6, 56);
   // The beams, with arrows on their long runs.
   beam(ctx, GREEN, BEAMS.green);
@@ -85,20 +80,20 @@ export function drawFizeauSchematic(ctx, W, H, { flow = 1, phase = 0, colors, fo
   ctx.restore();
   ctx.save();
   ctx.translate(577, 405);
-  ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 3;
+  ctx.strokeStyle = RAYS; ctx.lineWidth = 3;
   for (let i = 0; i < 12; i += 1) {
     const a = (i * Math.PI) / 6;
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(22 * Math.cos(a), 22 * Math.sin(a)); ctx.stroke();
   }
   ctx.beginPath(); ctx.arc(0, 0, 13, 0, 2 * Math.PI);
-  ctx.fillStyle = '#fde68a'; ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = LAMP; ctx.fill(); ctx.lineWidth = 2; ctx.stroke();
   ctx.restore();
   ctx.save();
   ctx.translate(735, 240);
   ctx.beginPath(); ctx.moveTo(-34, 0); ctx.quadraticCurveTo(0, -26, 34, 0); ctx.quadraticCurveTo(0, 26, -34, 0);
-  ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.strokeStyle = '#374151'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.beginPath(); ctx.arc(0, 0, 11, 0, 2 * Math.PI); ctx.fillStyle = '#60a5fa'; ctx.fill();
-  ctx.beginPath(); ctx.arc(0, 0, 5, 0, 2 * Math.PI); ctx.fillStyle = '#111111'; ctx.fill();
+  ctx.fillStyle = EYE.white; ctx.fill(); ctx.strokeStyle = EYE.edge; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, 11, 0, 2 * Math.PI); ctx.fillStyle = EYE.iris; ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, 5, 0, 2 * Math.PI); ctx.fillStyle = EYE.pupil; ctx.fill();
   ctx.restore();
   ctx.restore();
 

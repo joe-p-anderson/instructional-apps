@@ -10,18 +10,14 @@
 //     colors  plotTheme(root); font the canvas font (≥ 13 px); lineH its line height in px
 //
 // The beams are drawn as single straight arms (the real light path was folded by repeated
-// reflections to 11 m). Arm 1's beam is green and arm 2's orange (BEAMS, as in Fizeau's figure).
+// reflections to 11 m). Arm 1's beam is green and arm 2's orange (STYLE.beams, as in Fizeau's figure).
 // The figure scales to fit; its text stays at the font's size.
 
 import { label } from './draw.js';
-import { BEAMS } from './fizeau-schematic.js';
+import { STYLE } from './styles.js';
 
-const STONE = '#c9c3b6';
-const STONE_EDGE = '#8a8478';
-const METAL = '#cfd5de';
-const METAL_EDGE = '#5f6878';
-const GLASS = '#f3e7c9';
-const GLASS_EDGE = '#a8955f';
+const { beams: BEAMS, glass: GLASS, metal: METAL, lamp: LAMP } = STYLE;
+const { stone: STONE, stoneEdge: STONE_EDGE, glassEdge: GLASS_EDGE, metalEdge: METAL_EDGE } = STYLE.slab;
 const RING = 150; // the marks' ring, figure units (the figure spans ±(RING + 10))
 const HALF = 92; // half the slab's side
 const ARM = 76; // splitter to end mirror
@@ -91,7 +87,7 @@ export function drawMMSlab(ctx, W, H, { theta = 0, phi = 0, mark = 0, marks = 16
   };
   box(ARM, -18, ARM + 7, 18, METAL, METAL_EDGE);
   box(-18, ARM, 18, ARM + 7, METAL, METAL_EDGE);
-  box(-ARM - 14, -8, -ARM, 8, '#fde68a', GLASS_EDGE);
+  box(-ARM - 14, -8, -ARM, 8, LAMP, GLASS_EDGE);
   box(-7, -ARM - 16, 7, -ARM, METAL, METAL_EDGE);
   ctx.fillStyle = GLASS; ctx.strokeStyle = GLASS_EDGE;
   path([S(-12, 14), S(14, -12), S(12, -14), S(-14, 12)], true); ctx.fill(); ctx.stroke();

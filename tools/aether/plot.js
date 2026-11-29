@@ -1,7 +1,8 @@
 // Aether Tool: the canvas plot the experiment Modes share (Fizeau's ΔN_rev against v now; the
 // Michelson–Morley reading against θ later). Drawing only: the Mode owns the canvas and the data.
 //
-//   MODEL_STYLE[id] -> { color, dash }   each Model's line style, the same in every plot
+//   MODEL_STYLE[id] -> { color, dash }   each Model's line style, the same in every plot (STYLE.model
+//       in ./styles.js)
 //   plotFrame(ctx, W, H, { x, y, colors, font, lineH }) -> frame
 //       draws the grid, ticks and axis titles; x and y are { min, max, step, title, format? }.
 //       frame: { X(v), Y(v) (data → canvas px), left, right, top, bottom, clip(fn) }; clip runs
@@ -13,13 +14,9 @@
 //       top-left (corner 'tl') or top-right ('tr') corner; entries [{ label, color, dash }]
 
 import { label } from './draw.js';
+import { STYLE } from './styles.js';
 
-export const MODEL_STYLE = Object.freeze({
-  stationary: Object.freeze({ color: '#6b7280', dash: [] }),
-  total: Object.freeze({ color: '#d97706', dash: [] }),
-  fresnel: Object.freeze({ color: '#1d4ed8', dash: [] }),
-  lorentz: Object.freeze({ color: '#15803d', dash: [7, 6] }),
-});
+export const MODEL_STYLE = STYLE.model;
 
 const ticksOf = ({ min, max, step }) => {
   const out = [];

@@ -67,7 +67,7 @@
           "points": 0,
           "hint": {
             "after": 2,
-            "text": "Drag the drum, or focus it and use the arrow keys for 0.01-fringe steps. Centre the crosshair on the brightest part of the fringe, not its edge, and read the large readout under the drum."
+            "text": "Drag the drum slowly to move the crosshair. Centre the crosshair on the brightest part of the fringe, not its edge, and read the large readout under the drum."
           }
         },
         {

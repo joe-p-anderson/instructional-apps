@@ -8,6 +8,11 @@
 //   redrawOnResize(root, draw) -> disconnect()             redraws whenever root changes size
 //   snapshotOf(cv, draw) -> async () => PNG data URL       redraws, then captures cv
 //   fontOf(colors) -> CSS font string                       the plot font (≥ 13 px by token)
+//   lineHeightOf(colors) -> px                              that font's line height
+//   textOf(colors) -> { colors, font, lineH }               the three together, as plotFrame, legend,
+//       drawFizeauSchematic and drawMMSlab take them
+//   readsAsNumber(v) -> boolean                             v is a number or numeric text (not null or
+//       ''), as a Setup or saved value must be to be taken
 
 export function prepCanvas(cv, background) {
   const r = cv.getBoundingClientRect();
@@ -25,6 +30,10 @@ export function prepCanvas(cv, background) {
 }
 
 export const fontOf = (colors) => `${Math.max(13, colors.font.size)}px ${colors.font.family}`;
+export const lineHeightOf = (colors) => Math.max(13, colors.font.size) * 1.3;
+export const textOf = (colors) => ({ colors, font: fontOf(colors), lineH: lineHeightOf(colors) });
+
+export const readsAsNumber = (v) => v !== null && v !== '' && Number.isFinite(Number(v));
 
 export function label(ctx, text, x, y, { color, font, align = 'center', baseline = 'middle', W = Infinity, pad = 4 } = {}) {
   ctx.save();

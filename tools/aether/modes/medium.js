@@ -29,8 +29,8 @@ import { h, section, slider } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { C, FIZEAU, MODELS, labSpeed } from '../engine.js';
 import { MODEL_STYLE } from '../plot.js';
-import { fontOf, label, prepCanvas, redrawOnResize, snapshotOf } from '../draw.js';
-import { toolStyles } from '../styles.js';
+import { fontOf, label, lineHeightOf, prepCanvas, readsAsNumber, redrawOnResize, snapshotOf } from '../draw.js';
+import { STYLE, toolStyles } from '../styles.js';
 
 export const id = 'medium';
 export const title = 'Moving medium';
@@ -58,7 +58,6 @@ const SUBTITLE = {
   lorentz: 'Velocity addition, no aether',
 };
 
-const finite = (v) => v !== null && v !== '' && Number.isFinite(Number(v));
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 // Fixed pseudo-random spots for the aether dots and the water's streaks (unit square).
@@ -71,8 +70,8 @@ const DOTS = spots(BASE_DOTS * N_MAX * N_MAX, 7);
 const STREAKS = spots(14, 99);
 
 export function mount(container, setup = {}) {
-  const start = { ...DEFAULTS };
-  for (const k of Object.keys(DEFAULTS)) if (finite(setup?.[k])) start[k] = Number(setup[k]);
+  const initial = { ...DEFAULTS };
+  for (const k of Object.keys(DEFAULTS)) if (readsAsNumber(setup?.[k])) initial[k] = Number(setup[k]);
   const changes = createEmitter();
   let quiet = false;
   const changed = () => { if (!quiet) update(); };
@@ -80,9 +79,9 @@ export function mount(container, setup = {}) {
   // ── Controls ──
   const ctl = {
     v: slider({ id: 'v', label: 'Water speed v', name: 'Water speed v', unit: 'm/s',
-      min: -V_MAX, max: V_MAX, step: 0.01, decimals: 2, value: clamp(start.v, -V_MAX, V_MAX), onChange: changed }),
+      min: -V_MAX, max: V_MAX, step: 0.01, decimals: 2, value: clamp(initial.v, -V_MAX, V_MAX), onChange: changed }),
     n: slider({ id: 'n', label: 'Refractive index n', name: 'Refractive index n',
-      min: 1, max: N_MAX, step: 0.001, decimals: 3, value: clamp(start.n, 1, N_MAX), onChange: changed }),
+      min: 1, max: N_MAX, step: 0.001, decimals: 3, value: clamp(initial.n, 1, N_MAX), onChange: changed }),
   };
   const getState = () => ({ mode: id, v: ctl.v.get(), n: ctl.n.get() });
   const shownV = () => ctl.v.get() * V_SHOWN; // m/s, the exaggerated speed every panel draws
@@ -147,7 +146,7 @@ export function mount(container, setup = {}) {
   function drawPanel(p) {
     const { ctx, W, H } = prepCanvas(p.cv, colors.background);
     const font = fontOf(colors);
-    const lineH = Math.max(13, colors.font.size) * 1.3;
+    const lineH = lineHeightOf(colors);
     const m = p.model;
     const n = ctl.n.get();
     const u = shownV();
@@ -160,9 +159,9 @@ export function mount(container, setup = {}) {
 
     // The water, its streaks moving at the drawn water speed.
     ctx.save();
-    ctx.fillStyle = 'rgba(56, 140, 220, 0.16)';
+    ctx.fillStyle = STYLE.medium.water;
     ctx.fillRect(0, wTop, W, wH);
-    ctx.strokeStyle = 'rgba(56, 140, 220, 0.55)';
+    ctx.strokeStyle = STYLE.medium.streak;
     ctx.lineWidth = 2;
     const wrap = (x) => ((x % (W + 40)) + W + 40) % (W + 40) - 20;
     for (const [sx, sy] of STREAKS) {
@@ -268,7 +267,7 @@ export function mount(container, setup = {}) {
     restore(saved = {}) {
       quiet = true;
       try {
-        for (const k of ['v', 'n']) if (finite(saved?.[k])) ctl[k].set(Number(saved[k]));
+        for (const k of ['v', 'n']) if (readsAsNumber(saved?.[k])) ctl[k].set(Number(saved[k]));
       } finally {
         quiet = false;
       }

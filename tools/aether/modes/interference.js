@@ -35,7 +35,7 @@ import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { fringeIntensity, mirrorFringes, timeFringes, WHITE_LIGHT } from '../engine.js';
 import { createEyepiece, wavelengthColor } from '../eyepiece.js';
 import { micrometerDrum } from '../drum.js';
-import { fontOf, label, prepCanvas, redrawOnResize, snapshotOf } from '../draw.js';
+import { fontOf, label, lineHeightOf, prepCanvas, readsAsNumber, redrawOnResize, snapshotOf } from '../draw.js';
 import { toolStyles } from '../styles.js';
 
 export const id = 'interference';
@@ -58,11 +58,10 @@ const STATE_INFO = {
   offset: { label: 'Fringe offset past the fiducial', unit: 'fringes' },
 };
 
-const finite = (v) => v !== null && v !== '' && Number.isFinite(Number(v));
 
 export function mount(container, setup = {}) {
-  const start = { ...DEFAULTS };
-  for (const k of KEYS) if (finite(setup?.[k])) start[k] = Number(setup[k]);
+  const initial = { ...DEFAULTS };
+  for (const k of KEYS) if (readsAsNumber(setup?.[k])) initial[k] = Number(setup[k]);
   const changes = createEmitter();
   let quiet = false;
   const changed = () => { if (!quiet) update(); };
@@ -70,14 +69,14 @@ export function mount(container, setup = {}) {
   // ── Controls ──
   const ctl = {
     dd: slider({ id: 'dd', label: 'Displacement Δd', name: 'Mirror displacement Δd', unit: 'µm',
-      min: 0, max: DD_MAX, step: 0.001, decimals: 3, value: start.dd, onChange: changed }),
+      min: 0, max: DD_MAX, step: 0.001, decimals: 3, value: initial.dd, onChange: changed }),
     lambda: slider({ id: 'lambda', label: 'Wavelength λ', name: 'Wavelength λ', unit: 'nm',
-      min: 400, max: 700, step: 0.1, decimals: 1, value: start.lambda, onChange: changed }),
+      min: 400, max: 700, step: 0.1, decimals: 1, value: initial.lambda, onChange: changed }),
     shift: slider({ id: 'shift', label: 'Presented shift', name: 'Presented fringe shift', unit: 'fringes',
-      min: -1, max: 1, step: 0.01, decimals: 2, value: start.shift, onChange: changed }),
+      min: -1, max: 1, step: 0.01, decimals: 2, value: initial.shift, onChange: changed }),
     dt: slider({ id: 'dt', label: 'Time difference Δt', name: 'Time difference Δt', unit: 'fs',
-      min: 0, max: DT_MAX, step: 0.01, decimals: 2, value: start.dt, onChange: changed }),
-    reading: micrometerDrum({ id: 'drum', value: start.reading, onChange: changed }),
+      min: 0, max: DT_MAX, step: 0.01, decimals: 2, value: initial.dt, onChange: changed }),
+    reading: micrometerDrum({ id: 'drum', value: initial.reading, onChange: changed }),
   };
   const white = setup?.whiteLight === true
     ? toggle({ id: 'white', name: 'White light', label: 'White light', onChange: changed })
@@ -116,7 +115,7 @@ export function mount(container, setup = {}) {
     const { ctx, W, H } = prepCanvas(schematicCv, colors.background);
     const font = fontOf(colors);
     ctx.font = font;
-    const lineH = Math.max(13, colors.font.size) * 1.3;
+    const lineH = lineHeightOf(colors);
     const [r, g, b] = wavelengthColor(ctl.lambda.get());
     const beam = `rgb(${r},${g},${b})`;
     // The beam splitter at the centre, arms of length a; room for a label line around each end.
@@ -220,7 +219,7 @@ export function mount(container, setup = {}) {
     restore(saved = {}) {
       quiet = true;
       try {
-        for (const k of KEYS) if (finite(saved?.[k])) ctl[k].set(Number(saved[k]));
+        for (const k of KEYS) if (readsAsNumber(saved?.[k])) ctl[k].set(Number(saved[k]));
         if (white && typeof saved?.white === 'boolean') white.set(saved.white);
       } finally {
         quiet = false;

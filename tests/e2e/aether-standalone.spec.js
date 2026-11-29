@@ -131,3 +131,19 @@ test("Michelson–Morley has L, λ and σ Controls: Michelson's 1881 arms (1.2 m
   await expect(mm.locator('.ae-readings tbody tr')).toHaveText(['No readings yet']);
   expect((await state(page, 'mm')).readings).toBe(0);
 });
+
+test('the micrometer drum has no fine nudge: arrow keys leave the reading, Home and End go to its ends', async ({ page }) => {
+  await open(page);
+  const drum = panel(page, 'interference').getByRole('slider', { name: /Micrometer/ });
+  await drum.focus();
+  await expect(drum).toBeFocused();
+  const before = (await state(page, 'interference')).reading;
+  for (const key of ['ArrowRight', 'ArrowUp', 'Shift+ArrowRight', 'ArrowLeft', 'ArrowDown', 'Shift+ArrowLeft']) {
+    await drum.press(key);
+    expect((await state(page, 'interference')).reading, key).toBe(before);
+  }
+  await drum.press('End');
+  expect((await state(page, 'interference')).reading).toBe(2);
+  await drum.press('Home');
+  expect((await state(page, 'interference')).reading).toBe(-2);
+});
