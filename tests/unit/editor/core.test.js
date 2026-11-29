@@ -28,8 +28,13 @@ const small = (task = {}, extra = {}) => `${JSON.stringify({
   ...extra,
 }, null, 2)}\n`;
 
-test('all five Activities are found', () => {
-  assert.equal(FILES.length, 5);
+test('every Activity on the site is found', () => {
+  const found = FILES.map((f) => f.where);
+  for (const where of ['electrostatics/conductor-properties.json', 'fourier/fourier-series.json',
+    'oscilloscope/phase-period-amplitude.json', 'phasors/phasors-impedance.json', 'spacetime/lab10.json',
+    'semiconductors/energy-bands-and-doping.json']) {
+    assert.ok(found.includes(where), where);
+  }
 });
 
 for (const { where, text } of FILES) {
