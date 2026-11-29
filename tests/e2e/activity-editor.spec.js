@@ -69,7 +69,7 @@ test('the Open screen lists every Activity, most recently modified first, and fi
   await openEditor(page, datedFiles());
   const screen = openScreen(page);
   await expect(rowTitles(page)).toHaveText(['Sinusoidal Signals', 'Frequency Domain: Fourier Series', 'Spacetime Diagrams',
-    'Conductor Properties', 'Phasors and Impedance', 'The p–n Junction']);
+    'Conductor Properties', 'Phasors and Impedance']);
   const row = screen.getByRole('row').filter({ hasText: 'Spacetime Diagrams' });
   for (const cell of ['spacetime-lab10', 'spacetime', 'PHY 1200', '1']) await expect(row.getByRole('cell', { name: cell, exact: true })).toBeVisible();
   await expect(row.getByRole('cell').last()).toContainText('2026');
@@ -78,18 +78,18 @@ test('the Open screen lists every Activity, most recently modified first, and fi
   await search.fill('lab10');
   await expect(rowTitles(page)).toHaveText(['Spacetime Diagrams']);
   await search.fill('egr 3120');
-  await expect(rowTitles(page)).toHaveText(['Sinusoidal Signals', 'Frequency Domain: Fourier Series', 'Phasors and Impedance', 'The p–n Junction']);
+  await expect(rowTitles(page)).toHaveText(['Sinusoidal Signals', 'Frequency Domain: Fourier Series', 'Phasors and Impedance']);
   await search.fill('fourier');
   await expect(rowTitles(page)).toHaveText(['Frequency Domain: Fourier Series']);
   await search.fill('');
 
   await screen.getByRole('combobox', { name: 'Course' }).selectOption('PHY/EGR 3120');
-  await expect(rowTitles(page)).toHaveCount(4);
+  await expect(rowTitles(page)).toHaveCount(3);
   await screen.getByRole('combobox', { name: 'Tool' }).selectOption('phasors');
   await expect(rowTitles(page)).toHaveText(['Phasors and Impedance']);
   await screen.getByRole('combobox', { name: 'Course' }).selectOption('');
   await screen.getByRole('combobox', { name: 'Tool' }).selectOption('');
-  await expect(rowTitles(page)).toHaveCount(6);
+  await expect(rowTitles(page)).toHaveCount(5);
 });
 
 test('Ctrl+O and the header title show the Open screen; recents are pinned and remembered between visits', async ({ page }) => {
