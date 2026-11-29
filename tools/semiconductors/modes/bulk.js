@@ -58,13 +58,13 @@ import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { BAND_WIDTH, bulkStatistics, EG_DEFAULT, EG_INSULATOR, EG_MAX, EG_MIN, gapClass, MATERIALS, T_MAX, T_MIN,
   T_ROOM } from '../engine.js';
 import { DOPING_TYPES, N_DEFAULT, N_MAX, N_MIN } from '../engine.js';
-import { energyAxis, frame, prepCanvas, redrawOnResize, screenMapper, snapshotOf, subText, text, textWidth } from '../draw.js';
+import { energyAxis, frame, prepCanvas, readsAsNumber, redrawOnResize, screenMapper, snapshotOf, text, textWidth } from '../draw.js';
 import { drawOccupancy, drawSlab, drawWaterTable, geometryOf, slabScene } from '../slab-draw.js';
 import { drawDopantLevels } from '../slab-draw.js';
 import { drawRow, drawRowLegend, rowGeometry, rowLegendLines, rowScene, uniformRow } from '../real-space-row.js';
 import { TILT_MAX, TILT_MIN, TILT_SPAN, tiltSlab } from '../engine.js';
 import { batteryScene, drawBattery } from '../battery.js';
-import { currentIndicators, drawCurrentIndicators, drawWaterTableAcross, modelAt } from '../slab-draw.js';
+import { currentIndicators, drawBandEdgeLabels, drawCurrentIndicators, drawWaterTableAcross, modelAt } from '../slab-draw.js';
 import { lookOf } from '../water-style.js';
 import { viewControls, VIEW_STATE_INFO } from '../view-controls.js';
 import { ambientLoop } from '../ambient.js';
@@ -133,7 +133,7 @@ function tiltBlock(setup, onChange) {
   const toTilt = (v) => Math.round((v / TILT_SPAN) * 1e9) / 1e9 + 0;
   const volts = slider({ id: 'tilt', name: 'Applied voltage', label: 'Applied voltage <i>V</i>', unit: 'V',
     min: TILT_MIN * TILT_SPAN, max: TILT_MAX * TILT_SPAN, step: Number((0.05 * TILT_SPAN).toFixed(6)), decimals: 2,
-    value: (finite(setup.tilt) ? Number(setup.tilt) : 0) * TILT_SPAN, reset: 0, onChange: (v) => onChange(toTilt(v)) });
+    value: (readsAsNumber(setup.tilt) ? Number(setup.tilt) : 0) * TILT_SPAN, reset: 0, onChange: (v) => onChange(toTilt(v)) });
   const ctl = { ...volts, get: () => toTilt(volts.get()), set: (t) => volts.set(Number(t) * TILT_SPAN) };
   const readout = metric({ name: 'Current', label: 'Current <i>I</i>', format: currentArrow });
   const el = section('Battery', ctl.el, h('div', { class: 'sc-readouts' }, readout.el),
@@ -145,11 +145,10 @@ function tiltBlock(setup, onChange) {
       electronCurrent: t.current.electron, holeCurrent: t.current.hole, current: t.current.total }),
     update: (state) => readout.update(state.current),
     serialize: () => ({ tilt: ctl.get() }),
-    restore: (saved) => { if (finite(saved?.tilt)) ctl.set(Number(saved.tilt)); },
+    restore: (saved) => { if (readsAsNumber(saved?.tilt)) ctl.set(Number(saved.tilt)); },
   };
 }
 
-const finite = (v) => v !== null && v !== '' && Number.isFinite(Number(v));
 const eV = (v) => `${v.toFixed(2).replace('-', '−')} eV`;
 const SUPERSCRIPT = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
 const density = (v) => {
@@ -171,15 +170,15 @@ export function mount(container, setup = {}) {
     material: select({ id: 'material', name: 'Material', options: MATERIAL_OPTIONS,
       value: MATERIALS.includes(setup.material) ? setup.material : DEFAULTS.material, onChange: changed }),
     Eg: slider({ id: 'Eg', name: 'Gap Eg', label: 'Gap <i>E</i><sub>g</sub>', unit: 'eV', min: EG_MIN, max: EG_MAX,
-      step: 0.05, decimals: 2, value: finite(setup.Eg) ? Number(setup.Eg) : DEFAULTS.Eg, reset: DEFAULTS.Eg,
+      step: 0.05, decimals: 2, value: readsAsNumber(setup.Eg) ? Number(setup.Eg) : DEFAULTS.Eg, reset: DEFAULTS.Eg,
       onChange: changed }),
     T: slider({ id: 'T', name: 'Temperature T', label: 'Temperature <i>T</i>', unit: 'K', min: T_MIN, max: T_MAX,
-      step: 10, decimals: 0, value: finite(setup.T) ? Number(setup.T) : DEFAULTS.T, reset: T_ROOM, onChange: changed }),
+      step: 10, decimals: 0, value: readsAsNumber(setup.T) ? Number(setup.T) : DEFAULTS.T, reset: T_ROOM, onChange: changed }),
   };
   ctl.doping = select({ id: 'doping', name: 'Doping', options: DOPING_OPTIONS,
     value: DOPING_TYPES.includes(setup.doping) ? setup.doping : DEFAULTS.doping, onChange: changed });
   ctl.N = slider({ id: 'N', name: 'Concentration N', label: 'Concentration <i>N</i>', min: N_MIN, max: N_MAX, log: true,
-    value: finite(setup.N) ? Number(setup.N) : DEFAULTS.N, reset: DEFAULTS.N, valueText: density, onChange: changed });
+    value: readsAsNumber(setup.N) ? Number(setup.N) : DEFAULTS.N, reset: DEFAULTS.N, valueText: density, onChange: changed });
   // The one ambient loop: it redraws the ripples while the Display is on screen.
   const loop = ambientLoop(() => { if (cv.getBoundingClientRect().width > 0) draw(); });
   const views = viewControls({ view: setup.view, paused: setup.paused, onChange: ({ paused }) => {
@@ -269,22 +268,13 @@ export function mount(container, setup = {}) {
     return { slab, strip: stripW ? { L: slab.R + LABELS, R: W - RIGHT, T, B } : null };
   }
 
-  // Label heights, nudged apart so their boxes (h px tall) never overlap.
-  function labelYs(want, h) {
-    const gap = h + 2;
-    const order = Object.keys(want).sort((a, b) => want[a] - want[b]);
-    const y = {};
-    order.forEach((k, i) => { y[k] = i ? Math.max(want[k], y[order[i - 1]] + gap) : want[k]; });
-    return y;
-  }
-
   function draw() {
     if (!colors) readColors();
     const { ctx, W, H, laidOut } = prepCanvas(cv, colors);
     const s = tilt.apply(stats()); // the tilt slopes the bands (s.shift) and sets each band's drift
     const look = lookOf(colors, views.view());
-    const lay = layout(W, H);
-    const f = frame(lay.slab, [0, 1], E_RANGE);
+    const { slab, strip } = layout(W, H);
+    const f = frame(slab, [0, 1], E_RANGE);
     const scene = slabScene(f, s, look);
     // The strip and the labels sit at the slab's right edge, so they read the bands there.
     const right = modelAt(s, 1);
@@ -293,25 +283,17 @@ export function mount(container, setup = {}) {
     drawSlab(ctx, scene, look, { t: loop.time(), motion: loop.motion() });
     const dopant = drawDopantLevels(ctx, scene, s, look);
     drawCurrentIndicators(ctx, scene, look);
-    if (lay.strip) drawOccupancy(ctx, frame(lay.strip, [0, 1], E_RANGE), right, look);
+    if (strip) drawOccupancy(ctx, frame(strip, [0, 1], E_RANGE), right, look);
     drawWaterTableAcross(ctx, scene, s, look, 4);
-    if (lay.strip) drawWaterTable(ctx, lay.strip.L - 4, lay.strip.R, f.Y(right.EF), look);
+    if (strip) drawWaterTable(ctx, strip.L - 4, strip.R, f.Y(right.EF), look);
 
-    // E_c, E_F and E_v: the E on the label's middle line, its subscript lower (draw.js subText).
-    const lbl = look.label;
-    const above = lbl.size / 2; const below = lbl.size * 0.3 + lbl.subSize / 2;
-    const ys = labelYs({ E_c: f.Y(right.Ec), E_v: f.Y(right.Ev), E_F: f.Y(right.EF) }, above + below);
-    const labelBoxes = {};
-    for (const [k, y] of Object.entries(ys)) {
-      const x = lay.slab.R + 8;
-      const w = subText(ctx, 'E', k.slice(2), { x, y }, colors, { color: lbl.color, size: lbl.size, subSize: lbl.subSize });
-      labelBoxes[k] = { x, y: y - above, w, h: above + below };
-    }
-    text(ctx, 'position →', { x: (lay.slab.L + lay.slab.R) / 2, y: lay.slab.B + 16 }, colors);
+    const { labels, labelBoxes } = drawBandEdgeLabels(ctx, { E_c: f.Y(right.Ec), E_v: f.Y(right.Ev), E_F: f.Y(right.EF) },
+      slab.R + 8, look);
+    text(ctx, 'position →', { x: (slab.L + slab.R) / 2, y: slab.B + 16 }, colors);
     text(ctx, s.material === 'metal' ? 'partly filled band' : 'filled band',
-      { x: (lay.slab.L + lay.slab.R) / 2, y: lay.slab.T - 16 }, colors, { color: colors.ink });
+      { x: (slab.L + slab.R) / 2, y: slab.T - 16 }, colors, { color: look.caption.color });
 
-    geometry = { ...geometryOf(scene), strip: lay.strip, labels: ys, labelBoxes, currents: currentIndicators(scene), dopant };
+    geometry = { ...geometryOf(scene), strip, labels, labelBoxes, currents: currentIndicators(scene), dopant };
     slabFrame = laidOut ? f : null;
   }
 
@@ -398,10 +380,10 @@ export function mount(container, setup = {}) {
       quiet = true;
       try {
         if (MATERIALS.includes(saved?.material)) ctl.material.set(saved.material);
-        if (finite(saved?.Eg)) ctl.Eg.set(Number(saved.Eg));
-        if (finite(saved?.T)) ctl.T.set(Number(saved.T));
+        if (readsAsNumber(saved?.Eg)) ctl.Eg.set(Number(saved.Eg));
+        if (readsAsNumber(saved?.T)) ctl.T.set(Number(saved.T));
         if (DOPING_TYPES.includes(saved?.doping)) ctl.doping.set(saved.doping);
-        if (finite(saved?.N)) ctl.N.set(Number(saved.N));
+        if (readsAsNumber(saved?.N)) ctl.N.set(Number(saved.N));
         tilt.restore(saved);
         views.restore(saved);
       } finally {

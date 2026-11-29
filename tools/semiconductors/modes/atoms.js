@@ -28,7 +28,7 @@ import { createEmitter } from '../../../framework/v1/tool.js';
 import { h, metric, section, slider } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { A_CRYSTAL, A_MAX, A_MIN, MANY, splitLevels, wellPotential } from '../engine.js';
-import { energyAxis, frame, line, prepCanvas, redrawOnResize, screenMapper, snapshotOf, text } from '../draw.js';
+import { energyAxis, frame, line, prepCanvas, readsAsNumber, redrawOnResize, screenMapper, snapshotOf, text } from '../draw.js';
 import { countSlider } from '../count-slider.js';
 import { toolStyles } from '../styles.js';
 
@@ -53,7 +53,6 @@ const STATE_INFO = {
   gap: { label: 'Gap between the bands', unit: 'eV' },
 };
 
-const finite = (v) => v !== null && v !== '' && Number.isFinite(Number(v));
 const engineN = (N) => (N >= N_MANY ? MANY : N);
 const eV = (v) => `${v.toFixed(2)} eV`;
 
@@ -67,7 +66,7 @@ export function mount(container, setup = {}) {
     N: countSlider({ id: 'N', name: 'Number of atoms', counts: COUNTS, manyValue: N_MANY,
       value: setup.N ?? DEFAULTS.N, onChange: changed }),
     spacing: slider({ id: 'spacing', name: 'Spacing a', label: 'Spacing <i>a</i>', unit: 'Å', min: A_MIN, max: A_MAX,
-      step: 0.01, decimals: 2, value: finite(setup.spacing) ? Number(setup.spacing) : DEFAULTS.spacing,
+      step: 0.01, decimals: 2, value: readsAsNumber(setup.spacing) ? Number(setup.spacing) : DEFAULTS.spacing,
       reset: A_CRYSTAL, onChange: changed }),
   };
   const result = () => splitLevels(engineN(ctl.N.get()), ctl.spacing.get());
@@ -271,8 +270,8 @@ export function mount(container, setup = {}) {
     restore(saved = {}) {
       quiet = true;
       try {
-        if (saved?.N === 'many' || finite(saved?.N)) ctl.N.set(saved.N);
-        if (finite(saved?.spacing)) ctl.spacing.set(Number(saved.spacing));
+        if (saved?.N === 'many' || readsAsNumber(saved?.N)) ctl.N.set(saved.N);
+        if (readsAsNumber(saved?.spacing)) ctl.spacing.set(Number(saved.spacing));
       } finally {
         quiet = false;
       }

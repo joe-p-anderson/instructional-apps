@@ -6,8 +6,10 @@
 // a Mode, write its module and list it in MODES.
 // Shared pieces: engine.js (the band engine, the Tool's only physics, no DOM), draw.js (canvas
 // helpers and Display plumbing), styles.js; slab-draw.js, junction-draw.js, real-space-row.js,
-// battery.js and water-style.js draw the band diagrams. See each Mode module's header for its Setup, State,
-// Controls and Displays.
+// battery.js and water-style.js draw the band diagrams; ambient.js runs the ripple animation
+// loop; view-controls.js (Bulk and Junction's shared View and Pause Controls), join-controls.js
+// (Junction's join timeline) and count-slider.js (Atoms' atom count) build Controls. See each
+// Mode module's header for its Setup, State, Controls and Displays.
 
 import { defineTool, modesOf } from '../../framework/v1/tool.js';
 import * as atoms from './modes/atoms.js';

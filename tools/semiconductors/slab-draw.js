@@ -68,9 +68,13 @@
 //   drawOccupancy(ctx, fs, model, look)           the f(E) strip: frame fs has x = f in [0, 1] and
 //       the slab's energy range; band regions shaded faintly, the f(E) curve, filled under in
 //       Water, with 0, ½ and 1 marked
+//   drawBandEdgeLabels(ctx, want, x, look) -> { labels, labelBoxes }   the E_c, E_F and E_v labels
+//       (want: { E_c, E_F, E_v }, each the y it would sit at) left-aligned at x, the E on the
+//       label's middle line and its subscript lower (draw.js subText), nudged apart so they never
+//       overlap; labels is each one's y as drawn, labelBoxes its box { x, y, w, h } (y the top)
 
 import { carrierMarks, displayLevel, kT, rippleLevel, T_ROOM } from './engine.js';
-import { line, text } from './draw.js';
+import { line, subText, text } from './draw.js';
 
 const COL = 3; // px between sampled columns
 const TAU = 2 * Math.PI;
@@ -471,5 +475,26 @@ export function drawOccupancy(ctx, fs, model, look) {
   line(ctx, { x: L, y: B }, { x: R, y: B }, colors.axis);
   line(ctx, { x: fs.X(0.5), y: T }, { x: fs.X(0.5), y: B }, look.strip.guide, { dashed: true });
   for (const [v, s] of [[0, '0'], [0.5, '½'], [1, '1']]) text(ctx, s, { x: fs.X(v), y: B + 5 }, colors, { baseline: 'top' });
-  text(ctx, 'f(E)', { x: (L + R) / 2, y: T - 14 }, colors, { color: colors.ink });
+  text(ctx, 'f(E)', { x: (L + R) / 2, y: T - 14 }, colors, { color: look.caption.color });
+}
+
+// Label heights, nudged apart so their boxes (h px tall) never overlap.
+function labelYs(want, h) {
+  const gap = h + 2;
+  const order = Object.keys(want).sort((a, b) => want[a] - want[b]);
+  const y = {};
+  order.forEach((k, i) => { y[k] = i ? Math.max(want[k], y[order[i - 1]] + gap) : want[k]; });
+  return y;
+}
+
+export function drawBandEdgeLabels(ctx, want, x, look) {
+  const lbl = look.label;
+  const above = lbl.size / 2; const below = lbl.size * 0.3 + lbl.subSize / 2;
+  const labels = labelYs(want, above + below);
+  const labelBoxes = {};
+  for (const [k, y] of Object.entries(labels)) {
+    const w = subText(ctx, 'E', k.slice(2), { x, y }, look.theme, { color: lbl.color, size: lbl.size, subSize: lbl.subSize });
+    labelBoxes[k] = { x, y: y - above, w, h: above + below };
+  }
+  return { labels, labelBoxes };
 }

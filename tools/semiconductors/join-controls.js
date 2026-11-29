@@ -39,11 +39,11 @@ export const JOIN_STATE_INFO = {
 };
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
-const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+const isFiniteNumber = (v) => typeof v === 'number' && Number.isFinite(v); // a number only, unlike draw.js readsAsNumber
 
 export function joinControls({ joined: startJoined = true, tau: startTau, onChange = () => {} } = {}) {
   let joined = Boolean(startJoined);
-  let tau = joined ? (finite(startTau) ? clamp01(startTau) : 1) : 0;
+  let tau = joined ? (isFiniteNumber(startTau) ? clamp01(startTau) : 1) : 0;
   let frame = null; let last = null;
   let destroyed = false;
   let quiet = false; // while setting the scrubber from here, so its onChange does not echo
@@ -151,7 +151,7 @@ export function joinControls({ joined: startJoined = true, tau: startTau, onChan
       try {
         stop();
         if (typeof saved?.joined === 'boolean') setJoined(saved.joined);
-        if (joined && finite(saved?.tau)) setTauQuiet(saved.tau);
+        if (joined && isFiniteNumber(saved?.tau)) setTauQuiet(saved.tau);
         if (!joined) setTauQuiet(0);
         renderJoin();
       } finally {
