@@ -25,7 +25,7 @@ See [spec](../spec.md): Activity 2, Prediction gates, Activities, Testing Decisi
 
 **Blocked by:** 07 (Join timeline), 08 (Bias, battery and recombination).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The Activity names the `semiconductors` Tool. Its three Parts use Junction Mode with the intended Setups, in the order Join, Equilibrium anatomy, Bias.
 - [x] The Join gate hides the Join Control until Submit.
@@ -40,4 +40,4 @@ See [spec](../spec.md): Activity 2, Prediction gates, Activities, Testing Decisi
 
 ## Comments
 
-Done on branch `semi-09`: tools/semiconductors/activities/pn-junction.json and its generated page. Gates are `text` Questions (a `choice` Question always has a graded key in framework v1, so it cannot pass any answer). The bias Control is hidden from the first Task of every Part (it becomes usable at τ = 1, which Parts 1 and 2 reach), so forward bias first appears after Part 3's gate; the gate hides reverse too, as one slider. Parts 2 and 3 lock the join timeline (join, play, tau) so the junction stays settled.
+Done on branch `semi-09`: tools/semiconductors/activities/pn-junction.json and its generated page. Gates are `text` Questions (a `choice` Question always has a graded key in framework v1, so it cannot pass any answer). The bias Control is hidden from the first Task of every Part (it becomes usable at τ = 1, which Parts 1 and 2 reach), so forward bias first appears after Part 3's gate; the gate hides reverse too, as one slider. Parts 2 and 3 lock the join timeline (join, play, tau) so the junction stays settled. Merged into `semiconductors` (db303c2).

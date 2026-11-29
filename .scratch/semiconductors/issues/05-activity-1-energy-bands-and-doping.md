@@ -23,13 +23,17 @@ See [spec](../spec.md): Activity 1, Prediction gates, Activities, Testing Decisi
 
 **Blocked by:** 03 (Bulk tilt and hole current), 04 (Bulk doping and the real-space row).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The Activity names the `semiconductors` Tool. Its four Parts use the intended Modes and Setups, in the order Atoms to bands, Filling and headroom, Gap and temperature, Doping.
-- [ ] Each prediction gate hides its Control (tilt, doping) until Submit, and the following Task shows it. Gate Questions pass for any answer, and the answer is recorded in the Report.
-- [ ] Conceptual checks are `choice` Questions, with correct answers passing and wrong ones failing. Explanations are `text` Questions, recorded only. There are no numeric hand calculations.
-- [ ] Inline caveat text appears in Part 3 (E_F isn't a surface).
-- [ ] The Water/Textbook toggle and pause are never hidden by any Task.
-- [ ] Runner-core unit tests with `stubTool` cover the Tool name, the Parts and Modes, the gate hide/show behaviour, gates passing any answer, and the answer keys being encoded.
-- [ ] A Playwright Activity spec covers the Name gate, a gate blocking its Control until Submit, Submitting a Task, and downloading the Report.
-- [ ] The Activity is listed under PHY/EGR 3120 in the index and the README.
+- [x] The Activity names the `semiconductors` Tool. Its four Parts use the intended Modes and Setups, in the order Atoms to bands, Filling and headroom, Gap and temperature, Doping.
+- [x] Each prediction gate hides its Control (tilt, doping) until Submit, and the following Task shows it. Gate Questions pass for any answer, and the answer is recorded in the Report.
+- [x] Conceptual checks are `choice` Questions, with correct answers passing and wrong ones failing. Explanations are `text` Questions, recorded only. There are no numeric hand calculations.
+- [x] Inline caveat text appears in Part 3 (E_F isn't a surface).
+- [x] The Water/Textbook toggle and pause are never hidden by any Task.
+- [x] Runner-core unit tests with `stubTool` cover the Tool name, the Parts and Modes, the gate hide/show behaviour, gates passing any answer, and the answer keys being encoded.
+- [x] A Playwright Activity spec covers the Name gate, a gate blocking its Control until Submit, Submitting a Task, and downloading the Report.
+- [x] The Activity is listed under PHY/EGR 3120 in the index and the README.
+
+## Comments
+
+Done on branch `semiconductors` (36597c5, merged fe81975): tools/semiconductors/activities/energy-bands-and-doping.json and its generated page, built to the Activity model in ADR 0004/0005 (JSON, encoded keys, no function Conditions, gates via Task `hide`). Gates are `text` Questions, since a v1 `choice` Question always has a graded key. Part 2 gates `tilt`; Part 4 gates `doping` and `N`; doping stays hidden through Parts 2–3. Listed in the PHY/EGR 3120 Activities list after Phasors.
