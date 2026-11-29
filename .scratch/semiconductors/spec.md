@@ -22,7 +22,7 @@ The instructor's picture is a liquid in tanks:
 - **Bands are tanks.** Electrons fill them like a liquid.
 - **Conduction is ripples on the surface.** A ripple needs headroom: a moving carrier gains a little kinetic energy, so it needs empty states just above it.
 - **A full tank cannot ripple.**
-- **Holes are bubbles.**
+- **Holes are missing liquid** (bubbles, in the instructor's words): a thin dry layer at the top of a nearly full tank.
 - **The Fermi level is a water table.** When two materials touch, their water tables equalize.
 
 No Tool shows this picture, and none ties it to the standard band diagrams that students will meet in textbooks and exams.
@@ -40,25 +40,28 @@ Two Activities are built on the Tool, each about 50 minutes, listed under PHY/EG
 
 - **Axes:** energy points up and position runs across, in every Bulk and Junction Display. A slab in Bulk looks exactly like one side of the Junction.
 - **The water metaphor:**
-  - **Electrons:** a blue liquid filling a band from its bottom edge up.
-  - **Holes:** bubbles, or missing liquid, at the top of the valence band.
-  - **Ripples:** an animated texture on a liquid surface, drawn only where the band has both carriers and headroom.
+  - **Electrons:** a blue liquid filling a band from its bottom edge up. A few electrons in a nearly empty band are a thin film on its floor.
+  - **Holes:** missing liquid: in a nearly full band the liquid surface sits a little below the band's top edge.
+  - **Carriers are the liquid itself.** The Water view never draws discrete droplets or bubbles, and nothing sprays across the gap. A rising carrier count shows only as a deeper film or a deeper missing layer.
+  - **Film depth is exaggerated on a log scale** (see Exaggerated film), so that, for example, intrinsic silicon at 300 K shows a thin but visible film, and a wide-gap insulator or anything at T = 0 shows none.
+  - **Surfaces at equilibrium are nearly flat:** at most a faint standing shimmer with no net direction, and none in a full or empty band.
+  - **Travelling ripples mean moving carriers.** They appear only under an applied voltage, and only where the band has both carriers and headroom. Electrons' and holes' ripples travel in opposite directions.
 - **Water view and Textbook view:** a toggle in Bulk and Junction, always available and never locked by an Activity.
   - Both views use identical geometry: the same band edges, positions, scales, plots and layout.
-  - Textbook view only removes the metaphor styling: the liquid fill, ripples, bubbles and metaphor colour. What remains are labelled E_c, E_v and E_F lines, plus carriers drawn as plain textbook marks.
+  - Textbook view only removes the metaphor styling: the liquid fill, ripples and metaphor colour. What remains are labelled E_c, E_v and E_F lines, plus carriers drawn as plain textbook marks (electron dots, hole circles), which drift under an applied voltage.
 - **The water table (E_F):** a dashed line. It is defined to students as "the energy where a state, if one existed, would be 50% occupied."
 - **The real-space row:** a strip under the band diagram, in Bulk and in Junction. It shows:
   - a faint grid of neutral host-lattice atoms, with no charge marks;
   - dopants as substitutions in that grid, drawn as ⊕ (donor) and ⊖ (acceptor);
-  - mobile carriers: electron dots and hole circles.
+  - the mobile charge that balances the ions, as a faint continuous carrier wash behind them (blue for electrons, a paler tone for holes), never as individual carrier marks. Its opacity follows the local density on the display scale, so a doped slab's majority wash balances its ions and the minority wash is faint or gone. The wash is given per x.
 
-  Ions never move; carriers do. A depletion region reads as "ions with no partner nearby."
+  Ions never move; carriers do. A depletion region reads as "ions with no wash behind them."
 - **Dopant levels:** short dashes in the gap, with no charge marks. Donor levels sit just below E_c and acceptor levels just above E_v. Charge appears only in the real-space row.
 - **Animation:**
-  - Ripples, droplets and bubbles animate continuously, with a pause Control.
-  - Under prefers-reduced-motion, liquid surfaces are drawn as static wavy lines.
+  - The shimmer, travelling ripples and textbook-mark drift animate continuously, with a pause Control.
+  - Under prefers-reduced-motion nothing animates and liquid surfaces are drawn static.
   - Pausing freezes the picture for snapshots.
-- **Exaggerated film:** the thin films of minority and injected carriers are drawn much thicker than they really are, so they are visible at moderate bias. The Task where this matters says so inline.
+- **Exaggerated film:** every thin carrier film and missing layer (thermal, minority, injected) is drawn much thicker than it really is, on a log display scale, so it is visible. The physics outputs and readouts stay honest. The Task where this matters says so inline.
 - **Caveats inline:** each "where the analogy lies" caveat appears in the Task where it matters, not in a separate panel. There are about 3–4 in total:
   - E_F isn't a surface (Bulk, gap and temperature).
   - Films are exaggerated (Junction, bias).
@@ -84,15 +87,15 @@ Two Activities are built on the Tool, each about 50 minutes, listed under PHY/EG
   - beside it, a narrow f(E) occupancy strip on the same energy axis, with the water table drawn across both;
   - the real-space row under the slab.
 - **Controls:**
-  - **Material picker:** "partly filled band" (metal) or "filled band." For a filled band, a gap slider has a semiconductor region and an insulator region marked on it, judged against kT, so the boundary reads as a matter of degree.
-  - **Temperature slider.** Raising it sprays droplets across the gap and leaves bubbles behind. f(E) smears.
-  - **Tilt slider (applied field):** slopes the bands.
-    - The liquid in a partly filled band drifts and ripples.
+  - **Material picker:** "partly filled band" (metal) or "filled band." The metal is a full lower band under a half-filled upper band, so its carriers sit in the upper band (the one Atoms Mode shows spreading furthest), not in a localized lower level. For a filled band, a gap slider has a semiconductor region and an insulator region marked on it, judged against kT, so the boundary reads as a matter of degree.
+  - **Temperature slider.** Raising it deepens the conduction-band film and the valence-band missing layer together. f(E) smears. While the slab is doped the slider is hidden and the slab is held at 300 K (doping is room temperature only), with a short note saying so.
+  - **Tilt slider (applied field):** labelled "Applied voltage V" and driven by a battery drawn across the slab, wired to contacts at its two ends (in the real-space row). The + terminal is on the side where the bands are lower; the battery flips when V crosses 0 and is drawn off at 0. The Control id stays `tilt`. The tilt slopes the bands.
+    - The liquid in a partly filled band ripples, the ripples travelling with the drift.
     - A full tank doesn't move.
-    - In a semiconductor, droplets roll one way and bubbles drift the other.
-  - **Doping type** (none, n or p) and **concentration slider.** Doping is at room temperature, with every dopant ionized.
+    - In a semiconductor, ripples on the electron film travel one way and ripples on the hole layer the other (in Textbook view the dots and circles drift apart). A current indicator in each band shows the same current direction for both.
+  - **Doping type** (none, n or p) and **concentration slider.** Doping is at room temperature, with every dopant ionized. Doping applies to the filled band only and is hidden for the metal.
     - E_F moves toward the band.
-    - Majority carriers appear, and the minority carriers visibly shrink (np = n_i², not derived).
+    - The majority film or missing layer deepens and the minority one visibly thins (np = n_i², not derived; n·p and n_i² readouts show it).
     - Ions appear in the real-space row.
   - **Net-charge readout.** It always reads 0 for an isolated slab.
   - **Water/Textbook toggle** and **pause.**
@@ -112,7 +115,7 @@ Two Activities are built on the Tool, each about 50 minutes, listed under PHY/EG
   - The Setup can start with the n slab and the p slab apart. Both are the same material, so their E_c and E_v line up and their water tables sit at different heights.
   - A Join Control brings them together.
   - A **join timeline** with play/pause and a time scrubber shows the approach to equilibrium:
-    - liquid spills n → p and bubbles move p → n;
+    - liquid spills n → p and the missing layer (holes) moves p → n;
     - ions are exposed;
     - ρ and E grow;
     - the hill grows;
@@ -126,13 +129,13 @@ Two Activities are built on the Tool, each about 50 minutes, listed under PHY/EG
     - The depletion region narrows but never vanishes. Its ions stay exposed while the film runs over them.
   - **Reverse:**
     - The hill grows and the film dies out well below the top.
-    - The only crossing is the occasional p-side minority droplet rolling down.
+    - The only crossing is the thin p-side minority film draining down the hill, its ripples travelling downhill.
 - **Flow arrows:** two opposing arrows across the junction.
   - Climbers go n → p and rollers go p → n. Each arrow's width shows that flow.
   - At equilibrium they are equal.
   - In forward bias the climber arrow swells.
   - In reverse bias only a thin roller arrow remains, and it is fixed in size (the saturation current).
-- **Recombination:** in forward bias, droplets fall into bubbles, spread over a fading zone about one diffusion length past each depletion edge, each emitting a photon of energy ≈ E_g. There is no material choice.
+- **Recombination:** in forward bias, injected liquid drops into the missing layer (electrons filling holes), spread over a fading zone about one diffusion length past each depletion edge, each emitting a photon of energy ≈ E_g. There is no material choice.
 - **Water/Textbook toggle** and **pause.**
 
 ### Activity 1: "Energy Bands and Doping" (PHY/EGR 3120)
@@ -146,9 +149,9 @@ Two Activities are built on the Tool, each about 50 minutes, listed under PHY/EG
    - The water table is the liquid surface here.
 3. **Part 3, Gap and temperature** (Bulk, filled band).
    - Insulator vs semiconductor by E_g compared with kT.
-   - Raising T makes droplets and bubbles appear.
+   - Raising T makes an electron film and a hole layer appear.
    - E_F now sits in the gap, introduced with the 50% definition and f(E). An inline caveat says the water table is not a surface.
-   - Tilt the semiconductor. A Task asks why droplets and bubbles moving opposite ways give current in the same direction.
+   - Apply a voltage to the semiconductor. A Task asks why electrons and holes moving opposite ways give current in the same direction.
 4. **Part 4, Doping** (Bulk, room temperature).
    - **Prediction gate:** before donors are unlocked, students answer "where will the water table move?" (and/or "will the slab be charged?").
    - Add donors, then acceptors.
@@ -161,7 +164,7 @@ Two Activities are built on the Tool, each about 50 minutes, listed under PHY/EG
    - **Prediction gate:** before Join is unlocked, students answer "which way will the liquid flow, and what happens to the n-side bands?"
    - Join, then scrub the timeline. Tasks point at early moments (big flow, small hill) and late ones (no net flow, full hill).
 2. **Part 2, Equilibrium anatomy** (Junction, joined, V = 0).
-   - Fullness varies with position: a puddle on the n side, bubbles on the p side, and a middle that is dry above and full below, with no ripples in either band.
+   - Fullness varies with position: a puddle on the n side, missing liquid on the p side, and a middle that is dry above and full below, with no ripples in either band.
    - Depletion = exposed ions.
    - Ions → ρ → E → bend.
    - The climber and roller arrows balance.
@@ -169,7 +172,7 @@ Two Activities are built on the Tool, each about 50 minutes, listed under PHY/EG
    - **Prediction gate:** before forward bias is first unlocked, students predict what forward bias does to the hill.
    - Forward and reverse.
    - The depletion region narrows but keeps its exposed ions. An inline caveat says the films are exaggerated.
-   - The saturation current comes from the rolling minority droplets.
+   - The saturation current comes from the minority film draining down the hill.
    - One Task asks what sets the photon energy.
 
 ### Prediction gates
@@ -187,12 +190,12 @@ A prediction gate is a Task whose Question must be Submitted before the next Tas
 2. As the instructor, I want two 50-minute Activities on that Tool, so that bands and doping and the junction each fit one lecture period.
 3. As the instructor, I want both Activities listed under PHY/EGR 3120, so that students find them before the diode lectures.
 4. As the instructor, I want to demo every Mode in Standalone mode with every Control available, so that I can answer "what if" questions live.
-5. As the instructor, I want the liquid metaphor (tanks, ripples, bubbles, water table) drawn consistently in every Mode, so that the analogy I teach with is the one students see.
+5. As the instructor, I want the liquid metaphor (tanks, ripples, missing liquid, water table) drawn consistently in every Mode, so that the analogy I teach with is the one students see.
 6. As the instructor, I want a Water/Textbook toggle with identical geometry in both views, so that students can map the metaphor onto standard band diagrams one-to-one.
 7. As the instructor, I want ripples drawn only where carriers have headroom, so that the picture encodes "conduction needs empty states just above."
 8. As the instructor, I want E_F drawn as a water table defined as the 50% occupancy level, so that a Fermi level in the gap makes sense.
 9. As the instructor, I want an f(E) strip beside the Bulk slab, so that the 50% definition is visible and smears with temperature.
-10. As the instructor, I want holes drawn as bubbles, so that hole motion and hole current are intuitive.
+10. As the instructor, I want holes drawn as missing liquid at the top of a nearly full band, so that hole motion and hole current are intuitive.
 11. As the instructor, I want a tilt Control for the applied field, so that conduction is shown as tilted bands, which matches textbooks.
 12. As the instructor, I want a material picker plus a gap slider with semiconductor and insulator regions judged against kT, so that students see that the distinction is one of degree.
 13. As the instructor, I want doping at room temperature only, n or p, so that the Part stays focused on where E_F goes.
@@ -225,10 +228,10 @@ A prediction gate is a Task whose Question must be Submitted before the next Tas
 
 35. As a student, I want to see a metal's partly filled band ripple and drift when I tilt it, so that I see what conduction looks like.
 36. As a student, I want to see a full band stay still when tilted, so that I understand why a full band carries no current.
-37. As a student, I want to raise the temperature and watch droplets jump the gap and leave bubbles, so that I understand thermal carriers.
+37. As a student, I want to raise the temperature and watch an electron film and a hole layer grow together, so that I understand thermal carriers.
 38. As a student, I want to change the gap and see when a material behaves like a semiconductor or an insulator, so that I understand the difference.
 39. As a student, I want to see E_F in the gap with f(E) beside it, so that I understand what the Fermi level means where there are no states.
-40. As a student, I want to tilt a semiconductor and watch droplets and bubbles move opposite ways, so that I understand hole current.
+40. As a student, I want to apply a voltage to a semiconductor and watch electrons and holes move opposite ways, so that I understand hole current.
 41. As a student, I want to add donors or acceptors and watch E_F move toward a band, so that I understand what doping does.
 42. As a student, I want to see minority carriers shrink as majority carriers grow, so that I understand both populations in a doped slab.
 43. As a student, I want to see the dopant ions in a real-space row and a net charge of 0, so that I know a doped slab is neutral.
@@ -239,13 +242,13 @@ A prediction gate is a Task whose Question must be Submitted before the next Tas
 45. As a student, I want to predict what happens when n and p slabs touch before I join them, so that I test my own understanding.
 46. As a student, I want to scrub the join timeline and see liquid spill, ions get exposed and the hill grow until flow stops, so that I understand how the junction forms.
 47. As a student, I want ρ(x) and E(x) under the band diagram on the same x-axis, so that I see that exposed ions make the field that bends the bands.
-48. As a student, I want to see fullness change with position (a puddle on one side, bubbles on the other, a full-or-dry middle), so that I understand the depletion region.
+48. As a student, I want to see fullness change with position (a puddle on one side, missing liquid on the other, a full-or-dry middle), so that I understand the depletion region.
 49. As a student, I want the real-space row to show ions with no partner in the depletion region, so that I know what "depleted" means.
 50. As a student, I want two opposing flow arrows that balance at equilibrium, so that I understand zero net current is a balance, not stillness.
 51. As a student, I want a bias slider with a drawn battery and polarity, so that I can tell forward from reverse.
 52. As a student, I want to see the film spill over the lowered hill in forward bias, so that I understand why current flows.
 53. As a student, I want to see the depletion region narrow but stay, with its ions still exposed, so that I don't think forward bias removes it.
-54. As a student, I want to see only rare minority droplets roll down in reverse bias, so that I understand the small, flat reverse current.
+54. As a student, I want to see only a thin minority film drain down in reverse bias, so that I understand the small, flat reverse current.
 55. As a student, I want to see recombination past each edge emit photons of energy ≈ E_g, so that I understand how an LED makes light.
 56. As a student, I want to pause the animation, so that I can study a frozen picture.
 
@@ -302,16 +305,17 @@ A new pure module inside the Tool, with no DOM, so that it can be tested in Node
   - Junction: the band diagram, the real-space row, ρ(x) and E(x), stacked with a shared x-axis and depletion-edge guides.
 - **Rendering:**
   - Drawn from engine output only.
-  - Water and Textbook views are one render path with a style switch. Geometry (band edges, positions, scales, plot axes) is computed once and shared, and the switch changes only fills, ripples, bubbles and colour.
+  - Water and Textbook views are one render path with a style switch. Geometry (band edges, positions, scales, plot axes) is computed once and shared, and the switch changes only fills, ripples, carrier marks and colour.
   - Colours come from the framework plot theme, and each quantity has one colour across Displays.
   - Displays never scroll, and drawn text is at least 13 px.
-  - The Tool must pass display-fit. Declare `minDisplayWidth` if the Junction stack needs it.
+  - The Tool must pass display-fit. Declare `minDisplayWidth` if the Junction stack needs it (it only governs when an Activity's Tasks move to the Task drawer).
+  - Narrow screens: Bulk degrades gracefully down to about a 560 px window (the f(E) strip shrinks and then drops, labels and keys de-collide and wrap). Phone widths (about 390 px) are not usable, because the framework's Standalone layout never stacks or shrinks its Controls column; that would be a framework change and is out of scope here.
 - **Animation:**
-  - Ripple, drift and droplet animation runs on one animation loop, cancelled on destroy (following the Fourier and Phasors play loops).
+  - Shimmer, ripple and mark-drift animation runs on one animation loop, cancelled on destroy (following the Fourier and Phasors play loops).
   - Pause stops it.
-  - Under prefers-reduced-motion it doesn't run, and surfaces are drawn as static wavy lines.
+  - Under prefers-reduced-motion it doesn't run, and surfaces are drawn static.
   - The join timeline is separate from the ambient animation; it is driven by τ.
-- **Battery:** drawn on the Junction band diagram across the contacts. Its polarity follows the sign of the bias.
+- **Battery:** a shared drawing piece (`battery.js`) wired across the contacts; Bulk draws it for its applied voltage, the Junction for its bias. Its polarity follows the sign of the voltage.
 
 ### State
 
@@ -415,6 +419,7 @@ Good tests check behaviour through a public seam, not internals. These are the t
 
 - **Origin:** this spec came from a design discussion and a grilling session. The key physics choices settled there:
   - **Ripples mean headroom.** A ripple requires both carriers and empty states just above them.
+  - **Moving ripples mean moving carriers.** At equilibrium surfaces only shimmer in place; a travelling ripple appears only under an applied field. (Decided while iterating on the Bulk view, along with dropping discrete droplets and bubbles: the carriers are the liquid.)
   - **E_F is a water table, not a surface.** It coincides with the liquid surface only in a metal.
   - **"Depleted" is about charge, not about zero carriers.** Carriers are scarce compared with the dopant density, so the exposed ions set the field. Under typical forward bias, carrier density in the middle reaches around 10% of the doping while the region remains a depletion region.
   - **Height blocks crossing, not width.** Students may picture carriers "splashing" across the depletion region; the Tool must avoid that picture. Width matters only for tunnelling, which is out of scope.

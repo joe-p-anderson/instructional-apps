@@ -1,0 +1,62 @@
+/* Semiconductors Tool: styles on top of the v1 theme, linked inside each Mode's root (styles.js);
+   every rule is scoped to .sc-tool. */
+
+/* Each Display takes whatever height is left and never scrolls. */
+.sc-tool .fw-display { position: relative; min-width: 0; min-height: 0; }
+.sc-tool .sc-canvas { display: block; width: 100%; height: 100%; }
+
+/* The atom-count slider (count-slider.js): positions 1, 2, 4 … many, labelled under the track. */
+.sc-tool .sc-count .fw-slider-header .fw-metric-value { color: var(--fw-blue); font-size: 16px; font-weight: bold; }
+.sc-tool .sc-ticks { display: flex; justify-content: space-between; font-size: 13px; color: var(--fw-text-dim); margin-top: 2px; }
+
+.sc-tool .sc-readouts .fw-metric { line-height: 1.6; }
+
+/* A Mode's Displays stacked in one column (Bulk: the slab, later the real-space row under it). */
+.sc-tool .sc-stack { display: flex; flex-direction: column; gap: 8px; }
+.sc-tool .sc-stack > .fw-display { flex: 1 1 0; }
+/* The real-space row (real-space-row.js): a fixed strip of three lattice rows, the battery circuit and a key. */
+.sc-tool .sc-stack > .fw-display.sc-row { flex: 0 0 150px; }
+/* The doping concentration reads in powers of ten ("1.0 × 10⁻⁷"): room for the whole value. */
+.sc-tool [data-control-id="N"] .fw-number { width: 96px; }
+
+/* The gap slider's regions under its track (Bulk): semiconductor, then insulator, blended at the
+   boundary because the difference is one of degree. */
+.sc-tool .sc-range-col { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.sc-tool .sc-range-col .fw-range { width: 100%; }
+.sc-tool .sc-gap-bar {
+  height: 7px; border-radius: 3px;
+  background: linear-gradient(to right, #9dbbe0 0, #9dbbe0 calc(var(--sc-split) - 7%),
+    #d8ccae calc(var(--sc-split) + 7%), #d8ccae 100%);
+}
+.sc-tool .sc-gap-names { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; color: var(--fw-text-dim); white-space: nowrap; }
+
+/* The Water/Textbook toggle (view-controls.js): two radios as one segmented control. */
+.sc-tool .sc-view-toggle { display: inline-flex; border: 1.5px solid var(--fw-blue); border-radius: 4px; overflow: hidden; margin: 0 8px 6px 0; }
+.sc-tool .sc-view-option { position: relative; display: inline-flex; cursor: pointer; }
+.sc-tool .sc-view-option input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.sc-tool .sc-view-option span { padding: 3px 10px; font-size: 15px; color: var(--fw-blue); }
+.sc-tool .sc-view-option input:checked + span { background: var(--fw-blue); color: #fff; }
+.sc-tool .sc-view-option input:focus-visible + span { outline: 2px solid var(--fw-blue); outline-offset: -4px; }
+.sc-tool .sc-view-option input:checked:focus-visible + span { outline-color: #fff; }
+.sc-tool .sc-pause { vertical-align: top; }
+.sc-tool [hidden] { display: none !important; }
+
+/* The Junction stack (modes/junction.js): the band diagram takes what is left over the real-space
+   row, the ρ(x) and E(x) strips (E(x) also carries the x-axis title) and the one-line note. */
+.sc-tool .sc-junction { gap: 4px; }
+.sc-tool .sc-stack > .fw-display.sc-plot { flex: 0 0 72px; }
+.sc-tool .sc-stack > .fw-display.sc-plot-axis { flex: 0 0 92px; }
+.sc-tool .sc-note { flex: 0 0 auto; margin: 0; font-size: 13px; color: var(--fw-text-dim); }
+
+/* The join timeline (join-controls.js): Join, then play/pause and the τ scrubber in one fieldset,
+   disabled until the slabs are joined. */
+.sc-tool .sc-join[aria-pressed="true"] { background: var(--fw-blue); color: #fff; }
+.sc-tool .sc-timeline { border: 0; margin: 6px 0 0; padding: 0; min-width: 0; }
+.sc-tool .sc-timeline-name { padding: 0; font-size: 14px; color: var(--fw-text-dim); margin-bottom: 4px; }
+.sc-tool .sc-timeline:disabled { opacity: 0.55; }
+.sc-tool .sc-timeline .sc-play { margin-bottom: 4px; }
+
+/* The bias (modes/junction.js): the slider, its qV readout and a hint in one fieldset, disabled
+   until the slabs are joined and settled (τ = 1). */
+.sc-tool .sc-bias { border: 0; margin: 0; padding: 0; min-width: 0; }
+.sc-tool .sc-bias:disabled { opacity: 0.55; }

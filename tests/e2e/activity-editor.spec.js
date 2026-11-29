@@ -24,6 +24,10 @@ function repoFiles() {
   return files;
 }
 
+// The Activity files of the Tools MODIFIED dates, so the Open screen's order and counts stay
+// fixed as other Tools gain Activities.
+const datedFiles = () => Object.fromEntries(Object.entries(repoFiles()).filter(([path]) => path.split('/')[1] in MODIFIED));
+
 async function openEditor(page, files = repoFiles()) {
   await page.addInitScript((f) => {
     window.activityEditorFolder = (lib) => lib.createMemoryFolder(f, { name: 'Instructional-apps' });
@@ -62,7 +66,7 @@ test('journey: open an Activity, change its title, save, and the written JSON ha
 const rowTitles = (page) => openScreen(page).getByRole('table').getByRole('button');
 
 test('the Open screen lists every Activity, most recently modified first, and filters by text, course and Tool', async ({ page }) => {
-  await openEditor(page);
+  await openEditor(page, datedFiles());
   const screen = openScreen(page);
   await expect(rowTitles(page)).toHaveText(['Sinusoidal Signals', 'Frequency Domain: Fourier Series', 'Spacetime Diagrams',
     'Conductor Properties', 'Phasors and Impedance']);
@@ -404,7 +408,7 @@ test('journey: a new Activity is made from the Open screen, both its files are w
   const form = newForm(page);
   const tool = form.getByRole('combobox', { name: 'Tool' });
   await expect(tool.getByRole('option')).toHaveText(['Choose a Tool…', 'Bench Oscilloscope', 'Electrostatics', 'Fourier Series',
-    'Least Squares Fitting', 'Oscilloscope', 'Phasors and Impedance', 'Spacetime Diagrams', 'Vernier Caliper']);
+    'Least Squares Fitting', 'Oscilloscope', 'Phasors and Impedance', 'Bands and Junctions', 'Spacetime Diagrams', 'Vernier Caliper']);
   await tool.selectOption({ label: 'Spacetime Diagrams' });
   await form.getByRole('textbox', { name: 'Title' }).fill('Length Contraction');
   await expect(form.getByRole('textbox', { name: 'Id' })).toHaveValue('length-contraction');

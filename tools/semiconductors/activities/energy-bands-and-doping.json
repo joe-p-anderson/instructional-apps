@@ -1,0 +1,624 @@
+{
+  "id": "energy-bands-and-doping",
+  "version": 1,
+  "title": "Energy Bands and Doping",
+  "course": "PHY/EGR 3120",
+  "tool": "semiconductors",
+  "notes": "Activity \"Energy Bands and Doping\" (PHY/EGR 3120), on the semiconductors Tool. Takeaway: a material conducts only where carriers have empty states just above them, and the Fermi level (set by the gap, temperature and doping) decides where that happens. Part 1 (Atoms Mode) earns the band: N levels per atomic level, merging into bands at \"many\", wider bands and a narrower gap as the spacing shrinks. Part 2 (Bulk, T = 0, undoped) is filling and headroom: only the partly filled band ripples and carries current under the battery. Part 3 (Bulk, filled band) compares insulator and semiconductor by E_g against kT, heats the slab until the electron film and hole layer appear, defines E_F as the 50% level of f(E) with the inline caveat that the water table is not a surface, and applies a voltage. Part 4 (Bulk, room temperature) adds donors, then acceptors: E_F moves, the minority carriers thin with np = n_i², the net charge stays 0 and the ions show in the real-space row.\n\nPrediction gates (two): a Task with a free-text prediction hides the Control it is about (Part 2: tilt, the battery's Applied voltage slider; Part 4: doping and N), and the next Task shows it. A gate's text Question passes for any answer and is recorded in the Report; a choice gate would need a choice Question that passes any choice, which the framework does not have. The Water/Textbook toggle (view) and pause are never hidden or locked.\n\nConditions and choice keys are encoded answer keys (framework/v1/authoring/encode-keys.html, or encodeKey() from framework/v1/runner/keys.js); decode one with decodeKey(). Conceptual checks are choice Questions and explanations are text Questions, recorded only; there are no numeric hand calculations. Points: 1 per Task with a Condition, none for a Task without one, 1 per choice Question and 1 per text Question (earned once answered).",
+  "parts": [
+    {
+      "id": "atoms",
+      "title": "Part 1: Atoms to bands",
+      "mode": "atoms",
+      "setup": {
+        "N": 1,
+        "spacing": 4
+      },
+      "notes": "About 5 minutes. The Setup is one atom, far from the crystal spacing (A_CRYSTAL = 2.35 Å), so the bands start narrow. Nothing is locked: the Conditions ask for N of 8 or more, then \"many\", then many with a spacing under 2.5 Å (State: N, many, spacing).",
+      "tasks": [
+        {
+          "id": "split",
+          "title": "Split the levels",
+          "prompt": "The Display shows one atom as a potential well, with its two energy levels drawn inside it. Step the <b>Number of atoms</b> slider up through 2, 4 and 8, and watch what happens to each atomic level as more wells line up beside it. Submit with 8 atoms or more.",
+          "condition": "enc1:HVVZD0FFQVtRBwACSgFHWEcBBgQaEQJRRzcZDFEEB083IXAaB00",
+          "questions": [
+            {
+              "id": "count",
+              "kind": "choice",
+              "prompt": "With N atoms in a row, how many levels does each atomic level split into?",
+              "choices": [
+                {
+                  "id": "n",
+                  "text": "N levels, one for each atom."
+                },
+                {
+                  "id": "two",
+                  "text": "Always two, one bonding and one antibonding, whatever N is."
+                },
+                {
+                  "id": "n-squared",
+                  "text": "N² levels, one for each pair of atoms."
+                },
+                {
+                  "id": "one",
+                  "text": "Still one level, shifted down as the atoms bind."
+                }
+              ],
+              "correct": "enc1:RBkP",
+              "points": 1
+            }
+          ],
+          "points": 1
+        },
+        {
+          "id": "bands",
+          "title": "Many atoms",
+          "prompt": "Now step N to <b>many</b>, as in a real crystal with something like 10²³ atoms. The split levels crowd so close together that they can no longer be told apart: they merge into <b>bands</b>, with a <b>gap</b> between them. Submit at many.",
+          "condition": "enc1:HVVeAlBUBkNJVwwNQx1HWEcXAxAPGFNJXw1JVRYY",
+          "questions": [
+            {
+              "id": "band",
+              "kind": "choice",
+              "prompt": "What is an energy band?",
+              "choices": [
+                {
+                  "id": "states",
+                  "text": "A huge number of closely spaced states, one from each atom for each atomic level, too close together to tell apart."
+                },
+                {
+                  "id": "one-level",
+                  "text": "A single broad level that all the atoms share."
+                },
+                {
+                  "id": "electrons",
+                  "text": "The range of energies where the electrons are, whether or not there are states there."
+                },
+                {
+                  "id": "forbidden",
+                  "text": "A range of energies where no electron can sit."
+                }
+              ],
+              "correct": "enc1:RARZF0VFEEM",
+              "points": 1
+            }
+          ],
+          "points": 1
+        },
+        {
+          "id": "spacing",
+          "title": "Squeeze the atoms",
+          "prompt": "Keep N at many and slide the <b>Spacing a</b> from far apart down toward the crystal spacing (the dashed \"crystal\" marker), and past it. Watch the band widths and the gap, in the row of wells and on the splitting plot beside it. Submit with the atoms closer than 2.5 Å.",
+          "condition": "enc1:PQwPBUVBFwRRT0MBTAocVklQFxQbFUwYR0NPUgYAGAw6ZiZZQFUSC0QFTBhWRUFNUQYVDVkBR05HAQIEDR1ODEdVGUIWCQpXY35gDgVNbQ",
+          "questions": [
+            {
+              "id": "squeeze",
+              "kind": "choice",
+              "prompt": "As the atoms move closer together, what happens to the bands?",
+              "choices": [
+                {
+                  "id": "wider",
+                  "text": "Each band widens, and the gap between them narrows."
+                },
+                {
+                  "id": "narrower",
+                  "text": "Each band narrows, and the gap between them widens."
+                },
+                {
+                  "id": "shift",
+                  "text": "The bands keep their widths and move up together."
+                },
+                {
+                  "id": "more",
+                  "text": "More bands appear, one for each new neighbour."
+                }
+              ],
+              "correct": "enc1:RABEElRSQQ",
+              "points": 1
+            }
+          ],
+          "points": 1
+        },
+        {
+          "id": "why",
+          "title": "Why spacing matters",
+          "prompt": "Answer in a few sentences.",
+          "questions": [
+            {
+              "id": "why",
+              "kind": "text",
+              "prompt": "Why does bringing the atoms closer widen each band and narrow the gap? Think about what happens between neighbouring wells as they close in.",
+              "points": 1
+            }
+          ],
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "filling",
+      "title": "Part 2: Filling and headroom",
+      "mode": "bulk",
+      "setup": {
+        "material": "metal",
+        "Eg": 1.1,
+        "T": 0,
+        "tilt": 0,
+        "doping": "none"
+      },
+      "notes": "T = 0 and no doping throughout: the first Task locks T and hides doping and N for the whole Part. Prediction gate: the first Task also hides tilt (the battery's Applied voltage slider) until its prediction is Submitted; the next Task shows it. The tilt Tasks' Conditions check the material and tiltApplied (tilt ≠ 0). In the metal E_F is the liquid surface, said in the metal tilt Task; Part 3 then says it is not a surface in a semiconductor.",
+      "tasks": [
+        {
+          "id": "predict-current",
+          "title": "Predict: which tank carries current?",
+          "prompt": "Two materials sit at T = 0, with no doping; switch the <b>Material</b> between them. In the <b>partly filled band</b> (a metal), a full lower band sits under an upper band that is half full of liquid: the electrons. In the <b>filled band</b>, the lower band is full to the brim, and the band above it, across the gap, is empty. The battery is disconnected for now. Before you apply a voltage, make a prediction.",
+          "lock": [
+            "T"
+          ],
+          "hide": [
+            "tilt",
+            "doping",
+            "N"
+          ],
+          "questions": [
+            {
+              "id": "prediction",
+              "kind": "text",
+              "prompt": "When a voltage is applied, which tank will carry current: the partly filled one or the full one? Why?",
+              "points": 1
+            }
+          ],
+          "points": 0,
+          "notes": "Prediction gate for tilt: any answer passes, and it is recorded in the Report."
+        },
+        {
+          "id": "tilt-metal",
+          "title": "Tilt the metal",
+          "prompt": "The battery is connected now. Set the <b>Material</b> to the partly filled band and move the <b>Applied voltage V</b> away from 0: the bands slope, lower at the battery's + end. In a metal the water table E<sub>F</sub> is the liquid's surface: the states below it are full and those just above it are empty. Watch the liquid and the current indicator, and submit with the metal tilted.",
+          "show": [
+            "tilt"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0MBTBAABgwTHkdCVkUaEBhXU1FfR00kMDNMEk0cSkQEWRdFRUFbUQEIAFklFQQJGxcBTFgCDhQMWkwAR19UMzE3XW0",
+          "questions": [
+            {
+              "id": "liquid",
+              "kind": "choice",
+              "prompt": "Under the voltage, what does the liquid in the half-full upper band do?",
+              "choices": [
+                {
+                  "id": "ripples",
+                  "text": "Its surface ripples, the ripples travelling with the drift, and the indicator shows a current."
+                },
+                {
+                  "id": "still",
+                  "text": "Nothing: the liquid stays level and no current flows."
+                },
+                {
+                  "id": "lower",
+                  "text": "The full lower band ripples, and the upper band stays still."
+                },
+                {
+                  "id": "spills",
+                  "text": "Liquid sprays across the gap into the band above."
+                }
+              ],
+              "correct": "enc1:RAVEBkFMBhJR",
+              "points": 1
+            }
+          ],
+          "points": 1
+        },
+        {
+          "id": "tilt-full",
+          "title": "Tilt the full band",
+          "prompt": "Now switch to the <b>filled band</b>, still with a voltage applied. Watch both bands and the current indicators, and submit with the filled band tilted.",
+          "condition": "enc1:PQwPBUVBFwRRT0MBTBAABgwTHkdCVkUaEBhXU1FfR0YoKD5FVBJNHR1VXgJQVAZDSVcVBUEQJAQVHhsAClYMSQAITkEfFkcaNTYnRU1t",
+          "questions": [
+            {
+              "id": "full",
+              "kind": "choice",
+              "prompt": "Under the same voltage, what happens in the filled band?",
+              "choices": [
+                {
+                  "id": "nothing",
+                  "text": "Nothing moves and no current flows: every state is full, so no electron has an empty state just above it to move into."
+                },
+                {
+                  "id": "more",
+                  "text": "More current flows than in the metal, because the full band holds more electrons."
+                },
+                {
+                  "id": "weaker",
+                  "text": "The full band ripples, only more weakly than the metal."
+                },
+                {
+                  "id": "empty",
+                  "text": "The empty upper band carries the current."
+                }
+              ],
+              "correct": "enc1:RBlCAllJDQZR",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Look for ripples and read the current indicator in each band. For an electron to move, it needs somewhere to move to."
+          }
+        },
+        {
+          "id": "headroom",
+          "title": "Headroom",
+          "prompt": "Compare your prediction with what you saw, and answer in a few sentences.",
+          "questions": [
+            {
+              "id": "why",
+              "kind": "text",
+              "prompt": "Why can't a completely full band carry current, however many electrons it holds?",
+              "points": 1
+            }
+          ],
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "gap",
+      "title": "Part 3: Gap and temperature",
+      "mode": "bulk",
+      "setup": {
+        "material": "filled",
+        "Eg": 4.5,
+        "T": 300,
+        "tilt": 0,
+        "doping": "none"
+      },
+      "notes": "A filled band throughout: the first Task locks material and hides tilt, doping and N; the voltage Task shows tilt. The Setup gap is in the insulator region (EG_INSULATOR = 3 eV); the first Condition asks for gapClass = semiconductor, the heating Task for T of 600 K or more, and the voltage Task for a semiconductor at 300 K or more with tiltApplied, so there are carriers to move. The Fermi Task carries the inline caveat that the water table is not a surface. Films are exaggerated on a log scale, said in the heating Task.",
+      "tasks": [
+        {
+          "id": "gap-class",
+          "title": "Insulator or semiconductor?",
+          "prompt": "The slab is a filled band at room temperature (300 K), with a wide gap E<sub>g</sub> of 4.5 eV. At room temperature kT is about 0.026 eV, and the <b>E<sub>g</sub> / kT</b> readout compares the two. Slide the <b>Gap E<sub>g</sub></b> down from the insulator region into the semiconductor region, watching the floor of the upper band. Submit with a semiconductor's gap.",
+          "lock": [
+            "material"
+          ],
+          "hide": [
+            "tilt",
+            "doping",
+            "N"
+          ],
+          "condition": "enc1:HVVeAlBUBkNJVwYNXScJFRYBUElMEVEeBBVIAklHFkUsLTFPXlRFUhIYX1RM",
+          "questions": [
+            {
+              "id": "decides",
+              "kind": "choice",
+              "prompt": "What makes a filled-band material an insulator or a semiconductor?",
+              "choices": [
+                {
+                  "id": "ratio",
+                  "text": "How big E_g is compared with kT: across a gap of very many kT essentially no electrons are lifted, across a smaller one a few are."
+                },
+                {
+                  "id": "fill",
+                  "text": "How full its lower band is."
+                },
+                {
+                  "id": "width",
+                  "text": "How wide its bands are."
+                },
+                {
+                  "id": "threshold",
+                  "text": "A sharp threshold: any gap above 1 eV makes an insulator, and nothing conducts at all."
+                }
+              ],
+              "correct": "enc1:RAVMAlhPQQ",
+              "points": 1
+            }
+          ],
+          "points": 1
+        },
+        {
+          "id": "heat",
+          "title": "Heat it",
+          "prompt": "Set the gap to about 1.1 eV (silicon's), take the <b>Temperature T</b> down to 0 K, and then raise it. A thin film of electrons appears on the floor of the upper band, and a matching layer of liquid goes missing from the top of the lower band: those empty states are <b>holes</b>. The drawing exaggerates both films on a log scale so that you can see them; the n and p readouts are honest. Submit at 600 K or more.",
+          "condition": "enc1:PQwPBUVBFwRRT0MLTBQmGAQBAUdCVkUaEBhXU1FfR1MkKTtDX15URAUDQgQTXU8aUQEYHEhGX1YXExwCC1YMSRYNWlQWR18CFWZ-AlFSX0cDVRdDCBAePA",
+          "questions": [
+            {
+              "id": "film",
+              "kind": "choice",
+              "prompt": "As T rises, how do the electron film and the hole layer change?",
+              "choices": [
+                {
+                  "id": "together",
+                  "text": "They deepen together: each electron lifted into the upper band leaves a hole behind, so n = p."
+                },
+                {
+                  "id": "electrons",
+                  "text": "Only the electron film deepens; the lower band stays full."
+                },
+                {
+                  "id": "opposite",
+                  "text": "The hole layer deepens while the electron film thins."
+                },
+                {
+                  "id": "gap",
+                  "text": "The gap closes, so the liquid pours over into the upper band."
+                }
+              ],
+              "correct": "enc1:RANCEVRUCwQBVw",
+              "points": 1
+            }
+          ],
+          "points": 1
+        },
+        {
+          "id": "fermi",
+          "title": "Where is the water table?",
+          "prompt": "Look at the <b>f(E)</b> strip beside the slab: f(E) is the chance that a state at energy E is occupied. The dashed water table E<sub>F</sub> is defined as <b>the energy where a state, if one existed, would be 50% occupied</b>. Watch the strip and E<sub>F</sub> as you change T.<br><br><b>Where the analogy lies:</b> in the metal the water table was the liquid's surface. Here it is not a surface at all: it sits in the gap, where there are no states and no liquid. It only marks where f(E) is ½.",
+          "questions": [
+            {
+              "id": "where",
+              "kind": "choice",
+              "prompt": "Where is E_F in an undoped semiconductor, and why?",
+              "choices": [
+                {
+                  "id": "mid-gap",
+                  "text": "In the middle of the gap: f(E) is ½ there, halfway between the nearly full lower band and the nearly empty upper band, though no states sit there."
+                },
+                {
+                  "id": "surface",
+                  "text": "At the surface of the liquid in the lower band, the top of the filled states."
+                },
+                {
+                  "id": "film",
+                  "text": "On top of the electron film in the upper band."
+                },
+                {
+                  "id": "edge",
+                  "text": "At the bottom edge of the upper band, where the first electrons sit."
+                }
+              ],
+              "correct": "enc1:RBpEEhxHAhFR",
+              "points": 1
+            }
+          ],
+          "points": 0,
+          "hint": {
+            "after": 2,
+            "text": "Find the height where the f(E) strip is halfway between full and empty, and compare it with the band edges."
+          }
+        },
+        {
+          "id": "voltage",
+          "title": "Apply a voltage",
+          "prompt": "The battery is connected now. Keep a semiconductor's gap with T at 300 K or more, and move the <b>Applied voltage V</b> away from 0. The ripples on the electron film travel one way and the ripples on the hole layer the other (in the Textbook view, the dots and circles drift apart). Compare the current indicators in the two bands, and submit with a voltage applied.",
+          "show": [
+            "tilt"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0MLTBQmGAQBAUdCVkUaEBhXU1FfR1MkKTtDX15URAUDQgQTXU8aUQEYHEhGX1YXExwCC1YMSRYNWlQWR18CFWZ-AlFSX0cDVRdECBAeTQhXEhhMEABWX1AGDAIAYRsVFVJFF0dJAiQ1J0FcQxILEgVYE0x9",
+          "questions": [
+            {
+              "id": "direction",
+              "kind": "choice",
+              "prompt": "The electrons and the holes move in opposite directions. Which way do their currents point?",
+              "choices": [
+                {
+                  "id": "same",
+                  "text": "The same way: they add to one current."
+                },
+                {
+                  "id": "opposite",
+                  "text": "Opposite ways, so they cancel."
+                },
+                {
+                  "id": "electrons",
+                  "text": "Only the electrons carry current; the holes are just bookkeeping."
+                },
+                {
+                  "id": "holes",
+                  "text": "Only the holes carry current, since the lower band holds most of the electrons."
+                }
+              ],
+              "correct": "enc1:RARMG1QC",
+              "points": 1
+            },
+            {
+              "id": "why",
+              "kind": "text",
+              "prompt": "Why do electrons and holes moving in opposite directions give current in the same direction?",
+              "points": 1
+            }
+          ],
+          "points": 1
+        }
+      ]
+    },
+    {
+      "id": "doping",
+      "title": "Part 4: Doping",
+      "mode": "bulk",
+      "setup": {
+        "material": "filled",
+        "Eg": 1.1,
+        "T": 300,
+        "tilt": 0,
+        "doping": "none",
+        "N": 0.000001
+      },
+      "notes": "Room temperature throughout: the first Task locks material, Eg and T (a doped slab is held at 300 K and the Mode hides T) and hides tilt for the whole Part. Prediction gate: the first Task also hides doping and N until its predictions are Submitted; the next Task shows them. The Conditions check doping (n, then p) and, for the minority Task, the applied N (0 undoped) above 9 × 10⁻⁶. The net-charge readout stays 0 and the real-space row shows the ions.",
+      "tasks": [
+        {
+          "id": "predict-doping",
+          "title": "Predict: adding donors",
+          "prompt": "The slab is an undoped semiconductor at room temperature, with E<sub>F</sub> in the middle of the gap. Next you will add <b>donors</b>: atoms that each bring one more electron than the host atom they replace. Each donor's level sits just below the upper band, and at room temperature every donor gives its extra electron to the upper band. Before you add them, make your predictions.",
+          "lock": [
+            "material",
+            "Eg",
+            "T"
+          ],
+          "hide": [
+            "tilt",
+            "doping",
+            "N"
+          ],
+          "questions": [
+            {
+              "id": "water-table",
+              "kind": "text",
+              "prompt": "Where will the water table E_F move when you add donors, and why?",
+              "points": 1
+            },
+            {
+              "id": "charge",
+              "kind": "text",
+              "prompt": "Will the doped slab be electrically charged? Why or why not?",
+              "points": 1
+            }
+          ],
+          "points": 0,
+          "notes": "Prediction gate for doping and N: any answers pass, and they are recorded in the Report."
+        },
+        {
+          "id": "donors",
+          "title": "Add donors",
+          "prompt": "The doping Controls are unlocked. Set <b>Doping</b> to n-type (donors) and slide the <b>Concentration N</b>. Watch E<sub>F</sub>, the electron film, the donor level (short dashes in the gap), the readouts, and the real-space row under the slab, where each donor ion shows as ⊕ in the host lattice. Submit with donors added.",
+          "show": [
+            "doping",
+            "N"
+          ],
+          "condition": "enc1:HVVeAlBUBkNJVwUDXQ0LE0deUAAfAUEHFlsBAh1HGA",
+          "questions": [
+            {
+              "id": "ef",
+              "kind": "choice",
+              "prompt": "Where does the water table E_F move as you add donors?",
+              "choices": [
+                {
+                  "id": "up",
+                  "text": "Up, toward the upper band (E_c), further as N grows."
+                },
+                {
+                  "id": "down",
+                  "text": "Down, toward the lower band (E_v)."
+                },
+                {
+                  "id": "stays",
+                  "text": "Nowhere: it stays in the middle of the gap."
+                },
+                {
+                  "id": "donor",
+                  "text": "Onto the donor level, whatever N is."
+                }
+              ],
+              "correct": "enc1:RAJdVA",
+              "points": 1
+            },
+            {
+              "id": "charge",
+              "kind": "choice",
+              "prompt": "Is the n-type slab charged?",
+              "choices": [
+                {
+                  "id": "neutral",
+                  "text": "No: each ⊕ donor ion is balanced by the electron it gave up, so the net charge is 0."
+                },
+                {
+                  "id": "negative",
+                  "text": "Yes, negatively: it has extra electrons."
+                },
+                {
+                  "id": "positive",
+                  "text": "Yes, positively: its donor ions are positive."
+                },
+                {
+                  "id": "high",
+                  "text": "Only at high concentrations."
+                }
+              ],
+              "correct": "enc1:RBlIA0VSAg1R",
+              "points": 1
+            }
+          ],
+          "points": 1
+        },
+        {
+          "id": "acceptors",
+          "title": "Add acceptors",
+          "prompt": "Now set <b>Doping</b> to p-type (acceptors): atoms that each bring one electron fewer than the host atom, and take one from the lower band, leaving a hole behind. Watch E<sub>F</sub>, the hole layer, the acceptor level, and the ⊖ ions in the real-space row. Submit with acceptors added.",
+          "condition": "enc1:HVVeAlBUBkNJVwUDXQ0LE0deUAAfAUEHFlsBAgNHGA",
+          "questions": [
+            {
+              "id": "ef",
+              "kind": "choice",
+              "prompt": "Where does the water table E_F move as you add acceptors?",
+              "choices": [
+                {
+                  "id": "down",
+                  "text": "Down, toward the lower band (E_v), further as N grows."
+                },
+                {
+                  "id": "up",
+                  "text": "Up, toward the upper band (E_c)."
+                },
+                {
+                  "id": "stays",
+                  "text": "Nowhere: it stays in the middle of the gap."
+                },
+                {
+                  "id": "below",
+                  "text": "Below E_v, into the lower band."
+                }
+              ],
+              "correct": "enc1:RBNCAV8C",
+              "points": 1
+            }
+          ],
+          "points": 1
+        },
+        {
+          "id": "minority",
+          "title": "The minority carriers",
+          "prompt": "Switch between n-type and p-type, and slide the concentration. The carriers the dopant supplies are the <b>majority</b> carriers; the other kind are the <b>minority</b> carriers. Compare the n and p readouts with n·p and n<sub>i</sub>², and watch the minority film thin as N grows. Submit with the slab doped at N of 10⁻⁵ or more.",
+          "condition": "enc1:HVVZD0FFQVtRBwACSgFHWEcBBgQaEQJRRzcZDFEEB083IXAaAB4AAVZHHU9M",
+          "questions": [
+            {
+              "id": "law",
+              "kind": "choice",
+              "prompt": "As the majority carriers grow, what stays the same?",
+              "choices": [
+                {
+                  "id": "np",
+                  "text": "The product n·p, which stays equal to n_i²."
+                },
+                {
+                  "id": "sum",
+                  "text": "The sum n + p."
+                },
+                {
+                  "id": "minority",
+                  "text": "The minority carrier density."
+                },
+                {
+                  "id": "ef",
+                  "text": "The water table E_F."
+                }
+              ],
+              "correct": "enc1:RBldVA",
+              "points": 1
+            },
+            {
+              "id": "why",
+              "kind": "text",
+              "prompt": "Why do the minority carriers shrink when you add majority carriers?",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Read n, p, n·p and n_i² at two different concentrations, and see which of them changes."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -20,6 +20,8 @@ const ACTIVITIES = [
   '/tools/fourier/activities/fourier-series.html',
   '/tools/oscilloscope/activities/phase-period-amplitude.html',
   '/tools/phasors/activities/phasors-impedance.html',
+  '/tools/semiconductors/activities/energy-bands-and-doping.html',
+  '/tools/semiconductors/activities/pn-junction.html',
   '/tools/spacetime/activities/lab10.html',
 ];
 
