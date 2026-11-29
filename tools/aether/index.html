@@ -12,9 +12,10 @@
   import aether from './aether.js';
   import { mountStandalone } from '../../framework/v1/tool-host.js';
 
-  // White light is a Standalone extra: no Activity passes the option.
+  // Standalone extras: white light, and L, λ, n and the noise σ as Controls. No Activity passes
+  // these options.
   window.toolHost = mountStandalone(aether, document.getElementById('app'), {
-    setups: { interference: { whiteLight: true } },
+    setups: { interference: { whiteLight: true }, fizeau: { adjustable: true }, mm: { adjustable: true } },
   });
 </script>
 </body>

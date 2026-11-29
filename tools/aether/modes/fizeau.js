@@ -6,8 +6,12 @@
 //
 // Setup: { v, flow, n, L, lambda, reading, sigma } (any subset; DEFAULTS below). v in m/s, flow +1
 //   or −1, L in m (each of the two arms), lambda in nm, reading in fringes, sigma (the reading
-//   noise σ, default SIGMA) in fringes. n, L, λ and σ have no Control here (an Activity fixes
-//   them; Standalone Controls for them are a later ticket).
+//   noise σ, default SIGMA) in fringes. An Activity fixes n, L, λ and σ through these.
+// Setup option: adjustable: true adds sliders for them ('L', 'lambda', 'n', 'sigma', in an
+//   "Apparatus" section). Only the Standalone page passes it (index.html); an Activity never does.
+//   Changing L, λ or n redraws the Model lines and the plot's scale and clears the readings (the
+//   CSV header names one apparatus); changing σ draws fresh noise. Either clears the first
+//   placement, as a speed change does. It is not State.
 // State (state.snapshot(), each with a label and unit in describe()): mode ('fizeau'), v (m/s),
 //   flow (+1 or −1), n, L (m), lambda (nm), reading (fringes, the micrometer drum), sigma
 //   (fringes), readings (the number recorded; the readings themselves are not State, so Report
@@ -34,8 +38,8 @@
 // Nature is the Lorentz/Einstein row: the eyepiece's fringes sit at BASE + flow·ΔN_rev/2 + noise,
 //   so a reversal moves them by ΔN_rev give or take the noise. The noise (Gaussian, σ = sigma) is
 //   drawn at mount and afresh on each Reverse, never seeded per Run.
-// serialize() is { v, flow, reading, predictions: { fFresnel: …, … } (entered ones only) }, without
-//   the readings; restore() ignores non-numbers, clamps, clears the first placement, and reports
+// serialize() is { v, flow, reading, predictions: { fFresnel: …, … } (entered ones only) } (plus
+//   apparatus: { L, lambda, n, sigma } with the adjustable option), without the readings; restore() ignores non-numbers, clamps, clears the first placement, and reports
 //   once.
 
 import { controlRegistry } from '../../../framework/v1/control.js';
@@ -56,6 +60,7 @@ import { toolStyles } from '../styles.js';
 export const id = 'fizeau';
 export const title = 'Fizeau';
 export const setupKeys = ['v', 'flow', 'n', 'L', 'lambda', 'reading', 'sigma'];
+export const setupOptions = ['adjustable']; // a Setup value that is not State
 
 export const V_MAX = FIZEAU.vMax; // m/s
 export const SLIDE_MS = 900; // the fringes' slide on Reverse
@@ -90,7 +95,8 @@ export function mount(container, setup = {}) {
   const start = { ...DEFAULTS };
   for (const k of Object.keys(DEFAULTS)) if (finite(setup?.[k])) start[k] = Number(setup[k]);
   const fixed = { n: start.n, L: start.L, lambda: start.lambda * 1e-9 }; // SI, for the engine
-  const sigma = Math.max(0, start.sigma);
+  let lambdaNm = start.lambda;
+  let sigma = Math.max(0, start.sigma);
   let flow = sign(start.flow);
   const changes = createEmitter();
   let quiet = false;
@@ -105,6 +111,18 @@ export function mount(container, setup = {}) {
     record: button({ id: 'record', name: 'Record', onClick: () => record(), onLock: () => syncRecord() }),
     copy: copyButton({ text: () => fizeauCsv(readings, fixed) }),
   };
+  // Standalone only: the apparatus and the noise as Controls.
+  const apparatus = setup?.adjustable === true ? {
+    L: slider({ id: 'L', label: 'Tube length L', name: 'Tube length L (each arm)', unit: 'm',
+      min: 0.1, max: 5, step: 0.001, decimals: 3, value: start.L, onChange: () => { if (!quiet) apparatusChanged(); } }),
+    lambda: slider({ id: 'lambda', label: 'Wavelength λ', name: 'Wavelength λ', unit: 'nm',
+      min: 400, max: 700, step: 0.1, decimals: 1, value: start.lambda, onChange: () => { if (!quiet) apparatusChanged(); } }),
+    n: slider({ id: 'n', label: 'Refractive index n', name: 'Refractive index n',
+      min: 1, max: 2, step: 0.001, decimals: 3, value: start.n, onChange: () => { if (!quiet) apparatusChanged(); } }),
+    sigma: slider({ id: 'sigma', label: 'Reading noise σ', name: 'Reading noise σ', unit: 'fringes',
+      min: 0, max: 0.3, step: 0.005, decimals: 3, value: sigma, onChange: () => { if (!quiet) noiseChanged(); } }),
+  } : null;
+  if (apparatus) readApparatus(); // a Setup value outside a slider's range is clamped
   const layers = MODELS.map((m, i) => {
     const style = MODEL_STYLE[m.id];
     const dash = style.dash.length ? ' ae-swatch-dashed' : '';
@@ -121,7 +139,7 @@ export function mount(container, setup = {}) {
     onChange: () => { if (!quiet) update(); } });
   const predicted = () => Object.fromEntries(predictions.map(({ name, ctl: c }) => [name, c.get()]));
 
-  const getState = () => ({ mode: id, v: ctl.v.get(), flow, n: fixed.n, L: fixed.L, lambda: start.lambda,
+  const getState = () => ({ mode: id, v: ctl.v.get(), flow, n: fixed.n, L: fixed.L, lambda: lambdaNm,
     reading: ctl.reading.get(), sigma, readings: readings.length, ...predicted() });
 
   // ── The fringes: nature's position for the current flow plus this presentation's noise, and
@@ -153,6 +171,24 @@ export function mount(container, setup = {}) {
     placeFirst(null);
     if (slide) slide.to = target(); else shown = target();
     update();
+  }
+  function readApparatus() {
+    fixed.L = apparatus.L.get();
+    fixed.n = apparatus.n.get();
+    lambdaNm = apparatus.lambda.get();
+    fixed.lambda = lambdaNm * 1e-9;
+    sigma = apparatus.sigma.get();
+  }
+  function apparatusChanged() {
+    readApparatus();
+    readings.length = 0;
+    table.set([]);
+    speedChanged();
+  }
+  function noiseChanged() {
+    readApparatus();
+    noise = freshNoise();
+    speedChanged();
   }
   function record() {
     if (!ready()) return;
@@ -195,6 +231,7 @@ export function mount(container, setup = {}) {
     h('aside', { class: 'fw-controls' },
       section('Your predictions: drag coefficient f', ...predictions.map(({ ctl: c }) => c.el)),
       section('Water', ctl.v.el, ctl.reverse.el, ctl.record.el, ctl.copy.row),
+      ...(apparatus ? [section('Apparatus', ...Object.values(apparatus).map((c) => c.el))] : []),
       section('Model lines', ...layers.flatMap(({ layer, note }) => (note ? [layer.el, note] : [layer.el])))),
     h('div', { class: 'fw-displays' },
       h('div', { class: 'ae-displays ae-fizeau' },
@@ -214,7 +251,7 @@ export function mount(container, setup = {}) {
   }
 
   function drawEyepiece() {
-    eyepiece.render({ offset: shown, lambda: start.lambda, crosshair: ctl.reading.get(), ghost: first?.reading ?? null });
+    eyepiece.render({ offset: shown, lambda: lambdaNm, crosshair: ctl.reading.get(), ghost: first?.reading ?? null });
     ctl.reading.refresh();
   }
 
@@ -276,14 +313,15 @@ export function mount(container, setup = {}) {
       onChange: (fn) => changes.on(fn),
     },
     controls: controlRegistry([ctl.v, ctl.reverse, ctl.reading, ctl.record, ctl.copy, ...layers.map(({ layer }) => layer),
-      ...predictions.map(({ ctl: c }) => c)]),
+      ...predictions.map(({ ctl: c }) => c), ...Object.values(apparatus ?? {})]),
     displays: [
       { id: 'apparatus', label: 'Apparatus', snapshot: snapshotOf(schematicCv, draw) },
       eyepiece.display,
       { id: 'plot', label: 'Reversal shift against water speed', snapshot: snapshotOf(plotCv, draw) },
     ],
     serialize: () => ({ v: ctl.v.get(), flow, reading: ctl.reading.get(),
-      predictions: Object.fromEntries(Object.entries(predicted()).filter(([, f]) => f !== null)) }),
+      predictions: Object.fromEntries(Object.entries(predicted()).filter(([, f]) => f !== null)),
+      ...(apparatus ? { apparatus: Object.fromEntries(Object.entries(apparatus).map(([k, c]) => [k, c.get()])) } : {}) }),
     restore(saved = {}) {
       quiet = true;
       try {
@@ -291,9 +329,11 @@ export function mount(container, setup = {}) {
         if (finite(saved?.flow)) flow = sign(saved.flow);
         if (finite(saved?.reading)) ctl.reading.set(Number(saved.reading));
         for (const { name, ctl: c } of predictions) if (finite(saved?.predictions?.[name])) c.set(Number(saved.predictions[name]));
+        if (apparatus) for (const [k, c] of Object.entries(apparatus)) if (finite(saved?.apparatus?.[k])) c.set(Number(saved.apparatus[k]));
       } finally {
         quiet = false;
       }
+      if (apparatus) { readApparatus(); noise = freshNoise(); }
       slide = null;
       placeFirst(null);
       shown = target();
