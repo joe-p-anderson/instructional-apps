@@ -31,3 +31,15 @@ The Report holds the graded predictions and their Attempts, not the readings.
 - [ ] Playwright (the in-lab page's only e2e file):
   - the reading Controls are locked before the prediction Task passes;
   - Submitting correct predictions reveals the Model curves and unlocks Record.
+
+## Comments
+
+Built on `aether-10`: `tools/aether/activities/aether-experiments.{json,html}` (page from the pre-lab's template), `tests/unit/aether/inlab-activity.test.js`, `tests/e2e/aether-experiments-activity.spec.js`, PHY 2300 Activities list in the root index, README line, and the file added to the editor round-trip list. No change to the Tool or its Modes.
+
+- **Setups:** Moving medium `{ v: 4, n: 1.333 }` (both sliders open); Fizeau `{ v: 0, flow: 1, n: 1.333, L: 1.487, lambda: 526, reading: 0, sigma: 0.05 }`; M–M `{ L: 11, v: 30, lambda: 550, sigma: 0.02, mark: 1, reading: 0 }` (the Modes' defaults, which are the historical values).
+- **Prediction Conditions:** one tolerance Condition per entry, ±0.02, the whole list encoded. Fresnel and Lorentz f are `1 - 1/n^2`; the other f keys and all M–M keys are constants (the normalized shift does not depend on L, v or λ). Each carries a `targetLabel` ("this Model's drag coefficient f, within ±0.02"), since the default feedback would print the key on a miss.
+- **Exposure:** the prediction Task `lock`s the reading Controls (Reverse flow / Next mark, drum, Record, Copy CSV) and `hide`s the four Model layers; the measurement Task `show`s both and `lock`s the four entries, so the committed predictions stay drawn and the Report's Attempts are the graded ones. The Fizeau speed slider stays open throughout. Fizeau's Record still waits for a settled reversal after the unlock (the Mode's own rule).
+- **Measurement Conditions:** `readings` above 5.5 (six Fizeau readings) and above 15.5 (all 16 M–M marks; re-recording replaces).
+- **Export Tasks:** no Condition or Question; Submit confirms the CSV is saved. Points: 1 per prediction Task, none elsewhere.
+- **Moving medium:** one Task with two recorded-only text Questions, worded so that "nearly alike" (Lorentz/Einstein trails Fresnel at high v) and "which one still differs" at n = 1 (Total drag) are honest.
+- **full-width-frame.spec.js:** not changed; its Activity list is a sample of three, not every Activity.

@@ -1,0 +1,177 @@
+{
+  "id": "aether-experiments",
+  "version": 1,
+  "title": "Aether experiments",
+  "course": "PHY 2300",
+  "tool": "aether",
+  "notes": "Activity \"Aether experiments\" (PHY 2300), the in-lab Activity on the aether Tool. Three Parts done in any order around the bench rotation (the runner locks Tasks only within a Part): Moving medium (exploration, no graded entry), Fizeau and Michelson–Morley. The derivations, the slope fit, the elimination table and the Lorentz vs. Einstein discussion are on the paper companion.\n\nIn the Fizeau and M–M Parts the prediction Task grades the four entry Controls (State fStationary…fLorentz, mmStationary…mmLorentz) with one tolerance Condition each, ±0.02, keyed on the Part's State (ADR 0005): Fresnel and Lorentz f are `1 - 1/n^2`, the others and every M–M factor are constants (the normalized M–M shift does not depend on L, v or λ). Each Condition carries a targetLabel so a miss's feedback never shows the key. The prediction Task hides the Model layers and locks the reading Controls (drum, Reverse flow or Next mark, Record, Copy CSV); the measurement Task shows the layers, unlocks the reading Controls and locks the entries so the committed predictions stay drawn. Readings are not State (only their count is), so the Report holds the graded predictions and their Attempts, not the data, which leaves only through Copy CSV. The export Task has nothing to judge: Submit confirms the CSV is saved.\n\nConditions are encoded (framework/v1/authoring/encode-keys.html, or encodeKey() from framework/v1/runner/keys.js); tests/unit/aether/inlab-activity.test.js checks every key against the engine. Points: 1 per prediction Task, none elsewhere.",
+  "parts": [
+    {
+      "id": "medium",
+      "title": "Part 1: Light in a moving medium",
+      "mode": "medium",
+      "setup": {
+        "v": 4,
+        "n": 1.333
+      },
+      "notes": "Exploration only. Both sliders stay open, and the panels show no numbers, so the paper derivation of f is not handed over. The observation Questions are recorded, never judged. Their wording allows what the panels really show: the Lorentz/Einstein wavefronts trail Fresnel's a little at high v (the exact velocity sum, drawn exaggerated, falls short of its first order), and at n = 1 Total drag still differs from the other three.",
+      "tasks": [
+        {
+          "id": "explore",
+          "title": "Watch light cross moving water",
+          "prompt": "Each panel shows light crossing water that flows at speed <i>v</i>, under one Model. Three are the 1880s aether models: the dots are the aether, and each model drags a different share of it along with the water. The Lorentz/Einstein panel has no aether: the light's speed in the water, <i>c</i>/<i>n</i>, is added to <i>v</i> by relativistic velocity addition. Speeds are drawn exaggerated, all by one factor. Turn the flow up and down, then slide <i>n</i> down towards 1. Look at the Fresnel panel closely: what share of the aether moves with the water? You will use it to derive Fresnel's drag coefficient on paper.",
+          "questions": [
+            {
+              "id": "compare",
+              "kind": "text",
+              "prompt": "With the flow turned well up, how do the wavefronts in the four panels compare? Which panels look nearly alike, and does anything still set them apart?"
+            },
+            {
+              "id": "air",
+              "kind": "text",
+              "prompt": "Now slide n down to 1. Which panels become alike, and which one still differs? What does that say about how much each Model lets air drag light?"
+            }
+          ],
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "fizeau",
+      "title": "Part 2: Fizeau",
+      "mode": "fizeau",
+      "setup": {
+        "v": 0,
+        "flow": 1,
+        "n": 1.333,
+        "L": 1.487,
+        "lambda": 526,
+        "reading": 0,
+        "sigma": 0.05
+      },
+      "notes": "Fizeau 1851, as repeated by Michelson and Morley in 1886: tubes of 1.487 m each, λ 526 nm, water n 1.333, speeds up to 7.06 m/s, where Fresnel's coefficient gives about 0.4 fringe on reversal. σ = 0.05 fringe (the Mode default) scatters a reversal shift by about ±0.07, near 1851's spread. Six readings let a slope be fitted with an uncertainty on paper. The speed slider stays open throughout (it only moves the marker on the plot before the readings unlock).",
+      "tasks": [
+        {
+          "id": "predict",
+          "title": "Predict the drag coefficient",
+          "prompt": "Light in still water travels at <i>c</i>/<i>n</i>. Water flowing at <i>v</i> changes that to <i>u</i> = <i>c</i>/<i>n</i> + <i>f v</i> for light going with the flow, where <i>f</i> is the drag coefficient. Using your derivations, enter <i>f</i> for each Model in the <b>Your predictions</b> boxes, for this apparatus's water, <i>n</i> = 1.333. Each value draws your own dotted line on the plot. Submit to check them; the correct Model lines and the reading Controls unlock once all four pass.",
+          "lock": [
+            "reverse",
+            "drum",
+            "record",
+            "copy-csv"
+          ],
+          "hide": [
+            "lineStationary",
+            "lineTotal",
+            "lineFresnel",
+            "lineLorentz"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0MKfhAEAAwdHAQcDQJHRw1aUhQAEQJ7dH4CRF9cE1xHA0YDDEEVEgcGCVkoBBYAHlBfTABIAhZZdk8XAAkHMmQ2UlFXEFIJEksQWEMKBB0BQQoBRBIdERobC062kVtLSQkCDkkeAjIwM1RVEgoTACNCAlBMQU1RAQAeSgERVl9DXkcaG0xJX0kVEEFJR1QgNjVFRHxRUwMbD0wTVAsIAFUsA0kBCVMWUhYXDxMACAocXUYaBgxFLzByRhwQR1gSH0QYEeLSUV1FU05QSB5WFgYTEQtWGkkDP0lFAAsATGNocFRRQldUElUXDRNFGxEBV1tOHERIVFRdHDtcVl1HRw1UTFFfVQ5xdn4CRFFCVgMDYRdTRQ9DSVcVBEQXRTkKFhcJSQcADxcYXAAQCgBGJy0xSVVeRBEAWw0BWFQLCB1Vo90dSlVGRw9eHkwHVAoRHBkaUQMpTzMhPFRKEhwTEhZfEVRUQVsIVwQUXRZHTkdDUkhORQ8FO0sZXV9HEU8tZmgQHgACHUQDTARWRRctEhcEAA9eRwANGwFFIxtEDgleSAAXFwRHYSc9RVZWWVIPEkMCEUZPQQQcFQRECkW21EJcVVxWXTY",
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Write the light's lab speed under each Model and read off the coefficient of v. A Model that leaves the aether at rest adds none of the water's speed; one that carries everything along adds all of it. For Fresnel, look again at the Moving medium panel: what share of the aether moves with the water, and so what share of v does the light pick up? For Lorentz/Einstein, expand (c/n + v)/(1 + v/(nc)) to first order in v."
+          }
+        },
+        {
+          "id": "measure",
+          "title": "Measure the reversal shift",
+          "prompt": "The Model lines are now shown and your predictions are locked. Take at least six readings at different water speeds, ramping up to about 7 m/s. For each: set the speed, turn the micrometer drum until the crosshair sits on the centre of a bright fringe, and press <b>Reverse flow</b>. That first reading stays marked as a dashed crosshair. Follow the same fringe as it slides, turn the drum onto it again, and press <b>Record</b>: the shift on reversal is added to the plot and the table.",
+          "show": [
+            "lineStationary",
+            "lineTotal",
+            "lineFresnel",
+            "lineLorentz",
+            "reverse",
+            "drum",
+            "record",
+            "copy-csv"
+          ],
+          "lock": [
+            "fStationary",
+            "fTotal",
+            "fFresnel",
+            "fLorentz"
+          ],
+          "condition": "enc1:HVVZD0FFQVtRBwACSgFHWEcBBgQaEQJRRwteQRcMC0cyZn4CUVJfRwNVF0MfFU9DBxQTC0gQKRUHFx5HVFZBH0UVXkEAEUUWYTY3QVRZXlYVVVA",
+          "points": 0
+        },
+        {
+          "id": "export",
+          "title": "Copy your readings",
+          "prompt": "Press <b>Copy CSV</b> and paste the readings into your spreadsheet or lab notebook. The header holds the setup values L, λ and n. Fit the slope of ΔN_rev against v and its uncertainty on paper, and compare it with each Model's line. Submit once your readings are saved: they are not kept in the Report.",
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "mm",
+      "title": "Part 3: Michelson–Morley",
+      "mode": "mm",
+      "setup": {
+        "L": 11,
+        "v": 30,
+        "lambda": 550,
+        "sigma": 0.02,
+        "mark": 1,
+        "reading": 0
+      },
+      "notes": "Michelson and Morley 1887: arms of 11 m (folded), λ 550 nm, the aether wind at Earth's orbital 30 km/s, giving a 0.4-fringe peak-to-peak prediction (normalized 1) for Stationary and Fresnel. σ = 0.02 fringe (the Mode default) makes a null run clearly inconsistent with 0.4 fringe. One turn is 16 marks; re-recording a mark replaces it, so 16 readings is exactly one full turn.",
+      "tasks": [
+        {
+          "id": "predict",
+          "title": "Predict the fringe shift",
+          "prompt": "Turning the slab through 360° swings each arm into and out of the aether wind. For each Model, enter its predicted fringe shift over a full turn, peak to peak, as a multiple of 2<i>Lv</i>²/(λ<i>c</i>²), the shift your Taylor expansion gives for an aether at rest. Each value draws your own cos 2θ curve on the plot. Submit to check them; the correct Model curves and the reading Controls unlock once all four pass.",
+          "lock": [
+            "rotate",
+            "drum",
+            "record",
+            "copy-csv"
+          ],
+          "hide": [
+            "curveStationary",
+            "curveTotal",
+            "curveFresnel",
+            "curveLorentz"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0MBQDcRFREbHQsPBllJSVtPQQECAFRjfmMMEkRfXURNHVgBEk9DBxQTC0gQKRUHFx5HVFZUAwwKG20cAQBMZjdyTl9CXVAKHlcTVQAQCRoTFUANEwwADRscRazFEEVVSxldXx5HUzUlJkUSChJcCyNCAlBMQU1RAQAeSgERVl9CXkcaG0xJX0kVEEFJR1QgNjVFRHxRUwMbD0wTVAsIAFUsA0kBCVMWUhwKHBlBBwwDXkRTFg1JJzB-AEdZRFkPGQ20gBBNUUFXHEBWRhYABAYXR1RWTQYjC15THQAJAm1mJkFCV1VFRE0cWhNUDA1RT1FCHVZJVhETAAILAGwKBxxXAklHEUgoN3JtX1RVXUEEDRheUg4AHxwbCUlEFhwMFAZJTgNJHw0QVQCx1FUOcXZwXRxLEkISFlkTExpBDB45Dh5IChEOR15QEQ8GRw4RWwEQX0cRTy1maBAeAAIdRANMBFZFFy0SFwQAD15HAA0bAUUjG0QOCV5IAB0KF00gKDtaVVQQQg4eSwIdABQIBx0IAg2m1ERLQkBHEyk",
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "The light here travels through air, not water. Ask of each Model: is there an aether wind through the arms at all, and if there is, does anything change the arms' lengths to make up for it? Fresnel's drag goes as 1 − 1/n², so think about what it does in air. Lorentz contraction shortens the arm that lies along the wind."
+          }
+        },
+        {
+          "id": "measure",
+          "title": "Take one turn of readings",
+          "prompt": "The Model curves are now shown and your predictions are locked. At each mark, turn the micrometer drum until the crosshair sits on the centre of the same bright fringe, press <b>Record</b>, then <b>Next mark</b> to turn the slab on by 22.5°. Go once round all 16 marks. Recording a mark again replaces its reading.",
+          "show": [
+            "curveStationary",
+            "curveTotal",
+            "curveFresnel",
+            "curveLorentz",
+            "rotate",
+            "drum",
+            "record",
+            "copy-csv"
+          ],
+          "lock": [
+            "mmStationary",
+            "mmTotal",
+            "mmFresnel",
+            "mmLorentz"
+          ],
+          "condition": "enc1:HVVZD0FFQVtRBwACSgFHWEcBBgQaEQJRRwteQRcMC0cyZn4CUVJfRwNVF0cEDlZNUQEAHkoBETgEEBcJTE4CCgkVGxFFRQhBMy8hAEJVU14UE0gSE10",
+          "points": 0
+        },
+        {
+          "id": "export",
+          "title": "Copy your readings",
+          "prompt": "Press <b>Copy CSV</b> and paste the readings into your spreadsheet or lab notebook. On paper, estimate the uncertainty from the scatter of this one turn, and decide whether the data is consistent with no shift or with the cos 2θ signal of an aether at rest. Submit once your readings are saved: they are not kept in the Report.",
+          "points": 0
+        }
+      ]
+    }
+  ]
+}
