@@ -6,19 +6,23 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The micrometer drum is one shared Control, reused by Fizeau and M–M:
+- [x] The micrometer drum is one shared Control, reused by Fizeau and M–M:
   - dragging it moves the crosshair at a fixed gain of about 160 px per fringe;
   - there is no magnifier and no fine nudge;
   - its scale is marked every 0.01 fringe and labelled every 0.5;
   - a large readout shows the reading, which is the crosshair's offset from the fiducial in fringe units;
   - it is keyboard-operable, and it locks and hides like any Control.
-- [ ] The Interference Mode can present a fractional fringe shift for the student to read with the drum.
-- [ ] The Interference Mode shows a Δt and its fringe shift. The engine gives ΔN = cΔt/λ.
-- [ ] The engine gives a white-light pattern that sums several wavelengths. The white-light toggle appears in Standalone mode only, and an Activity never shows it.
-- [ ] State publishes the micrometer reading, the presented shift and Δt.
-- [ ] Node tests:
+- [x] The Interference Mode can present a fractional fringe shift for the student to read with the drum.
+- [x] The Interference Mode shows a Δt and its fringe shift. The engine gives ΔN = cΔt/λ.
+- [x] The engine gives a white-light pattern that sums several wavelengths. The white-light toggle appears in Standalone mode only, and an Activity never shows it.
+- [x] State publishes the micrometer reading, the presented shift and Δt.
+- [x] Node tests:
   - ΔN = cΔt/λ;
   - the white-light pattern has its central maximum at zero path difference and loses contrast away from it.
-- [ ] No new e2e file. Run the existing suite.
+- [x] No new e2e file. Run the existing suite.
+
+## Comments
+
+Done on branch `aether` (merge de54871); code-review fixes in merge `aether-review`.

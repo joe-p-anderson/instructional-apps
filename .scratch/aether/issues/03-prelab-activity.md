@@ -12,17 +12,17 @@ The student is graded as they go and downloads a Report to turn in on Brightspac
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The Activity is pure data (JSON) that names the `aether` Tool, with course "PHY 2300", and it has an Activity page. It is listed under PHY 2300 in the root index and the README.
-- [ ] One Part in Interference Mode, with its Setup fixed. White light is not shown.
-- [ ] Three numeric Questions keyed by State expressions, with tolerances that suit each reading. Hints never state the passing value, and keys are encoded.
-- [ ] It opens in the Activity editor like the other Activities.
-- [ ] Runner-core unit test with `stubTool`:
+- [x] The Activity is pure data (JSON) that names the `aether` Tool, with course "PHY 2300", and it has an Activity page. It is listed under PHY 2300 in the root index and the README.
+- [x] One Part in Interference Mode, with its Setup fixed. White light is not shown.
+- [x] Three numeric Questions keyed by State expressions, with tolerances that suit each reading. Hints never state the passing value, and keys are encoded.
+- [x] It opens in the Activity editor like the other Activities.
+- [x] Runner-core unit test with `stubTool`:
   - the Activity names the Tool, its Part uses the `interference` Mode and the intended Setup, and the course is PHY 2300;
   - correct answers pass and wrong ones fail;
   - the numeric keys agree with the engine at the Part's Setup.
-- [ ] Playwright (the pre-lab page's only e2e file): the Name gate blocks the Part, Submitting one numeric Task succeeds, and the Report downloads.
+- [x] Playwright (the pre-lab page's only e2e file): the Name gate blocks the Part, Submitting one numeric Task succeeds, and the Report downloads.
 
 ## Comments
 
@@ -37,3 +37,5 @@ Open decisions from tickets 01–02, settled:
 - **`shift` and `dt` combined:** option (a). One Setup holds both for the whole Part (Tasks cannot set values), and the eyepiece shows their sum. The reading Task is keyed on the State `offset` (2Δd/λ + shift + cΔt/λ) with modulus 1: the key follows whatever the student did, including where the counting Task left the mirror, so the reading Task locks `dd`. The Δt Task is pure calculation from the locked Δt and the student's own λ; `shift` is non-zero so the drum fraction (0.75 at Setup) is not ΔN's fraction (0.38). The Mode's offset sum was kept as it is (option (c) rejected: the spec has Δt shift the fringes).
 - **±1 fringe of a drum reading:** the Question's `modulus: 1` accepts either neighbouring bright fringe (0.75 or −0.25 at Setup). The prompt asks for the fringe to the right of the fiducial anyway.
 - **Counting mark:** the counting Task uses the crosshair (put on a bright fringe with the drum first), not the fiducial, since the presented shift keeps a bright fringe off the fiducial at the start.
+
+Done on branch `aether` (merge 296215e); code-review fixes in merge `aether-review`.

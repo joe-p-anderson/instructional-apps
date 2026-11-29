@@ -12,23 +12,23 @@ The Report holds the graded predictions and their Attempts, not the readings.
 
 **Blocked by:** 07, 08
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The Activity is pure data (JSON) that names the `aether` Tool, with course "PHY 2300", and it has an Activity page. It is listed under PHY 2300 in the root index and the README.
-- [ ] Each Part fixes historical L, λ and n and a default noise σ as Setup values.
-- [ ] **Moving medium Part:** one exploratory Task, with recorded-only free-text observation Questions at most.
-- [ ] **Fizeau and M–M Parts** each have three Tasks:
+- [x] The Activity is pure data (JSON) that names the `aether` Tool, with course "PHY 2300", and it has an Activity page. It is listed under PHY 2300 in the root index and the README.
+- [x] Each Part fixes historical L, λ and n and a default noise σ as Setup values.
+- [x] **Moving medium Part:** one exploratory Task, with recorded-only free-text observation Questions at most.
+- [x] **Fizeau and M–M Parts** each have three Tasks:
   - a prediction Task: a Condition tests each entry against a State-expression key on the Part's n, L and λ (for example `1 - 1/n^2` for Fresnel f), with a tolerance of about ±0.02 and a Hint after failed Attempts. It hides the Model layers and leaves the reading Controls out of its Controls list;
   - a measurement Task: it shows the Model layers, exposes the reading Controls, and has a Condition requiring a minimum reading count;
   - an export Task.
-- [ ] Keys are encoded, and Hints never state the passing value.
-- [ ] It opens in the Activity editor like the other Activities.
-- [ ] Runner-core unit test with `stubTool`:
+- [x] Keys are encoded, and Hints never state the passing value.
+- [x] It opens in the Activity editor like the other Activities.
+- [x] Runner-core unit test with `stubTool`:
   - the Activity names the Tool, its Parts use the intended Modes and Setups, and the course is PHY 2300;
   - correct predictions pass and wrong ones fail, including swapping the Fresnel and Total drag values;
   - the prediction Task hides the layers and omits the reading Controls, and the next Task shows and exposes them;
   - every key agrees with the engine at the Part's Setup.
-- [ ] Playwright (the in-lab page's only e2e file):
+- [x] Playwright (the in-lab page's only e2e file):
   - the reading Controls are locked before the prediction Task passes;
   - Submitting correct predictions reveals the Model curves and unlocks Record.
 
@@ -44,3 +44,5 @@ Built on `aether-10`: `tools/aether/activities/aether-experiments.{json,html}` (
 - **Moving medium:** one Task with two recorded-only text Questions, worded so that "nearly alike" (Lorentz/Einstein trails Fresnel at high v) and "which one still differs" at n = 1 (Total drag) are honest.
 - **full-width-frame.spec.js:** not changed; its Activity list is a sample of three, not every Activity.
 - **Why `lock` and not a Controls list (review):** the spec and this ticket say the prediction Task "leaves the reading Controls out of its Controls list". The v1 runner has no such list: a Task's exposure is only `show`, `lock` and `hide` (framework/v1/runner/activity.js, applied by `applyExposure` in runner/index.js), and a Control no Task mentions keeps its default exposure, which is unlocked. Leaving the reading Controls out would leave them open. So the prediction Task `lock`s them, and the measurement Task `show`s them (show also unlocks): the same effect the spec asks for, with the mechanism the framework has.
+
+Done on branch `aether` (merge 4d5510d); code-review fixes in merge `aether-review`.

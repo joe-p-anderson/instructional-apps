@@ -12,19 +12,23 @@ The student slides v and n, and running n down to 1 makes the differences betwee
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The engine gives a Model's lab speed of light for n and ±v:
+- [x] The engine gives a Model's lab speed of light for n and ±v:
   - Stationary: c/n;
   - Total drag: c/n ± v;
   - Fresnel: c/n ± fv;
   - Lorentz/Einstein: exact relativistic velocity addition.
-- [ ] The wavefront motion in each panel follows the engine speed, exaggerated visibly but by the same factor across panels.
-- [ ] v and n sliders.
-- [ ] No speed readout, no f and no formula appear anywhere in the Mode.
-- [ ] State publishes the Mode, v and n.
-- [ ] Node tests:
+- [x] The wavefront motion in each panel follows the engine speed, exaggerated visibly but by the same factor across panels.
+- [x] v and n sliders.
+- [x] No speed readout, no f and no formula appear anywhere in the Mode.
+- [x] State publishes the Mode, v and n.
+- [x] Node tests:
   - each Model's lab speed matches its formula;
   - the first order of the Lorentz/Einstein result is 1 − 1/n²;
   - at n = 1 the Fresnel and Lorentz/Einstein speeds equal Stationary's.
-- [ ] No e2e for the panels. Run the existing suite.
+- [x] No e2e for the panels. Run the existing suite.
+
+## Comments
+
+Done on branch `aether` (merge db1d00d); code-review fixes in merge `aether-review`.

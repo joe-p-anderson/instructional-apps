@@ -14,13 +14,17 @@ This ticket writes the Standalone page's e2e file. The page itself exists from 0
 
 **Blocked by:** 02, 05, 07, 08
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] In Standalone mode, L, λ and noise σ are Controls in the Modes where they apply. An Activity fixes them through Setup values instead.
-- [ ] Every Model layer can be toggled in Fizeau and M–M.
-- [ ] All reading Controls are available without predictions.
-- [ ] Changing L or λ updates the Model curves and the CSV header.
-- [ ] Playwright (the Standalone page's only e2e file):
+- [x] In Standalone mode, L, λ and noise σ are Controls in the Modes where they apply. An Activity fixes them through Setup values instead.
+- [x] Every Model layer can be toggled in Fizeau and M–M.
+- [x] All reading Controls are available without predictions.
+- [x] Changing L or λ updates the Model curves and the CSV header.
+- [x] Playwright (the Standalone page's only e2e file):
   - the four Mode tabs load;
   - one Fizeau reading (drag the drum, Reverse flow, drag again, Record) adds a plot point;
   - Copy CSV produces text with the header.
+
+## Comments
+
+Done on branch `aether` (merge 6310506); code-review fixes in merge `aether-review`.
