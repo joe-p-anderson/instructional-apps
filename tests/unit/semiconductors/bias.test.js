@@ -21,6 +21,14 @@ test('the contact water levels are separated by qV, the n side\'s higher in forw
   assert.equal(contact(J0, 'n').EF, contact(J0, 'p').EF);
 });
 
+test("the profile carries each side's water level, the contacts' levels, at every bias", () => {
+  for (const bias of [-2, -0.3, 0, 0.3, 0.9]) {
+    const J = at(bias);
+    assert.deepEqual(J.water, { n: contact(J, 'n').EF, p: contact(J, 'p').EF }, `bias ${bias}`);
+  }
+  assert.deepEqual(EQ.water, { n: EQ.EF, p: EQ.EF });
+});
+
 test('forward bias lowers the barrier by qV and narrows the depletion region without closing it; reverse widens it', () => {
   const biases = [];
   for (let k = 0; k <= 29; k++) biases.push(Math.round((BIAS_MIN + k * 0.1) * 10) / 10);

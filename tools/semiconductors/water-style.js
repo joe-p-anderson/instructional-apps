@@ -154,14 +154,18 @@ export const STYLE = {
       pulse: 6, rate: 0.9,
       photon: { every: 2, color: '#2e9e5b', alpha: 0.95, width: 1.5, length: 16, start: 3, angle: 0.9,
         amplitude: 2.5, wavelength: 6, rate: 1.4 },
-      label: { text: 'hν ≈ E_g', size: 13, gap: 8 }, // drawn with g as a subscript
+      // color is the label's Textbook colour; in Water it takes the photon's.
+      label: { text: 'hν ≈ E_g', size: 13, gap: 8, color: 'ink' }, // drawn with g as a subscript
     },
     rho: { color: '#c0504d', fillAlpha: 0.3, width: 2 },
     field: { color: '#7a5fb0', fillAlpha: 0.2, width: 2 },
   },
 
   // ── Labels ──
+  // label: the band-edge labels E_c, E_F and E_v. caption: the words over the diagrams (Bulk's
+  // "filled band", the Junction's region names, the f(E) strip's title), at the theme's font size.
   label: { color: 'ink', size: 16, subSize: 13 },
+  caption: { color: 'ink' },
 };
 
 const THEME_KEYS = { trace1: (t) => t.traces[0], trace2: (t) => t.traces[1], trace3: (t) => t.traces[2] };

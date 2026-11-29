@@ -14,6 +14,10 @@
 //       returns (null until the canvas is laid out at its size)
 //   snapshotOf(cv, draw) -> async () => PNG data URL           redraws, then captures cv
 //   redrawOnResize(root, draw) -> disconnect()                 redraws whenever root resizes
+//   readsAsNumber(v) -> boolean   whether a Setup or saved value reads as a finite number (a
+//       number or a numeric string; not null or '')
+
+export const readsAsNumber = (v) => v !== null && v !== '' && Number.isFinite(Number(v));
 
 export function prepCanvas(cv, colors) {
   const r = cv.getBoundingClientRect();

@@ -156,8 +156,9 @@
 //       solve is repeated (warm-started) until the edges settle: 3–5 passes, ≈ 3–6 ms; at zero bias
 //       one pass, as before. W narrows forward (never to 0 in the range: the middle's carriers stay
 //       under N/2 until ≈ 0.95 V_bi) and widens in reverse; the exposed ions stay.
-//       The profile adds { bias, qV, recombination(x), photonEnergy, diffusionLength,
-//       carrierMotion(x) }, and each junction { barrier } (the hill now; Vbi stays the equilibrium
+//       The profile adds { bias, qV, water: { n, p } (the first junction's n and p sides' water
+//       levels, eV: its contacts' levels, qV apart; both EF at zero bias), recombination(x),
+//       photonEnergy, diffusionLength, carrierMotion(x) }, and each junction { barrier } (the hill now; Vbi stays the equilibrium
 //       one; drop is the signed hill):
 //         flows: the climber from the n side's level (grows as e^(qV/kT)), the roller from the p
 //           side's (independent of the bias); barrier = V_bi − qV.
@@ -192,12 +193,6 @@
 //       table, the rollers a fixed drop. joined false: the slabs apart, τ 0, no flows, no
 //       depletion (width 0, edges at the junction), ρ and E zero, and nothing transferred.
 //   Extension points:
-//     - Join timeline (07, built: joinProfile below): a relaxation fraction s(τ) from 0 (just
-//       joined: flat bands, water tables V_bi apart) to 1 (this profile). The same solve at every
-//       τ, with the regions' water levels (1 − s)·V_bi apart (solveDevice's `water`): each side's
-//       carriers fill from its own side's level (not the bias path's flat quasi-Fermi levels,
-//       which at s = 0 would flood the p side with the n side's electrons, so the slabs would not
-//       start as two Bulk slabs). τ = 1 is this profile exactly.
 //     - BJT: more regions and contacts; each junction's own drop comes from its contacts' levels
 //       (two biases), the base contact setting the base's majority quasi-Fermi level. Today one
 //       bias moves every region of the other type (Fmaj in solveDevice); two biases would set
@@ -217,7 +212,7 @@ const DECAY = 0.8; // Å: the coupling falls by e over this much extra spacing
 const WELL_DEPTH = 12; // eV
 const WELL_WIDTH = 0.6; // Å
 
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const clampSpacing = (a) => clamp(Number.isFinite(a) ? a : A_CRYSTAL, A_MIN, A_MAX);
 
 export function coupling(level, a) {
@@ -766,6 +761,7 @@ function solveDevice({ regions, contacts, Eg, T, bias = 0 }, eps, water = null) 
   return {
     Eg: gap, T: temp, kT: kt, EF, bias: biasV, qV,
     Vbi: first ? first.Vbi : 0, barrier: first ? first.barrier : 0,
+    water: { n: first ? Fmaj[first.nSide] : EF, p: first ? Fmaj[first.pSide] : EF },
     regions: regionsOut, contacts: contactsOut, junctions: junctions.map(({ top: _t, nSide: _n, pSide: _p, ...j }) => j),
     depletion: first ? { edges: [...first.edges], width: first.width } : { edges: [0.5, 0.5], width: 0 },
     shift, Ec: (x) => Ec0 + shift(x), Ev: (x) => Ev0 + shift(x),

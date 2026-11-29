@@ -53,11 +53,11 @@ import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { h, metric, section, slider } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
-import { JUNCTION_N, joinProfile, junctionProfile } from '../engine.js';
-import { BIAS_MAX, BIAS_MIN, pnJunction } from '../engine.js';
+import { BIAS_MAX, BIAS_MIN, JUNCTION_N, joinProfile, junctionProfile, pnJunction } from '../engine.js';
 import { batteryScene, drawBattery } from '../battery.js';
-import { energyAxis, frame, prepCanvas, redrawOnResize, screenMapper, snapshotOf, subText, text, textWidth } from '../draw.js';
+import { energyAxis, frame, prepCanvas, readsAsNumber, redrawOnResize, screenMapper, snapshotOf, text, textWidth } from '../draw.js';
 import { drawGuides, drawJunction, drawPlot, JUNCTION_E_RANGE, junctionGeometry, junctionScene, plotScene } from '../junction-draw.js';
+import { drawBandEdgeLabels } from '../slab-draw.js';
 import { drawRow, drawRowLegend, rowGeometry, rowLegendLines, rowScene } from '../real-space-row.js';
 import { lookOf } from '../water-style.js';
 import { viewControls, VIEW_STATE_INFO } from '../view-controls.js';
@@ -77,32 +77,31 @@ const BIAS_STATE_INFO = {
   bias: { label: 'Bias, in units of V_bi (+ forward: the p side to the battery\'s + terminal; 0 until joined at τ = 1)', unit: 'V_bi' },
   qV: { label: 'qV: how far the contacts\' water levels are held apart by the battery (the n side\'s higher in forward bias)', unit: 'eV' },
 };
-const finite = (v) => v !== null && v !== '' && Number.isFinite(Number(v));
 const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}`;
 
 function biasControls({ bias: start, onChange }) {
   const ctl = slider({ id: 'bias', name: 'Bias', label: 'Bias', unit: '× V_bi', min: BIAS_MIN, max: BIAS_MAX, step: 0.05,
-    decimals: 2, value: finite(start) ? Number(start) : 0, reset: 0, onChange: () => onChange() });
+    decimals: 2, value: readsAsNumber(start) ? Number(start) : 0, reset: 0, onChange: () => onChange() });
   const readout = metric({ name: 'Water levels apart', label: 'Water levels apart <i>qV</i>', format: (v) => `${signed(v)} eV` });
   const hint = h('p', { class: 'fw-hint' });
   const box = h('fieldset', { class: 'sc-bias', 'aria-label': 'Bias' }, ctl.el,
     h('div', { class: 'sc-readouts' }, readout.el), hint);
   const el = section('Battery', box);
-  let on = true;
+  let connected = true;
   return {
     ctl, el,
     value: () => ctl.get(),
     enable(v) {
-      on = Boolean(v);
-      box.disabled = !on;
-      hint.textContent = on
+      connected = Boolean(v);
+      box.disabled = !connected;
+      hint.textContent = connected
         ? 'Forward (+): the battery lowers the hill. Reverse (−): it raises it. The contacts\' water levels sit qV apart.'
         : 'The battery is connected once the slabs are joined and settled (τ = 1).';
     },
-    state: (J) => ({ bias: on ? ctl.get() : 0, qV: J.qV ?? 0 }),
+    state: (profile) => ({ bias: connected ? ctl.get() : 0, qV: profile.qV ?? 0 }),
     update: (s) => readout.update(s.qV),
     serialize: () => ({ bias: ctl.get() }),
-    restore: (saved) => { if (finite(saved?.bias)) ctl.set(Number(saved.bias)); },
+    restore: (saved) => { if (readsAsNumber(saved?.bias)) ctl.set(Number(saved.bias)); },
   };
 }
 // The battery's label: which way, in volts (qV in eV is V in volts).
@@ -148,8 +147,8 @@ export function mount(container, setup = {}) {
   let cached = null; // the profile at the current joined and τ (one solve per change)
   const timelineProfile = () => {
     const key = `${join.joined()}|${join.tau()}`;
-    if (cached?.key !== key) cached = { key, J: joinProfile({ joined: join.joined(), tau: join.tau() }) };
-    return cached.J;
+    if (cached?.key !== key) cached = { key, profile: joinProfile({ joined: join.joined(), tau: join.tau() }) };
+    return cached.profile;
   };
   // ── end join timeline ──
 
@@ -159,22 +158,20 @@ export function mount(container, setup = {}) {
   const bias = biasControls({ bias: setup.bias, onChange: changed });
   const settled = () => join.joined() && join.tau() === 1;
   const applied = () => (settled() ? bias.value() : 0);
-  const profile = () => {
+  const currentProfile = () => {
     const b = applied();
     if (b === 0) return timelineProfile();
     if (cached?.key !== `bias|${b}`) {
-      const J = junctionProfile({ ...pnJunction(), bias: b });
-      const level = (at) => J.contacts.find((c) => c.at === at).EF;
-      cached = { key: `bias|${b}`, J: { ...J, joined: true, tau: 1, water: { n: level(0), p: level(1) } } };
+      cached = { key: `bias|${b}`, profile: { ...junctionProfile({ ...pnJunction(), bias: b }), joined: true, tau: 1 } };
     }
-    return cached.J;
+    return cached.profile;
   };
   // ── end bias ──
   const getState = () => {
-    const J = profile();
-    return { mode: id, ...views.state(), ...join.state(), ...bias.state(J), barrier: J.barrier, depletionLeft: J.depletion.edges[0],
-      depletionRight: J.depletion.edges[1], depletionWidth: J.depletion.width,
-      climber: J.flows.climber, roller: J.flows.roller, netFlow: J.flows.net };
+    const profile = currentProfile();
+    return { mode: id, ...views.state(), ...join.state(), ...bias.state(profile), barrier: profile.barrier, depletionLeft: profile.depletion.edges[0],
+      depletionRight: profile.depletion.edges[1], depletionWidth: profile.depletion.width,
+      climber: profile.flows.climber, roller: profile.flows.roller, netFlow: profile.flows.net };
   };
 
   const readouts = {
@@ -219,17 +216,9 @@ export function mount(container, setup = {}) {
   let bandFrame = null;
   let geoms = { junction: null, row: null, rho: null, field: null };
 
-  function labelYs(want, hgt) {
-    const gap = hgt + 2;
-    const order = Object.keys(want).sort((a, b) => want[a] - want[b]);
-    const y = {};
-    order.forEach((k, i) => { y[k] = i ? Math.max(want[k], y[order[i - 1]] + gap) : want[k]; });
-    return y;
-  }
-
   // The region names over the band diagram: n and p over their neutral parts, the depletion
   // region's name over it where it fits between them (shortened, then dropped).
-  function regionLabels(ctx, edges, at, L, R, y, joined = true) {
+  function regionLabels(ctx, look, edges, at, L, R, y, joined = true) {
     const place = (s, cx) => { const w = textWidth(ctx, s, colors); return { text: s, x: cx - w / 2, w }; };
     const n = place('n side', Math.max(L + textWidth(ctx, 'n side', colors) / 2 + 2, (L + edges[0]) / 2));
     const p = place('p side', Math.min(R - textWidth(ctx, 'p side', colors) / 2 - 2, (edges[1] + R) / 2));
@@ -238,32 +227,24 @@ export function mount(container, setup = {}) {
       const d = place(s, at);
       if (d.x > n.x + n.w + 8 && d.x + d.w < p.x - 8) { out.push(d); break; }
     }
-    for (const l of out) text(ctx, l.text, { x: l.x + l.w / 2, y }, colors, { color: colors.ink });
+    for (const l of out) text(ctx, l.text, { x: l.x + l.w / 2, y }, colors, { color: look.caption.color });
     return out.map((l) => ({ ...l, y }));
   }
 
   function drawBand() {
     if (!colors) readColors();
     const { ctx, W, H, laidOut } = prepCanvas(bandCv, colors);
-    const J = profile();
+    const profile = currentProfile();
     const look = lookOf(colors, views.view());
     const rect = { ...xSpan(W), T: 32, B: H - 6 };
     const f = frame(rect, [0, 1], JUNCTION_E_RANGE);
-    const scene = junctionScene(f, J, look);
+    const scene = junctionScene(f, profile, look);
     energyAxis(ctx, f, colors, 'E (eV)');
-    if (J.joined) drawGuides(ctx, scene.edges, rect.T - 4, rect.B, look); // under the drawing, so labels stay clear
+    if (profile.joined) drawGuides(ctx, scene.edges, rect.T - 4, rect.B, look); // under the drawing, so labels stay clear
     const { labels } = drawJunction(ctx, scene, look, { t: loop.time(), motion: loop.motion() });
-    const regions = regionLabels(ctx, scene.edges, scene.junction, rect.L, rect.R, rect.T - 16, J.joined);
+    const regions = regionLabels(ctx, look, scene.edges, scene.junction, rect.L, rect.R, rect.T - 16, profile.joined);
 
-    const lbl = look.label;
-    const above = lbl.size / 2; const below = lbl.size * 0.3 + lbl.subSize / 2;
-    const ys = labelYs({ E_c: f.Y(J.Ec(1)), E_v: f.Y(J.Ev(1)), E_F: f.Y(J.water.p) }, above + below); // the p side's
-    const labelBoxes = {};
-    for (const [k, y] of Object.entries(ys)) {
-      const x = rect.R + 8;
-      const w = subText(ctx, 'E', k.slice(2), { x, y }, colors, { color: lbl.color, size: lbl.size, subSize: lbl.subSize });
-      labelBoxes[k] = { x, y: y - above, w, h: above + below };
-    }
+    const { labelBoxes } = drawBandEdgeLabels(ctx, { E_c: f.Y(profile.Ec(1)), E_v: f.Y(profile.Ev(1)), E_F: f.Y(profile.water.p) }, rect.R + 8, look); // the p side's
     geoms.junction = { ...junctionGeometry(scene), labels, labelBoxes, regionLabels: regions };
     bandFrame = laidOut ? f : null;
   }
@@ -280,9 +261,9 @@ export function mount(container, setup = {}) {
     const keyLines = rowLegendLines(ctx, { x: keyX, y: 0 }, look, colors, { maxX, lineH: LINE });
     // Bias (08): the battery wired to contacts at the row's two ends, its circuit under the row;
     // its label takes a key line of its own when it fits nowhere else.
-    const J = profile();
-    const fit = { measure: (s) => textWidth(ctx, s, colors, { size: look.battery.label.size }), maxX, label: biasLabel(J.qV ?? 0) };
-    const ownLine = batteryScene({ L, R, T: 0, B: 0, wireY: 0 }, -(J.qV ?? 0), look, { ...fit, key: { x: 0, y: 0 } }).label.place === 'key';
+    const profile = currentProfile();
+    const fit = { measure: (s) => textWidth(ctx, s, colors, { size: look.battery.label.size }), maxX, label: biasLabel(profile.qV ?? 0) };
+    const ownLine = batteryScene({ L, R, T: 0, B: 0, wireY: 0 }, -(profile.qV ?? 0), look, { ...fit, key: { x: 0, y: 0 } }).label.place === 'key';
     const lines = keyLines + (ownLine ? 1 : 0);
     const want = `${ROW_H + CIRCUIT + (lines - 1) * LINE}px`;
     if (rowEl.style.flexBasis !== want) { rowEl.style.flexBasis = want; drawAll(); return; }
@@ -292,9 +273,9 @@ export function mount(container, setup = {}) {
     const firstLine = H - legendH + LINE / 2;
     // V is the left (n) contact's potential minus the right (p) contact's: −qV, so forward bias
     // puts the + terminal on the p side.
-    const battery = batteryScene({ ...rect, wireY: rect.B + CIRCUIT - 12 }, -(J.qV ?? 0), look, { ...fit, key: { x: keyX, y: firstLine } });
-    const scene = rowScene(f, J.sample, look);
-    const gap = J.joined ? null : gapOf(f);
+    const battery = batteryScene({ ...rect, wireY: rect.B + CIRCUIT - 12 }, -(profile.qV ?? 0), look, { ...fit, key: { x: keyX, y: firstLine } });
+    const scene = rowScene(f, profile.sample, look);
+    const gap = profile.joined ? null : gapOf(f);
     ctx.save();
     if (gap) { // apart: the wash cut at the gap, and no lattice site in it or cut by it
       ctx.beginPath(); ctx.rect(0, 0, gap[0], H); ctx.rect(gap[1], 0, W, H); ctx.clip();
@@ -303,8 +284,8 @@ export function mount(container, setup = {}) {
     }
     drawRow(ctx, scene, look);
     ctx.restore();
-    const edges = J.depletion.edges.map(f.X);
-    if (J.joined) drawGuides(ctx, edges, 0, rect.B + 2, look);
+    const edges = profile.depletion.edges.map(f.X);
+    if (profile.joined) drawGuides(ctx, edges, 0, rect.B + 2, look);
     drawBattery(ctx, battery, look);
     drawRowLegend(ctx, { x: keyX, y: firstLine + (ownLine ? LINE : 0) }, look, colors, { maxX, lineH: LINE });
     geoms.row = { ...rowGeometry(scene), edges, gap, battery };
@@ -316,11 +297,11 @@ export function mount(container, setup = {}) {
     const look = lookOf(colors, views.view());
     const rect = { ...xSpan(W), T: 6, B: H - (axisTitle ? 24 : 6) };
     const f = frame(rect, [0, 1], yr);
-    const J = profile();
-    const scene = plotScene(f, fn(J));
+    const profile = currentProfile();
+    const scene = plotScene(f, fn(profile));
     drawPlot(ctx, scene, look.junction[key], colors, name);
-    const edges = J.depletion.edges.map(f.X);
-    if (J.joined) drawGuides(ctx, edges, 0, rect.B, look);
+    const edges = profile.depletion.edges.map(f.X);
+    if (profile.joined) drawGuides(ctx, edges, 0, rect.B, look);
     if (axisTitle) text(ctx, axisTitle, { x: (rect.L + rect.R) / 2, y: H - 11 }, colors);
     const top = scene.pts.reduce((a, b) => (b.y < a.y ? b : a));
     const bottom = scene.pts.reduce((a, b) => (b.y > a.y ? b : a));
@@ -328,17 +309,17 @@ export function mount(container, setup = {}) {
   }
 
   function drawRho() {
-    const g = drawProfilePlot(rhoCv, 'rho', (J) => J.rho, [-RHO_SCALE, RHO_SCALE], 'ρ(x)');
+    const g = drawProfilePlot(rhoCv, 'rho', (profile) => profile.rho, [-RHO_SCALE, RHO_SCALE], 'ρ(x)');
     geoms.rho = { rect: g.rect, zero: g.zero, edges: g.edges, peakPlus: g.top, peakMinus: g.bottom };
   }
   function drawField() {
-    const g = drawProfilePlot(fieldCv, 'field', (J) => J.E, [-0.15 * FIELD_SCALE, FIELD_SCALE], 'E(x)', 'position x →');
+    const g = drawProfilePlot(fieldCv, 'field', (profile) => profile.E, [-0.15 * FIELD_SCALE, FIELD_SCALE], 'E(x)', 'position x →');
     geoms.field = { rect: g.rect, zero: g.zero, edges: g.edges, peak: g.top };
   }
 
   // The space between the slabs while they are apart, at the junction (canvas px), as in the band diagram.
   const gapOf = (f) => {
-    const x = f.X(profile().junctions[0]?.at ?? 0.5); const half = lookOf(colors, views.view()).junction.gap / 2;
+    const x = f.X(currentProfile().junctions[0]?.at ?? 0.5); const half = lookOf(colors, views.view()).junction.gap / 2;
     return [x - half, x + half];
   };
 

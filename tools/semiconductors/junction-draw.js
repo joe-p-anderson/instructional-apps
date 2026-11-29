@@ -48,7 +48,7 @@
 //   drawPlot(ctx, scene, style, colors, name)   the curve, filled to its zero line, the zero
 //       line and the axis, with the quantity's name in the left margin
 
-import { bandEdges, fermi } from './engine.js';
+import { bandEdges, clamp, fermi } from './engine.js';
 import { line, subText, text, textWidth } from './draw.js';
 import { drawSlab, drawWaterTable, geometryOf, slabScene } from './slab-draw.js';
 
@@ -56,7 +56,6 @@ import { drawSlab, drawWaterTable, geometryOf, slabScene } from './slab-draw.js'
 // and the n side's valence tank.
 export const JUNCTION_E_RANGE = Object.freeze([-2.75, 4.9]);
 
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const frac = (v) => v - Math.floor(v);
 const TAU = 2 * Math.PI;
 
@@ -273,7 +272,7 @@ export function drawJunction(ctx, scene, look, { t = 0, motion = true } = {}) {
     const spot = lab.anchors.map((a) => ({ x: a.align === 'left' ? a.x : a.x - w, y: a.y }))
       .find((a) => a.x >= L + 2 && a.x + w <= R - 2);
     if (spot) {
-      const color = look.water ? look.junction.recombination.photon.color : colors.ink;
+      const color = look.water ? look.junction.recombination.photon.color : rl.color;
       if (sub) subText(ctx, main, sub, spot, colors, { color, size: rl.size, subSize: rl.size });
       else text(ctx, main, spot, colors, { color, size: rl.size, align: 'left' });
       labels.push({ text: lab.text, x: spot.x, y: spot.y - rl.size / 2 - 2, w, h: rl.size + 4 });
