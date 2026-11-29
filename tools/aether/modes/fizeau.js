@@ -44,17 +44,20 @@
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { button, h, section, slider, toggle } from '../../../framework/v1/ui-kit.js';
+import { button, h, section, slider } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { FIZEAU, MODELS, fizeauCsv, fizeauLine, fizeauShift, noisyReading } from '../engine.js';
 import { createEyepiece } from '../eyepiece.js';
 import { micrometerDrum } from '../drum.js';
 import { drawFizeauSchematic } from '../fizeau-schematic.js';
-import { MODEL_STYLE, dots, legend, plotFrame, strokeSeries } from '../plot.js';
+import { MODEL_STYLE, plotFrame, strokeSeries } from '../plot.js';
 import { copyButton, readingsTable } from '../readings.js';
 import { LAYERS } from '../layers.js';
-import { PREDICTIONS, PREDICTION_STYLE, fizeauLinePoints, predictionEntries } from '../predictions.js';
-import { fontOf, prepCanvas, redrawOnResize, snapshotOf } from '../draw.js';
+import { PREDICTIONS, fizeauLinePoints, predictedOf, predictionEntries, restorePredictions, savedPredictions }
+  from '../predictions.js';
+import { prepCanvas, readsAsNumber, redrawOnResize, snapshotOf, textOf } from '../draw.js';
+import { controlValues, drawModelsAndPredictions, lambdaSlider, layerControls, modelLayers, restoreControls,
+  setupFrom, sigmaSlider, toolState } from '../experiment.js';
 import { toolStyles } from '../styles.js';
 
 export const id = 'fizeau';
@@ -87,96 +90,81 @@ const STATE_INFO = {
   ...Object.fromEntries(PREDICTIONS.fizeau.map((name, i) => [name, { label: `Your f, ${MODELS[i].label}`, unit: '' }])),
 };
 
-const finite = (v) => v !== null && v !== '' && Number.isFinite(Number(v));
 const sign = (v) => (Number(v) < 0 ? -1 : 1);
 const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 
 export function mount(container, setup = {}) {
-  const start = { ...DEFAULTS };
-  for (const k of Object.keys(DEFAULTS)) if (finite(setup?.[k])) start[k] = Number(setup[k]);
-  const fixed = { n: start.n, L: start.L, lambda: start.lambda * 1e-9 }; // SI, for the engine
-  let lambdaNm = start.lambda;
-  let sigma = Math.max(0, start.sigma);
-  let flow = sign(start.flow);
+  const initial = setupFrom(DEFAULTS, setup);
+  // The apparatus as the student sees it (λ in nm); the Standalone sliders change it.
+  const rig = { n: initial.n, L: initial.L, lambdaNm: initial.lambda };
+  const apparatusSI = () => ({ n: rig.n, L: rig.L, lambda: rig.lambdaNm * 1e-9 }); // for the engine
+  let sigma = Math.max(0, initial.sigma);
+  let flow = sign(initial.flow);
   const changes = createEmitter();
   let quiet = false;
 
   // ── Controls ──
   const ctl = {
     v: slider({ id: 'v', label: 'Water speed v', name: 'Water speed v', unit: 'm/s',
-      min: 0, max: V_MAX, step: 0.01, decimals: 2, value: Math.min(V_MAX, Math.max(0, start.v)),
+      min: 0, max: V_MAX, step: 0.01, decimals: 2, value: Math.min(V_MAX, Math.max(0, initial.v)),
       onChange: () => { if (!quiet) speedChanged(); } }),
     reverse: button({ id: 'reverse', name: 'Reverse flow', onClick: () => reverse() }),
-    reading: micrometerDrum({ id: 'drum', value: start.reading, onChange: () => { if (!quiet) update(); } }),
+    reading: micrometerDrum({ id: 'drum', value: initial.reading, onChange: () => { if (!quiet) update(); } }),
     record: button({ id: 'record', name: 'Record', onClick: () => record(), onLock: () => syncRecord() }),
-    copy: copyButton({ text: () => fizeauCsv(readings, fixed) }),
+    copy: copyButton({ text: () => fizeauCsv(readings, apparatusSI()) }),
   };
   // Standalone only: the apparatus and the noise as Controls.
+  const onApparatus = () => { if (!quiet) apparatusChanged(); };
   const apparatus = setup?.adjustable === true ? {
     L: slider({ id: 'L', label: 'Tube length L', name: 'Tube length L (each arm)', unit: 'm',
-      min: 0.1, max: 5, step: 0.001, decimals: 3, value: start.L, onChange: () => { if (!quiet) apparatusChanged(); } }),
-    lambda: slider({ id: 'lambda', label: 'Wavelength λ', name: 'Wavelength λ', unit: 'nm',
-      min: 400, max: 700, step: 0.1, decimals: 1, value: start.lambda, onChange: () => { if (!quiet) apparatusChanged(); } }),
+      min: 0.1, max: 5, step: 0.001, decimals: 3, value: initial.L, onChange: onApparatus }),
+    lambda: lambdaSlider(initial.lambda, onApparatus),
     n: slider({ id: 'n', label: 'Refractive index n', name: 'Refractive index n',
-      min: 1, max: 2, step: 0.001, decimals: 3, value: start.n, onChange: () => { if (!quiet) apparatusChanged(); } }),
-    sigma: slider({ id: 'sigma', label: 'Reading noise σ', name: 'Reading noise σ', unit: 'fringes',
-      min: 0, max: 0.3, step: 0.005, decimals: 3, value: sigma, onChange: () => { if (!quiet) noiseChanged(); } }),
+      min: 1, max: 2, step: 0.001, decimals: 3, value: initial.n, onChange: onApparatus }),
+    sigma: sigmaSlider(sigma, 0.3, () => { if (!quiet) noiseChanged(); }),
   } : null;
   if (apparatus) readApparatus(); // a Setup value outside a slider's range is clamped
-  const layers = MODELS.map((m, i) => {
-    const style = MODEL_STYLE[m.id];
-    const dash = style.dash.length ? ' ae-swatch-dashed' : '';
-    const note = m.note ? h('p', { class: 'ae-model-note' }, m.note) : null;
-    const layer = toggle({ id: LAYERS.fizeau[i], name: `${m.label} line`, value: true,
-      label: `<span class="fw-legend-line ae-swatch${dash}" style="--ae-swatch:${style.color}"></span>${m.label}`,
-      onChange: () => draw(),
-      onHide: (hidden) => { if (note) note.hidden = hidden; draw(); } });
-    layer.el.classList.add('ae-layer');
-    return { model: m, layer, note };
-  });
-  const layerShown = ({ layer }) => !layer.isHidden() && layer.get();
+  const layers = modelLayers({ ids: LAYERS.fizeau, styles: MODEL_STYLE, noun: 'line', draw: () => draw() });
   const predictions = predictionEntries({ prefix: 'f', name: (m) => `Your f, ${m.label}`,
     onChange: () => { if (!quiet) update(); } });
-  const predicted = () => Object.fromEntries(predictions.map(({ name, ctl: c }) => [name, c.get()]));
 
-  const getState = () => ({ mode: id, v: ctl.v.get(), flow, n: fixed.n, L: fixed.L, lambda: lambdaNm,
-    reading: ctl.reading.get(), sigma, readings: readings.length, ...predicted() });
+  const getState = () => ({ mode: id, v: ctl.v.get(), flow, n: rig.n, L: rig.L, lambda: rig.lambdaNm,
+    reading: ctl.reading.get(), sigma, readings: readings.length, ...predictedOf(predictions) });
 
   // ── The fringes: nature's position for the current flow plus this presentation's noise, and
   // the slide on Reverse ──
   const freshNoise = () => noisyReading(0, sigma);
   let noise = freshNoise();
-  const target = () => BASE + (flow * fizeauShift(NATURE, { ...fixed, v: ctl.v.get() })) / 2 + noise;
-  let shown = target();
+  const target = () => BASE + (flow * fizeauShift(NATURE, { ...apparatusSI(), v: ctl.v.get() })) / 2 + noise;
+  let fringeAt = target(); // where the fringes are drawn now, in fringes right of the fiducial
   let slide = null; // { from, to, t0 } while the fringes move
   let phase = 0; // the water's dashes
   let raf = 0;
   let last = 0;
 
   // ── Readings: the first placement, locked by Reverse, and the recorded reversal shifts ──
-  let first = null; // { flow, reading } once Reverse has locked the first placement
+  let firstPlacement = null; // { flow, reading } once Reverse has locked it
   const readings = []; // [{ v (m/s), dN (fringes) }], in the order recorded; not State
-  const ready = () => first !== null && first.flow !== flow && !slide;
-  const placeFirst = (f) => { first = f; ctl.reading.mark(f ? f.reading : null); };
+  const ready = () => firstPlacement !== null && firstPlacement.flow !== flow && !slide;
+  const placeFirst = (f) => { firstPlacement = f; ctl.reading.mark(f ? f.reading : null); };
   function syncRecord() { ctl.record.el.disabled = ctl.record.isLocked() || !ready(); }
 
   function reverse() {
     placeFirst({ flow, reading: ctl.reading.get() });
     flow = -flow;
     noise = freshNoise();
-    slide = { from: shown, to: target(), t0: performance.now() };
+    slide = { from: fringeAt, to: target(), t0: performance.now() };
     update();
   }
   function speedChanged() {
     placeFirst(null);
-    if (slide) slide.to = target(); else shown = target();
+    if (slide) slide.to = target(); else fringeAt = target();
     update();
   }
   function readApparatus() {
-    fixed.L = apparatus.L.get();
-    fixed.n = apparatus.n.get();
-    lambdaNm = apparatus.lambda.get();
-    fixed.lambda = lambdaNm * 1e-9;
+    rig.L = apparatus.L.get();
+    rig.n = apparatus.n.get();
+    rig.lambdaNm = apparatus.lambda.get();
     sigma = apparatus.sigma.get();
   }
   function apparatusChanged() {
@@ -193,7 +181,8 @@ export function mount(container, setup = {}) {
   function record() {
     if (!ready()) return;
     const now = ctl.reading.get();
-    readings.push({ v: ctl.v.get(), dN: first.flow > 0 ? first.reading - now : now - first.reading });
+    const before = firstPlacement.reading;
+    readings.push({ v: ctl.v.get(), dN: firstPlacement.flow > 0 ? before - now : now - before });
     table.set(readings.map((r) => [r.v, r.dN]));
     placeFirst(null);
     update();
@@ -207,7 +196,7 @@ export function mount(container, setup = {}) {
     phase = (phase + ctl.v.get() * DASH_PX_PER_MPS * dt) % 1600;
     if (slide) {
       const k = Math.min(1, (now - slide.t0) / SLIDE_MS);
-      shown = slide.from + (slide.to - slide.from) * ease(k);
+      fringeAt = slide.from + (slide.to - slide.from) * ease(k);
       drawEyepiece();
       if (k >= 1) { slide = null; syncRecord(); }
     }
@@ -229,10 +218,10 @@ export function mount(container, setup = {}) {
   const root = h('div', { class: 'fw-tool ae-tool', 'data-tool': 'aether', 'data-mode': id },
     toolStyles(),
     h('aside', { class: 'fw-controls' },
-      section('Your predictions: drag coefficient f', ...predictions.map(({ ctl: c }) => c.el)),
+      section('Your predictions: drag coefficient f', ...predictions.map((p) => p.ctl.el)),
       section('Water', ctl.v.el, ctl.reverse.el, ctl.record.el, ctl.copy.row),
-      ...(apparatus ? [section('Apparatus', ...Object.values(apparatus).map((c) => c.el))] : []),
-      section('Model lines', ...layers.flatMap(({ layer, note }) => (note ? [layer.el, note] : [layer.el])))),
+      ...(apparatus ? [section('Apparatus', ...Object.values(apparatus).map((a) => a.el))] : []),
+      section('Model lines', ...layerControls(layers))),
     h('div', { class: 'fw-displays' },
       h('div', { class: 'ae-displays ae-fizeau' },
         h('div', { class: 'fw-display ae-apparatus', 'data-display': 'apparatus' }, schematicCv),
@@ -242,50 +231,38 @@ export function mount(container, setup = {}) {
 
   let colors = null;
   const readColors = () => { colors = plotTheme(root); };
-  const lineH = () => Math.max(13, colors.font.size) * 1.3;
 
   // ── Drawing ──
   function drawApparatus() {
     const { ctx, W, H } = prepCanvas(schematicCv, colors.background);
-    drawFizeauSchematic(ctx, W, H, { flow, phase, colors, font: fontOf(colors), lineH: lineH() });
+    drawFizeauSchematic(ctx, W, H, { flow, phase, ...textOf(colors) });
   }
 
   function drawEyepiece() {
-    eyepiece.render({ offset: shown, lambda: lambdaNm, crosshair: ctl.reading.get(), ghost: first?.reading ?? null });
+    eyepiece.render({ offset: fringeAt, lambda: rig.lambdaNm, crosshair: ctl.reading.get(),
+      ghost: firstPlacement?.reading ?? null });
     ctl.reading.refresh();
   }
 
   function drawPlot() {
     const { ctx, W, H } = prepCanvas(plotCv, colors.background);
-    const font = fontOf(colors);
+    const text = textOf(colors);
+    const si = apparatusSI();
     const xMax = Math.ceil(V_MAX);
     // The scale fits the steepest Model (Total drag) whether or not its layer is shown, so a
     // hidden line never changes the axes.
-    const yMax = Math.max(0.4, Math.ceil(fizeauLine(1, fixed) * xMax * 5) / 5);
+    const yMax = Math.max(0.4, Math.ceil(fizeauLine(1, si) * xMax * 5) / 5);
     const frame = plotFrame(ctx, W, H, {
       x: { min: 0, max: xMax, step: 1, title: 'Water speed v (m/s)' },
       // A little below 0, so the Stationary line clears the axis.
       y: { min: -0.04 * yMax, max: yMax, step: yMax > 1 ? 0.2 : 0.1, title: 'ΔN on reversal (fringes)',
         format: (t) => t.toFixed(1) },
-      colors, font, lineH: lineH(),
+      ...text,
     });
     const v = ctl.v.get();
     strokeSeries(ctx, frame, [[v, 0], [v, yMax]], { color: colors.axis, width: 1, dash: [2, 4] });
-    const shownLayers = layers.filter(layerShown);
-    for (const { model: m } of shownLayers) {
-      strokeSeries(ctx, frame, fizeauLinePoints(m.drag(fixed.n), fixed, xMax), MODEL_STYLE[m.id]);
-    }
-    // The student's own lines, through the same normalization; an empty or invalid entry draws none.
-    const yours = predictions.filter(({ ctl: c }) => !c.isHidden() && c.get() !== null);
-    for (const { model: m, ctl: c } of yours) {
-      strokeSeries(ctx, frame, fizeauLinePoints(c.get(), fixed, xMax), PREDICTION_STYLE[m.id]);
-    }
-    dots(ctx, frame, readings.map((r) => [r.v, r.dN]), { color: colors.ink, r: 4 });
-    legend(ctx, frame, [
-      ...shownLayers.map(({ model: m }) => ({ label: m.short, ...MODEL_STYLE[m.id] })),
-      // One key entry for all of them: the colour says which Model each dotted line predicts.
-      ...(yours.length ? [{ label: 'Your predictions', ...PREDICTION_STYLE[yours[0].model.id], color: colors.text }] : []),
-    ], { colors, font, lineH: lineH() });
+    drawModelsAndPredictions(ctx, frame, { layers, styles: MODEL_STYLE, modelValue: (m) => m.drag(rig.n),
+      curve: (f) => fizeauLinePoints(f, si, xMax), predictions, points: readings.map((r) => [r.v, r.dN]), text });
   }
 
   function draw() {
@@ -307,36 +284,31 @@ export function mount(container, setup = {}) {
   update();
 
   return {
-    state: {
-      snapshot: getState,
-      describe: () => structuredClone(STATE_INFO),
-      onChange: (fn) => changes.on(fn),
-    },
+    state: toolState(getState, STATE_INFO, changes),
     controls: controlRegistry([ctl.v, ctl.reverse, ctl.reading, ctl.record, ctl.copy, ...layers.map(({ layer }) => layer),
-      ...predictions.map(({ ctl: c }) => c), ...Object.values(apparatus ?? {})]),
+      ...predictions.map((p) => p.ctl), ...Object.values(apparatus ?? {})]),
     displays: [
       { id: 'apparatus', label: 'Apparatus', snapshot: snapshotOf(schematicCv, draw) },
       eyepiece.display,
       { id: 'plot', label: 'Reversal shift against water speed', snapshot: snapshotOf(plotCv, draw) },
     ],
-    serialize: () => ({ v: ctl.v.get(), flow, reading: ctl.reading.get(),
-      predictions: Object.fromEntries(Object.entries(predicted()).filter(([, f]) => f !== null)),
-      ...(apparatus ? { apparatus: Object.fromEntries(Object.entries(apparatus).map(([k, c]) => [k, c.get()])) } : {}) }),
+    serialize: () => ({ v: ctl.v.get(), flow, reading: ctl.reading.get(), predictions: savedPredictions(predictions),
+      ...(apparatus ? { apparatus: controlValues(apparatus) } : {}) }),
     restore(saved = {}) {
       quiet = true;
       try {
-        if (finite(saved?.v)) ctl.v.set(Number(saved.v));
-        if (finite(saved?.flow)) flow = sign(saved.flow);
-        if (finite(saved?.reading)) ctl.reading.set(Number(saved.reading));
-        for (const { name, ctl: c } of predictions) if (finite(saved?.predictions?.[name])) c.set(Number(saved.predictions[name]));
-        if (apparatus) for (const [k, c] of Object.entries(apparatus)) if (finite(saved?.apparatus?.[k])) c.set(Number(saved.apparatus[k]));
+        if (readsAsNumber(saved?.v)) ctl.v.set(Number(saved.v));
+        if (readsAsNumber(saved?.flow)) flow = sign(saved.flow);
+        if (readsAsNumber(saved?.reading)) ctl.reading.set(Number(saved.reading));
+        restorePredictions(predictions, saved?.predictions);
+        if (apparatus) restoreControls(apparatus, saved?.apparatus);
       } finally {
         quiet = false;
       }
       if (apparatus) { readApparatus(); noise = freshNoise(); }
       slide = null;
       placeFirst(null);
-      shown = target();
+      fringeAt = target();
       update();
     },
     resize: () => { readColors(); draw(); },

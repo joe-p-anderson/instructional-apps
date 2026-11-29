@@ -12,9 +12,12 @@
 //       ctl is a v1 Control (get/set/lock/hide…; get() is a number or null) whose el is a labelled
 //       text box; every keystroke updates the value and calls onChange(). An invalid entry is
 //       marked aria-invalid and reads as null. set(v) takes a number, text or null.
+//   predictedOf(entries) -> { name: number | null }   every entry's value, as State publishes it
+//   savedPredictions(entries) -> { name: number }   the entered ones only (serialize())
+//   restorePredictions(entries, saved)   sets each entry whose saved value reads as a number
 //   PREDICTION_STYLE[id] -> { color, width, dash, alpha }   a student line, apart from the Model
 //       lines (../plot.js MODEL_STYLE): thinner, dotted, in the Model's colour.
-//   fizeauLinePoints(f, fixed, xMax) -> [[0, 0], [xMax, ΔN]] or null when f is null: the same
+//   fizeauLinePoints(f, apparatus, xMax) -> [[0, 0], [xMax, ΔN]] or null when f is null: the same
 //       normalization (engine fizeauLine) the Model lines go through.
 //   mmCurvePoints(k, setup, centre) -> [[θ (degrees), reading], ...] over 0..360° or null when k is
 //       null: the cos 2(θ − φ) curve about centre with peak-to-peak mmPeakToPeak(k, setup) (engine),
@@ -25,6 +28,7 @@ import { createControl } from '../../framework/v1/control.js';
 import { h } from '../../framework/v1/ui-kit.js';
 import { MODELS, fizeauLine, mmPeakToPeak } from './engine.js';
 import { MODEL_STYLE } from './plot.js';
+import { readsAsNumber } from './draw.js';
 
 const capitalized = (s) => s[0].toUpperCase() + s.slice(1);
 export const predictionNames = (prefix) => Object.freeze(MODELS.map((m) => `${prefix}${capitalized(m.id)}`));
@@ -41,12 +45,21 @@ export function readPrediction(text) {
   return Number.isFinite(n) ? n : null;
 }
 
+export const predictedOf = (entries) => Object.fromEntries(entries.map(({ name, ctl }) => [name, ctl.get()]));
+
+export const savedPredictions = (entries) => Object.fromEntries(Object.entries(predictedOf(entries))
+  .filter(([, v]) => v !== null));
+
+export function restorePredictions(entries, saved) {
+  for (const { name, ctl } of entries) if (readsAsNumber(saved?.[name])) ctl.set(Number(saved[name]));
+}
+
 export const PREDICTION_STYLE = Object.freeze(Object.fromEntries(MODELS.map((m) => [m.id,
   Object.freeze({ color: MODEL_STYLE[m.id].color, width: 1.5, dash: [1.5, 4], alpha: 0.95 })])));
 
-export function fizeauLinePoints(f, fixed, xMax) {
+export function fizeauLinePoints(f, apparatus, xMax) {
   if (f === null || !Number.isFinite(f)) return null;
-  return [[0, 0], [xMax, fizeauLine(f, fixed) * xMax]];
+  return [[0, 0], [xMax, fizeauLine(f, apparatus) * xMax]];
 }
 
 const MM_STEP = 2.5; // degrees between the curve's points

@@ -52,7 +52,7 @@ Three Parts. Students may do them in any order relative to the bench.
 - **Panels:** four side-by-side panels, one per Model, each showing water flowing at v with wavefronts crossing it.
 - **Fresnel panel:** shows aether particles, with the excess (n² − 1 of every n²) carried along with the water.
 - **Lorentz/Einstein panel:** shows relativistic velocity addition, with no aether.
-- **Controls:** v and n sliders. Running n down to 1 makes the differences between Models vanish.
+- **Controls:** v and n sliders. Running n down to 1 makes Stationary, Fresnel and Lorentz/Einstein alike (no drag in air); Total drag still differs, its light carried at c + v.
 - **No numbers:** no speed readout, no f and no formula, because students derive f = 1 − 1/n² on paper during lab.
 - **Labels:** the aether panels are labeled as the 1880s models.
 
@@ -150,7 +150,7 @@ The deep module, which all Modes and both Activities depend on.
 - **CSV text:**
   - **Fizeau columns:** v (m/s) and ΔN_rev (fringes).
   - **M–M columns:** mark, θ (degrees) and reading (fringes).
-  - **Header:** the fixed setup values (L, λ, n) as a short header the student can keep.
+  - **Header:** the fixed setup values as a short header the student can keep: L, λ and n for Fizeau; L, λ, the aether wind v and n = 1 (air) for M–M (v is needed to normalize the readings).
 
 ### Tool
 

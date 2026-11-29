@@ -31,11 +31,11 @@
 import { h } from '../../framework/v1/ui-kit.js';
 import { fringeIntensity } from './engine.js';
 import { prepCanvas, snapshotOf } from './draw.js';
+import { STYLE } from './styles.js';
 
 export const PX_PER_FRINGE = 160;
 
-const FIELD_DARK = '#050505';
-const RING = '#3a3a3a';
+const LOOK = STYLE.eyepiece;
 
 export function createEyepiece({ id = 'eyepiece', label = 'Eyepiece', draw } = {}) {
   const canvas = h('canvas', { class: 'ae-canvas', role: 'img', 'aria-label': label });
@@ -45,7 +45,7 @@ export function createEyepiece({ id = 'eyepiece', label = 'Eyepiece', draw } = {
   function render(view = {}) {
     const { offset = 0, crosshair = 0, ghost = null, intensity = fringeIntensity, lambda = 550, shade = null } = view;
     const color = view.color ?? wavelengthColor(lambda);
-    const { ctx, W, H, laidOut } = prepCanvas(canvas, FIELD_DARK);
+    const { ctx, W, H, laidOut } = prepCanvas(canvas, LOOK.field);
     const cx = W / 2; const cy = H / 2;
     const R = Math.max(10, Math.min(W, H) / 2 - 10);
     const X = (x) => cx + x * PX_PER_FRINGE;
@@ -80,7 +80,7 @@ export function createEyepiece({ id = 'eyepiece', label = 'Eyepiece', draw } = {
     ctx.restore();
     // The eyepiece's barrel.
     ctx.lineWidth = 8;
-    ctx.strokeStyle = RING;
+    ctx.strokeStyle = LOOK.ring;
     ctx.beginPath();
     ctx.arc(cx, cy, R + 4, 0, 2 * Math.PI);
     ctx.stroke();
@@ -106,10 +106,10 @@ function outlinedLine(ctx, x0, y0, x1, y1, width, dash = []) {
   ctx.save();
   ctx.setLineDash(dash);
   ctx.lineCap = 'butt';
-  ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+  ctx.strokeStyle = LOOK.lineEdge;
   ctx.lineWidth = width + 2;
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-  ctx.strokeStyle = '#ffffff';
+  ctx.strokeStyle = LOOK.line;
   ctx.lineWidth = width;
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
   ctx.restore();
