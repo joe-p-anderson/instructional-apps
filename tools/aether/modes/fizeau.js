@@ -11,7 +11,8 @@
 // State (state.snapshot(), each with a label and unit in describe()): mode ('fizeau'), v (m/s),
 //   flow (+1 or −1), n, L (m), lambda (nm), reading (fringes, the micrometer drum), sigma
 //   (fringes), readings (the number recorded; the readings themselves are not State, so Report
-//   snapshots don't carry them: they leave only through Copy CSV).
+//   snapshots don't carry them: they leave only through Copy CSV), and the student's predicted f
+//   per Model: fStationary, fTotal, fFresnel, fLorentz (null while empty).
 // Controls: slider 'v' (Water speed v, 0 to V_MAX m/s); button 'reverse' (Reverse flow: locks the
 //   drum's reading as the first placement, flips the flow, draws fresh noise, and the fringes
 //   slide to their new place over SLIDE_MS); 'drum' (../drum.js, the micrometer below the
@@ -21,18 +22,21 @@
 //   ../readings.js, the engine's fizeauCsv text); and the Revealable layers, one toggle per
 //   Model (ids in ../layers.js: lineStationary, lineTotal, lineFresnel, lineLorentz). Hiding a
 //   layer hides its line, its legend entry and its Controls-panel entry (label and note); in
-//   Standalone the toggle also turns the line off.
+//   Standalone the toggle also turns the line off. Before those, the prediction entries
+//   (../predictions.js), one number box per Model, ids = State names fStationary, fTotal,
+//   fFresnel, fLorentz: each entered f draws the student's own dotted line on the plot.
 // Displays: 'apparatus' (../fizeau-schematic.js: the beams, the flowing water paced by v, the v
 //   arrows and the "with the flow" legend, all flipping on Reverse), 'eyepiece' (../eyepiece.js,
 //   the fringes at nature's position for the current flow, the crosshair at the drum's reading)
 //   (the first placement as a dashed crosshair, also marked on the drum) and 'plot' (ΔN_rev
-//   against v: a line per shown Model layer, the current v marked, the recorded readings as dots
-//   and in a small readings table under the plot).
+//   against v: a line per shown Model layer, the student's dotted prediction lines, the current v
+//   marked, the recorded readings as dots and in a small readings table under the plot).
 // Nature is the Lorentz/Einstein row: the eyepiece's fringes sit at BASE + flow·ΔN_rev/2 + noise,
 //   so a reversal moves them by ΔN_rev give or take the noise. The noise (Gaussian, σ = sigma) is
 //   drawn at mount and afresh on each Reverse, never seeded per Run.
-// serialize() is { v, flow, reading }, without the readings; restore() ignores non-numbers,
-//   clamps, clears the first placement, and reports once.
+// serialize() is { v, flow, reading, predictions: { fFresnel: …, … } (entered ones only) }, without
+//   the readings; restore() ignores non-numbers, clamps, clears the first placement, and reports
+//   once.
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
@@ -45,6 +49,7 @@ import { drawFizeauSchematic } from '../fizeau-schematic.js';
 import { MODEL_STYLE, dots, legend, plotFrame, strokeSeries } from '../plot.js';
 import { copyButton, readingsTable } from '../readings.js';
 import { LAYERS } from '../layers.js';
+import { PREDICTIONS, PREDICTION_STYLE, fizeauLinePoints, predictionEntries } from '../predictions.js';
 import { fontOf, prepCanvas, redrawOnResize, snapshotOf } from '../draw.js';
 import { toolStyles } from '../styles.js';
 
@@ -74,6 +79,7 @@ const STATE_INFO = {
   reading: { label: 'Micrometer reading', unit: 'fringes' },
   sigma: { label: 'Reading noise σ', unit: 'fringes' },
   readings: { label: 'Readings recorded', unit: '' },
+  ...Object.fromEntries(PREDICTIONS.fizeau.map((name, i) => [name, { label: `Your f, ${MODELS[i].label}`, unit: '' }])),
 };
 
 const finite = (v) => v !== null && v !== '' && Number.isFinite(Number(v));
@@ -111,9 +117,12 @@ export function mount(container, setup = {}) {
     return { model: m, layer, note };
   });
   const layerShown = ({ layer }) => !layer.isHidden() && layer.get();
+  const predictions = predictionEntries({ prefix: 'f', name: (m) => `Your f, ${m.label}`,
+    onChange: () => { if (!quiet) update(); } });
+  const predicted = () => Object.fromEntries(predictions.map(({ name, ctl: c }) => [name, c.get()]));
 
   const getState = () => ({ mode: id, v: ctl.v.get(), flow, n: fixed.n, L: fixed.L, lambda: start.lambda,
-    reading: ctl.reading.get(), sigma, readings: readings.length });
+    reading: ctl.reading.get(), sigma, readings: readings.length, ...predicted() });
 
   // ── The fringes: nature's position for the current flow plus this presentation's noise, and
   // the slide on Reverse ──
@@ -184,6 +193,7 @@ export function mount(container, setup = {}) {
   const root = h('div', { class: 'fw-tool ae-tool', 'data-tool': 'aether', 'data-mode': id },
     toolStyles(),
     h('aside', { class: 'fw-controls' },
+      section('Your predictions: drag coefficient f', ...predictions.map(({ ctl: c }) => c.el)),
       section('Water', ctl.v.el, ctl.reverse.el, ctl.record.el, ctl.copy.row),
       section('Model lines', ...layers.flatMap(({ layer, note }) => (note ? [layer.el, note] : [layer.el])))),
     h('div', { class: 'fw-displays' },
@@ -226,12 +236,19 @@ export function mount(container, setup = {}) {
     strokeSeries(ctx, frame, [[v, 0], [v, yMax]], { color: colors.axis, width: 1, dash: [2, 4] });
     const shownLayers = layers.filter(layerShown);
     for (const { model: m } of shownLayers) {
-      const slope = fizeauLine(m.drag(fixed.n), fixed);
-      strokeSeries(ctx, frame, [[0, 0], [xMax, slope * xMax]], MODEL_STYLE[m.id]);
+      strokeSeries(ctx, frame, fizeauLinePoints(m.drag(fixed.n), fixed, xMax), MODEL_STYLE[m.id]);
+    }
+    // The student's own lines, through the same normalization; an empty or invalid entry draws none.
+    const yours = predictions.filter(({ ctl: c }) => !c.isHidden() && c.get() !== null);
+    for (const { model: m, ctl: c } of yours) {
+      strokeSeries(ctx, frame, fizeauLinePoints(c.get(), fixed, xMax), PREDICTION_STYLE[m.id]);
     }
     dots(ctx, frame, readings.map((r) => [r.v, r.dN]), { color: colors.ink, r: 4 });
-    legend(ctx, frame, shownLayers.map(({ model: m }) => ({ label: m.short, ...MODEL_STYLE[m.id] })),
-      { colors, font, lineH: lineH() });
+    legend(ctx, frame, [
+      ...shownLayers.map(({ model: m }) => ({ label: m.short, ...MODEL_STYLE[m.id] })),
+      // One key entry for all of them: the colour says which Model each dotted line predicts.
+      ...(yours.length ? [{ label: 'Your predictions', ...PREDICTION_STYLE[yours[0].model.id], color: colors.text }] : []),
+    ], { colors, font, lineH: lineH() });
   }
 
   function draw() {
@@ -258,19 +275,22 @@ export function mount(container, setup = {}) {
       describe: () => structuredClone(STATE_INFO),
       onChange: (fn) => changes.on(fn),
     },
-    controls: controlRegistry([ctl.v, ctl.reverse, ctl.reading, ctl.record, ctl.copy, ...layers.map(({ layer }) => layer)]),
+    controls: controlRegistry([ctl.v, ctl.reverse, ctl.reading, ctl.record, ctl.copy, ...layers.map(({ layer }) => layer),
+      ...predictions.map(({ ctl: c }) => c)]),
     displays: [
       { id: 'apparatus', label: 'Apparatus', snapshot: snapshotOf(schematicCv, draw) },
       eyepiece.display,
       { id: 'plot', label: 'Reversal shift against water speed', snapshot: snapshotOf(plotCv, draw) },
     ],
-    serialize: () => ({ v: ctl.v.get(), flow, reading: ctl.reading.get() }),
+    serialize: () => ({ v: ctl.v.get(), flow, reading: ctl.reading.get(),
+      predictions: Object.fromEntries(Object.entries(predicted()).filter(([, f]) => f !== null)) }),
     restore(saved = {}) {
       quiet = true;
       try {
         if (finite(saved?.v)) ctl.v.set(Number(saved.v));
         if (finite(saved?.flow)) flow = sign(saved.flow);
         if (finite(saved?.reading)) ctl.reading.set(Number(saved.reading));
+        for (const { name, ctl: c } of predictions) if (finite(saved?.predictions?.[name])) c.set(Number(saved.predictions[name]));
       } finally {
         quiet = false;
       }

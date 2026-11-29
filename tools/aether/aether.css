@@ -71,3 +71,10 @@
 .ae-tool .ae-readings .ae-readings-empty td { text-align: center; color: var(--fw-text-muted); }
 .ae-tool .ae-copy { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ae-tool .ae-copy-status { font-size: 13px; color: var(--fw-text-dim); }
+
+/* The prediction entries (predictions.js): the Model's label, wrapping, with a number box at the
+   right; the plot draws each entered value as a dotted line in the Model's colour. */
+.ae-tool .ae-prediction { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
+.ae-tool .ae-prediction[hidden] { display: none; }
+.ae-tool .ae-prediction-label { flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 1.3; }
+.ae-tool .ae-prediction-box { flex: none; width: 5.5em; }
