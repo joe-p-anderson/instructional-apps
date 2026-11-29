@@ -5,7 +5,8 @@
 // Each Mode is its own module in ./modes/ exporting { id, title, setupKeys, mount(container,
 // setup) }, which returns a v1 ToolInstance. To add a Mode, write its module and list it in MODES.
 // Shared pieces: engine.js (the pure physics, no DOM), eyepiece.js (the round eyepiece Display
-// every reading Mode uses), draw.js (canvas plumbing), styles.js (the stylesheet link).
+// every reading Mode uses), drum.js (the micrometer drum Control below it), draw.js (canvas
+// plumbing), styles.js (the stylesheet link).
 // See each Mode module's header for its Setup, State, Controls and Displays.
 
 import { defineTool, modesOf } from '../../framework/v1/tool.js';

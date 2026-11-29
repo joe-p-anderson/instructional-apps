@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fringeIntensity, mirrorFringes } from '../../../tools/aether/engine.js';
+import { fringeIntensity, mirrorFringes, timeFringes, whiteLightIntensity } from '../../../tools/aether/engine.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -32,4 +32,47 @@ test('the fringe pattern repeats every fringe of offset, and sliding it carries 
   for (const offset of [-2.4, -0.6, 0.3, 1.75]) close(fringeIntensity(offset, offset), 1, 1e-12, `bright at ${offset}`);
   // Not periodic in less than a fringe: a quarter-fringe slide changes the pattern at the fiducial.
   close(fringeIntensity(0, 0.25), 0.5, 1e-12, 'quarter-fringe slide');
+});
+
+test('a time difference Δt between the arms shifts the fringes by ΔN = cΔt/λ', () => {
+  // Worked examples: c × 1 fs = 299.792458 nm of path.
+  close(timeFringes(1e-15, 299.792458e-9), 1, 1e-12, '1 fs at λ = c × 1 fs');
+  close(timeFringes(2e-15, 599.584916e-9), 1, 1e-12, '2 fs at 599.6 nm');
+  close(timeFringes(1e-15, 632.8e-9), 0.473755465, 1e-8, '1 fs at the HeNe line');
+  close(timeFringes(10e-15, 526e-9), 5.69947639, 1e-7, '10 fs at 526 nm');
+  assert.equal(timeFringes(0, 550e-9), 0, 'no delay, no shift');
+  close(timeFringes(-1e-15, 299.792458e-9), -1, 1e-12, 'the other arm late shifts them back');
+});
+
+/** Fringe contrast (max − min)/(max + min) over the fringe centred on x. */
+function contrastNear(pattern, x) {
+  let lo = Infinity; let hi = -Infinity;
+  for (let i = 0; i <= 200; i += 1) {
+    const I = pattern(x - 0.5 + i / 200);
+    lo = Math.min(lo, I); hi = Math.max(hi, I);
+  }
+  return (hi - lo) / (hi + lo);
+}
+
+test('white light: the central maximum sits at zero path difference and is the brightest point', () => {
+  for (const offset of [0, 0.3, -1.25]) {
+    close(whiteLightIntensity(offset, offset), 1, 1e-12, `every colour in phase at offset ${offset}`);
+    for (let x = offset - 6; x <= offset + 6; x += 0.01) {
+      if (Math.abs(x - offset) > 0.02) assert.ok(whiteLightIntensity(x, offset) < 0.999, `x ${x} is dimmer`);
+    }
+  }
+  // Unlike monochrome light, the neighbouring bright fringes are dimmer than the central one.
+  assert.ok(whiteLightIntensity(1, 0) < 0.95, 'first-order fringe is dimmer');
+  assert.equal(fringeIntensity(1, 0), 1, 'while monochrome light is just as bright there');
+});
+
+test('white light loses contrast away from zero path difference, and slides with the offset', () => {
+  const at0 = (x) => whiteLightIntensity(x, 0);
+  assert.ok(contrastNear(at0, 0) > 0.8, 'high contrast at the centre');
+  assert.ok(contrastNear(at0, 1) < contrastNear(at0, 0), 'less one fringe out');
+  assert.ok(contrastNear(at0, 3) < 0.3, 'washed out by three fringes');
+  assert.ok(contrastNear(at0, 6) < 0.2, 'nearly uniform by six');
+  for (const x of [-2.2, 0, 0.4, 3]) close(whiteLightIntensity(x + 0.7, 0.7), at0(x), 1e-12, `slid pattern at ${x}`);
+  // Symmetric about the central maximum.
+  for (const x of [0.3, 1, 2.6]) close(at0(x), at0(-x), 1e-12, `symmetric at ±${x}`);
 });

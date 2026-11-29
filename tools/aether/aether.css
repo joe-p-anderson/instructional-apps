@@ -9,4 +9,15 @@
 }
 .ae-tool .ae-displays .fw-display { position: relative; min-width: 0; min-height: 0; }
 .ae-tool .ae-canvas { display: block; width: 100%; height: 100%; }
-.ae-tool .ae-eyepiece { background: #050505; }
+.ae-tool .ae-eyepiece { background: #050505; display: flex; flex-direction: column; }
+.ae-tool .ae-eyepiece > .ae-canvas { flex: 1 1 0; height: auto; min-height: 0; }
+
+/* The micrometer drum (drum.js), below the eyepiece's field. */
+.ae-tool .ae-drum { flex: none; background: var(--fw-surface); border-top: 1px solid var(--fw-border); padding: 6px 8px 4px; }
+.ae-tool .ae-drum-strip { display: block; width: 100%; height: 44px; cursor: ew-resize; touch-action: none; border-radius: 3px; }
+.ae-tool .ae-drum-strip:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: 2px; }
+.ae-tool .ae-drum.fw-locked .ae-drum-strip { cursor: not-allowed; opacity: 0.55; }
+.ae-tool .ae-drum-caption {
+  display: flex; align-items: baseline; justify-content: center; gap: 8px; color: var(--fw-text); font-size: 13px;
+}
+.ae-tool .ae-drum-readout { font: 700 24px ui-monospace, 'Cascadia Mono', Consolas, monospace; min-width: 4.5ch; text-align: right; }
