@@ -15,16 +15,19 @@
 //   Over the Exposure list: 'download-csv' (Download CSV) and 'copy-csv' (Copy CSV), every
 //   Reading of every Exposure as ../csv.js readingsCsv text.
 // Displays: 'face' (the masked scope face, with the simulated clock and the counter as statuses
-//   'Clock' and 'Counter') in the bench, and 'exposures' (the Exposure list: one photo per
-//   Exposure, newest first, captioned with its stamp and counter total, with the graticule over
-//   it and its Readings table beside it: ../photo-card.js).
+//   'Clock' and 'Counter') and 'schematic' (the apparatus after Fig. 2, ../schematic.js: its pile
+//   follows the iron stepper, each event of a playing Exposure runs down its chain, and its
+//   register shows the counter) side by side in the bench (.mu-bench), and 'exposures' (the
+//   Exposure list: one photo per Exposure, newest first, captioned with its stamp and counter
+//   total, with the graticule over it and its Readings table beside it: ../photo-card.js).
 // serialize() is { site, layers, exposureMinutes }; restore() ignores what it can't read. The
 // share link carries only those, so the Exposures autosave in a store of the Mode's own
 // (../exposure-store.js; mount's third argument { storage } swaps localStorage for tests).
 //
-// Seams for later tickets: the bench (.mu-bench) holds the face and has room beside it for the
-// schematic; each photo card (.mu-exposure, data-exposure-id) is ../photo-card.js; the animation
-// is exposure-run.js and the drawing face.js. The physics is the engine's (../engine.js, ../exposure.js).
+// Seams for later tickets: the schematic takes pulse(event) and setRegister(n) from whatever plays
+// the events (the live view can drive it the same way); each photo card (.mu-exposure,
+// data-exposure-id) is ../photo-card.js; the animation is exposure-run.js and the drawing
+// face.js. The physics is the engine's (../engine.js, ../exposure.js).
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
@@ -38,6 +41,7 @@ import { photoCard } from '../photo-card.js';
 import { exposureStore } from '../exposure-store.js';
 import { readingsCsv } from '../csv.js';
 import { playExposure } from '../exposure-run.js';
+import { createSchematic } from '../schematic.js';
 import { prepCanvas, redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
 
 export const id = 'scope';
@@ -144,6 +148,9 @@ export function mount(container, setup = {}, { storage } = {}) {
   const faceCv = h('canvas', { class: 'mu-canvas', role: 'img', 'aria-label': 'The masked oscilloscope face' });
   const clockOut = h('span', { class: 'mu-clock', role: 'status', 'aria-label': 'Clock' }, '--:--');
   const counterOut = h('span', { class: 'mu-register', role: 'status', 'aria-label': 'Counter' }, register(0));
+  const schematicCv = h('canvas', { class: 'mu-canvas', role: 'img',
+    'aria-label': 'The apparatus: iron pile, scintillator and photomultiplier, amplifier and discriminator to the trigger, delay cable to the vertical input, camera, counting photomultiplier and register' });
+  const schematic = createSchematic(schematicCv);
   const runNote = h('span', { class: 'fw-hint mu-run-note' });
   const list = h('div', { class: 'mu-exposure-list' });
   const empty = h('p', { class: 'fw-hint mu-empty' }, 'No Exposures yet. Choose a length and press Take exposure.');
@@ -156,14 +163,16 @@ export function mount(container, setup = {}, { storage } = {}) {
           h('div', { class: 'fw-display mu-face', 'data-display': 'face' },
             h('div', { class: 'mu-face-screen' }, faceCv),
             h('div', { class: 'mu-face-readouts' },
-              h('span', {}, 'clock ', clockOut), runNote, h('span', {}, 'counter ', counterOut)))),
+              h('span', {}, 'clock ', clockOut), runNote, h('span', {}, 'counter ', counterOut))),
+          h('div', { class: 'fw-display mu-schematic', 'data-display': 'schematic' }, schematicCv)),
         h('div', { class: 'fw-display mu-exposures', 'data-display': 'exposures' },
           h('div', { class: 'mu-list-head' }, h('h3', { class: 'mu-list-title' }, 'Exposures'), downloadCsv.el, copyCsv.el, csvStatus),
           empty, list))));
   container.append(root);
 
   let fontFamily = 'system-ui, sans-serif';
-  const readTheme = () => { fontFamily = plotTheme(root).font.family; };
+  const readTheme = () => { const colors = plotTheme(root); fontFamily = colors.font.family; schematic.setTheme(colors); };
+  const showCount = (n) => { counterOut.textContent = register(n); schematic.setRegister(n); };
 
   // ── Drawing ──
   function drawOnto(cv, events, opts) {
@@ -174,7 +183,7 @@ export function mount(container, setup = {}, { storage } = {}) {
   }
   const drawFaceNow = (sim = 0) => drawOnto(faceCv, run ? run.exposure.events : [], { look: 'phosphor', upTo: run ? sim : -1 });
   const cards = new Map(); // exposure id → its photo card
-  function draw() { drawFaceNow(run?.sim ?? 0); cards.forEach((c) => c.draw()); }
+  function draw() { drawFaceNow(run?.sim ?? 0); schematic.draw(); cards.forEach((c) => c.draw()); }
 
   // A Reading typed or the graticule moved: keep it, and publish the State.
   const onCardChange = () => { saveExposures(); emit(); };
@@ -198,13 +207,15 @@ export function mount(container, setup = {}, { storage } = {}) {
     if (run) return;
     const exposure = generateExposure({ site: site.get(), layers: layers.get(), minutes: minutes.get(), random: Math.random });
     exposure.id = exposures.reduce((m, e) => Math.max(m, e.id), 0) + 1;
-    run = { exposure, sim: 0 };
+    run = { exposure, sim: 0, shown: 0 };
     run.player = playExposure(exposure, {
       onFrame(sim, shown) {
         run.sim = sim;
         drawFaceNow(sim);
         clockOut.textContent = clock(sim);
-        counterOut.textContent = register(shown);
+        exposure.events.slice(run.shown, shown).forEach((ev) => schematic.pulse(ev));
+        run.shown = shown;
+        showCount(shown);
       },
       onDone() {
         const { id: exId, site: s, layers: n, minutes: m, counter, events } = run.exposure;
@@ -218,7 +229,7 @@ export function mount(container, setup = {}, { storage } = {}) {
       },
     });
     clockOut.textContent = clock(0);
-    counterOut.textContent = register(0);
+    showCount(0);
     refreshRun();
     emit();
   }
@@ -229,13 +240,15 @@ export function mount(container, setup = {}, { storage } = {}) {
     run = null;
     refreshRun();
     clockOut.textContent = '--:--';
-    counterOut.textContent = register(0);
+    showCount(0);
+    schematic.clear();
     drawFaceNow();
     emit();
   }
 
   function refreshSetup() {
     thickness.update(ironOf(layers.get()));
+    schematic.setLayers(layers.get());
   }
 
   const stopResizing = redrawOnResize(root, draw);
@@ -250,6 +263,7 @@ export function mount(container, setup = {}, { storage } = {}) {
     controls: controlRegistry([site, layers, minutes, take, stop, downloadCsv, copyCsv]),
     displays: [
       { id: 'face', label: 'Scope face', snapshot: snapshotOf(faceCv, draw) },
+      { id: 'schematic', label: 'Apparatus schematic', snapshot: snapshotOf(schematicCv, draw) },
       { id: 'exposures', label: 'Exposures', snapshot: async () => list.querySelector('canvas')?.toDataURL('image/png') ?? '' },
     ],
     serialize: () => ({ site: site.get(), layers: layers.get(), exposureMinutes: minutes.get() }),
@@ -269,6 +283,7 @@ export function mount(container, setup = {}, { storage } = {}) {
     destroy() {
       run?.player.stop();
       run = null;
+      schematic.destroy();
       stopResizing();
       changes.clear();
       root.remove();

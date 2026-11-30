@@ -27,8 +27,9 @@
 .mu-tool .mu-plot-tabs { flex: none; display: flex; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--fw-border); }
 .mu-tool .mu-plot-tab[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue-dk); color: #fff; }
 
-/* Oscilloscope: the bench (the scope face, with room beside it for the schematic) on the left and
-   the Exposure list on the right. The face and the prints are objects: the same in every theme. */
+/* Oscilloscope: the bench (the scope face and the apparatus schematic side by side) on the left and
+   the Exposure list on the right. The face and the prints are objects: the same in every theme;
+   the schematic's ground, wires and text follow the theme (schematic.js). */
 .mu-tool .mu-banner { flex: 1 0 100%; margin: 0; }
 .mu-tool .mu-segs { display: inline-flex; align-items: center; gap: 4px; }
 .mu-tool .mu-seg[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue-dk); color: #fff; }
@@ -39,6 +40,7 @@
 }
 .mu-tool .mu-bench { display: flex; gap: 12px; min-width: 0; min-height: 0; }
 .mu-tool .mu-bench > .fw-display { flex: 1 1 0; min-width: 0; }
+.mu-tool .mu-schematic { overflow: hidden; }
 .mu-tool .mu-face { display: flex; flex-direction: column; background: #1d1f20; border-color: #0d0e0e; }
 .mu-tool .mu-face-screen { flex: 1 1 0; min-height: 0; padding: 10px; }
 .mu-tool .mu-face-readouts {
