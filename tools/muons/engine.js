@@ -19,6 +19,15 @@
 //   AIR_COLUMN_GCM2                   the air between them (g/cm²)
 //   readSite(v), readLayers(v)        a Setup or saved value as a Site id, or as a whole number of
 //                                     layers clamped to 0–MAX_LAYERS; null when it can't be read
+//   summitSpectrum(E)                 the summit dN/dE (arbitrary units), smooth, flat below a few GeV
+//   PAPER_SUMMIT_RATE, summitRate(ironGcm2) -> counts/h
+//                                     ∫ dN/dE over the Energy band, normalized so 10 layers give 563/h
+//   THROUGH_RATE                      through-going muons/s at each Site (21 and 19)
+//   countRate(site, layers) -> /h     the true-decay count rate an Exposure uses; SEA_LEVEL_MODELLED
+//                                     says whether Cambridge has its own (until then, the summit's)
+//   TAU_PLUS_US, TAU_MINUS_US, CAPTURE_FRACTION, PLUS_TO_MINUS   decays at rest in the plastic
+//
+// The Exposure generator is exposure.js (it uses countRate, THROUGH_RATE and the decay constants).
 
 export const M_MU_MEV = 105.6584;
 export const MU_JOULES = M_MU_MEV * 1.602176634e-13;
@@ -85,3 +94,47 @@ export const AIR_COLUMN_GCM2 = 218;
 export const readSite = (v) => (SITE_IDS.includes(v) ? v : null);
 export const readLayers = (v) => (v !== null && v !== '' && Number.isFinite(Number(v))
   ? Math.max(0, Math.min(MAX_LAYERS, Math.round(Number(v)))) : null);
+
+// ── Rates ──
+// The summit spectrum: a smooth differential spectrum dN/dE of vertical muons at mountain
+// altitude, in arbitrary units, roughly flat in E below a few GeV and falling as E^−2.7 above.
+// SUMMIT_RATE_NORM scales it so the paper's band (10 layers at Mt. Washington) gives the paper's
+// 563/h. That rate is what the counter sees from true decays: the electron-detection probability,
+// μ⁻ capture, the mask and the sweep end are all folded into the normalization.
+
+const SPECTRUM_KNEE = 25; // m_μc² (about 2.6 GeV)
+export const summitSpectrum = (E) => 1 / (1 + (E / SPECTRUM_KNEE) ** 2.7);
+
+/** ∫ f over [a, b], composite Simpson's rule. */
+function integrate(f, a, b, n = 64) {
+  const h = (b - a) / n;
+  let s = f(a) + f(b);
+  for (let i = 1; i < n; i += 1) s += (i % 2 ? 4 : 2) * f(a + i * h);
+  return (s * h) / 3;
+}
+
+const bandIntegral = (ironGcm2) => { const { Elo, Ehi } = energyBand(ironGcm2); return integrate(summitSpectrum, Elo, Ehi); };
+export const PAPER_SUMMIT_RATE = 563; // counts/h, 10 layers at Mt. Washington (Table I)
+const SUMMIT_RATE_NORM = PAPER_SUMMIT_RATE / bandIntegral(ironOf(10).gcm2);
+
+/** Counts/h from muons stopped in the plastic under ironGcm2 of iron at the summit. */
+export const summitRate = (ironGcm2) => SUMMIT_RATE_NORM * bandIntegral(ironGcm2);
+
+// Through-going muons per second crossing the scintillator (Sec. IV-G): each one sweeps the scope.
+export const THROUGH_RATE = Object.freeze({ summit: 21, cambridge: 19 });
+
+// Sea level isn't modelled yet (ticket 05): Cambridge counts at the summit rate for now, and the
+// Oscilloscope Mode says so.
+export const SEA_LEVEL_MODELLED = false;
+
+/** Counts/h from true decays for an Exposure at `site` under `layers` of iron. */
+export const countRate = (site, layers) => summitRate(ironOf(layers).gcm2);
+
+// ── Decays at rest in the plastic ──
+// μ⁺ decay with the free lifetime. A μ⁻ can also be captured by a carbon nucleus, which gives no
+// decay electron; capture shortens its effective lifetime to τ⁺(1 − capture fraction), so the
+// paper's 2.03 µs means a capture fraction of 1 − 2.03/2.197, about 8%.
+export const TAU_PLUS_US = 2.197;
+export const TAU_MINUS_US = 2.03;
+export const CAPTURE_FRACTION = 1 - TAU_MINUS_US / TAU_PLUS_US;
+export const PLUS_TO_MINUS = 1.25; // μ⁺/μ⁻ at these energies

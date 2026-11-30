@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { energyBand, energyForIronRange, gammaOf, ironOf, rangeInIron, speedOf } from '../../../tools/muons/engine.js';
+import { energyBand, energyForIronRange, gammaOf, ironOf, rangeInIron, speedOf, summitRate } from '../../../tools/muons/engine.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -59,4 +59,11 @@ test('a 3-in layer of iron bars is 7.62 cm of iron, about 60 g/cm²: 10 layers a
   close(ironOf(6).gcm2, 360, 0.5);
   assert.equal(ironOf(6).ft, 1.5);
   assert.deepEqual(ironOf(0), { gcm2: 0, ft: 0 });
+});
+
+test("the summit rate of stopped muons: 10 layers at Mt. Washington give the paper's 563/h", () => {
+  close(summitRate(ironOf(10).gcm2), 563, 1e-6);
+  // A smooth spectrum: a thinner slab selects slower muons, at a similar rate per unit energy.
+  const thin = summitRate(ironOf(6).gcm2);
+  assert.ok(thin > 0.5 * 563 && thin < 1.5 * 563, `6 layers: ${thin}/h`);
 });

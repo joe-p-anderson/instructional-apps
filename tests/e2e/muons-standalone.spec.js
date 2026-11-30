@@ -68,3 +68,30 @@ test('a share link restores the Site and the iron', async ({ page, browser }) =>
   await expect(panel(theirs, 'setup').getByRole('status', { name: 'Iron thickness' })).toHaveText('1.50 ft · 360 g/cm²');
   await other.close();
 });
+
+test('a 1-min Exposure at the summit plays, then puts a photo in the Exposure list with its counter total', async ({ page }) => {
+  await open(page);
+  await page.getByRole('tab', { name: 'Oscilloscope' }).click();
+  const scope = panel(page, 'scope');
+  await expect(scope.getByText('Detector setup', { exact: false }).first()).toBeVisible(); // the iron banner
+  await scope.getByRole('button', { name: '1 min' }).click();
+  await scope.getByRole('button', { name: 'Take exposure' }).click();
+
+  // While it runs, only one Exposure can be going: Take exposure gives way to Stop.
+  await expect(scope.getByRole('button', { name: 'Stop exposure' })).toBeVisible();
+  await expect(scope.getByRole('button', { name: 'Take exposure' })).toBeHidden();
+  expect(await state(page, 'scope')).toMatchObject({ running: true, exposureMinutes: 1, exposures: [] });
+
+  const photo = scope.locator('.mu-exposure');
+  await expect(photo).toHaveCount(1, { timeout: 15_000 });
+  await expect(scope.getByRole('button', { name: 'Take exposure' })).toBeVisible();
+  const s = await state(page, 'scope');
+  expect(s.running).toBe(false);
+  expect(s.exposures).toHaveLength(1);
+  const [ex] = s.exposures;
+  expect(ex).toMatchObject({ id: 1, site: 'summit', layers: 10, minutes: 1 });
+  expect(ex.counter).toBe(ex.events.length);
+  await expect(photo.locator('figcaption')).toContainText(`counter ${ex.counter}`);
+  await expect(photo.locator('figcaption')).toContainText('Mt. Washington');
+  await expect(scope.getByRole('status', { name: 'Counter' })).toHaveText(String(ex.counter).padStart(5, '0'));
+});

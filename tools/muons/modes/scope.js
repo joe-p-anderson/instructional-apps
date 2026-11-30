@@ -1,50 +1,240 @@
-// Muon Time Dilation Tool, Oscilloscope Mode: a placeholder for now. Later tickets add the
-// compact Site and iron Controls, the apparatus schematic, the live scope face, Exposures,
-// photos, the Readings table and the CSV export (see .scratch/muon-decay/spec.md).
+// Muon Time Dilation Tool, Oscilloscope Mode: the student takes Exposures of the masked scope face
+// and collects them as Fig. 5-style photos.
 //
-// Setup: { site, layers } (either), as in Detector setup; each Mode keeps its own State.
-// State: mode ('scope'), site, layers.
-// Controls: none yet. Displays: 'scope' (a note that the Mode is coming).
-// serialize() is { site, layers }; restore() ignores what it can't read.
+// Setup: { site, layers, exposureMinutes } (any; DEFAULTS below). site and layers as in Detector
+//   setup (each Mode keeps its own State); exposureMinutes is 1, 2, 5 or 10.
+// State: mode ('scope'), site, layers, exposureMinutes, running (an Exposure is playing), and
+//   exposures: [{ id, site, layers, minutes, counter, events }], oldest first, each stamped with
+//   the Site, iron and length in force when it was taken. Changing the Site or iron keeps them.
+// Controls (a toolbar along the top): 'site', 'layers' (the iron stepper), 'exposureMinutes'
+//   (1 / 2 / 5 / 10 min buttons, aria-pressed), 'take' (Take exposure) and 'stop' (Stop exposure;
+//   a stopped Exposure is discarded). Only one Exposure runs at a time: 'take' is hidden while one
+//   plays and 'stop' otherwise. A banner sends the student to Detector setup for the iron.
+// Displays: 'face' (the masked scope face, with the simulated clock and the counter as statuses
+//   'Clock' and 'Counter') in the bench, and 'exposures' (the Exposure list: one photo per
+//   Exposure, newest first, captioned with its stamp and counter total).
+// serialize() is { site, layers, exposureMinutes }; restore() ignores what it can't read.
+//
+// Seams for later tickets: the bench (.mu-bench) holds the face and has room beside it for the
+// schematic; each photo card (.mu-exposure, data-exposure-id) is built by photoCard() and can
+// take the graticule and the Readings table; the animation is exposure-run.js and the drawing
+// face.js. The physics is the engine's (../engine.js, ../exposure.js).
 
-import { controlRegistry } from '../../../framework/v1/control.js';
+import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h } from '../../../framework/v1/ui-kit.js';
-import { readLayers, readSite } from '../engine.js';
-import { toolStyles } from '../draw.js';
+import { button, h, metric, select } from '../../../framework/v1/ui-kit.js';
+import { plotTheme } from '../../../framework/v1/plot-theme.js';
+import { SEA_LEVEL_MODELLED, SITES, SITE_IDS, ironOf, readLayers, readSite } from '../engine.js';
+import { EXPOSURE_MINUTES, generateExposure } from '../exposure.js';
+import { ironStepper } from '../controls.js';
+import { drawFace, faceScale } from '../face.js';
+import { playExposure } from '../exposure-run.js';
+import { prepCanvas, redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
 
 export const id = 'scope';
 export const title = 'Oscilloscope';
-export const setupKeys = ['site', 'layers'];
+export const setupKeys = ['site', 'layers', 'exposureMinutes'];
 
-const DEFAULTS = { site: 'summit', layers: 10 };
+const DEFAULTS = { site: 'summit', layers: 10, exposureMinutes: 10 };
 const STATE_INFO = {
   mode: { label: 'Mode', unit: '' },
   site: { label: 'Site', unit: '' },
   layers: { label: 'Iron layers (3 in each)', unit: '' },
+  exposureMinutes: { label: 'Exposure length', unit: 'min' },
+  running: { label: 'An Exposure is playing', unit: '' },
+  exposures: { label: 'Exposures', unit: '' },
 };
+
+const readMinutes = (v) => (EXPOSURE_MINUTES.includes(Number(v)) ? Number(v) : null);
+const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const register = (n) => String(n).padStart(5, '0');
+const FACE_BG = '#111';
+
+/** The stamp on a photo: Site, iron, length and counter total. */
+export const stampOf = (ex) => {
+  const iron = ironOf(ex.layers);
+  return `#${ex.id} · ${SITES[ex.site].label} · ${ex.layers} layers (${iron.ft.toFixed(2)} ft) · ${ex.minutes} min · counter ${ex.counter}`;
+};
+
+/** The Exposure length buttons: 1, 2, 5, 10 min (aria-pressed; the page's Mode tabs are the tabs). */
+function lengthSwitch({ value, onChange }) {
+  let current = value;
+  const buttons = EXPOSURE_MINUTES.map((m) => {
+    const b = h('button', { type: 'button', class: 'fw-button mu-seg', 'data-minutes': String(m) }, `${m} min`);
+    b.addEventListener('click', () => set(m));
+    return b;
+  });
+  const el = h('div', { class: 'mu-segs', role: 'group', 'aria-label': 'Exposure length' },
+    h('span', { class: 'mu-toolbar-label' }, 'Length'), ...buttons);
+  const refresh = () => buttons.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.minutes) === current)));
+  function set(v) { const m = readMinutes(v); if (m === null) return; current = m; refresh(); onChange(current); }
+  refresh();
+  return createControl({ id: 'exposureMinutes', label: 'Exposure length', el, get: () => current, set });
+}
 
 export function mount(container, setup = {}) {
   const changes = createEmitter();
-  const values = { site: readSite(setup?.site) ?? DEFAULTS.site, layers: readLayers(setup?.layers) ?? DEFAULTS.layers };
-  const getState = () => ({ mode: id, ...values });
+  let quiet = false;
+  const emit = () => { if (!quiet) changes.emit(getState()); };
+  const exposures = [];
+  let run = null; // { exposure, player }
+
+  // ── Controls ──
+  const site = select({ id: 'site', name: 'Site', label: 'Site',
+    options: SITE_IDS.map((s) => ({ value: s, label: SITES[s].label })),
+    value: readSite(setup?.site) ?? DEFAULTS.site, onChange: () => { refreshSetup(); emit(); } });
+  const layers = ironStepper({ value: readLayers(setup?.layers) ?? DEFAULTS.layers, onChange: () => { refreshSetup(); emit(); } });
+  const thickness = metric({ name: 'Iron thickness', label: 'Thickness',
+    format: ({ ft, gcm2 }) => `${ft.toFixed(2)} ft · ${gcm2.toFixed(0)} g/cm²` });
+  const minutes = lengthSwitch({ value: readMinutes(setup?.exposureMinutes) ?? DEFAULTS.exposureMinutes, onChange: emit });
+  const take = button({ id: 'take', name: 'Take exposure', onClick: () => start() });
+  const stop = button({ id: 'stop', name: 'Stop exposure', title: 'Stop and discard this Exposure', onClick: () => discard() });
+  take.el.classList.add('mu-take');
+  const seaNote = h('span', { class: 'fw-hint mu-sea-note' }, 'Sea level is not modelled yet: Cambridge counts at the summit rate.');
+  const banner = h('p', { class: 'fw-hint mu-banner' },
+    'Work out the iron in Detector setup first, from the range and speed graphs, then set the same Site and iron here.');
+
+  const getState = () => ({
+    mode: id, site: site.get(), layers: layers.get(), exposureMinutes: minutes.get(), running: Boolean(run),
+    exposures: exposures.map((e) => structuredClone(e)),
+  });
+
+  // ── Layout ──
+  const faceCv = h('canvas', { class: 'mu-canvas', role: 'img', 'aria-label': 'The masked oscilloscope face' });
+  const clockOut = h('span', { class: 'mu-clock', role: 'status', 'aria-label': 'Clock' }, '--:--');
+  const counterOut = h('span', { class: 'mu-register', role: 'status', 'aria-label': 'Counter' }, register(0));
+  const runNote = h('span', { class: 'fw-hint mu-run-note' });
+  const list = h('div', { class: 'mu-exposure-list' });
+  const empty = h('p', { class: 'fw-hint mu-empty' }, 'No Exposures yet. Choose a length and press Take exposure.');
   const root = h('div', { class: 'fw-tool mu-tool', 'data-tool': 'muons', 'data-mode': id },
     toolStyles(),
+    h('div', { class: 'fw-controls mu-toolbar' }, banner, site.el, layers.el, thickness.el, minutes.el, take.el, stop.el, seaNote),
     h('div', { class: 'fw-displays' },
-      h('div', { class: 'fw-display mu-placeholder', 'data-display': 'scope' },
-        h('p', {}, 'The oscilloscope, its Exposures and the Readings table are coming soon.'))));
+      h('div', { class: 'mu-scope-displays' },
+        h('div', { class: 'mu-bench' },
+          h('div', { class: 'fw-display mu-face', 'data-display': 'face' },
+            h('div', { class: 'mu-face-screen' }, faceCv),
+            h('div', { class: 'mu-face-readouts' },
+              h('span', {}, 'clock ', clockOut), runNote, h('span', {}, 'counter ', counterOut)))),
+        h('div', { class: 'fw-display mu-exposures', 'data-display': 'exposures' },
+          h('h3', { class: 'mu-list-title' }, 'Exposures'), empty, list))));
   container.append(root);
+
+  let fontFamily = 'system-ui, sans-serif';
+  const readTheme = () => { fontFamily = plotTheme(root).font.family; };
+
+  // ── Drawing ──
+  function drawOnto(cv, events, opts) {
+    const { ctx, W, H } = prepCanvas(cv, FACE_BG);
+    const { k, x0, y0 } = faceScale(W, H);
+    ctx.translate(x0, y0);
+    return drawFace(ctx, k, events, { font: fontFamily, ...opts });
+  }
+  const drawFaceNow = (sim = 0) => drawOnto(faceCv, run ? run.exposure.events : [], { look: 'phosphor', upTo: run ? sim : -1 });
+  const photos = new Map(); // exposure id → canvas
+  const drawPhoto = (ex) => { const cv = photos.get(ex.id); if (cv) drawOnto(cv, ex.events, { look: 'photo', seed: ex.id * 7919 }); };
+  function draw() { drawFaceNow(run?.sim ?? 0); exposures.forEach(drawPhoto); }
+
+  function photoCard(ex) {
+    const cv = h('canvas', { class: 'mu-canvas mu-photo-canvas', role: 'img', 'aria-label': `Photo of Exposure ${ex.id}` });
+    photos.set(ex.id, cv);
+    return h('figure', { class: 'mu-exposure', 'data-exposure-id': String(ex.id) },
+      h('div', { class: 'mu-print' }, cv),
+      h('figcaption', {}, stampOf(ex)));
+  }
+
+  function renderList() {
+    photos.clear();
+    list.replaceChildren(...[...exposures].reverse().map(photoCard));
+    empty.hidden = exposures.length > 0;
+    exposures.forEach(drawPhoto);
+  }
+
+  // ── Exposures ──
+  function refreshRun() {
+    take.el.hidden = Boolean(run);
+    stop.el.hidden = !run;
+    runNote.textContent = run ? `${run.exposure.minutes}-min Exposure at ${SITES[run.exposure.site].label}` : '';
+  }
+
+  function start() {
+    if (run) return;
+    const exposure = generateExposure({ site: site.get(), layers: layers.get(), minutes: minutes.get(), random: Math.random });
+    exposure.id = exposures.reduce((m, e) => Math.max(m, e.id), 0) + 1;
+    run = { exposure, sim: 0 };
+    run.player = playExposure(exposure, {
+      onFrame(sim, shown) {
+        run.sim = sim;
+        drawFaceNow(sim);
+        clockOut.textContent = clock(sim);
+        counterOut.textContent = register(shown);
+      },
+      onDone() {
+        const { id: exId, site: s, layers: n, minutes: m, counter, events } = run.exposure;
+        exposures.push({ id: exId, site: s, layers: n, minutes: m, counter, events });
+        run = null;
+        refreshRun();
+        renderList();
+        drawFaceNow();
+        emit();
+      },
+    });
+    clockOut.textContent = clock(0);
+    counterOut.textContent = register(0);
+    refreshRun();
+    emit();
+  }
+
+  function discard() {
+    if (!run) return;
+    run.player.stop();
+    run = null;
+    refreshRun();
+    clockOut.textContent = '--:--';
+    counterOut.textContent = register(0);
+    drawFaceNow();
+    emit();
+  }
+
+  function refreshSetup() {
+    thickness.update(ironOf(layers.get()));
+    seaNote.hidden = SEA_LEVEL_MODELLED || site.get() !== 'cambridge';
+  }
+
+  const stopResizing = redrawOnResize(root, draw);
+  readTheme();
+  refreshSetup();
+  refreshRun();
+  renderList();
+  draw();
 
   return {
     state: { snapshot: getState, describe: () => structuredClone(STATE_INFO), onChange: (fn) => changes.on(fn) },
-    controls: controlRegistry([]),
-    displays: [{ id: 'scope', label: 'Oscilloscope', snapshot: async () => '' }],
-    serialize: () => ({ ...values }),
+    controls: controlRegistry([site, layers, minutes, take, stop]),
+    displays: [
+      { id: 'face', label: 'Scope face', snapshot: snapshotOf(faceCv, draw) },
+      { id: 'exposures', label: 'Exposures', snapshot: async () => [...photos.values()][0]?.toDataURL('image/png') ?? '' },
+    ],
+    serialize: () => ({ site: site.get(), layers: layers.get(), exposureMinutes: minutes.get() }),
     restore(saved = {}) {
-      const s = readSite(saved?.site); if (s !== null) values.site = s;
-      const n = readLayers(saved?.layers); if (n !== null) values.layers = n;
-      changes.emit(getState());
+      quiet = true;
+      try {
+        const s = readSite(saved?.site); if (s !== null) site.set(s);
+        const n = readLayers(saved?.layers); if (n !== null) layers.set(n);
+        const m = readMinutes(saved?.exposureMinutes); if (m !== null) minutes.set(m);
+      } finally {
+        quiet = false;
+      }
+      refreshSetup();
+      emit();
     },
-    destroy() { changes.clear(); root.remove(); },
+    resize: () => { readTheme(); draw(); },
+    destroy() {
+      run?.player.stop();
+      run = null;
+      stopResizing();
+      changes.clear();
+      root.remove();
+    },
   };
 }

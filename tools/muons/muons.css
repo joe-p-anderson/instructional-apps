@@ -3,10 +3,9 @@
 
 .mu-tool .mu-canvas { display: block; width: 100%; height: 100%; }
 
-/* Detector setup: the Controls are a toolbar along the top (the mockup's verdict), the side view
+/* Both Modes: the Controls are a toolbar along the top (the mockup's verdict), the side view
    on the left and one large plot under its tabs on the right. */
-.mu-tool[data-mode="scope"] { grid-template-columns: minmax(0, 1fr); }
-.mu-tool[data-mode="setup"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.mu-tool:is([data-mode="setup"], [data-mode="scope"]) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
 .mu-tool .mu-toolbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 8px 14px;
   border-right: none; border-bottom: 2px solid var(--fw-border-dk); overflow: visible;
@@ -28,5 +27,31 @@
 .mu-tool .mu-plot-tabs { flex: none; display: flex; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--fw-border); }
 .mu-tool .mu-plot-tab[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue-dk); color: #fff; }
 
-/* Oscilloscope (placeholder). */
-.mu-tool .mu-placeholder { display: flex; align-items: center; justify-content: center; padding: 20px; color: var(--fw-text-dim); }
+/* Oscilloscope: the bench (the scope face, with room beside it for the schematic) on the left and
+   the Exposure list on the right. The face and the prints are objects: the same in every theme. */
+.mu-tool .mu-banner { flex: 1 0 100%; margin: 0; }
+.mu-tool .mu-segs { display: inline-flex; align-items: center; gap: 4px; }
+.mu-tool .mu-seg[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue-dk); color: #fff; }
+.mu-tool .mu-take { font-weight: 700; }
+.mu-tool .mu-sea-note { color: var(--fw-yellow); }
+.mu-tool .mu-scope-displays {
+  flex: 1; min-height: 0; display: grid; gap: 12px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(200px, 1fr); grid-template-rows: minmax(0, 1fr);
+}
+.mu-tool .mu-bench { display: flex; gap: 12px; min-width: 0; min-height: 0; }
+.mu-tool .mu-bench > .fw-display { flex: 1 1 0; min-width: 0; }
+.mu-tool .mu-face { display: flex; flex-direction: column; background: #1d1f20; border-color: #0d0e0e; }
+.mu-tool .mu-face-screen { flex: 1 1 0; min-height: 0; padding: 10px; }
+.mu-tool .mu-face-readouts {
+  flex: none; display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  padding: 6px 12px 8px; color: #d8d8d0; font-variant-numeric: tabular-nums;
+}
+.mu-tool .mu-face-readouts .mu-run-note { color: #b9b9b0; }
+.mu-tool .mu-clock, .mu-tool .mu-register { font-family: ui-monospace, Consolas, monospace; color: #ffb347; font-size: 15px; }
+.mu-tool .mu-exposures { display: flex; flex-direction: column; padding: 8px 10px 0; }
+.mu-tool .mu-list-title { flex: none; margin: 0 0 6px; font-size: 14px; font-weight: 700; }
+.mu-tool .mu-empty { margin: 0; }
+.mu-tool .mu-exposure-list { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-bottom: 10px; }
+.mu-tool .mu-exposure { flex: none; margin: 0; padding: 8px 8px 6px; background: #fbfaf5; border: 1px solid #c9c5b6; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); color: #2a2a26; }
+.mu-tool .mu-print { aspect-ratio: 5 / 4; background: #111; }
+.mu-tool .mu-exposure figcaption { padding-top: 6px; font-size: 13px; line-height: 1.35; }
