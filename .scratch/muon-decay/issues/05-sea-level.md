@@ -6,7 +6,7 @@ Spec: .scratch/muon-decay/spec.md
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The engine has the air column between the Sites: a standard atmosphere scaled to 60.0 and 76.0 cmHg, 218 g/cm² in total. Air stopping uses the PDG muon table for air.
 - [ ] The engine steps a vertical muon down from 6265 ft to 10 ft. At each step it loses energy by dE/dx in air and adds proper time dτ = dt/γ. Survival is exp(−τ_total/2.197 µs).
@@ -25,3 +25,5 @@ Spec: .scratch/muon-decay/spec.md
 - [ ] No new e2e.
 
 ## Comments
+
+- 2026-11-30: resolved on integration branch `muons`, merged at cbcb176; code-review fixes merged at 439a856 (side layout, no Exposure persistence, per instructor).

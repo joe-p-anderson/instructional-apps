@@ -6,7 +6,7 @@ Spec: .scratch/muon-decay/spec.md
 
 **Blocked by:** 06 (both change how the schematic animates)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Pace, persistence and the mask preview follow the mockup verdict (01). The spec's Live view section is updated if the verdict changed anything.
 - [ ] Trace rates and decay times come from the engine for the current Site and iron, so a decay double pulse shows up about as often as the Exposure rate implies.
@@ -17,3 +17,5 @@ Spec: .scratch/muon-decay/spec.md
 - [ ] No new e2e. Run the existing suite.
 
 ## Comments
+
+- 2026-11-30: resolved on integration branch `muons`, merged at e19a0ae; code-review fixes merged at 439a856 (side layout, no Exposure persistence, per instructor).

@@ -6,7 +6,7 @@ Spec: .scratch/muon-decay/spec.md
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The schematic is drawn and placed as the mockup verdict (01) decided, in the app's flat style, in both light and dark themes.
 - [ ] The pile on the schematic follows the Mode's iron stepper.
@@ -16,3 +16,5 @@ Spec: .scratch/muon-decay/spec.md
 - [ ] No new e2e. Run the existing suite.
 
 ## Comments
+
+- 2026-11-30: resolved on integration branch `muons`, merged at fd7ae72; code-review fixes merged at 439a856 (side layout, no Exposure persistence, per instructor).

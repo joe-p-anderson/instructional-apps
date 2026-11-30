@@ -1,6 +1,6 @@
 # Spec: the Muon Time Dilation Tool (Frisch & Smith, 1963)
 
-Status: ready-for-agent
+Status: done
 
 Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md), plus the new terms **Site**, **Energy band**, **Exposure** and **Reading** defined below. Builds on framework v1 ([Spec 0001](../../docs/specs/0001-framework-v1.md)). Respects [ADR 0002](../../docs/adr/0002-one-tool-per-activity-with-modes.md) (one Tool, several Modes). Follows the [Aether spec](../aether/spec.md) for structure and test seams.
 

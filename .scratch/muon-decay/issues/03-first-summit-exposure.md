@@ -6,7 +6,7 @@ Spec: .scratch/muon-decay/spec.md
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The engine gives the summit rate of stopped muons for an Energy band. It integrates a smooth mountain-altitude spectrum dN/dE, normalized so 10 layers at Mt. Washington give 563/h.
 - [ ] The engine models decays at rest:
@@ -36,3 +36,5 @@ Spec: .scratch/muon-decay/spec.md
 - [ ] Playwright (in the Standalone file): a 1-min Exposure finishes and adds a photo to the list with a counter total.
 
 ## Comments
+
+- 2026-11-30: resolved on integration branch `muons`, merged at 13598f3; code-review fixes merged at 439a856 (side layout, no Exposure persistence, per instructor).

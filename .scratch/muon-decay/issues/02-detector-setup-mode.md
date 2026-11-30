@@ -8,7 +8,7 @@ This ticket lays the end-to-end path every later ticket builds on: the pure muon
 
 **Blocked by:** 01 (layout and plot style follow the mockup verdict)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A pure muon engine module, with no DOM:
   - range(E) for muons in iron from the PDG CSDA table (Groom, Mokhov and Striganov), interpolated in log–log, and its inverse E(range);
@@ -34,3 +34,5 @@ This ticket lays the end-to-end path every later ticket builds on: the pure muon
   - stepping the iron changes the thickness readout, and State publishes a band.
 
 ## Comments
+
+- 2026-11-30: resolved on integration branch `muons`, merged at 7b47686; code-review fixes merged at 439a856 (side layout, no Exposure persistence, per instructor).
