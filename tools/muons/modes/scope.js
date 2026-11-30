@@ -30,7 +30,7 @@ import { controlRegistry, createControl } from '../../../framework/v1/control.js
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, metric, select } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
-import { SEA_LEVEL_MODELLED, SITES, SITE_IDS, ironOf, readLayers, readSite } from '../engine.js';
+import { SITES, SITE_IDS, ironOf, readLayers, readSite } from '../engine.js';
 import { EXPOSURE_MINUTES, generateExposure } from '../exposure.js';
 import { ironStepper } from '../controls.js';
 import { GRATICULE, drawFace, faceScale } from '../face.js';
@@ -132,7 +132,6 @@ export function mount(container, setup = {}, { storage } = {}) {
     onClick: () => download(readingsCsv(exposures), CSV_FILE) });
   const copyCsv = button({ id: 'copy-csv', name: 'Copy CSV', title: 'Copy every Reading of every Exposure, to paste into a spreadsheet',
     onClick: () => copy(readingsCsv(exposures), csvStatus) });
-  const seaNote = h('span', { class: 'fw-hint mu-sea-note' }, 'Sea level is not modelled yet: Cambridge counts at the summit rate.');
   const banner = h('p', { class: 'fw-hint mu-banner' },
     'Work out the iron in Detector setup first, from the range and speed graphs, then set the same Site and iron here.');
 
@@ -150,7 +149,7 @@ export function mount(container, setup = {}, { storage } = {}) {
   const empty = h('p', { class: 'fw-hint mu-empty' }, 'No Exposures yet. Choose a length and press Take exposure.');
   const root = h('div', { class: 'fw-tool mu-tool', 'data-tool': 'muons', 'data-mode': id },
     toolStyles(),
-    h('div', { class: 'fw-controls mu-toolbar' }, banner, site.el, layers.el, thickness.el, minutes.el, take.el, stop.el, seaNote),
+    h('div', { class: 'fw-controls mu-toolbar' }, banner, site.el, layers.el, thickness.el, minutes.el, take.el, stop.el),
     h('div', { class: 'fw-displays' },
       h('div', { class: 'mu-scope-displays' },
         h('div', { class: 'mu-bench' },
@@ -237,7 +236,6 @@ export function mount(container, setup = {}, { storage } = {}) {
 
   function refreshSetup() {
     thickness.update(ironOf(layers.get()));
-    seaNote.hidden = SEA_LEVEL_MODELLED || site.get() !== 'cambridge';
   }
 
   const stopResizing = redrawOnResize(root, draw);
