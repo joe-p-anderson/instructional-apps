@@ -54,3 +54,31 @@
 .mu-tool .mu-exposure { flex: none; margin: 0; padding: 8px 8px 6px; background: #fbfaf5; border: 1px solid #c9c5b6; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); color: #2a2a26; }
 .mu-tool .mu-print { aspect-ratio: 5 / 4; background: #111; }
 .mu-tool .mu-exposure figcaption { padding-top: 6px; font-size: 13px; line-height: 1.35; }
+
+/* The Exposure list's head (Download / Copy CSV), and each card: the photo with its zoom buttons
+   and stamp, and its Readings table beside it when the list is wide enough, under it otherwise. */
+.mu-tool .mu-list-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 8px; }
+.mu-tool .mu-list-head .mu-list-title { margin: 0 auto 0 0; }
+.mu-tool .mu-csv-status:empty { display: none; }
+.mu-tool .mu-exposure-list { container-type: inline-size; }
+.mu-tool .mu-exposure { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+@container (min-width: 430px) {
+  .mu-tool .mu-exposure { grid-template-columns: minmax(0, 1fr) minmax(10.5em, 0.5fr); align-items: start; }
+}
+.mu-tool .mu-photo { min-width: 0; }
+.mu-tool .mu-photo-canvas { touch-action: none; }
+.mu-tool .mu-photo-canvas:focus-visible { outline: 2px solid var(--fw-blue); outline-offset: 2px; }
+.mu-tool .mu-zoom { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 6px; }
+.mu-tool .mu-zoom .fw-button { padding: 2px 8px; }
+.mu-tool .mu-readings { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; }
+.mu-tool .mu-reading-count { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mu-tool .mu-reading-rows { margin: 0; padding: 0 0 0 2em; list-style: decimal; display: flex; flex-direction: column; gap: 4px; }
+.mu-tool .mu-reading { display: list-item; }
+.mu-tool .mu-reading > * { vertical-align: middle; }
+.mu-tool .mu-reading::marker { font-variant-numeric: tabular-nums; }
+.mu-tool .mu-reading-input { width: 5.5em; font-variant-numeric: tabular-nums; }
+.mu-tool .mu-unit { margin: 0 4px 0 3px; }
+.mu-tool .mu-reading-delete { padding: 1px 7px; }
+.mu-tool .mu-reading-out .mu-reading-input { border-color: #b3261e; background: #fdecea; color: #2a2a26; }
+.mu-tool .mu-reading-out::marker { color: #b3261e; font-weight: 700; }
+.mu-tool .mu-add-reading { align-self: flex-start; }

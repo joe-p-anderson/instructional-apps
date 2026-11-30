@@ -95,3 +95,65 @@ test('a 1-min Exposure at the summit plays, then puts a photo in the Exposure li
   await expect(photo.locator('figcaption')).toContainText('Mt. Washington');
   await expect(scope.getByRole('status', { name: 'Counter' })).toHaveText(String(ex.counter).padStart(5, '0'));
 });
+
+/** Take a 1-min summit Exposure on the Oscilloscope tab and wait for its photo. */
+async function takeOneMinute(page) {
+  await page.getByRole('tab', { name: 'Oscilloscope' }).click();
+  const scope = panel(page, 'scope');
+  await scope.getByRole('button', { name: '1 min' }).click();
+  await scope.getByRole('button', { name: 'Take exposure' }).click();
+  const photo = scope.locator('.mu-exposure');
+  await expect(photo).toHaveCount(1, { timeout: 15_000 });
+  return { scope, photo };
+}
+
+test('typing two Readings counts them against the counter, and Copy CSV gives the header and two rows', async ({ page }) => {
+  await open(page);
+  const { scope, photo } = await takeOneMinute(page);
+  const [{ counter }] = (await state(page, 'scope')).exposures;
+
+  await photo.getByRole('button', { name: 'Add a Reading' }).click();
+  await photo.getByRole('spinbutton', { name: 'Reading 1 (µs)' }).fill('2.4');
+  await photo.getByRole('button', { name: 'Add a Reading' }).click();
+  await photo.getByRole('spinbutton', { name: 'Reading 2 (µs)' }).fill('9.3');
+  await expect(photo.getByText(`Readings 2 / counter ${counter}`)).toBeVisible();
+  // 9.3 µs is past the 8.5 µs sweep: kept, but its row is flagged.
+  await expect(photo.getByRole('spinbutton', { name: 'Reading 2 (µs)' })).toHaveAttribute('aria-invalid', 'true');
+  await expect(photo.getByRole('spinbutton', { name: 'Reading 1 (µs)' })).not.toHaveAttribute('aria-invalid', 'true');
+  expect((await state(page, 'scope')).exposures[0].readings).toEqual([2.4, 9.3]);
+
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await scope.getByRole('button', { name: 'Copy CSV' }).click();
+  await expect(scope.getByText('Copied!')).toBeVisible();
+  const lines = (await page.evaluate(() => navigator.clipboard.readText())).trimEnd().split(/\r?\n/); // the OS clipboard may hand back CRLF
+  expect(lines.filter((l) => l.startsWith('#'))).toHaveLength(4);
+  const [columns, ...rows] = lines.filter((l) => !l.startsWith('#'));
+  expect(columns).toBe('exposure,site,iron_layers,iron_ft,iron_g_cm2,length_min,counter_total,decay_time_us');
+  expect(rows).toEqual([`1,summit,10,2.50,600.0,1,${counter},2.4`, `1,summit,10,2.50,600.0,1,${counter},9.3`]);
+
+  const [download] = await Promise.all([page.waitForEvent('download'), scope.getByRole('button', { name: 'Download CSV' }).click()]);
+  expect(download.suggestedFilename()).toMatch(/\.csv$/);
+});
+
+test('after a reload the Exposure, its Readings and its graticule offset are still there, and a share link carries only the Setup keys', async ({ page }) => {
+  await open(page);
+  const { photo } = await takeOneMinute(page);
+  await photo.getByRole('button', { name: 'Add a Reading' }).click();
+  await photo.getByRole('spinbutton', { name: 'Reading 1 (µs)' }).fill('3.15');
+  await photo.getByRole('img', { name: /Photo of Exposure 1/ }).press('ArrowDown');
+  const before = (await state(page, 'scope')).exposures[0];
+  expect(before.gratY).not.toBe(4.4);
+
+  await page.reload();
+  await page.waitForFunction(() => window.toolHost);
+  await page.getByRole('tab', { name: 'Oscilloscope' }).click();
+  const scope = panel(page, 'scope');
+  await expect(scope.locator('.mu-exposure')).toHaveCount(1);
+  await expect(scope.getByRole('spinbutton', { name: 'Reading 1 (µs)' })).toHaveValue('3.15');
+  await expect(scope.getByText(`Readings 1 / counter ${before.counter}`)).toBeVisible();
+  expect((await state(page, 'scope')).exposures).toEqual([before]);
+
+  const url = await copyShareLink(page);
+  const shared = JSON.parse(Buffer.from(url.split('#s=')[1], 'base64url').toString('utf8'));
+  expect(Object.keys(shared.state).sort()).toEqual(['exposureMinutes', 'layers', 'site']);
+});

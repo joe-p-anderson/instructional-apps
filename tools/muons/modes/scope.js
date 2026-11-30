@@ -4,21 +4,27 @@
 // Setup: { site, layers, exposureMinutes } (any; DEFAULTS below). site and layers as in Detector
 //   setup (each Mode keeps its own State); exposureMinutes is 1, 2, 5 or 10.
 // State: mode ('scope'), site, layers, exposureMinutes, running (an Exposure is playing), and
-//   exposures: [{ id, site, layers, minutes, counter, events }], oldest first, each stamped with
-//   the Site, iron and length in force when it was taken. Changing the Site or iron keeps them.
+//   exposures: [{ id, site, layers, minutes, counter, events, gratY, readings }], oldest first,
+//   each stamped with the Site, iron and length in force when it was taken, with its graticule
+//   offset (divisions down the face) and the student's Readings (µs; null for a blank row).
+//   Changing the Site or iron keeps them.
 // Controls (a toolbar along the top): 'site', 'layers' (the iron stepper), 'exposureMinutes'
 //   (1 / 2 / 5 / 10 min buttons, aria-pressed), 'take' (Take exposure) and 'stop' (Stop exposure;
 //   a stopped Exposure is discarded). Only one Exposure runs at a time: 'take' is hidden while one
 //   plays and 'stop' otherwise. A banner sends the student to Detector setup for the iron.
+//   Over the Exposure list: 'download-csv' (Download CSV) and 'copy-csv' (Copy CSV), every
+//   Reading of every Exposure as ../csv.js readingsCsv text.
 // Displays: 'face' (the masked scope face, with the simulated clock and the counter as statuses
 //   'Clock' and 'Counter') in the bench, and 'exposures' (the Exposure list: one photo per
-//   Exposure, newest first, captioned with its stamp and counter total).
-// serialize() is { site, layers, exposureMinutes }; restore() ignores what it can't read.
+//   Exposure, newest first, captioned with its stamp and counter total, with the graticule over
+//   it and its Readings table beside it: ../photo-card.js).
+// serialize() is { site, layers, exposureMinutes }; restore() ignores what it can't read. The
+// share link carries only those, so the Exposures autosave in a store of the Mode's own
+// (../exposure-store.js; mount's third argument { storage } swaps localStorage for tests).
 //
 // Seams for later tickets: the bench (.mu-bench) holds the face and has room beside it for the
-// schematic; each photo card (.mu-exposure, data-exposure-id) is built by photoCard() and can
-// take the graticule and the Readings table; the animation is exposure-run.js and the drawing
-// face.js. The physics is the engine's (../engine.js, ../exposure.js).
+// schematic; each photo card (.mu-exposure, data-exposure-id) is ../photo-card.js; the animation
+// is exposure-run.js and the drawing face.js. The physics is the engine's (../engine.js, ../exposure.js).
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
@@ -27,7 +33,10 @@ import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { SITES, SITE_IDS, ironOf, readLayers, readSite } from '../engine.js';
 import { EXPOSURE_MINUTES, generateExposure } from '../exposure.js';
 import { ironStepper } from '../controls.js';
-import { drawFace, faceScale } from '../face.js';
+import { GRATICULE, drawFace, faceScale } from '../face.js';
+import { photoCard } from '../photo-card.js';
+import { exposureStore } from '../exposure-store.js';
+import { readingsCsv } from '../csv.js';
 import { playExposure } from '../exposure-run.js';
 import { prepCanvas, redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
 
@@ -42,7 +51,7 @@ const STATE_INFO = {
   layers: { label: 'Iron layers (3 in each)', unit: '' },
   exposureMinutes: { label: 'Exposure length', unit: 'min' },
   running: { label: 'An Exposure is playing', unit: '' },
-  exposures: { label: 'Exposures', unit: '' },
+  exposures: { label: 'Exposures (each with its graticule offset gratY, divisions, and Readings, µs)', unit: '' },
 };
 
 const readMinutes = (v) => (EXPOSURE_MINUTES.includes(Number(v)) ? Number(v) : null);
@@ -72,11 +81,39 @@ function lengthSwitch({ value, onChange }) {
   return createControl({ id: 'exposureMinutes', label: 'Exposure length', el, get: () => current, set });
 }
 
-export function mount(container, setup = {}) {
+const CSV_FILE = 'muon-readings.csv';
+
+/** Offer text as a file to save. */
+function download(text, name) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  const a = h('a', { href: url, download: name, hidden: '' });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Copy text to the clipboard; status says how it went, then clears. */
+async function copy(text, status) {
+  try {
+    await navigator.clipboard.writeText(text);
+    status.textContent = 'Copied!';
+  } catch {
+    const ta = h('textarea', { 'aria-label': 'CSV text' });
+    ta.value = text; document.body.append(ta); ta.select();
+    status.textContent = document.execCommand?.('copy') ? 'Copied!' : 'Copy failed: use Download CSV';
+    ta.remove();
+  }
+  setTimeout(() => { status.textContent = ''; }, 2500);
+}
+
+export function mount(container, setup = {}, { storage } = {}) {
   const changes = createEmitter();
   let quiet = false;
   const emit = () => { if (!quiet) changes.emit(getState()); };
-  const exposures = [];
+  const store = exposureStore(storage);
+  const exposures = store.load();
+  const saveExposures = () => store.save(exposures);
   let run = null; // { exposure, player }
 
   // ── Controls ──
@@ -90,6 +127,11 @@ export function mount(container, setup = {}) {
   const take = button({ id: 'take', name: 'Take exposure', onClick: () => start() });
   const stop = button({ id: 'stop', name: 'Stop exposure', title: 'Stop and discard this Exposure', onClick: () => discard() });
   take.el.classList.add('mu-take');
+  const csvStatus = h('span', { class: 'fw-hint mu-csv-status', role: 'status' });
+  const downloadCsv = button({ id: 'download-csv', name: 'Download CSV', title: 'Save every Reading of every Exposure as a .csv file',
+    onClick: () => download(readingsCsv(exposures), CSV_FILE) });
+  const copyCsv = button({ id: 'copy-csv', name: 'Copy CSV', title: 'Copy every Reading of every Exposure, to paste into a spreadsheet',
+    onClick: () => copy(readingsCsv(exposures), csvStatus) });
   const banner = h('p', { class: 'fw-hint mu-banner' },
     'Work out the iron in Detector setup first, from the range and speed graphs, then set the same Site and iron here.');
 
@@ -116,7 +158,8 @@ export function mount(container, setup = {}) {
             h('div', { class: 'mu-face-readouts' },
               h('span', {}, 'clock ', clockOut), runNote, h('span', {}, 'counter ', counterOut)))),
         h('div', { class: 'fw-display mu-exposures', 'data-display': 'exposures' },
-          h('h3', { class: 'mu-list-title' }, 'Exposures'), empty, list))));
+          h('div', { class: 'mu-list-head' }, h('h3', { class: 'mu-list-title' }, 'Exposures'), downloadCsv.el, copyCsv.el, csvStatus),
+          empty, list))));
   container.append(root);
 
   let fontFamily = 'system-ui, sans-serif';
@@ -130,23 +173,18 @@ export function mount(container, setup = {}) {
     return drawFace(ctx, k, events, { font: fontFamily, ...opts });
   }
   const drawFaceNow = (sim = 0) => drawOnto(faceCv, run ? run.exposure.events : [], { look: 'phosphor', upTo: run ? sim : -1 });
-  const photos = new Map(); // exposure id → canvas
-  const drawPhoto = (ex) => { const cv = photos.get(ex.id); if (cv) drawOnto(cv, ex.events, { look: 'photo', seed: ex.id * 7919 }); };
-  function draw() { drawFaceNow(run?.sim ?? 0); exposures.forEach(drawPhoto); }
+  const cards = new Map(); // exposure id → its photo card
+  function draw() { drawFaceNow(run?.sim ?? 0); cards.forEach((c) => c.draw()); }
 
-  function photoCard(ex) {
-    const cv = h('canvas', { class: 'mu-canvas mu-photo-canvas', role: 'img', 'aria-label': `Photo of Exposure ${ex.id}` });
-    photos.set(ex.id, cv);
-    return h('figure', { class: 'mu-exposure', 'data-exposure-id': String(ex.id) },
-      h('div', { class: 'mu-print' }, cv),
-      h('figcaption', {}, stampOf(ex)));
-  }
+  // A Reading typed or the graticule moved: keep it, and publish the State.
+  const onCardChange = () => { saveExposures(); emit(); };
 
   function renderList() {
-    photos.clear();
-    list.replaceChildren(...[...exposures].reverse().map(photoCard));
+    cards.clear();
+    for (const ex of exposures) cards.set(ex.id, photoCard(ex, { caption: stampOf(ex), font: () => fontFamily, onChange: onCardChange }));
+    list.replaceChildren(...[...exposures].reverse().map((ex) => cards.get(ex.id).el));
     empty.hidden = exposures.length > 0;
-    exposures.forEach(drawPhoto);
+    cards.forEach((c) => c.draw());
   }
 
   // ── Exposures ──
@@ -170,7 +208,8 @@ export function mount(container, setup = {}) {
       },
       onDone() {
         const { id: exId, site: s, layers: n, minutes: m, counter, events } = run.exposure;
-        exposures.push({ id: exId, site: s, layers: n, minutes: m, counter, events });
+        exposures.push({ id: exId, site: s, layers: n, minutes: m, counter, events, gratY: GRATICULE.y, readings: [] });
+        saveExposures();
         run = null;
         refreshRun();
         renderList();
@@ -208,10 +247,10 @@ export function mount(container, setup = {}) {
 
   return {
     state: { snapshot: getState, describe: () => structuredClone(STATE_INFO), onChange: (fn) => changes.on(fn) },
-    controls: controlRegistry([site, layers, minutes, take, stop]),
+    controls: controlRegistry([site, layers, minutes, take, stop, downloadCsv, copyCsv]),
     displays: [
       { id: 'face', label: 'Scope face', snapshot: snapshotOf(faceCv, draw) },
-      { id: 'exposures', label: 'Exposures', snapshot: async () => [...photos.values()][0]?.toDataURL('image/png') ?? '' },
+      { id: 'exposures', label: 'Exposures', snapshot: async () => list.querySelector('canvas')?.toDataURL('image/png') ?? '' },
     ],
     serialize: () => ({ site: site.get(), layers: layers.get(), exposureMinutes: minutes.get() }),
     restore(saved = {}) {

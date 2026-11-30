@@ -15,6 +15,11 @@
 //       right-triangle pulse below the mask edge, then the mask and its dotted t = 0 line.
 //       `font` is a CSS font family for the mask's labels (≥ 13 px). Returns the events drawn.
 //
+//   GRATICULE, drawGraticule(ctx, k, y, { s, font })
+//       the reading graticule over a photo (1 µs lines, and a centre ruler with 0.2 µs minor
+//       ticks at y divisions down, between GRATICULE.min and .max; GRATICULE.y is where a new
+//       Exposure's starts). Draw it after drawFace in the same transform; s is the zoom.
+//
 // Pulses: right triangles hanging down from the baseline, with the sharp (vertical) edge at
 // x = decay time and 0.2 µs wide at the baseline; each event's depth is in divisions. The mask
 // hides the baseline and the whole start pulse (the first 0.5 µs), so only the tips show. No
@@ -127,4 +132,43 @@ export function drawFace(ctx, k, events, { look = 'photo', upTo = Infinity, seed
   ctx.restore();
   mask(ctx, k, L, font);
   return shown;
+}
+
+// ── The reading graticule ──
+// A transparent ruler laid over a photo, as in the film: faint 1 µs lines down the face, and a
+// centre ruler at y divisions down with 0.2 µs minor and 1 µs major ticks, labelled in µs. The
+// ruler moves up and down only (GRATICULE.min–max divisions), so t = 0 stays on the sweep's.
+export const GRATICULE = Object.freeze({ y: 4.4, min: 1, max: 7.8 });
+const RULER = 'rgba(255, 128, 64, 0.95)';
+
+/** Draw the graticule at y divisions; s is the zoom (labels stay ≥ 13 CSS px on screen). */
+export function drawGraticule(ctx, k, y, { s = 1, font = 'system-ui, sans-serif' } = {}) {
+  const lw = 1.2 / s;
+  const Y = y * k;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 128, 64, 0.32)';
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  for (let t = 0; t <= 9; t += 1) { ctx.moveTo(xOf(t, k), 0); ctx.lineTo(xOf(t, k), FACE.rows * k); }
+  ctx.stroke();
+  ctx.strokeStyle = RULER;
+  ctx.lineWidth = lw * 1.4;
+  ctx.beginPath();
+  ctx.moveTo(xOf(-0.5, k), Y); ctx.lineTo(xOf(SWEEP_US + 0.2, k), Y);
+  for (let i = 0; i <= Math.round((SWEEP_US + 0.1) / 0.2); i += 1) {
+    const half = (i % 5 === 0 ? 0.2 : 0.09) * k;
+    ctx.moveTo(xOf(i * 0.2, k), Y - half); ctx.lineTo(xOf(i * 0.2, k), Y + half);
+  }
+  ctx.stroke();
+  ctx.fillStyle = RULER;
+  ctx.font = `${Math.max(13 / s, 0.22 * k)}px ${font}`;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'center';
+  for (let t = 0; t <= 8; t += 1) ctx.fillText(String(t), xOf(t, k), Y - 0.27 * k);
+  ctx.textAlign = 'left';
+  ctx.fillText('µs', xOf(8.7, k), Y - 0.27 * k);
+  // Grip tabs at both ends: it drags up and down only.
+  ctx.fillStyle = 'rgba(255, 128, 64, 0.55)';
+  for (const gx of [0.08, 9.6]) ctx.fillRect(gx * k, Y - 0.18 * k, 0.32 * k, 0.36 * k);
+  ctx.restore();
 }
