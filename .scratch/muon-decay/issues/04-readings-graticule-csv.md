@@ -1,0 +1,29 @@
+# 04: Readings, graticule and CSV export
+
+Spec: .scratch/muon-decay/spec.md
+
+**What to build:** The student reads decay times off a finished Exposure by eye. They zoom and pan the photo and drag the graticule up and down to lay its minor-tick ruler against each pulse. They type each Reading into a table beside the photo. They then download or copy every Reading from every Exposure as one CSV, for histograms and the lifetime fit elsewhere. Exposures and Readings survive closing the tab.
+
+**Blocked by:** 03
+
+**Status:** ready-for-agent
+
+- [ ] The graticule overlay (1 µs major, 0.2 µs minor ticks along a centre ruler) drags **vertically only**. Its offset is stored per Exposure.
+- [ ] Zoom and pan act on the photo and graticule together.
+- [ ] The Readings table beside each photo:
+  - number inputs in µs, with add and delete rows;
+  - a "Readings n / counter N" line;
+  - values outside 0–8.5 µs are allowed but the row is flagged.
+- [ ] **Download CSV** saves a `.csv` file, and **Copy CSV** puts the same text on the clipboard.
+  - **Header block:** the Tool, a mask delay of 0.5 µs, a sweep end of 8.5 µs, and the plastic iron-equivalent.
+  - **Columns:** `exposure`, `site`, `iron_layers`, `iron_ft`, `iron_g_cm2`, `length_min`, `counter_total`, `decay_time_us`, one row per Reading.
+  - **Empty Exposures:** an Exposure with no Readings gets one row with an empty `decay_time_us`.
+- [ ] Exposures, their graticule offsets and their Readings autosave and restore on reload through the framework's persistence. A share link still carries only the Setup keys.
+- [ ] The photo and table stay usable on a narrow screen (the Task drawer and display-fit rules).
+- [ ] Node tests on the engine's CSV text: the header block, the columns, one row per Reading, and an Exposure with no Readings.
+- [ ] Playwright (in the Standalone file):
+  - typing two Readings shows "Readings 2 / counter N";
+  - Copy CSV gives the header and two rows;
+  - after a reload the Exposure and its Readings are still there.
+
+## Comments
