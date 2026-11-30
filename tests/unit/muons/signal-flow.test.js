@@ -18,6 +18,12 @@ test('a false pulse is a second muon: it runs both branches and reaches the regi
   assert.deepEqual(new Set(legsOf(segs, 'false')), new Set(['muon', 'pm', 'trigger', 'delay', 'count']));
 });
 
+test('a through-going muon (most live traces) sends only its start pulse down both branches, never to the register', () => {
+  const segs = schedule('through', 0);
+  assert.deepEqual(new Set(segs.map((s) => s.pulse)), new Set(['start']));
+  assert.deepEqual(new Set(legsOf(segs, 'start')), new Set(['muon', 'pm', 'trigger', 'delay']));
+});
+
 test('each leg starts where the one feeding it ends', () => {
   const segs = schedule('decay', 1000);
   const end = (pulse, leg) => { const s = segs.find((x) => x.pulse === pulse && x.leg === leg); return s.t0 + s.dur; };

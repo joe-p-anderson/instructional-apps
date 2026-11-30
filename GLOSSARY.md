@@ -119,3 +119,11 @@ _Avoid_: run (a Run is one student's work through an Activity), shot, batch
 **Reading**:
 One decay time, in µs, that a student reads off an Exposure and types into its table.
 _Avoid_: measurement, data point
+
+**Graticule** (Muon Time Dilation):
+The transparent ruler laid over an Exposure's photo: 1 µs lines with a centre ruler ticked every 0.2 µs. The student drags it up and down only, against each pulse, so t = 0 stays fixed to the sweep.
+_Avoid_: grid, cursor
+
+**Live view**:
+The Oscilloscope Mode's scope face in real time, whenever no Exposure plays: one trace per through-going muon (about 21/s), fading in about 0.1 s, with an occasional decay double pulse. "Mask on" previews the masked face an Exposure records. It adds to no counter.
+_Avoid_: preview, demo

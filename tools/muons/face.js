@@ -15,6 +15,12 @@
 //       right-triangle pulse below the mask edge, then the mask and its dotted t = 0 line.
 //       `font` is a CSS font family for the mask's labels (≥ 13 px). Returns the events drawn.
 //
+//   drawLiveFace(ctx, k, traces, { now, persist, mask, font })
+//       the live view: each trace ({ wall, kind, t?, depth? }, from ./live.js) as a whole sweep,
+//       the baseline with the start pulse at t = 0 and any second pulse at t, fading on the
+//       phosphor as exp(−age / persist) (seconds, `now` on the traces' clock). With `mask` the
+//       Exposure's mask goes over it (Fig. 4c), so only the tips of second pulses show.
+//
 //   GRATICULE, drawGraticule(ctx, k, y, { s, font })
 //       the reading graticule over a photo (1 µs lines, and a centre ruler with 0.2 µs minor
 //       ticks at y divisions down, between GRATICULE.min and .max; GRATICULE.y is where a new
@@ -132,6 +138,51 @@ export function drawFace(ctx, k, events, { look = 'photo', upTo = Infinity, seed
   ctx.restore();
   mask(ctx, k, L, font);
   return shown;
+}
+
+// ── The live view ──
+const START_DEPTH = 1.6; // divisions: a through-going muon's pulse
+
+/** One whole sweep: the baseline from just before t = 0 to the sweep's end, with its pulses. */
+function sweep(ctx, k, tr) {
+  const y = FACE.base * k;
+  const pulses = [{ t: 0, depth: START_DEPTH }];
+  if (tr.kind !== 'through') pulses.push({ t: tr.t, depth: tr.depth });
+  ctx.beginPath();
+  ctx.moveTo(xOf(-0.1, k), y);
+  for (const p of pulses) {
+    ctx.lineTo(xOf(p.t, k), y);
+    ctx.lineTo(xOf(p.t, k), y + p.depth * k);
+    ctx.lineTo(xOf(p.t + FACE.pulseUs, k), y);
+  }
+  ctx.lineTo(xOf(SWEEP_US, k), y);
+  ctx.stroke();
+}
+
+export function drawLiveFace(ctx, k, traces, { now, persist, mask: masked = false, font = 'system-ui, sans-serif' }) {
+  const L = LOOKS.phosphor;
+  ctx.save();
+  ctx.fillStyle = L.bg;
+  ctx.fillRect(0, 0, FACE.cols * k, FACE.rows * k);
+  graticule(ctx, k, L.grid);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineJoin = 'miter';
+  // The glow is a wide faint stroke under the line: shadowBlur, redrawn 30 times a second, costs
+  // several times the rest of the frame.
+  for (const tr of traces) {
+    const a = Math.exp(-Math.max(0, now - tr.wall) / persist);
+    if (a < 0.01) continue;
+    ctx.strokeStyle = L.glow;
+    ctx.globalAlpha = 0.22 * a;
+    ctx.lineWidth = Math.max(3, k / 18);
+    sweep(ctx, k, tr);
+    ctx.strokeStyle = L.ink;
+    ctx.globalAlpha = a;
+    ctx.lineWidth = Math.max(1, k / 60);
+    sweep(ctx, k, tr);
+  }
+  ctx.restore();
+  if (masked) mask(ctx, k, L, font);
 }
 
 // ── The reading graticule ──
