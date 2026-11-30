@@ -125,5 +125,5 @@ The transparent ruler laid over an Exposure's photo: 1 µs lines with a centre r
 _Avoid_: grid, cursor
 
 **Live view**:
-The Oscilloscope Mode's scope face in real time, whenever no Exposure plays: one trace per through-going muon (about 21/s), fading in about 0.1 s, with an occasional decay double pulse. "Mask on" previews the masked face an Exposure records. It adds to no counter.
+The Oscilloscope Mode's scope face in real time, whenever no Exposure plays: one trace per through-going muon (about 21/s), fading in about 0.1 s, with an occasional decay double pulse. "Mask on" lays the mask over it, so it shows the masked face an Exposure records. It adds to no counter.
 _Avoid_: preview, demo
