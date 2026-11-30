@@ -21,6 +21,10 @@
 //       flashing, the trigger input lit (a sweep just started), the counting PM lit, and whether
 //       anything is still moving (busy false: the schematic is still).
 //   pointAlong(poly, f) -> [x, y]   the point a fraction f of the way along a polyline
+//   makeRoom(flights, kind, max) -> flights | null   the pulses in flight ({ kind, ... }, oldest
+//       first) with room for one more of `kind`: under max, unchanged; full, a through-going
+//       muon is left off (null) and a decay or false pulse (rare, and the point) always shows,
+//       the oldest pulse of any kind making way for it
 
 export const LEG_MS = Object.freeze({ muon: 220, pm: 260, trigger: 520, delay: 820, count: 360 });
 export const DECAY_GAP_MS = 380; // the start pulse to the decay pulse, slowed far past real µs
@@ -78,4 +82,10 @@ export function pointAlong(poly, f) {
     d -= lens[i];
   }
   return [...poly[0]];
+}
+
+export function makeRoom(flights, kind, max) {
+  if (flights.length < max) return flights;
+  if (kind === 'through') return null;
+  return flights.slice(flights.length - max + 1);
 }

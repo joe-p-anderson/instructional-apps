@@ -8,6 +8,9 @@
 //                                     baseline is near the top, at FACE.base divisions down, and
 //                                     the mask's edge at FACE.edge
 //   faceScale(W, H) -> { k, x0, y0 }  the largest face that fits a W × H box, centred
+//   prepFace(cv) -> { ctx, W, H, k, x0, y0 }   prepCanvas on the face's dark ground, and the
+//                                     face's scale in it (the caller translates to x0, y0 after
+//                                     any zoom of its own)
 //   drawFace(ctx, k, events, { look, upTo, seed, font })
 //       look 'phosphor' (the live face during an Exposure: graticule lines, green trace, the
 //       newest pulse flashing) or 'photo' (Fig. 5: a black-and-white print with grain, seeded by
@@ -32,6 +35,7 @@
 // slit: the paper's slit S only positioned the trace (the mockup's verdict).
 
 import { MASK_US, SWEEP_US } from './exposure.js';
+import { prepCanvas } from './draw.js';
 
 export const FACE = Object.freeze({ cols: 10, rows: 8, t0: 1, base: 0.6, edge: 0.85, pulseUs: 0.2 });
 export const xOf = (t, k) => (FACE.t0 + t) * k;
@@ -39,6 +43,13 @@ export const xOf = (t, k) => (FACE.t0 + t) * k;
 export function faceScale(W, H) {
   const k = Math.min(W / FACE.cols, H / FACE.rows);
   return { k, x0: (W - FACE.cols * k) / 2, y0: (H - FACE.rows * k) / 2 };
+}
+
+const FACE_BG = '#111'; // round the face: the scope's bezel, or the print's border
+
+export function prepFace(cv) {
+  const { ctx, W, H } = prepCanvas(cv, FACE_BG);
+  return { ctx, W, H, ...faceScale(W, H) };
 }
 
 // The face and the print are objects, the same in every theme.

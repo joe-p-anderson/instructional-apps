@@ -39,39 +39,41 @@ Students choose the iron here, using the graphs.
   - **Range–energy plot,** like Fig. 7: range in iron (g/cm²) against total energy (in units of m_μc², with a second axis in joules). Two horizontal lines mark the iron thickness and the iron plus the plastic. The Energy band between them is shaded on the energy axis.
   - **Speed plot,** like Fig. 8(a): v/c against E/m_μc².
   - **γ plot,** like Fig. 8(b): γ against E/m_μc².
-- **Layout (settled by the mockup):** a toolbar along the top holds the Site selector, the iron stepper and the thickness readout. Below it, the side view sits on the left. On the right, one large plot at a time sits under tabs: Range (Fig. 7), v/c (Fig. 8a) and γ (Fig. 8b).
+- **Layout (the instructor's decision after the code review; it replaces the mockup's top toolbar):** the standard `side` layout. The Controls column holds a Detector section (the Site selector, the iron stepper and the thickness readout) and a Plot section (Range (Fig. 7), v/c (Fig. 8a) or γ (Fig. 8b)). The Display shows the side view on the left and the one chosen plot, large, on the right.
+- **Reading v/c to 4 decimals:** the v/c plot's axis closes in on the band (major lines every 0.001, minor every 0.0001), so the band's edges can be read to about 0.0001 off the grid. Only the axis range moves with the iron; the band's values are still not printed.
 - **No number readouts of the band.** The app doesn't print E, v/c or γ for the band. Students read them off the graphs, which is the point of having the graphs. State still publishes them, so a future Activity can grade against them.
 
 ### Oscilloscope Mode
 
 Students take Exposures and Readings here.
 
-- **Setup Controls:** each Mode keeps its own State, so this Mode has its own compact Site selector and iron stepper. A banner reminds students to pick the iron in Detector setup. Every Exposure is stamped with the Site and iron in force when it was taken. Changing them doesn't clear earlier Exposures.
+- **Setup Controls:** each Mode keeps its own State, so this Mode has its own Site selector and iron stepper. A hint over them reminds students to pick the iron in Detector setup. Every Exposure is stamped with the Site and iron in force when it was taken. Changing them doesn't clear earlier Exposures.
 - **Schematic:** an apparatus schematic after the paper's Fig. 2.
   - **Detector:** the iron pile, drawn with the current number of layers, over the scintillator and photomultiplier.
   - **Signal chain:** the signal splits at A. One branch goes through the amplifier and discriminator to trigger the Tektronix 581 sweep. The other goes down the delay cable to the vertical input.
   - **Recording:** the camera faces the scope. The counting photomultiplier looks at the unmasked part of the face and feeds the register. It sees only decay pulses (and false pulses), never the start pulse, which the mask hides.
-  - **Live behaviour:** while the live view or an Exposure runs, each muon flashes the scintillator and pulses travel down the chain. The register on the schematic is the same counter as the Exposure's; the live view doesn't add to it. At the live view's 21/s the wires can't show every muon: past 16 in flight a through-going muon is left off the schematic, and a decay or false pulse always shows.
-  - **Placement (settled by the mockup):** the schematic sits beside the live scope face, side by side, as in the mockup's variant A.
-- **Live view (settled by the mockup):** the scope showing traces as they come, in real time: about 21 traces/s at the summit (19/s at Cambridge), with a short phosphor persistence (about 0.1 s). Most traces are one-pulse traces like Fig. 4(a), with an occasional decay double pulse like Fig. 4(b). The mask is off by default, and a "Mask on" toggle previews the Fig. 4(c) view.
+  - **Live behaviour:** while the live view or an Exposure runs, each muon flashes the scintillator and pulses travel down the chain. The register on the schematic is the same counter as the Exposure's; the live view doesn't add to it. At the live view's 21/s the wires can't show every muon: past 16 in flight a through-going muon is left off the schematic, and a decay or false pulse always shows (the oldest pulse in flight, of any kind, makes way for it). During an Exposure only the visible pulses (decays and false pulses) flash the schematic; the through-going muons aren't animated at the Exposure's 24× speed-up.
+  - **Placement:** the schematic sits beside the live scope face, side by side, as in the mockup's variant A, and may be the smaller of the two.
+- **Layout (the instructor's decision after the code review):** the standard `side` layout. The Controls column holds, in sections: Detector (the hint, Site, iron, thickness), Live view (Mask on), Exposure (length, Take exposure / Stop exposure), Exposures (a View selector: the live scope or one Exposure's photo), Readings (the table of the Exposure in view) and Export (Download CSV, Copy CSV). The Display shows one view at a time in the same space: the bench (the scope face beside the schematic), or the photo of the Exposure in view. The Display never scrolls; a long Readings table scrolls the Controls column, as the framework allows.
+- **Live view (settled by the mockup):** the scope showing traces as they come, in real time: about 21 traces/s at the summit (19/s at Cambridge), with a short phosphor persistence (about 0.1 s). Most traces are one-pulse traces like Fig. 4(a), with an occasional decay double pulse like Fig. 4(b). The mask is off by default, and a "Mask on" toggle lays the mask over the live face, so it shows the Fig. 4(c) view an Exposure records.
 - **Trace and pulse shape (after Fig. 4):** the baseline sits near the top of the face and pulses go down from it. Each pulse is a right triangle with a sharp left edge, 0.2 µs wide. The start pulse sits at t = 0. A decay pulse is between 3 minor and 3 major divisions deep, more or less at random. The mask hides the baseline and the whole start pulse (the first 0.5 µs), so only the tips of decay pulses show below its edge. There is no slit S; the paper's slit only positioned the trace, and the Tool doesn't need it.
 - **Exposure:**
   - **Taking one:** the student chooses 1, 2, 5 or 10 min and presses **Take exposure**. A sped-up animation plays (a 10-min Exposure takes about 20–30 s), with a simulated clock and a counter.
   - **What the student sees:** the mask hides the undeflected traces and the first ~0.5 µs, as in Fig. 4(c). Decay pulses appear one by one, each coming out from behind the mask edge at its time. The through-going traces leave nothing visible.
   - **Counter:** goes up by one for each decay pulse that comes out from behind the mask. That includes false pulses, just like the photomultiplier counter in the paper.
-  - **When it ends:** the finished Exposure becomes a photo in the Exposure list.
+  - **When it ends:** the finished Exposure becomes a photo and comes into view at once. The View selector goes back to the live scope or to any earlier Exposure's photo; Take exposure brings back the live scope.
 - **Photo:**
   - **Look:** a Polaroid-style image like Fig. 5, which can be zoomed and panned.
   - **Hidden t = 0:** a dotted line on the mask shows where the hidden trace start sits, as in the paper's Fig. 4(c). This is the t = 0 students measure from.
   - **Graticule:** 1 µs major divisions with 0.2 µs minor ticks along a centre ruler. Students drag it **vertically only** to lay the ruler row against each pulse, as in the film. It can't move sideways, so t = 0 stays fixed to the sweep.
-- **Readings table:** sits next to each photo. Students type one decay time per row (µs), and can add and delete rows. The table shows how many Readings it holds next to the counter total, so students can tell whether they have missed any pulses.
+- **Readings table:** sits beside the photo in view, in the Controls column. Students type one decay time per row (µs), and can add and delete rows. The table shows how many Readings it holds next to the counter total, so students can tell whether they have missed any pulses.
 - **Export:** **Download CSV** saves a `.csv` file and **Copy CSV** puts the same text on the clipboard (see the columns under Implementation Decisions).
 
 ### Physics, in short
 
 - **Selecting the muons:** the iron picks out an Energy band, using real muon range data for iron, with the plastic counted as iron-equivalent (about 30 g/cm²).
-- **Summit rate:** set by a summit muon spectrum, normalized so that 10 layers at Mt. Washington give about 563 stopped muons/h.
-- **Sea-level rate:** each muon reaching Cambridge started at the summit with more energy and was slowed by the air. It decays in flight on its own clock: its survival is exp(−∫dt/(γ(t)τ)), where γ falls as it slows. With the right iron this gives about 408/h; with the wrong iron the count comes out wrong. No muons are made between the two altitudes.
+- **Summit rate:** set by a summit muon spectrum, normalized so that 10 layers at Mt. Washington give about 563 visible true decays/h at the counter. False pulses (about 2½%) come on top, so the counter reads about 576/h. The summit rate barely depends on the iron (about 1% a layer).
+- **Sea-level rate:** each muon reaching Cambridge started at the summit with more energy and was slowed by the air. It decays in flight on its own clock: its survival is exp(−∫dt/(γ(t)τ)), where γ falls as it slows. With the right iron this gives about 408 visible true decays/h (the counter reads about 415/h with the false pulses); with the wrong iron the count comes out wrong, by about 4% a layer (about ±10% at 4 or 9 layers instead of 6). No muons are made between the two altitudes.
 - **Muons come straight down.** There is no angular spread.
 - **Decays at rest in the plastic:**
   - **Charge mix:** μ⁺ and μ⁻ in a fixed ratio.
@@ -92,7 +94,7 @@ Students take Exposures and Readings here.
 6. As a student, I want the selected Energy band shaded on the energy axis, so that I can see how the iron thickness moves and narrows it.
 7. As a student, I want v/c and γ plots against E/m_μc², so that I can turn my Energy band into a speed band and a time-dilation factor.
 8. As a student, I want the app *not* to print E, v/c and γ for my band, so that I practise reading them off the graphs.
-9. As a student, I want to see that 2½ ft of iron selects about 0.9950c–0.9954c, so that I can check my reading against the paper.
+9. As a student, I want to see that 2½ ft of iron selects about 0.9950c–0.9954c (the PDG range data give 0.99485c–0.99529c, E ≈ 9.87–10.31 m_μc²), so that I can check my reading against the paper.
 10. As a student, I want to choose the Site (Mt. Washington or Cambridge), so that I can repeat the measurement at both altitudes.
 11. As a student, I want the setup to show the 218 g/cm² of air above Cambridge, so that I can work out how much iron to remove to select the same muons the summit counted.
 12. As a student, I want the wrong iron at sea level to give a wrong sea-level count, so that my iron choice matters.
@@ -101,11 +103,11 @@ Students take Exposures and Readings here.
 15. As a student, I want a reminder in the Oscilloscope Mode to work out the iron in Detector setup, so that I don't take data with a guessed slab.
 16. As a student, I want a live scope view of muons crossing the scintillator, so that I can see what one trace and one decay look like before taking an Exposure.
 17. As a student, I want to see that nearly every trace is a through-going muon, so that I understand why the paper masked the scope face.
-18. As a student, I want to preview the mask in the live view, so that I can see what the Exposure will record.
+18. As a student, I want to lay the mask over the live view, so that I can see what the Exposure will record.
 19. As a student, I want to choose an Exposure length of 1, 2, 5 or 10 minutes, so that I can trade photo crowding against counts.
 20. As a student, I want the Exposure to play as a sped-up animation with a clock and a counter, so that I can watch decays build up without waiting ten real minutes.
 21. As a student, I want each decay pulse to appear as it happens during the animation, so that I can see decays come at random times.
-22. As a student, I want the finished Exposure saved as a photo I can come back to, so that I can read it at my own pace.
+22. As a student, I want the finished Exposure kept as a photo I can come back to while the page is open, so that I can read it at my own pace.
 23. As a student, I want to zoom and pan the photo, so that I can tell crowded pulses apart.
 24. As a student, I want the hidden trace start shown as a dotted line on the mask, so that I know where t = 0 is.
 25. As a student, I want to drag the graticule up and down against each pulse, so that I can read its time against the minor ticks as in the film.
@@ -124,8 +126,8 @@ Students take Exposures and Readings here.
 38. As a student, I want to download my Readings as a CSV file, so that I can make histograms and fit the lifetime in a spreadsheet or Python.
 39. As a student, I want to copy the same CSV to the clipboard, so that I can paste straight into a spreadsheet.
 40. As a student, I want the counter totals in the CSV, so that I can compare summit and sea-level rates per hour.
-41. As a student, I want my Exposures and Readings saved as I go, so that closing the tab doesn't lose an hour of reading.
-42. As a student, I want summit and sea-level rates of about 563/h and 408/h with the right iron, so that my result agrees with the paper's within statistics.
+41. As a student, I want to export my Readings as CSV as I go, so that closing the tab doesn't lose an hour of reading. (The instructor's decision after the code review: the app doesn't save Exposures; the CSV is how students keep their data.)
+42. As a student, I want summit and sea-level rates of about 563/h and 408/h of true decays with the right iron (the counter reads about 576/h and 415/h with the false pulses), so that my result agrees with the paper's within statistics.
 43. As a student, I want each Exposure to have different random data, so that my results are mine and show real scatter.
 44. As a student on a narrow screen, I want the photo and the readings table still usable, so that I can work on a laptop.
 45. As an instructor, I want the Tool on the site index and in the README under PHY 2300, so that students can find it.
@@ -154,12 +156,12 @@ A pure module with no DOM. It holds all the physics and is the main test seam.
 - **Kinematics:** v/c = √(1 − 1/E²) and γ = E, with E in units of m_μc².
 - **Air:**
   - **Altitude to column:** a standard atmosphere scaled to the two pressures. Mt. Washington is 60.0 cmHg; the column to Cambridge is 218 g/cm², which is 13.6 × 16.0.
-  - **Air stopping:** uses the PDG muon table for air. This makes 218 g/cm² of air worth about 270 g/cm² of iron at these energies, as in the paper.
+  - **Air stopping:** uses the PDG muon table for air. This makes 218 g/cm² of air worth about 277 g/cm² of iron at these energies (the paper says about 270).
 - **Decay in flight:**
   - **Method:** step a vertical muon down from 6265 ft to 10 ft. At each step, lose energy by dE/dx in air and add proper time dτ = dt/γ. Survival is exp(−τ_total/τ_μ), with τ_μ = 2.197 µs in flight.
   - **Back-tracking:** a function returns, for a muon at sea level with energy E, the energy it had at the summit.
 - **Rates:**
-  - **Summit spectrum:** a smooth differential muon spectrum dN/dE at mountain altitude, roughly flat in E near 1 GeV. It is normalized so the paper's band (10 layers, Mt. Washington) gives 563 stopped muons/h.
+  - **Summit spectrum:** a smooth differential muon spectrum dN/dE at mountain altitude, roughly flat in E near 1 GeV. It is normalized so the paper's band (10 layers, Mt. Washington) gives 563 visible true decays/h at the counter (false pulses come on top).
   - **Summit rate:** the integral of dN/dE over the Energy band.
   - **Sea-level rate:** the integral over the band of dN/dE at the matching summit energy, times survival, with the Jacobian between the two energies.
   - **Through-going rate:** about 21/s at the summit and 19/s at sea level.
@@ -187,8 +189,8 @@ A pure module with no DOM. It holds all the physics and is the main test seam.
 - **Setup Mode State:** `site` and `layers` (Setup keys); `ironGcm2`, `ironFt`, `Elo`, `Ehi`, `vlo`, `vhi`, `gammaLo`, `gammaHi` (published, for future Activities).
 - **Scope Mode State:**
   - **Setup keys:** `site`, `layers`, and `exposureMinutes` (1, 2, 5 or 10).
-  - **Exposures list:** each entry has id, Site, layers, length, counter total, its event list (so the photo redraws the same after a reload), its graticule offset, and its Readings.
-  - **Autosave and share link:** the whole list autosaves through the framework's persistence. A share link carries only the Setup keys, not the Exposures, to keep the URL short.
+  - **Exposures list:** each entry has id, Site, layers, length, counter total, its event list (so the photo redraws the same), its graticule offset, and its Readings.
+  - **Exposures in memory; share link:** the instructor's decision after the code review: the Exposures are not saved. They live in memory (and in State) while the page is open, and students keep their data by exporting the CSV. A share link carries only the Setup keys.
 - **Photo rendering:** drawn from the stored event list on a canvas, in the style of Fig. 5. Pulses hang from the mask edge as the visible tips of right triangles, with the sharp edge at x = decay time and a faint glow. A dotted t = 0 line sits on the mask. The graticule is an overlay that can only be dragged vertically. Zoom and pan act on the photo and graticule together.
 - **Exposure animation:** plays the event list in wall-clock order at a fixed speed-up, with a clock and counter readout, and can be stopped (a stopped Exposure is discarded). Only one Exposure runs at a time.
 - **Live view:** real time with short persistence and a Mask on toggle, as decided by the mockup (see Oscilloscope Mode). It uses the same engine for trace rates and decay times.
@@ -202,12 +204,12 @@ A good test checks behaviour through a public seam, not internals. There are two
 
 1. **The muon engine, with node:test** (prior art: the Aether and Phasors engine unit tests).
    - **Range table:** range(E) matches the PDG table at its tabulated points. E(range(E)) round-trips.
-   - **Paper's summit band:** 600 g/cm² of iron plus 30 of plastic gives E_lo ≈ 10.0 and E_hi ≈ 10.5 m_μc², and v/c ≈ 0.9950–0.9954.
+   - **Paper's summit band:** 600 g/cm² of iron plus 30 of plastic gives E_lo ≈ 10.0 and E_hi ≈ 10.5 m_μc², and v/c ≈ 0.9950–0.9954, within the width of one of the paper's grid lines: the PDG range data give E ≈ 9.87–10.31 and v/c ≈ 0.99485–0.99529.
    - **Kinematics:** at E = 10, v/c = 0.99499 and γ = 10.
-   - **Air:** 218 g/cm² of air slows a muon by about as much as 270 g/cm² of iron, within a stated tolerance.
+   - **Air:** 218 g/cm² of air slows a muon by about as much as 270 g/cm² of iron, within a stated tolerance (the engine gives about 277).
    - **Flight time:** a 0.9952c muon takes about 6.4 µs to fall 1907 m.
-   - **Survival:** with γ ≈ 8.4 the survival is about 0.72. Without time dilation it would be about 0.05.
-   - **Rates:** 10 layers at the summit give 563/h by construction. 6 layers at Cambridge give about 408/h, within the stated tolerance. Too much or too little iron at Cambridge moves that rate visibly.
+   - **Survival:** with γ ≈ 8.4 the survival is about 0.72, as in the paper, within a stated tolerance: the engine's mean γ in flight is about 7.95 and its survival about 0.69. Without time dilation it would be about 0.05.
+   - **Rates:** 10 layers at the summit give 563 visible true decays/h by construction (the counter, with false pulses, about 576/h). 6 layers at Cambridge give about 408/h (counter about 415/h), within the stated tolerance. Too much or too little iron at Cambridge moves that rate visibly (about ±10% at 4 or 9 layers); the summit rate barely depends on the iron.
    - **Exposure generator, with an injected random source:**
      - Reproducible for a fixed source.
      - No event before 0.5 µs or after 8.5 µs.
@@ -220,7 +222,7 @@ A good test checks behaviour through a public seam, not internals. There are two
    - **Page:** the two Mode tabs load, and the title is right.
    - **Detector setup:** stepping the iron changes the thickness readout, and State publishes a band.
    - **Oscilloscope:** a 1-min Exposure finishes and puts a photo in the list with a counter total. Typing two Readings shows "Readings 2 / counter N". Copy CSV gives text with the header and two rows.
-   - **Persistence:** after a reload the Exposure and its Readings are still there.
+   - **Share link:** after an Exposure with a Reading, a share link carries only the Setup keys, and a reload leaves no Exposures (they live in memory).
    - **Display fit and Tool contract:** add the Tool to the display-fit spec's list. The existing Setup-keys contract spec covers it automatically.
    - **E2e budget:** no e2e for physics values, photo drawing, graticule drag details, animation timing or the live view. Those belong to the engine, or to the eye during the mockup.
 
@@ -235,6 +237,7 @@ A good test checks behaviour through a public seam, not internals. There are two
 - **Sideways graticule movement.**
 - **Electronics drift:** discriminator thresholds, amplifier gain, and the paper's electronics drift.
 - **Exposures in share links.**
+- **Saving Exposures:** the app doesn't keep Exposures past the page (no autosave, no restore on reload); students keep their Readings by exporting the CSV.
 - **Framework changes.**
 
 ## Further Notes
@@ -242,7 +245,7 @@ A good test checks behaviour through a public seam, not internals. There are two
 - **Mockup first.** Ticket 1 is a throwaway prototype, in the style of the Aether Fizeau prototype, that the instructor reviews before either Mode is built. It covers:
   - **Detector setup Mode:** the pile side view, the iron stepper, the Site selector, and the range, v/c and γ plots with the shaded Energy band. It also covers how these fit on the page.
   - **Oscilloscope Mode schematic:** the Fig. 2-style apparatus drawing with the live pile, the signal flowing on each muon, and its placement next to the scope face.
-  - **Live view:** pace (real time at 21/s, or slowed), persistence, and the mask preview.
+  - **Live view:** pace (real time at 21/s, or slowed), persistence, and the Mask on view.
   - **Exposure animation and photo:** the sped-up build-up, the dotted t = 0, and the vertically dragged graticule.
 
   Physics in the mockup can be rough (placeholder curves and rates). The engine ticket pins it down later.

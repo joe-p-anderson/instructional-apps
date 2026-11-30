@@ -12,7 +12,8 @@
 //                       and sends its pulses down the chain (signal-flow.js); the schematic animates
 //                       on its own clock until they are through, then stands still. At most
 //                       MAX_IN_FLIGHT events at once: past that a through-going muon is dropped,
-//                       and a decay or false pulse replaces the oldest through-going one
+//                       and a decay or false pulse always shows, the oldest pulse of any kind
+//                       making way (signal-flow.js makeRoom)
 //     clear()           drops the pulses in flight (a stopped Exposure, the live view stopping)
 //
 // Left: the muon's track down through the iron pile to the scintillator and its photomultiplier.
@@ -23,7 +24,7 @@
 // font's own size (≥ 13 px).
 
 import { MAX_LAYERS } from './engine.js';
-import { flowAt, pointAlong, schedule } from './signal-flow.js';
+import { flowAt, makeRoom, pointAlong, schedule } from './signal-flow.js';
 import { label, prepCanvas } from './draw.js';
 
 // The figure's own coordinates.
@@ -99,13 +100,9 @@ export function createSchematic(canvas) {
     setRegister(n) { registerN = n; draw(); },
     pulse(event) {
       const kind = ['false', 'through'].includes(event?.kind) ? event.kind : 'decay';
-      if (flights.length >= MAX_IN_FLIGHT) {
-        // Full: a through-going muon is dropped, and a decay or false pulse (rare, and the point)
-        // takes the place of the oldest through-going one.
-        const oldest = kind === 'through' ? -1 : flights.findIndex((f) => f.kind === 'through');
-        if (oldest < 0) return;
-        flights.splice(oldest, 1);
-      }
+      const room = makeRoom(flights, kind, MAX_IN_FLIGHT);
+      if (!room) return;
+      flights = room;
       const segs = schedule(kind, now());
       flights.push({ kind, segs, end: Math.max(...segs.map((s) => s.t0 + s.dur)) + 400 });
       wake();

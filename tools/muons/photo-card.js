@@ -1,22 +1,26 @@
-// Muon Time Dilation Tool: one card in the Oscilloscope Mode's Exposure list (DOM): the Exposure's
-// photo with the reading graticule over it, its stamp, and its Readings table beside it.
+// Muon Time Dilation Tool: one Exposure as the student reads it (DOM): its photo with the reading
+// graticule over it and its stamp, and its Readings table.
 //
-//   photoCard(ex, { caption, font, onChange }) -> { el, draw() }
-//     ex        the Mode's own Exposure ({ id, site, layers, minutes, counter, events, gratY,
-//               readings }); the card writes the student's graticule offset (ex.gratY,
-//               divisions down the face) and Readings (ex.readings: µs, null for a blank row)
-//               into it, then calls onChange()
+//   makeExposure(generated, id) -> { id, site, layers, minutes, counter, events, gratY, readings }
+//     the Mode's own Exposure, from exposure.js generateExposure's result: the graticule at
+//     GRATICULE.y and no Readings yet
+//   photoCard(ex, { caption, font, onChange }) -> { el, readings, draw() }
+//     ex        an Exposure from makeExposure; the card writes the student's graticule offset
+//               (ex.gratY, divisions down the face) and Readings (ex.readings: µs, null for a
+//               blank row) into it, then calls onChange()
 //     caption   the photo's stamp (scope.js stampOf)
 //     font()    the CSS font family for the canvas labels
 //     el        figure.mu-exposure[data-exposure-id]: .mu-print (the photo canvas, role img,
-//               focusable), the zoom buttons, the figcaption stamp, .mu-readings
+//               focusable), the zoom buttons and the figcaption stamp
+//     readings  .mu-readings[data-exposure-id]: the Readings table (the Mode puts it beside
+//               the photo, in the Controls column)
 //     draw()    redraw the photo (on resize or a theme change)
 //
 // The photo: zoom (Zoom in / Zoom out / Fit, Ctrl or ⌘ + wheel, a trackpad pinch, or + − 0 on the
 // focused photo) and pan (drag the zoomed photo) act on the photo and graticule together. Drag the
 // ruler, or press ↑ ↓ (Shift for bigger steps) on the focused photo, to move the graticule; it
 // moves up and down only, so t = 0 stays on the sweep's. The view isn't kept; ex.gratY is.
-// A plain wheel still scrolls the Exposure list.
+// A plain wheel scrolls the page as usual.
 //
 // The Readings table: one number input (µs) per Reading, each with a delete button, then Add a
 // Reading (Enter in the last row adds one too). "Readings n / counter N" counts the typed ones.
@@ -24,10 +28,10 @@
 
 import { button, h } from '../../framework/v1/ui-kit.js';
 import { SWEEP_US } from './exposure.js';
-import { GRATICULE, drawFace, drawGraticule, faceScale } from './face.js';
-import { prepCanvas } from './draw.js';
+import { GRATICULE, drawFace, drawGraticule, prepFace } from './face.js';
 
-const FACE_BG = '#111';
+export const makeExposure = ({ site, layers, minutes, counter, events }, id) => (
+  { id, site, layers, minutes, counter, events, gratY: GRATICULE.y, readings: [] });
 const MAX_ZOOM = 8;
 const GRAB_PX = 12; // how near the ruler (CSS px) a press grabs it rather than panning
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
@@ -46,8 +50,7 @@ export function photoCard(ex, { caption = '', font = () => 'system-ui, sans-seri
   const fit = button({ id: `fit-${ex.id}`, name: 'Fit', onClick: () => { Object.assign(view, { s: 1, ox: 0, oy: 0 }); draw(); } });
 
   function draw() {
-    const { ctx, W, H } = prepCanvas(cv, FACE_BG);
-    const { k, x0, y0 } = faceScale(W, H);
+    const { ctx, W, H, k, x0, y0 } = prepFace(cv);
     box = { W, H, k, x0, y0 };
     clampView();
     ctx.translate(view.ox, view.oy);
@@ -99,7 +102,7 @@ export function photoCard(ex, { caption = '', font = () => 'system-ui, sans-seri
   cv.addEventListener('pointerup', endDrag);
   cv.addEventListener('pointercancel', endDrag);
   cv.addEventListener('wheel', (e) => {
-    if (!e.ctrlKey && !e.metaKey) return; // a plain wheel scrolls the list
+    if (!e.ctrlKey && !e.metaKey) return; // a plain wheel scrolls the page
     e.preventDefault();
     const [px, py] = local(e);
     zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, px, py);
@@ -171,10 +174,10 @@ export function photoCard(ex, { caption = '', font = () => 'system-ui, sans-seri
 
   renderRows();
   const el = h('figure', { class: 'mu-exposure', 'data-exposure-id': String(ex.id) },
-    h('div', { class: 'mu-photo' },
-      h('div', { class: 'mu-print' }, cv),
-      h('div', { class: 'mu-zoom', role: 'group', 'aria-label': `Zoom Exposure ${ex.id}` }, zoomIn.el, zoomOut.el, fit.el),
-      h('figcaption', {}, caption)),
-    h('div', { class: 'mu-readings', role: 'group', 'aria-label': `Readings of Exposure ${ex.id}` }, countLine, rows, add.el));
-  return { el, draw };
+    h('div', { class: 'mu-print' }, cv),
+    h('div', { class: 'mu-zoom', role: 'group', 'aria-label': `Zoom Exposure ${ex.id}` }, zoomIn.el, zoomOut.el, fit.el),
+    h('figcaption', {}, caption));
+  const readings = h('div', { class: 'mu-readings', role: 'group', 'aria-label': `Readings of Exposure ${ex.id}`, 'data-exposure-id': String(ex.id) },
+    countLine, rows, add.el);
+  return { el, readings, draw };
 }

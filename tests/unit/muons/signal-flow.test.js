@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flowAt, pointAlong, schedule } from '../../../tools/muons/signal-flow.js';
+import { flowAt, makeRoom, pointAlong, schedule } from '../../../tools/muons/signal-flow.js';
 
 // The schematic's signal flow (after the paper's Fig. 2), as plain data: which legs each pulse
 // runs and when, and what the schematic shows at a given moment.
@@ -64,4 +64,14 @@ test('pointAlong walks a polyline by length', () => {
   assert.deepEqual(pointAlong(poly, 0.5), [10, 10]);
   assert.deepEqual(pointAlong(poly, 1), [10, 30]);
   assert.deepEqual(pointAlong(poly, 2), [10, 30]);
+});
+
+test('with the wires full, a decay or false pulse always shows: the oldest pulse of any kind makes room', () => {
+  const full = Array.from({ length: 4 }, (_, i) => ({ kind: i % 2 ? 'false' : 'decay', n: i }));
+  assert.deepEqual(makeRoom(full, 'decay', 4).map((f) => f.n), [1, 2, 3]);
+  assert.deepEqual(makeRoom(full, 'false', 4).map((f) => f.n), [1, 2, 3]);
+  // A through-going muon is left off instead (null: don't show it).
+  assert.equal(makeRoom(full, 'through', 4), null);
+  // Room to spare: nothing goes.
+  assert.deepEqual(makeRoom(full.slice(0, 2), 'through', 4).map((f) => f.n), [0, 1]);
 });
