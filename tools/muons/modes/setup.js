@@ -20,6 +20,7 @@
 // The physics is the engine's (../engine.js).
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
+import { ironStepper } from '../controls.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { h, metric, select, themeVars } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
@@ -55,26 +56,6 @@ const PLOTS = [
   { id: 'speed', label: 'v/c (Fig. 8a)' },
   { id: 'gamma', label: 'γ (Fig. 8b)' },
 ];
-
-/** The iron stepper: − and + around the layer count. */
-function ironStepper({ value, onChange }) {
-  let layers = value;
-  const less = h('button', { type: 'button', class: 'fw-button mu-step', 'aria-label': 'Remove a layer', title: 'Remove a layer' }, '−');
-  const more = h('button', { type: 'button', class: 'fw-button mu-step', 'aria-label': 'Add a layer', title: 'Add a layer' }, '+');
-  const count = h('span', { class: 'mu-step-value', 'aria-live': 'polite' });
-  const el = h('div', { class: 'mu-stepper', role: 'group', 'aria-label': 'Iron layers' },
-    h('span', { class: 'mu-toolbar-label' }, 'Iron'), less, count, more);
-  const refresh = () => {
-    count.textContent = `${layers} layer${layers === 1 ? '' : 's'}`;
-    if (!ctl.isLocked()) { less.disabled = layers <= 0; more.disabled = layers >= MAX_LAYERS; }
-  };
-  const set = (v) => { const n = readLayers(v); if (n === null) return; layers = n; refresh(); onChange(layers); };
-  less.addEventListener('click', () => set(layers - 1));
-  more.addEventListener('click', () => set(layers + 1));
-  const ctl = createControl({ id: 'layers', label: 'Iron layers', el, get: () => layers, set, onLock: (locked) => { if (!locked) refresh(); } });
-  refresh();
-  return { ...ctl, refresh };
-}
 
 /** The plot tabs: one large plot at a time. Buttons with aria-pressed (the page's Mode tabs are the tabs). */
 function plotSwitch({ value, onChange }) {
