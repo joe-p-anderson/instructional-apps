@@ -27,3 +27,5 @@ Spec: .scratch/muon-decay/spec.md
   - after a reload the Exposure and its Readings are still there.
 
 ## Comments
+
+- **Persistence route (coordinator's decision, ticket 04):** the Standalone host saves `serialize()` for both autosave and the share link, so the Exposures can't go in `serialize()` without putting them in the URL, and the spec allows no framework change. The scope Mode keeps the Exposures list (events, graticule offset `gratY`, Readings) in a store of its own, `tools/muons/exposure-store.js`, built with the framework's public `createStore` / `browserStorage` under the key `fw1:standalone:muons:scope:exposures`. `serialize()` keeps only the Setup keys (`site`, `layers`, `exposureMinutes`), so a share link carries no Exposures. The storage is injectable: `scope.mount(container, setup, { storage })`. The host's own `storage` option (e.g. `null`) doesn't reach this store; an Activity Run would need its own key when one is built.
