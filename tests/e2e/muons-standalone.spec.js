@@ -69,34 +69,41 @@ test('a share link restores the Site and the iron', async ({ page, browser }) =>
   await other.close();
 });
 
-test('a 1-min Exposure at the summit plays, then puts a photo in the Exposure list with its counter total', async ({ page }) => {
+test('a 1-min Exposure at the summit plays, then its photo comes into view with its counter total', async ({ page }) => {
   await open(page);
   await page.getByRole('tab', { name: 'Oscilloscope' }).click();
   const scope = panel(page, 'scope');
-  await expect(scope.getByText('Detector setup', { exact: false }).first()).toBeVisible(); // the iron banner
+  await expect(scope.getByText('Detector setup', { exact: false }).first()).toBeVisible(); // the iron hint
   await scope.getByRole('button', { name: '1 min' }).click();
   await scope.getByRole('button', { name: 'Take exposure' }).click();
 
   // While it runs, only one Exposure can be going: Take exposure gives way to Stop.
   await expect(scope.getByRole('button', { name: 'Stop exposure' })).toBeVisible();
   await expect(scope.getByRole('button', { name: 'Take exposure' })).toBeHidden();
-  expect(await state(page, 'scope')).toMatchObject({ running: true, exposureMinutes: 1, exposures: [] });
+  expect(await state(page, 'scope')).toMatchObject({ playing: true, exposureMinutes: 1, exposures: [] });
 
   const photo = scope.locator('.mu-exposure');
   await expect(photo).toHaveCount(1, { timeout: 15_000 });
   await expect(scope.getByRole('button', { name: 'Take exposure' })).toBeVisible();
   const s = await state(page, 'scope');
-  expect(s.running).toBe(false);
+  expect(s.playing).toBe(false);
   expect(s.exposures).toHaveLength(1);
   const [ex] = s.exposures;
   expect(ex).toMatchObject({ id: 1, site: 'summit', layers: 10, minutes: 1 });
   expect(ex.counter).toBe(ex.events.length);
   await expect(photo.locator('figcaption')).toContainText(`counter ${ex.counter}`);
   await expect(photo.locator('figcaption')).toContainText('Mt. Washington');
+  await expect(scope.getByText(`Readings 0 / counter ${ex.counter}`)).toBeVisible();
+
+  // The view goes back to the live scope, its counter still on the total, and to the photo again.
+  await scope.getByRole('combobox', { name: 'View' }).selectOption('live');
+  await expect(photo).toBeHidden();
   await expect(scope.getByRole('status', { name: 'Counter' })).toHaveText(String(ex.counter).padStart(5, '0'));
+  await scope.getByRole('combobox', { name: 'View' }).selectOption('1');
+  await expect(photo).toBeVisible();
 });
 
-/** Take a 1-min summit Exposure on the Oscilloscope tab and wait for its photo. */
+/** Take a 1-min summit Exposure on the Oscilloscope tab and wait for its photo and Readings table. */
 async function takeOneMinute(page) {
   await page.getByRole('tab', { name: 'Oscilloscope' }).click();
   const scope = panel(page, 'scope');
@@ -104,22 +111,22 @@ async function takeOneMinute(page) {
   await scope.getByRole('button', { name: 'Take exposure' }).click();
   const photo = scope.locator('.mu-exposure');
   await expect(photo).toHaveCount(1, { timeout: 15_000 });
-  return { scope, photo };
+  return { scope, photo, table: scope.locator('.mu-readings') };
 }
 
 test('typing two Readings counts them against the counter, and Copy CSV gives the header and two rows', async ({ page }) => {
   await open(page);
-  const { scope, photo } = await takeOneMinute(page);
+  const { scope, table } = await takeOneMinute(page);
   const [{ counter }] = (await state(page, 'scope')).exposures;
 
-  await photo.getByRole('button', { name: 'Add a Reading' }).click();
-  await photo.getByRole('spinbutton', { name: 'Reading 1 (µs)' }).fill('2.4');
-  await photo.getByRole('button', { name: 'Add a Reading' }).click();
-  await photo.getByRole('spinbutton', { name: 'Reading 2 (µs)' }).fill('9.3');
-  await expect(photo.getByText(`Readings 2 / counter ${counter}`)).toBeVisible();
+  await table.getByRole('button', { name: 'Add a Reading' }).click();
+  await table.getByRole('spinbutton', { name: 'Reading 1 (µs)' }).fill('2.4');
+  await table.getByRole('button', { name: 'Add a Reading' }).click();
+  await table.getByRole('spinbutton', { name: 'Reading 2 (µs)' }).fill('9.3');
+  await expect(table.getByText(`Readings 2 / counter ${counter}`)).toBeVisible();
   // 9.3 µs is past the 8.5 µs sweep: kept, but its row is flagged.
-  await expect(photo.getByRole('spinbutton', { name: 'Reading 2 (µs)' })).toHaveAttribute('aria-invalid', 'true');
-  await expect(photo.getByRole('spinbutton', { name: 'Reading 1 (µs)' })).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(table.getByRole('spinbutton', { name: 'Reading 2 (µs)' })).toHaveAttribute('aria-invalid', 'true');
+  await expect(table.getByRole('spinbutton', { name: 'Reading 1 (µs)' })).not.toHaveAttribute('aria-invalid', 'true');
   expect((await state(page, 'scope')).exposures[0].readings).toEqual([2.4, 9.3]);
 
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -135,25 +142,17 @@ test('typing two Readings counts them against the counter, and Copy CSV gives th
   expect(download.suggestedFilename()).toMatch(/\.csv$/);
 });
 
-test('after a reload the Exposure, its Readings and its graticule offset are still there, and a share link carries only the Setup keys', async ({ page }) => {
+test('a share link carries only the Setup keys, and the Exposures live in memory only (students keep them as CSV)', async ({ page }) => {
   await open(page);
-  const { photo } = await takeOneMinute(page);
-  await photo.getByRole('button', { name: 'Add a Reading' }).click();
-  await photo.getByRole('spinbutton', { name: 'Reading 1 (µs)' }).fill('3.15');
-  await photo.getByRole('img', { name: /Photo of Exposure 1/ }).press('ArrowDown');
-  const before = (await state(page, 'scope')).exposures[0];
-  expect(before.gratY).not.toBe(4.4);
-
-  await page.reload();
-  await page.waitForFunction(() => window.toolHost);
-  await page.getByRole('tab', { name: 'Oscilloscope' }).click();
-  const scope = panel(page, 'scope');
-  await expect(scope.locator('.mu-exposure')).toHaveCount(1);
-  await expect(scope.getByRole('spinbutton', { name: 'Reading 1 (µs)' })).toHaveValue('3.15');
-  await expect(scope.getByText(`Readings 1 / counter ${before.counter}`)).toBeVisible();
-  expect((await state(page, 'scope')).exposures).toEqual([before]);
+  const { table } = await takeOneMinute(page);
+  await table.getByRole('button', { name: 'Add a Reading' }).click();
+  await table.getByRole('spinbutton', { name: 'Reading 1 (µs)' }).fill('3.15');
 
   const url = await copyShareLink(page);
   const shared = JSON.parse(Buffer.from(url.split('#s=')[1], 'base64url').toString('utf8'));
   expect(Object.keys(shared.state).sort()).toEqual(['exposureMinutes', 'layers', 'site']);
+
+  await page.reload();
+  await page.waitForFunction(() => window.toolHost);
+  expect((await state(page, 'scope')).exposures).toEqual([]);
 });

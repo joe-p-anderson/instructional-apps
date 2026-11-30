@@ -8,28 +8,29 @@
 // State (state.snapshot(), each with a label and unit in describe()): mode ('setup'), site,
 //   layers, ironGcm2 (g/cm²), ironFt (ft), Elo, Ehi (the band's edges, in m_μc²), vlo, vhi (v/c
 //   at the edges), gammaLo, gammaHi.
-// Controls (a toolbar along the top, as the mockup decided): 'site' (select, Mt. Washington or
-//   Cambridge), 'layers' (stepper: Remove a layer / Add a layer), 'plot' (which plot is shown:
-//   'range', 'speed' or 'gamma'; not State). The 'Iron thickness' readout gives ft and g/cm².
+// Controls (the side column, ../controls.js): Detector: 'site' (select, Mt. Washington or
+//   Cambridge), 'layers' (stepper: Remove a layer / Add a layer) and the 'Iron thickness' readout
+//   (ft and g/cm²); Plot: 'plot' (which plot is shown: 'range', 'speed' or 'gamma'; not State).
 // Displays: 'side' (the pile of iron bars over the plastic scintillator and its photomultiplier;
 //   at Cambridge a note of the 218 g/cm² of air the muons have crossed) and 'plot' (one of the
 //   range–energy plot after Fig. 7, with a second axis in joules, the iron and iron-plus-plastic
-//   lines and the Energy band shaded; v/c after Fig. 8a; γ after Fig. 8b).
+//   lines and the Energy band shaded; v/c after Fig. 8a, its axis closed in on the band (plot.js
+//   speedAxis); γ after Fig. 8b).
 // serialize() is { site, layers }; restore() ignores what it can't read, clamps, and reports once.
 //
 // The physics is the engine's (../engine.js).
 
-import { controlRegistry, createControl } from '../../../framework/v1/control.js';
-import { ironStepper } from '../controls.js';
+import { controlRegistry } from '../../../framework/v1/control.js';
+import { ironStepper, restoreSetup, segmented, siteSelect, thicknessReadout } from '../controls.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h, metric, select, themeVars } from '../../../framework/v1/ui-kit.js';
+import { h, section, themeVars } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import {
-  AIR_COLUMN_GCM2, LAYER, MAX_LAYERS, MU_JOULES, PLASTIC_GCM2, SITES, SITE_IDS, energyBand, gammaOf, ironOf,
+  AIR_COLUMN_GCM2, LAYER, MAX_LAYERS, MU_JOULES, PLASTIC_GCM2, energyBand, gammaOf, ironOf,
   rangeInIron, readLayers, readSite, speedOf,
 } from '../engine.js';
 import { fontOf, label, lineHeightOf, prepCanvas, redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
-import { drawPlot } from '../plot.js';
+import { drawPlot, speedAxis } from '../plot.js';
 
 export const id = 'setup';
 export const title = 'Detector setup';
@@ -52,25 +53,10 @@ const STATE_INFO = {
 };
 
 const PLOTS = [
-  { id: 'range', label: 'Range (Fig. 7)' },
-  { id: 'speed', label: 'v/c (Fig. 8a)' },
-  { id: 'gamma', label: 'γ (Fig. 8b)' },
+  { value: 'range', label: 'Range (Fig. 7)' },
+  { value: 'speed', label: 'v/c (Fig. 8a)' },
+  { value: 'gamma', label: 'γ (Fig. 8b)' },
 ];
-
-/** The plot tabs: one large plot at a time. Buttons with aria-pressed (the page's Mode tabs are the tabs). */
-function plotSwitch({ value, onChange }) {
-  let current = value;
-  const buttons = PLOTS.map((p) => {
-    const b = h('button', { type: 'button', class: 'fw-button mu-plot-tab', 'data-plot': p.id }, p.label);
-    b.addEventListener('click', () => set(p.id));
-    return b;
-  });
-  const el = h('div', { class: 'mu-plot-tabs', role: 'group', 'aria-label': 'Plot' }, ...buttons);
-  const refresh = () => buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.plot === current)));
-  function set(v) { if (!PLOTS.some((p) => p.id === v)) return; current = v; refresh(); onChange(current); }
-  refresh();
-  return createControl({ id: 'plot', label: 'Plot', el, get: () => current, set });
-}
 
 export function mount(container, setup = {}) {
   const changes = createEmitter();
@@ -78,13 +64,11 @@ export function mount(container, setup = {}) {
   const changed = () => { if (!quiet) update(); };
 
   // ── Controls ──
-  const site = select({ id: 'site', name: 'Site', label: 'Site',
-    options: SITE_IDS.map((s) => ({ value: s, label: SITES[s].label })),
-    value: readSite(setup?.site) ?? DEFAULTS.site, onChange: changed });
+  const site = siteSelect({ value: readSite(setup?.site) ?? DEFAULTS.site, onChange: changed });
   const layers = ironStepper({ value: readLayers(setup?.layers) ?? DEFAULTS.layers, onChange: changed });
-  const plot = plotSwitch({ value: 'range', onChange: () => draw() });
-  const thickness = metric({ name: 'Iron thickness', label: 'Thickness',
-    format: ({ ft, gcm2 }) => `${ft.toFixed(2)} ft · ${gcm2.toFixed(0)} g/cm²` });
+  const plot = segmented({ id: 'plot', label: 'Plot', options: PLOTS, value: 'range', onChange: () => draw(),
+    read: (v) => (PLOTS.some((p) => p.value === v) ? v : null) });
+  const thickness = thicknessReadout();
 
   const getState = () => {
     const iron = ironOf(layers.get());
@@ -96,11 +80,13 @@ export function mount(container, setup = {}) {
   const plotCv = h('canvas', { class: 'mu-canvas', role: 'img', 'aria-label': 'Plot' });
   const root = h('div', { class: 'fw-tool mu-tool', 'data-tool': 'muons', 'data-mode': id },
     toolStyles(),
-    h('div', { class: 'fw-controls mu-toolbar' }, site.el, layers.el, thickness.el),
+    h('div', { class: 'fw-controls' },
+      section('Detector', site.el, layers.el, thickness.el),
+      section('Plot', plot.el)),
     h('div', { class: 'fw-displays' },
       h('div', { class: 'mu-setup-displays' },
         h('div', { class: 'fw-display mu-side', 'data-display': 'side' }, sideCv),
-        h('div', { class: 'fw-display mu-plot', 'data-display': 'plot' }, plot.el, plotCv))));
+        h('div', { class: 'fw-display mu-plot', 'data-display': 'plot' }, plotCv))));
   container.append(root);
 
   let colors = null;
@@ -131,7 +117,10 @@ export function mount(container, setup = {}) {
       label(ctx, 'Muons have already crossed', cx, lineH * 0.65, { ...text, color: colors.airText });
       label(ctx, `${AIR_COLUMN_GCM2} g/cm² of air since the summit`, cx, lineH * 1.75, { ...text, color: colors.airText });
     } else {
-      label(ctx, 'Mt. Washington summit, 6265 ft', cx, lineH * 0.7, text);
+      const summit = 'Mt. Washington summit, 6265 ft';
+      ctx.font = font;
+      if (ctx.measureText(summit).width <= W - 8) label(ctx, summit, cx, lineH * 0.7, text);
+      else { label(ctx, 'Mt. Washington summit', cx, lineH * 0.65, text); label(ctx, '6265 ft', cx, lineH * 1.75, text); }
     }
     // Muons coming straight down.
     ctx.save();
@@ -187,7 +176,7 @@ export function mount(container, setup = {}) {
     const { ctx, W, H } = prepCanvas(plotCv, colors.background);
     const textOpts = { colors, font: fontOf(colors), lineH: lineHeightOf(colors) };
     const iron = ironOf(layers.get()).gcm2;
-    const { Elo, Ehi } = energyBand(iron);
+    const { Elo, Ehi, vlo, vhi } = energyBand(iron);
     const band = { lo: Elo, hi: Ehi };
     const common = { x: E_AXIS, band, bandColor: colors.band };
     const which = plot.get();
@@ -203,7 +192,7 @@ export function mount(container, setup = {}) {
     } else if (which === 'speed') {
       drawPlot(ctx, W, H, {
         ...common, curve: speedOf,
-        y: { min: 0.98, max: 1, step: 0.002, minor: 0.0005, title: 'v / c', format: (v) => v.toFixed(3) },
+        y: speedAxis(vlo, vhi), // closed in on the band, to read it to about 0.0001
       }, textOpts);
     } else {
       drawPlot(ctx, W, H, {
@@ -220,7 +209,7 @@ export function mount(container, setup = {}) {
   }
 
   function update() {
-    thickness.update(ironOf(layers.get()));
+    thickness.update(layers.get());
     draw();
     changes.emit(getState());
   }
@@ -244,10 +233,7 @@ export function mount(container, setup = {}) {
     restore(saved = {}) {
       quiet = true;
       try {
-        const s = readSite(saved?.site);
-        if (s !== null) site.set(s);
-        const n = readLayers(saved?.layers);
-        if (n !== null) layers.set(n);
+        restoreSetup(saved, [['site', site, readSite], ['layers', layers, readLayers]]);
       } finally {
         quiet = false;
       }

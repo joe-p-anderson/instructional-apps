@@ -1,8 +1,8 @@
-// Muon Time Dilation Tool: runs the live view in real time (DOM timing only; the traces are
+// Muon Time Dilation Tool: plays the live view in real time (DOM timing only; the traces are
 // ./live.js's and the drawing the caller's).
 //
 //   PERSIST_S                       the phosphor's persistence (s): a trace fades as exp(−age/0.1 s)
-//   runLive(el, { setup, onTrace, draw }) -> { start(), stop(), destroy() }
+//   playLive(el, { setup, onTrace, draw }) -> { start(), stop(), destroy() }
 //       while started, and only while `el` is on screen and the page is visible, reads the trace
 //       stream a frame at a time for setup() → { site, layers }, calls onTrace(trace) for each new
 //       one and draw(traces, now) (the traces still glowing, now in seconds) about 30 times a
@@ -18,7 +18,7 @@ const FRAME_MS = 1000 / 30;
 const KEEP_S = PERSIST_S * 5; // older traces have faded out
 const MAX_SLICE_S = 0.25; // a long frame (a busy page) doesn't bring a burst of traces
 
-export function runLive(el, { setup, onTrace, draw }) {
+export function playLive(el, { setup, onTrace, draw }) {
   let wanted = false; let onScreen = true; let frame = 0; let last = 0; let drawn = -Infinity;
   let traces = [];
   const visible = () => !globalThis.document?.hidden;

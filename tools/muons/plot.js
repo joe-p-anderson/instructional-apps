@@ -8,8 +8,25 @@
 //       [{ x, label }] } (the energy in joules); band: the Energy band, shaded as a strip on the
 //       energy axis and faintly up the plot.
 //     text: { colors, font, lineH } (colors from plotTheme)
+//   speedAxis(vlo, hi) -> { min, max, step, minor, title, format }   the v/c plot's y axis, closed
+//       in on the band: four major steps (0.001 for the paper's bands) with ten minor lines each,
+//       so the band's edges read off to about 0.0001; never past v/c = 1; a band wider than half
+//       the axis gets the whole 0–1
 
 import { label } from './draw.js';
+
+const SPEED_STEPS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.25];
+
+export function speedAxis(vlo, vhi) {
+  const step = SPEED_STEPS.find((s) => vhi - vlo <= 2 * s);
+  const title = 'v / c';
+  if (!step) return { min: 0, max: 1, step: 0.1, minor: 0.02, title, format: (v) => v.toFixed(1) };
+  const n = Math.round(1 / step); // the axis in whole steps, so 1 is a tick
+  let lo = Math.floor(vlo * n + 1e-9) - 1;
+  lo = Math.max(0, Math.min(n - 4, lo));
+  const d = (String(step).split('.')[1] ?? '').length;
+  return { min: lo / n, max: (lo + 4) / n, step, minor: step / 10, title, format: (v) => v.toFixed(d) };
+}
 
 const ticksOf = (min, max, step) => {
   const out = [];
