@@ -11,12 +11,14 @@
 //   a stopped Exposure is discarded). Only one Exposure runs at a time: 'take' is hidden while one
 //   plays and 'stop' otherwise. A banner sends the student to Detector setup for the iron.
 // Displays: 'face' (the masked scope face, with the simulated clock and the counter as statuses
-//   'Clock' and 'Counter') in the bench, and 'exposures' (the Exposure list: one photo per
+//   'Clock' and 'Counter') and 'schematic' (the apparatus after Fig. 2, ../schematic.js: its pile
+//   follows the iron stepper, each event of a playing Exposure runs down its chain, and its
+//   register shows the counter) side by side in the bench, and 'exposures' (the Exposure list: one photo per
 //   Exposure, newest first, captioned with its stamp and counter total).
 // serialize() is { site, layers, exposureMinutes }; restore() ignores what it can't read.
 //
-// Seams for later tickets: the bench (.mu-bench) holds the face and has room beside it for the
-// schematic; each photo card (.mu-exposure, data-exposure-id) is built by photoCard() and can
+// Seams for later tickets: the schematic takes pulse(event) and setRegister(n) from whatever plays
+// the events (the live view can drive it the same way); each photo card (.mu-exposure, data-exposure-id) is built by photoCard() and can
 // take the graticule and the Readings table; the animation is exposure-run.js and the drawing
 // face.js. The physics is the engine's (../engine.js, ../exposure.js).
 
@@ -29,6 +31,7 @@ import { EXPOSURE_MINUTES, generateExposure } from '../exposure.js';
 import { ironStepper } from '../controls.js';
 import { drawFace, faceScale } from '../face.js';
 import { playExposure } from '../exposure-run.js';
+import { createSchematic } from '../schematic.js';
 import { prepCanvas, redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
 
 export const id = 'scope';
@@ -103,6 +106,9 @@ export function mount(container, setup = {}) {
   const faceCv = h('canvas', { class: 'mu-canvas', role: 'img', 'aria-label': 'The masked oscilloscope face' });
   const clockOut = h('span', { class: 'mu-clock', role: 'status', 'aria-label': 'Clock' }, '--:--');
   const counterOut = h('span', { class: 'mu-register', role: 'status', 'aria-label': 'Counter' }, register(0));
+  const schematicCv = h('canvas', { class: 'mu-canvas', role: 'img',
+    'aria-label': 'The apparatus: iron pile, scintillator and photomultiplier, amplifier and discriminator to the trigger, delay cable to the vertical input, camera, counting photomultiplier and register' });
+  const schematic = createSchematic(schematicCv);
   const runNote = h('span', { class: 'fw-hint mu-run-note' });
   const list = h('div', { class: 'mu-exposure-list' });
   const empty = h('p', { class: 'fw-hint mu-empty' }, 'No Exposures yet. Choose a length and press Take exposure.');
@@ -115,13 +121,15 @@ export function mount(container, setup = {}) {
           h('div', { class: 'fw-display mu-face', 'data-display': 'face' },
             h('div', { class: 'mu-face-screen' }, faceCv),
             h('div', { class: 'mu-face-readouts' },
-              h('span', {}, 'clock ', clockOut), runNote, h('span', {}, 'counter ', counterOut)))),
+              h('span', {}, 'clock ', clockOut), runNote, h('span', {}, 'counter ', counterOut))),
+          h('div', { class: 'fw-display mu-schematic', 'data-display': 'schematic' }, schematicCv)),
         h('div', { class: 'fw-display mu-exposures', 'data-display': 'exposures' },
           h('h3', { class: 'mu-list-title' }, 'Exposures'), empty, list))));
   container.append(root);
 
   let fontFamily = 'system-ui, sans-serif';
-  const readTheme = () => { fontFamily = plotTheme(root).font.family; };
+  const readTheme = () => { const colors = plotTheme(root); fontFamily = colors.font.family; schematic.setTheme(colors); };
+  const showCount = (n) => { counterOut.textContent = register(n); schematic.setRegister(n); };
 
   // ── Drawing ──
   function drawOnto(cv, events, opts) {
@@ -133,7 +141,7 @@ export function mount(container, setup = {}) {
   const drawFaceNow = (sim = 0) => drawOnto(faceCv, run ? run.exposure.events : [], { look: 'phosphor', upTo: run ? sim : -1 });
   const photos = new Map(); // exposure id → canvas
   const drawPhoto = (ex) => { const cv = photos.get(ex.id); if (cv) drawOnto(cv, ex.events, { look: 'photo', seed: ex.id * 7919 }); };
-  function draw() { drawFaceNow(run?.sim ?? 0); exposures.forEach(drawPhoto); }
+  function draw() { drawFaceNow(run?.sim ?? 0); schematic.draw(); exposures.forEach(drawPhoto); }
 
   function photoCard(ex) {
     const cv = h('canvas', { class: 'mu-canvas mu-photo-canvas', role: 'img', 'aria-label': `Photo of Exposure ${ex.id}` });
@@ -161,13 +169,15 @@ export function mount(container, setup = {}) {
     if (run) return;
     const exposure = generateExposure({ site: site.get(), layers: layers.get(), minutes: minutes.get(), random: Math.random });
     exposure.id = exposures.reduce((m, e) => Math.max(m, e.id), 0) + 1;
-    run = { exposure, sim: 0 };
+    run = { exposure, sim: 0, shown: 0 };
     run.player = playExposure(exposure, {
       onFrame(sim, shown) {
         run.sim = sim;
         drawFaceNow(sim);
         clockOut.textContent = clock(sim);
-        counterOut.textContent = register(shown);
+        exposure.events.slice(run.shown, shown).forEach((ev) => schematic.pulse(ev));
+        run.shown = shown;
+        showCount(shown);
       },
       onDone() {
         const { id: exId, site: s, layers: n, minutes: m, counter, events } = run.exposure;
@@ -180,7 +190,7 @@ export function mount(container, setup = {}) {
       },
     });
     clockOut.textContent = clock(0);
-    counterOut.textContent = register(0);
+    showCount(0);
     refreshRun();
     emit();
   }
@@ -191,13 +201,15 @@ export function mount(container, setup = {}) {
     run = null;
     refreshRun();
     clockOut.textContent = '--:--';
-    counterOut.textContent = register(0);
+    showCount(0);
+    schematic.clear();
     drawFaceNow();
     emit();
   }
 
   function refreshSetup() {
     thickness.update(ironOf(layers.get()));
+    schematic.setLayers(layers.get());
     seaNote.hidden = SEA_LEVEL_MODELLED || site.get() !== 'cambridge';
   }
 
@@ -213,6 +225,7 @@ export function mount(container, setup = {}) {
     controls: controlRegistry([site, layers, minutes, take, stop]),
     displays: [
       { id: 'face', label: 'Scope face', snapshot: snapshotOf(faceCv, draw) },
+      { id: 'schematic', label: 'Apparatus schematic', snapshot: snapshotOf(schematicCv, draw) },
       { id: 'exposures', label: 'Exposures', snapshot: async () => [...photos.values()][0]?.toDataURL('image/png') ?? '' },
     ],
     serialize: () => ({ site: site.get(), layers: layers.get(), exposureMinutes: minutes.get() }),
@@ -232,6 +245,7 @@ export function mount(container, setup = {}) {
     destroy() {
       run?.player.stop();
       run = null;
+      schematic.destroy();
       stopResizing();
       changes.clear();
       root.remove();
