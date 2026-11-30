@@ -103,3 +103,19 @@ _Avoid_: grader, dashboard
 **Model**:
 One of the theories of light and the aether whose predictions the Aether Tool draws: Stationary aether (no drag), Total drag, Fresnel partial drag, and Lorentz/Einstein.
 _Avoid_: world, theory (in UI)
+
+**Site**:
+Where the Muon Time Dilation Tool's detector sits: Mt. Washington (6265 ft, 60.0 cmHg) or Cambridge (10 ft above sea level, 76.0 cmHg). The 218 g/cm² of air between them is what the muons cross on the way down.
+_Avoid_: location, altitude (in UI)
+
+**Energy band**:
+The range of total energies, at the top of the iron, of the muons that get through the iron and stop in the plastic scintillator. Its lower edge is the energy whose range equals the iron thickness; its upper edge, the energy whose range equals the iron plus the plastic.
+_Avoid_: energy window, cut
+
+**Exposure**:
+One timed photograph of the masked oscilloscope face, as in Frisch and Smith's Fig. 5: taken at one Site with one iron thickness, 1, 2, 5 or 10 simulated minutes long, with a counter total.
+_Avoid_: run (a Run is one student's work through an Activity), shot, batch
+
+**Reading**:
+One decay time, in µs, that a student reads off an Exposure and types into its table.
+_Avoid_: measurement, data point
