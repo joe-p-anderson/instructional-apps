@@ -13,6 +13,9 @@
 //       both branches, shows below the mask edge and runs on to the register.
 //       kind 'false': a second muon crossing during the sweep; its pulse runs both branches and
 //       is counted like a decay.
+//       kind 'through': a muon that crosses the plastic without stopping (nearly every live
+//       trace); its start pulse runs both branches and, hidden by the mask, never reaches the
+//       register.
 //   flowAt(segments, now) -> { dots: [{ pulse, leg, f }], flash, trigger, count, busy }
 //       what shows at `now`: a dot a fraction f along each leg in flight, the scintillator
 //       flashing, the trigger input lit (a sweep just started), the counting PM lit, and whether
@@ -39,6 +42,8 @@ export function schedule(kind, t0) {
   const hit = t0 + LEG_MS.muon;
   if (kind === 'false') {
     runFrom('false', hit, segs, { counted: true });
+  } else if (kind === 'through') {
+    runFrom('start', hit, segs, { counted: false });
   } else {
     runFrom('start', hit, segs, { counted: false });
     runFrom('decay', hit + DECAY_GAP_MS, segs, { counted: true });

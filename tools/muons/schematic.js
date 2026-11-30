@@ -1,6 +1,6 @@
 // Muon Time Dilation Tool: the apparatus schematic after the paper's Fig. 2 (canvas, no other
 // DOM). The Oscilloscope Mode shows it beside the scope face; whatever plays the events (an
-// Exposure now, the live view later) drives it through this small interface:
+// Exposure or the live view) drives it through this small interface:
 //
 //   createSchematic(canvas) -> { setTheme(colors), setLayers(n), setRegister(n), pulse(event),
 //                                clear(), draw(), destroy() }
@@ -8,10 +8,12 @@
 //                       the objects (iron, scintillator, scope, register) are the same in every one
 //     setLayers(n)      the iron pile's layer count (0–MAX_LAYERS)
 //     setRegister(n)    the register's number (the caller keeps it equal to its counter)
-//     pulse(event)      one event ({ kind: 'decay' | 'false' }) flashes the scintillator and sends
-//                       its pulses down the chain (signal-flow.js); the schematic animates on its
-//                       own clock until they are through, then stands still
-//     clear()           drops the pulses in flight (a stopped Exposure)
+//     pulse(event)      one event ({ kind: 'decay' | 'false' | 'through' }) flashes the scintillator
+//                       and sends its pulses down the chain (signal-flow.js); the schematic animates
+//                       on its own clock until they are through, then stands still. At most
+//                       MAX_IN_FLIGHT events at once: past that a through-going muon is dropped,
+//                       and a decay or false pulse replaces the oldest through-going one
+//     clear()           drops the pulses in flight (a stopped Exposure, the live view stopping)
 //
 // Left: the muon's track down through the iron pile to the scintillator and its photomultiplier.
 // The pulse splits at A: along the top branch through the amplifier and the discriminator to the
@@ -62,6 +64,7 @@ const OBJ = {
 };
 export const PULSE_COLORS = Object.freeze({ muon: '#dc2626', start: '#2563eb', decay: '#ea580c', false: '#9333ea' });
 const MAX_IN_FLIGHT = 16; // events; more at once only clutters the wires
+const FRAME_MS = 1000 / 30;
 
 export function createSchematic(canvas) {
   let colors = null;
@@ -71,11 +74,13 @@ export function createSchematic(canvas) {
   let frame = 0;
 
   const now = () => performance.now();
+  let drawn = -Infinity;
   function tick() {
     frame = 0;
     const t = now();
     flights = flights.filter((f) => t < f.end);
-    draw();
+    // About 30 frames a second: under the live view's 21 muons/s it is never still.
+    if (t - drawn >= FRAME_MS - 2 || !flights.length) { drawn = t; draw(); }
     if (flights.length) frame = requestAnimationFrame(tick);
   }
   const wake = () => { if (!frame) frame = requestAnimationFrame(tick); };
@@ -93,9 +98,16 @@ export function createSchematic(canvas) {
     setLayers(n) { layers = Math.max(0, Math.min(MAX_LAYERS, n)); draw(); },
     setRegister(n) { registerN = n; draw(); },
     pulse(event) {
-      if (flights.length >= MAX_IN_FLIGHT) return;
-      const segs = schedule(event?.kind === 'false' ? 'false' : 'decay', now());
-      flights.push({ segs, end: Math.max(...segs.map((s) => s.t0 + s.dur)) + 400 });
+      const kind = ['false', 'through'].includes(event?.kind) ? event.kind : 'decay';
+      if (flights.length >= MAX_IN_FLIGHT) {
+        // Full: a through-going muon is dropped, and a decay or false pulse (rare, and the point)
+        // takes the place of the oldest through-going one.
+        const oldest = kind === 'through' ? -1 : flights.findIndex((f) => f.kind === 'through');
+        if (oldest < 0) return;
+        flights.splice(oldest, 1);
+      }
+      const segs = schedule(kind, now());
+      flights.push({ kind, segs, end: Math.max(...segs.map((s) => s.t0 + s.dur)) + 400 });
       wake();
     },
     clear() { flights = []; draw(); },

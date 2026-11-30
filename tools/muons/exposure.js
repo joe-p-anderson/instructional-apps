@@ -13,6 +13,10 @@
 //       so the counter total is events.length. `random` returns numbers in [0, 1); the Tool
 //       passes Math.random, tests a seeded source. captureFraction (default the engine's) is for
 //       tests: 0 makes every muon decay with the free lifetime.
+//   stoppedRate(site, layers, captureFraction?) -> /h   muons stopping in the plastic (the count
+//       rate over the chance one gives a visible decay pulse)
+//   decayTime(random, captureFraction?) -> µs | null   one stopped muon's decay (null: captured)
+//   poisson(mean, random), pulseDepth(random)           shared with the live view (live.js)
 
 import { CAPTURE_FRACTION, PLUS_TO_MINUS, TAU_PLUS_US, THROUGH_RATE, countRate } from './engine.js';
 
@@ -41,18 +45,29 @@ const inWindow = (tau) => Math.exp(-MASK_US / tau) - Math.exp(-SWEEP_US / tau);
 const expo = (tau, random) => -tau * Math.log(1 - random());
 const depth = (random) => DEPTH_DIVS[0] + random() * (DEPTH_DIVS[1] - DEPTH_DIVS[0]);
 
+/** Muons/h stopping in the plastic: the count rate over the chance one gives a visible decay pulse. */
+export function stoppedRate(site, layers, captureFraction = CAPTURE_FRACTION) {
+  const tauMinus = TAU_PLUS_US * (1 - captureFraction);
+  const visible = PLUS_SHARE * inWindow(TAU_PLUS_US) + (1 - PLUS_SHARE) * (1 - captureFraction) * inWindow(tauMinus);
+  return countRate(site, layers) / visible;
+}
+
+/** One stopped muon's decay time (µs), or null when a μ⁻ is captured and gives no electron. */
+export function decayTime(random, captureFraction = CAPTURE_FRACTION) {
+  const plus = random() < PLUS_SHARE;
+  if (!plus && random() < captureFraction) return null;
+  return expo(plus ? TAU_PLUS_US : TAU_PLUS_US * (1 - captureFraction), random);
+}
+
+export { poisson, depth as pulseDepth };
+
 export function generateExposure({ site, layers, minutes, random, captureFraction = CAPTURE_FRACTION }) {
   const secs = minutes * 60;
-  const tauMinus = TAU_PLUS_US * (1 - captureFraction);
-  // The chance a stopped muon gives a visible decay pulse; the count rate is of those.
-  const visible = PLUS_SHARE * inWindow(TAU_PLUS_US) + (1 - PLUS_SHARE) * (1 - captureFraction) * inWindow(tauMinus);
   const events = [];
-  const stopped = poisson((countRate(site, layers) * secs) / 3600 / visible, random);
+  const stopped = poisson((stoppedRate(site, layers, captureFraction) * secs) / 3600, random);
   for (let i = 0; i < stopped; i += 1) {
-    const plus = random() < PLUS_SHARE;
-    if (!plus && random() < captureFraction) continue; // captured: no electron
-    const t = expo(plus ? TAU_PLUS_US : tauMinus, random);
-    if (t < MASK_US || t > SWEEP_US) continue;
+    const t = decayTime(random, captureFraction);
+    if (t === null || t < MASK_US || t > SWEEP_US) continue;
     events.push({ wall: random() * secs, t, kind: 'decay', depth: depth(random) });
   }
   const falses = poisson((falseRate(site) * secs) / 3600, random);
