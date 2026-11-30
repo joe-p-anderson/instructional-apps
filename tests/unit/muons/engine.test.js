@@ -67,3 +67,62 @@ test("the summit rate of stopped muons: 10 layers at Mt. Washington give the pap
   const thin = summitRate(ironOf(6).gcm2);
   assert.ok(thin > 0.5 * 563 && thin < 1.5 * 563, `6 layers: ${thin}/h`);
 });
+
+// ── Sea level: the air column and decay in flight ──
+
+test('218 g/cm² of air slows a muon about as much as 270 g/cm² of iron', async () => {
+  const { descend } = await import('../../../tools/muons/engine.js');
+  // A muon in the paper's summit band, followed down to Cambridge. The iron that takes away the same
+  // energy is the difference of its iron ranges at the two ends. The paper says "about 270"; the PDG
+  // tables give a little more at these energies, so the tolerance is ±25 g/cm².
+  for (const Esummit of [9.9, 10.3]) {
+    const { E } = descend(Esummit);
+    close(rangeInIron(Esummit) - rangeInIron(E), 270, 25, `E_summit = ${Esummit}`);
+  }
+});
+
+test('a 0.9952c muon takes about 6.4 µs to fall the 1907 m from Mt. Washington to Cambridge', async () => {
+  const { DROP_M, descend } = await import('../../../tools/muons/engine.js');
+  close(DROP_M, 1907, 1);
+  // A summit muon at E = 10.3 (v/c = 0.9952) slows on the way down, so it takes a little longer than
+  // 1907 m / 0.9952c = 6.39 µs.
+  close(speedOf(10.3), 0.9952, 1e-4);
+  close(descend(10.3).tUs, 6.4, 0.05);
+});
+
+test('survival is about 0.72 with time dilation (mean γ ≈ 8.4), against about 0.05 without', async () => {
+  const { TAU_PLUS_US, descend } = await import('../../../tools/muons/engine.js');
+  // The paper's summit band. Its muons arrive with γ ≈ 6, so the PDG tables give a time-averaged γ
+  // nearer 8 than the paper's 8.4, and a survival a little under its 0.72: tolerances 0.5 and 0.04.
+  const d = descend(10.1);
+  close(d.tUs / d.tauUs, 8.4, 0.5, 'mean γ');
+  close(d.survival, 0.72, 0.04, 'survival');
+  close(Math.exp(-d.tUs / TAU_PLUS_US), 0.05, 0.01, 'at-rest clock');
+});
+
+test('a sea-level energy works back to the summit energy it started with', async () => {
+  const { descend, summitEnergyFor } = await import('../../../tools/muons/engine.js');
+  for (const Es of [6.5, 10, 14]) close(summitEnergyFor(descend(Es).E), Es, 1e-6, `E_summit = ${Es}`);
+  // Muons stopped under 6 layers at Cambridge started in (about) the summit's 10-layer band.
+  const b = energyBand(ironOf(6).gcm2);
+  close(summitEnergyFor(b.Elo), 10.4, 0.3, 'E_lo');
+});
+
+test("6 layers at Cambridge give about the paper's 408/h; 4 and 9 layers give visibly different rates", async () => {
+  const { countRate } = await import('../../../tools/muons/engine.js');
+  // Not normalized to 408: it comes out of decay in flight. The PDG tables put the bands a little low
+  // (see above), so the tolerance is ±15/h, under one standard deviation of an hour's count.
+  const six = countRate('cambridge', 6);
+  close(six, 408, 15, '6 layers');
+  // Wrong iron: each is more than 8% (about two standard deviations of an hour's count) off.
+  assert.ok(countRate('cambridge', 4) < 0.92 * six, `4 layers: ${countRate('cambridge', 4)}/h`);
+  assert.ok(countRate('cambridge', 9) > 1.08 * six, `9 layers: ${countRate('cambridge', 9)}/h`);
+  // The summit is unchanged: 10 layers there give 563/h.
+  close(countRate('summit', 10), 563, 1e-6);
+});
+
+test('sea-level false pulses come from 19 through-going muons/s', async () => {
+  const { falseRate } = await import('../../../tools/muons/exposure.js');
+  // 19² /s² × 8.0 µs = 2.9e-3 /s = 10.4/h.
+  close(falseRate('cambridge'), 10.4, 0.05);
+});

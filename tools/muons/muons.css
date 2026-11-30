@@ -33,7 +33,6 @@
 .mu-tool .mu-segs { display: inline-flex; align-items: center; gap: 4px; }
 .mu-tool .mu-seg[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue-dk); color: #fff; }
 .mu-tool .mu-take { font-weight: 700; }
-.mu-tool .mu-sea-note { color: var(--fw-yellow); }
 .mu-tool .mu-scope-displays {
   flex: 1; min-height: 0; display: grid; gap: 12px;
   grid-template-columns: minmax(0, 1.7fr) minmax(200px, 1fr); grid-template-rows: minmax(0, 1fr);
