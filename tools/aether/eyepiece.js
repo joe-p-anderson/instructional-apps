@@ -9,31 +9,35 @@
 //           field takes the height the drum leaves. It is position: relative, for overlays.
 //   render(view) draws one frame. view: {
 //     offset      fringes the pattern has slid right of the fiducial (bright fringe at x = offset)
-//     crosshair   the crosshair's x, in fringes from the fiducial (default 0, on the fiducial)
-//     ghost       optional x of a dashed second crosshair (a locked first reading), or null
-//     intensity   optional (x, offset) -> 0..1, the pattern (default: the engine's monochrome
-//                 fringeIntensity; white light passes its own)
+//     spacing     optional fringe spacing in mm (default: the engine's fringeSpacing at lambda), so
+//                 the pattern's width on screen follows λ
+//     crosshair   the crosshair's position, in mm from the fiducial (default 0, on the fiducial):
+//                 the micrometer reading
+//     ghost       optional position (mm) of a dashed second crosshair (a locked first reading), or null
+//     intensity   optional (x, offset) -> 0..1, the pattern, x in fringes (default: the engine's
+//                 monochrome fringeIntensity; white light passes its own)
 //     color       optional [r, g, b] 0..255 of a bright fringe (default wavelengthColor(λ))
 //     shade       optional (x, offset) -> [r, g, b] 0..255, the colour at x outright (white
 //                 light's coloured fringes); it replaces intensity and color
 //     lambda      wavelength in nm, for the default colour (default 550)
 //   }
 //   display  the Display contract entry: { id, label, snapshot, toScreen }. toScreen(x, y) is the
-//           client position of the point x fringes right of the fiducial and y fringes above the
-//           field's centre (null until laid out). `draw` (the Mode's full redraw) runs before a
+//           client position of the point x mm right of the fiducial and y mm above the field's
+//           centre (null until laid out). `draw` (the Mode's full redraw) runs before a
 //           snapshot so it shows the current State.
 //
-// The scale is fixed at PX_PER_FRINGE CSS px per fringe at every Display size, so a fringe is
-// the same size on every screen and the micrometer drum's gain (./drum.js) matches it.
+// The scale is fixed at PX_PER_MM CSS px per mm of the focal plane at every Display size, so a
+// fringe's width on screen is its spacing (proportional to λ) and the micrometer drum's gain
+// (./drum.js) matches it. The fiducial scale has a tick every 0.05 mm over ±0.4 mm.
 //
 //   wavelengthColor(nm) -> [r, g, b]   an approximate display colour for a visible wavelength
 
 import { h } from '../../framework/v1/ui-kit.js';
-import { fringeIntensity } from './engine.js';
+import { fringeIntensity, fringeSpacing } from './engine.js';
 import { prepCanvas, snapshotOf } from './draw.js';
 import { STYLE } from './styles.js';
 
-export const PX_PER_FRINGE = 160;
+export const PX_PER_MM = 400;
 
 const LOOK = STYLE.eyepiece;
 
@@ -44,11 +48,12 @@ export function createEyepiece({ id = 'eyepiece', label = 'Eyepiece', draw } = {
 
   function render(view = {}) {
     const { offset = 0, crosshair = 0, ghost = null, intensity = fringeIntensity, lambda = 550, shade = null } = view;
+    const spacing = view.spacing ?? fringeSpacing(lambda * 1e-9);
     const color = view.color ?? wavelengthColor(lambda);
     const { ctx, W, H, laidOut } = prepCanvas(canvas, LOOK.field);
     const cx = W / 2; const cy = H / 2;
     const R = Math.max(10, Math.min(W, H) / 2 - 10);
-    const X = (x) => cx + x * PX_PER_FRINGE;
+    const X = (mm) => cx + mm * PX_PER_MM;
 
     ctx.save();
     ctx.beginPath();
@@ -56,7 +61,7 @@ export function createEyepiece({ id = 'eyepiece', label = 'Eyepiece', draw } = {
     ctx.clip();
     // The fringes: one column per CSS px, brightness from the pattern.
     for (let px = Math.floor(cx - R); px < cx + R; px += 1) {
-      const x = (px + 0.5 - cx) / PX_PER_FRINGE;
+      const x = (px + 0.5 - cx) / PX_PER_MM / spacing; // fringes
       let rgb;
       if (shade) rgb = shade(x, offset);
       else {
@@ -66,13 +71,13 @@ export function createEyepiece({ id = 'eyepiece', label = 'Eyepiece', draw } = {
       ctx.fillStyle = `rgb(${rgb.map((c) => Math.round(Math.max(0, Math.min(255, c)))).join(',')})`;
       ctx.fillRect(px, cy - R, 1, 2 * R);
     }
-    // The fiducial scale: ticks every 0.1 fringe over ±1, longer each 0.5, longest at the fiducial.
+    // The fiducial scale: ticks every 0.05 mm over ±0.4 mm, longer each 0.1, longest at the fiducial.
     const base = cy + R * 0.62;
-    for (let t = -10; t <= 10; t += 1) {
-      const len = t === 0 ? 22 : t % 5 === 0 ? 14 : 7;
-      outlinedLine(ctx, X(t / 10), base, X(t / 10), base - len, t === 0 ? 2 : 1.25);
+    for (let t = -8; t <= 8; t += 1) {
+      const len = t === 0 ? 22 : t % 2 === 0 ? 14 : 7;
+      outlinedLine(ctx, X(t * 0.05), base, X(t * 0.05), base - len, t === 0 ? 2 : 1.25);
     }
-    outlinedLine(ctx, X(-1), base, X(1), base, 1.25);
+    outlinedLine(ctx, X(-0.4), base, X(0.4), base, 1.25);
     // A locked first reading, dashed; then the crosshair.
     if (ghost != null) outlinedLine(ctx, X(ghost), cy - R, X(ghost), cy + R, 1.5, [6, 6]);
     outlinedLine(ctx, X(crosshair), cy - R, X(crosshair), cy + R, 1.5);
@@ -90,7 +95,7 @@ export function createEyepiece({ id = 'eyepiece', label = 'Eyepiece', draw } = {
   const toScreen = (x, y = 0) => {
     if (!frame) return null;
     const r = canvas.getBoundingClientRect();
-    return { x: r.left + frame.cx + x * PX_PER_FRINGE, y: r.top + frame.cy - y * PX_PER_FRINGE };
+    return { x: r.left + frame.cx + x * PX_PER_MM, y: r.top + frame.cy - y * PX_PER_MM };
   };
 
   return {

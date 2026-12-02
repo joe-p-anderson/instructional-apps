@@ -1,27 +1,29 @@
 // Aether Tool, Interference Mode: a Michelson interferometer with one movable mirror. Moving the
 // mirror by Δd slides the fringes past the eyepiece's fiducial by N = 2Δd/λ; a time difference
 // Δt between the arms slides them by ΔN = cΔt/λ; and a presented shift slides them by a set
-// fraction of a fringe, for the student to read with the micrometer drum.
+// fraction of a fringe, for the student to read with the micrometer drum. The drum reads a
+// length: the eyepiece draws the focal plane at a fixed px per mm, and the fringe spacing there
+// (the engine's fringeSpacing) is proportional to λ, so the fringes widen as λ goes up.
 //
 // Setup: { dd, lambda, shift, dt, reading } (any subset; DEFAULTS below). dd in µm, lambda in
-//   nm, shift and reading in fringes, dt in fs.
+//   nm, shift in fringes, reading in mm, dt in fs.
 // Setup option: whiteLight: true adds the White light toggle. Only the Standalone page passes it
 //   (index.html); an Activity never does. It is not State.
 // State (state.snapshot(), each with a label and unit in describe()): mode ('interference'),
 //   dd (µm, the movable mirror's displacement), lambda (nm), shift (fringes, the presented
-//   shift), dt (fs, the time difference between the arms), reading (fringes, the micrometer
-//   drum: the crosshair's offset from the fiducial), offset (fringes the pattern has slid past
+//   shift), dt (fs, the time difference between the arms), reading (mm, the micrometer drum:
+//   the crosshair's offset from the fiducial in the eyepiece's focal plane), offset (fringes the pattern has slid past
 //   the fiducial, 2Δd/λ + shift + cΔt/λ; it grows past 1 as whole fringes go by).
 // Controls: sliders 'dd' (Mirror displacement Δd, 0 to DD_MAX µm, 0.001 µm steps), 'lambda'
 //   (Wavelength λ, 400 to 700 nm), 'shift' (Presented shift, −1 to 1 fringe) and 'dt' (Time
 //   difference Δt, 0 to DT_MAX fs); 'drum' (../drum.js, the micrometer drum below the eyepiece,
-//   ±2 fringes, State `reading`); 'white' (toggle, with the whiteLight option only). An Activity
+//   ±1 mm, State `reading`); 'white' (toggle, with the whiteLight option only). An Activity
 //   that asks for λ hides 'lambda'; one that presents a shift sets it by Setup and hides
 //   'shift'; one that asks for ΔN locks 'dt' (a locked slider still shows Δt).
 // Displays: 'interferometer' (the schematic: laser, beam splitter, fixed and movable mirror,
 //   eyepiece; the movable mirror's travel drawn exaggerated and labelled with Δd, and Δt
 //   labelled when it is not 0) and 'eyepiece' (../eyepiece.js: the round field of fringes, the
-//   crosshair at the drum's reading, the drum below it; toScreen(x, y) in fringes from the
+//   crosshair at the drum's reading, the drum below it; toScreen(x, y) in mm from the
 //   fiducial). White light draws the white-light pattern (x in fringes of λ) in its colours.
 // serialize() is { dd, lambda, shift, dt, reading } (plus white with the option); restore()
 //   ignores non-numbers, clamps, and reports once.
@@ -54,7 +56,7 @@ const STATE_INFO = {
   lambda: { label: 'Wavelength λ', unit: 'nm' },
   shift: { label: 'Presented fringe shift', unit: 'fringes' },
   dt: { label: 'Time difference Δt', unit: 'fs' },
-  reading: { label: 'Micrometer reading', unit: 'fringes' },
+  reading: { label: 'Micrometer reading', unit: 'mm' },
   offset: { label: 'Fringe offset past the fiducial', unit: 'fringes' },
 };
 

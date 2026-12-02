@@ -4,7 +4,7 @@
   "title": "Interferometry pre-lab",
   "course": "PHY 2300",
   "tool": "aether",
-  "notes": "Activity \"Interferometry pre-lab\" (PHY 2300), on the aether Tool, Interference Mode. Due before lab, with its own Report for Brightspace. It prepares students for the bench task (measure a laser's wavelength by counting fringes on a real Michelson interferometer) and for the in-lab reading method (the eyepiece and micrometer drum). One Part, three numeric Tasks: fringe count → λ, a fractional shift read on the drum, and Δt → ΔN. White light is Standalone-only and never appears here.\n\nThe Setup is fixed for the whole Part, and Tasks only show, lock or hide Controls, so the presented shift and Δt act from the start: the eyepiece shows 2Δd/λ + shift + cΔt/λ throughout. Each key is a State expression (ADR 0005) worked out at Submit, so it follows whatever the student has done: λ is keyed on lambda; the drum reading on offset with modulus 1 (either neighbouring bright fringe passes, and it follows the mirror wherever the counting Task left it); ΔN on c·dt/lambda in State units. λ and the presented-shift slider are hidden all Part (a locked slider would still show its value); Δt is shown locked so its value can be read. The mirror is free in the counting Task and locked from the reading Task on.\n\nTolerances: λ ±3% (a careful stop is within a few tenths of a fringe in ten; a count off by one in ten is 10% and fails); the drum reading ±0.03 fringe (the drum reads to 0.01, the eye centres a broad fringe less well); ΔN ±4% (it is computed from the student's own λ, itself within 3%). Keys are encoded answer keys (framework/v1/authoring/encode-keys.html, or encodeKey() from framework/v1/runner/keys.js); tests/unit/aether/prelab-activity.test.js checks them against the engine. Points: 1 per Question, none per Task.",
+  "notes": "Activity \"Interferometry pre-lab\" (PHY 2300), on the aether Tool, Interference Mode. Due before lab, with its own Report for Brightspace. It prepares students for the bench task (measure a laser's wavelength by counting fringes on a real Michelson interferometer) and for the in-lab reading method (the eyepiece and micrometer drum). One Part, three numeric Tasks: fringe count → λ, a fractional shift read on the drum (fringe spacing, then position, both in mm; the shift is position ÷ spacing), and Δt → ΔN. White light is Standalone-only and never appears here.\n\nThe Setup is fixed for the whole Part, and Tasks only show, lock or hide Controls, so the presented shift and Δt act from the start: the eyepiece shows 2Δd/λ + shift + cΔt/λ throughout. Each key is a State expression (ADR 0005) worked out at Submit, so it follows whatever the student has done: λ is keyed on lambda; the fractional shift on offset with modulus 1 (either neighbouring bright fringe passes, and it follows the mirror wherever the counting Task left it); ΔN on c·dt/lambda in State units. λ and the presented-shift slider are hidden all Part (a locked slider would still show its value); Δt is shown locked so its value can be read. The mirror is free in the counting Task and locked from the reading Task on.\n\nTolerances: λ ±3% (a careful stop is within a few tenths of a fringe in ten; a count off by one in ten is 10% and fails); the fractional shift ±0.05 fringe (the drum reads to 0.01 mm and the spacing at 543.5 nm is 0.34 mm, so one reading 0.01 mm off moves position ÷ spacing by up to about 0.04 fringe); ΔN ±4% (it is computed from the student's own λ, itself within 3%). Keys are encoded answer keys (framework/v1/authoring/encode-keys.html, or encodeKey() from framework/v1/runner/keys.js); tests/unit/aether/prelab-activity.test.js checks them against the engine. Points: 1 per Question, none per Task.",
   "parts": [
     {
       "id": "interference",
@@ -49,7 +49,7 @@
         {
           "id": "fractional-shift",
           "title": "Read a fractional shift",
-          "prompt": "The mirror is now locked. The bright fringes sit a fraction of a fringe away from the fiducial, the fixed mark at the centre of the field. Turn the micrometer drum until the crosshair sits on the centre of the nearest bright fringe to the <i>right</i> of the fiducial, and read the micrometer to 0.01 fringe. This is how you will read every fringe shift in lab.",
+          "prompt": "The mirror is now locked. The bright fringes sit a fraction of a fringe away from the fiducial, the fixed mark at the centre of the field. The micrometer drum reads a length, how far the crosshair has moved in the eyepiece, in mm, so you first need the <b>fringe spacing</b>. Put the crosshair on the centre of a bright fringe and read the micrometer, then turn the drum onto the centre of the next bright fringe and read it again: the difference between these two neighbouring bright fringes is the spacing in mm. Then turn the drum until the crosshair sits on the centre of the nearest bright fringe to the <i>right</i> of the fiducial, and read its position in mm, to 0.01 mm. The shift in fringes is position ÷ spacing. This is how you will read every fringe shift in lab: measure the spacing, read the position, and divide.",
           "lock": [
             "dd"
           ],
@@ -59,7 +59,7 @@
               "kind": "numeric",
               "prompt": "Fringe shift (fringes)",
               "answer": "enc1:HVVIDkFSQVtRGgcKXgERVhg",
-              "tol": 0.03,
+              "tol": 0.05,
               "modulus": 1,
               "points": 1
             }
@@ -67,7 +67,7 @@
           "points": 0,
           "hint": {
             "after": 2,
-            "text": "Drag the drum slowly to move the crosshair. Centre the crosshair on the brightest part of the fringe, not its edge, and read the large readout under the drum."
+            "text": "Drag the drum slowly, and centre the crosshair on the brightest part of each fringe, not its edge. The spacing is the difference of the readings on two neighbouring bright fringes; the shift is the position of the fringe right of the fiducial divided by that spacing. Both are in mm, so their ratio is in fringes."
           }
         },
         {

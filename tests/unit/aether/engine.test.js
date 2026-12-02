@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fringeIntensity, mirrorFringes, timeFringes, whiteLightIntensity } from '../../../tools/aether/engine.js';
+import { fringeIntensity, fringeSpacing, lengthFringes, mirrorFringes, timeFringes, whiteLightIntensity } from '../../../tools/aether/engine.js';
+import { PX_PER_MM } from '../../../tools/aether/eyepiece.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -75,4 +76,23 @@ test('white light loses contrast away from zero path difference, and slides with
   for (const x of [-2.2, 0, 0.4, 3]) close(whiteLightIntensity(x + 0.7, 0.7), at0(x), 1e-12, `slid pattern at ${x}`);
   // Symmetric about the central maximum.
   for (const x of [0.3, 1, 2.6]) close(at0(x), at0(-x), 1e-12, `symmetric at ±${x}`);
+});
+
+test('the fringe spacing in the eyepiece is proportional to λ: a few tenths of a mm, 100 to 180 px on screen', () => {
+  // Worked values at the fixed mirror tilt (0.8 mrad, spacing λ/2α): 0.25 mm at 400 nm, 0.4375 mm at 700 nm.
+  close(fringeSpacing(400e-9), 0.25, 1e-12, '400 nm');
+  close(fringeSpacing(700e-9), 0.4375, 1e-12, '700 nm');
+  close(fringeSpacing(543.5e-9), 0.3396875, 1e-12, '543.5 nm');
+  close(fringeSpacing(632.8e-9) / fringeSpacing(316.4e-9), 2, 1e-12, 'twice λ, twice the spacing');
+  for (const nm of [400, 500, 600, 700]) {
+    const px = fringeSpacing(nm * 1e-9) * PX_PER_MM;
+    assert.ok(px >= 100 && px <= 180, `${nm} nm is ${px} px`);
+  }
+});
+
+test('a micrometer length ÷ the fringe spacing gives the shift in fringes', () => {
+  close(lengthFringes(0.25, 400e-9), 1, 1e-12, 'one spacing is one fringe');
+  close(lengthFringes(0.1, 400e-9), 0.4, 1e-12, '0.1 mm at 400 nm');
+  close(lengthFringes(-0.21875, 700e-9), -0.5, 1e-12, 'half a fringe back at 700 nm');
+  assert.equal(lengthFringes(0, 600e-9), 0);
 });
