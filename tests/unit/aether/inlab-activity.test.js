@@ -193,3 +193,12 @@ test('every Condition is encoded, and no prompt or Hint states a passing value',
     }
   }
 });
+
+test('the Fizeau measurement prompt opens with measuring the fringe spacing (ungraded), then takes the shifts in mm', () => {
+  const task = fizeau.tasks.find((t) => t.id === 'measure');
+  assert.match(task.prompt, /^[^.]*measure the fringe spacing with the drum and note it/i);
+  assert.ok(task.prompt.includes('mm'), 'the shift is read in mm');
+  assert.equal(task.points, 0);
+  const exportTask = fizeau.tasks.find((t) => t.id === 'export');
+  assert.ok(exportTask.prompt.includes('spacing'), 'the export Task reminds them to convert with their spacing');
+});

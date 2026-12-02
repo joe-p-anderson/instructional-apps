@@ -77,7 +77,7 @@
         {
           "id": "measure",
           "title": "Measure the reversal shift",
-          "prompt": "The Model lines are now shown and your predictions are locked. Take at least six readings at different water speeds, ramping up to about 7 m/s. For each: set the speed, turn the micrometer drum until the crosshair sits on the centre of a bright fringe, and press <b>Reverse flow</b>. That first reading stays marked as a dashed crosshair. Follow the same fringe as it slides, turn the drum onto it again, and press <b>Record</b>: the shift on reversal is added to the plot and the table.",
+          "prompt": "First, measure the fringe spacing with the drum and note it: set the crosshair on the centre of one bright fringe, then on its neighbour, and take the difference of the two readings in mm. You will need it on paper to turn your shifts into fringes. The Model lines are now shown, in mm, and your predictions are locked. Take at least six readings at different water speeds, ramping up to about 7 m/s. For each: set the speed, turn the micrometer drum until the crosshair sits on the centre of a bright fringe, and press <b>Reverse flow</b>. That first reading stays marked as a dashed crosshair. Follow the same fringe as it slides, turn the drum onto it again, and press <b>Record</b>: the shift on reversal, in mm, is added to the plot and the table.",
           "show": [
             "lineStationary",
             "lineTotal",
@@ -100,7 +100,7 @@
         {
           "id": "export",
           "title": "Copy your readings",
-          "prompt": "Press <b>Copy CSV</b> and paste the readings into your spreadsheet or lab notebook. The header holds the setup values L, λ and n. Fit the slope of ΔN_rev against v and its uncertainty on paper, and compare it with each Model's line. Submit once your readings are saved: they are not kept in the Report.",
+          "prompt": "Press <b>Copy CSV</b> and paste the readings into your spreadsheet or lab notebook. The header holds the setup values L, λ and n but not the fringe spacing: divide each shift by the spacing you measured to get ΔN_rev in fringes. Fit the slope of ΔN_rev against v and its uncertainty on paper, and compare it with each Model's line. Submit once your readings are saved: they are not kept in the Report.",
           "points": 0
         }
       ]

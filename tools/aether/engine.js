@@ -28,7 +28,8 @@
 //   FIZEAU                                the historical Fizeau setup { L, n, lambda, vMax }
 //   fizeauShift(m, { v, n, L, lambda })   Fizeau's reversal shift ΔN_rev (fringes), exact in v
 //   fizeauLine(f, setup) -> fringes/(m/s) the plotted line's slope for a drag coefficient f,
-//       8Ln²f/(λc); dragOfLine(slope, setup) is its inverse
+//       8Ln²f/(λc); dragOfLine(slope, setup) is its inverse; fizeauLengthLine(f, setup) -> mm/(m/s)
+//       is that slope × fringeSpacing(λ), the line in the drum's mm
 //   MM                                    the historical Michelson–Morley setup { L, v, lambda, phi }
 //   mmShift(m, theta, { L, v, lambda, phi }) the M–M fringe shift ΔN(θ) (fringes), exact in v
 //   mmPeakToPeak(k, setup) -> fringes     the curve's peak-to-peak for a normalized M–M
@@ -36,7 +37,7 @@
 //   noisyReading(nature, sigma, random) a reading: nature + Gaussian noise of sd sigma, from an
 //       injectable uniform source (default Math.random)
 //   csvText(title, parts, cols, rows)     Copy CSV's text: a '# ' header line, column names, rows;
-//       fizeauCsv(readings, { L, lambda, n }) is the Fizeau one (v (m/s), ΔN_rev (fringes))
+//       fizeauCsv(readings, { L, lambda, n }) is the Fizeau one (v (m/s), shift on reversal (mm))
 //       and mmCsv(readings, { L, lambda, v }) the M–M one (mark, θ (degrees), reading (fringes))
 
 /** Fringes past the fiducial for a mirror displacement dd (m) at wavelength lambda (m). */
@@ -173,6 +174,14 @@ export function fizeauLine(f, { n, L, lambda }) {
   return (8 * L * n * n * f) / (lambda * C);
 }
 
+/**
+ * The same line as the eyepiece shows it (mm per m/s): fizeauLine × the fringe spacing at λ. The
+ * spacing grows with λ as the fringe count falls, so the length does not depend on λ.
+ */
+export function fizeauLengthLine(f, setup) {
+  return fizeauLine(f, setup) * fringeSpacing(setup.lambda);
+}
+
 /** The drag coefficient f whose line has this slope (fringes per m/s): fizeauLine's inverse. */
 export function dragOfLine(slope, { n, L, lambda }) {
   return (slope * lambda * C) / (8 * L * n * n);
@@ -249,11 +258,14 @@ export function csvText(title, parts, cols, rows) {
     ...rows.map((r) => r.map((x, i) => tidyNumber(x, cols[i].digits)).join(','))].join('\n');
 }
 
-/** The Fizeau readings ([{ v (m/s), dN (fringes) }]) as CSV, headed by setup { L (m), lambda (m), n }. */
+/**
+ * The Fizeau readings ([{ v (m/s), shift (mm, the drum's shift on reversal) }]) as CSV, headed by
+ * setup { L (m), lambda (m), n }. No fringe spacing: students measure it and convert on paper.
+ */
 export function fizeauCsv(readings, { L, lambda, n }) {
   return csvText('Fizeau readings', [`L = ${L} m (each arm)`, `λ = ${tidyNumber(lambda * 1e9, 3)} nm`, `n = ${n}`],
-    [{ name: 'v (m/s)', digits: 2 }, { name: 'ΔN_rev (fringes)', digits: 3 }],
-    readings.map((r) => [r.v, r.dN]));
+    [{ name: 'v (m/s)', digits: 2 }, { name: 'shift on reversal (mm)', digits: 4 }],
+    readings.map((r) => [r.v, r.shift]));
 }
 
 /**
