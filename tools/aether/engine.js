@@ -11,6 +11,10 @@
 //       fringe sits at x = offset and the pattern repeats every fringe
 //   timeFringes(dt, lambda) -> ΔN         the fringe shift for a time difference dt between the
 //       two arms: ΔN = cΔt/λ (C is the speed of light, m/s)
+//   MIRROR_TILT, fringeSpacing(lambda) -> mm   the fringe spacing in the eyepiece's focal plane
+//       for wavelength lambda (m), in mm (the micrometer's unit, the one non-SI result here):
+//       λ/(2·MIRROR_TILT), so it is proportional to λ; 0.25 mm at 400 nm, 0.4375 mm at 700 nm
+//   lengthFringes(mm, lambda) -> fringes  a micrometer length (mm) in fringes: mm ÷ the spacing
 //   whiteLightIntensity(x, offset, lambda0) -> 0..1   the white-light pattern: the mean of the
 //       monochrome patterns of WHITE_LIGHT's wavelengths (400 to 700 nm), with x and offset in
 //       fringes of the reference wavelength lambda0 (m, default 550 nm). Every colour is bright
@@ -51,6 +55,22 @@ export const C = 299792458;
 /** Fringe shift for a time difference dt (s) between the arms at wavelength lambda (m): cΔt/λ. */
 export function timeFringes(dt, lambda) {
   return (C * dt) / lambda;
+}
+
+/**
+ * The fixed mirror tilt (rad) that sets the fringe spacing in the eyepiece. Chosen so a fringe is
+ * a few tenths of a mm and, at the eyepiece's PX_PER_MM, about 100 to 175 px across 400 to 700 nm.
+ */
+export const MIRROR_TILT = 0.8e-3;
+
+/** The fringe spacing (mm) in the eyepiece at wavelength lambda (m): λ/(2·MIRROR_TILT). */
+export function fringeSpacing(lambda) {
+  return (lambda / (2 * MIRROR_TILT)) * 1e3;
+}
+
+/** A micrometer length (mm) in fringes at wavelength lambda (m): the length ÷ the spacing. */
+export function lengthFringes(mm, lambda) {
+  return mm / fringeSpacing(lambda);
 }
 
 /** The wavelengths (m) white light sums, every 25 nm across the visible, equally weighted. */

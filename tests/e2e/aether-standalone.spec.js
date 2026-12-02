@@ -26,14 +26,14 @@ async function setNumber(scope, name, value) {
   await box.press('Enter');
 }
 
-/** Drags the Mode's micrometer drum by `fringes` (160 CSS px per fringe, drag right = +). */
-async function dragDrum(page, mode, fringes) {
+/** Drags the Mode's micrometer drum by `mm` (400 CSS px per mm, drag right = +). */
+async function dragDrum(page, mode, mm) {
   const box = await panel(page, mode).locator('.ae-drum-strip').boundingBox();
   const y = box.y + box.height / 2;
-  const x0 = box.x + box.width / 2 - (fringes * 160) / 2;
+  const x0 = box.x + box.width / 2 - (mm * 400) / 2;
   await page.mouse.move(x0, y);
   await page.mouse.down();
-  await page.mouse.move(x0 + fringes * 160, y, { steps: 8 });
+  await page.mouse.move(x0 + mm * 400, y, { steps: 8 });
   await page.mouse.up();
 }
 
@@ -71,10 +71,10 @@ test('one Fizeau reading (drag, Reverse flow, drag again, Record) adds a plot po
   const record = fizeau.getByRole('button', { name: 'Record' });
   await expect(record).toBeDisabled();
 
-  await dragDrum(page, 'fizeau', 0.5);
+  await dragDrum(page, 'fizeau', 0.2);
   await fizeau.getByRole('button', { name: 'Reverse flow' }).click();
   await expect(record).toBeEnabled();
-  await dragDrum(page, 'fizeau', -0.4);
+  await dragDrum(page, 'fizeau', -0.15);
   await record.click();
 
   await expect(fizeau.locator('.ae-readings tbody tr')).toHaveCount(1);
@@ -143,7 +143,7 @@ test('the micrometer drum has no fine nudge: arrow keys leave the reading, Home 
     expect((await state(page, 'interference')).reading, key).toBe(before);
   }
   await drum.press('End');
-  expect((await state(page, 'interference')).reading).toBe(2);
+  expect((await state(page, 'interference')).reading).toBe(1);
   await drum.press('Home');
-  expect((await state(page, 'interference')).reading).toBe(-2);
+  expect((await state(page, 'interference')).reading).toBe(-1);
 });

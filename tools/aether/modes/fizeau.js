@@ -5,7 +5,7 @@
 // origin whose slope is set by its drag coefficient f.
 //
 // Setup: { v, flow, n, L, lambda, reading, sigma } (any subset; DEFAULTS below). v in m/s, flow +1
-//   or −1, L in m (each of the two arms), lambda in nm, reading in fringes, sigma (the reading
+//   or −1, L in m (each of the two arms), lambda in nm, reading in mm, sigma (the reading
 //   noise σ, default SIGMA) in fringes. An Activity fixes n, L, λ and σ through these.
 // Setup option: adjustable: true adds sliders for them ('L', 'lambda', 'n', 'sigma', in an
 //   "Apparatus" section). Only the Standalone page passes it (index.html); an Activity never does.
@@ -13,7 +13,7 @@
 //   CSV header names one apparatus); changing σ draws fresh noise. Either clears the first
 //   placement, as a speed change does. It is not State.
 // State (state.snapshot(), each with a label and unit in describe()): mode ('fizeau'), v (m/s),
-//   flow (+1 or −1), n, L (m), lambda (nm), reading (fringes, the micrometer drum), sigma
+//   flow (+1 or −1), n, L (m), lambda (nm), reading (mm, the micrometer drum), sigma
 //   (fringes), readings (the number recorded; the readings themselves are not State, so Report
 //   snapshots don't carry them: they leave only through Copy CSV), and the student's predicted f
 //   per Model: fStationary, fTotal, fFresnel, fLorentz (null while empty).
@@ -46,7 +46,7 @@ import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, section, slider } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
-import { FIZEAU, MODELS, fizeauCsv, fizeauLine, fizeauShift, noisyReading } from '../engine.js';
+import { FIZEAU, MODELS, fizeauCsv, fizeauLine, fizeauShift, lengthFringes, noisyReading } from '../engine.js';
 import { createEyepiece } from '../eyepiece.js';
 import { micrometerDrum } from '../drum.js';
 import { drawFizeauSchematic } from '../fizeau-schematic.js';
@@ -84,7 +84,7 @@ const STATE_INFO = {
   n: { label: 'Refractive index of water n', unit: '' },
   L: { label: 'Tube length L (each arm)', unit: 'm' },
   lambda: { label: 'Wavelength λ', unit: 'nm' },
-  reading: { label: 'Micrometer reading', unit: 'fringes' },
+  reading: { label: 'Micrometer reading', unit: 'mm' },
   sigma: { label: 'Reading noise σ', unit: 'fringes' },
   readings: { label: 'Readings recorded', unit: '' },
   ...Object.fromEntries(PREDICTIONS.fizeau.map((name, i) => [name, { label: `Your f, ${MODELS[i].label}`, unit: '' }])),
@@ -180,9 +180,11 @@ export function mount(container, setup = {}) {
   }
   function record() {
     if (!ready()) return;
+    // The drum reads mm; until ticket 12 a reading is stored in fringes (÷ the fringe spacing).
     const now = ctl.reading.get();
     const before = firstPlacement.reading;
-    readings.push({ v: ctl.v.get(), dN: firstPlacement.flow > 0 ? before - now : now - before });
+    const dN = lengthFringes(firstPlacement.flow > 0 ? before - now : now - before, rig.lambdaNm * 1e-9);
+    readings.push({ v: ctl.v.get(), dN });
     table.set(readings.map((r) => [r.v, r.dN]));
     placeFirst(null);
     update();
