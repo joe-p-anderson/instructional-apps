@@ -7,7 +7,7 @@
 //
 // Setup: { L, v, lambda, sigma, mark, reading } (any subset; DEFAULTS below). L in m (each arm's
 //   light path), v (the aether wind) in km/s, lambda in nm, sigma (the reading noise σ, default
-//   SIGMA) in fringes, mark 1 to MARKS, reading in fringes. An Activity fixes L, v, λ and σ through
+//   SIGMA) in fringes, mark 1 to MARKS, reading in mm. An Activity fixes L, v, λ and σ through
 //   these.
 // Setup option: adjustable: true adds sliders for L, λ and σ ('L', 'lambda', 'sigma', in an
 //   "Apparatus" section), so an instructor can show, say, Michelson's 1881 arms (1.2 m). Only the
@@ -16,7 +16,7 @@
 //   apparatus); changing σ draws fresh noise. It is not State.
 // State (state.snapshot(), each with a label and unit in describe()): mode ('mm'), L (m), v
 //   (km/s), lambda (nm), sigma (fringes), mark (1 to 16), theta (degrees, the slab's angle),
-//   reading (fringes, the micrometer drum), readings (the number of marks recorded; the readings
+//   reading (mm, the micrometer drum), readings (the number of marks recorded; the readings
 //   themselves are not State, so Report snapshots don't carry them: they leave only through Copy
 //   CSV), and the student's normalized M–M shift per Model: mmStationary, mmTotal, mmFresnel,
 //   mmLorentz (null while empty).
@@ -47,7 +47,7 @@ import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, section, slider } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
-import { MM, MODELS, mmCsv, mmPeakToPeak, mmShift, noisyReading } from '../engine.js';
+import { MM, MODELS, lengthFringes, mmCsv, mmPeakToPeak, mmShift, noisyReading } from '../engine.js';
 import { createEyepiece } from '../eyepiece.js';
 import { micrometerDrum } from '../drum.js';
 import { drawMMSlab } from '../mm-slab.js';
@@ -87,7 +87,7 @@ const STATE_INFO = {
   sigma: { label: 'Reading noise σ', unit: 'fringes' },
   mark: { label: 'Mark (1 to 16)', unit: '' },
   theta: { label: 'Slab angle θ', unit: 'degrees' },
-  reading: { label: 'Micrometer reading', unit: 'fringes' },
+  reading: { label: 'Micrometer reading', unit: 'mm' },
   readings: { label: 'Marks recorded', unit: '' },
   ...Object.fromEntries(PREDICTIONS.mm.map((name, i) => [name, { label: `Your M–M shift, ${MODELS[i].label}`, unit: '' }])),
 };
@@ -158,8 +158,10 @@ export function mount(container, setup = {}) {
     noise = freshNoise();
     update();
   }
+  // The drum reads mm; until ticket 13 a reading is stored in fringes (÷ the fringe spacing).
+  const drumFringes = () => lengthFringes(ctl.reading.get(), rig.lambdaNm * 1e-9);
   function record() {
-    readings.set(mark, { mark, theta: theta(), reading: ctl.reading.get() });
+    readings.set(mark, { mark, theta: theta(), reading: drumFringes() });
     table.set(rows().map((r) => [r.mark, r.theta, r.reading]));
     update();
   }
@@ -206,7 +208,7 @@ export function mount(container, setup = {}) {
     const recorded = rows();
     const centre = recorded.length
       ? recorded.reduce((s, r) => s + r.reading, 0) / recorded.length
-      : ctl.reading.get();
+      : drumFringes();
     // The scale fits the largest Model curve (k = 1) and a few σ whether or not its layer is
     // shown, so a hidden curve never changes the axes; it moves only in 0.1-fringe steps.
     const half = Math.max(0.3, Math.ceil((mmPeakToPeak(1, si) / 2 + 3 * sigma + 0.05) * 10) / 10);
