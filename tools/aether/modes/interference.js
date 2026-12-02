@@ -14,14 +14,17 @@
 //   shift), dt (fs, the time difference between the arms), reading (mm, the micrometer drum:
 //   the crosshair's offset from the fiducial in the eyepiece's focal plane), offset (fringes the pattern has slid past
 //   the fiducial, 2Δd/λ + shift + cΔt/λ; it grows past 1 as whole fringes go by).
-// Controls: sliders 'dd' (Mirror displacement Δd, 0 to DD_MAX µm, 0.001 µm steps), 'lambda'
+// Controls: 'dd' (../mirror-handle.js: the movable mirror itself, grabbed in the schematic and
+//   dragged at a fine fixed gain, about one fringe per 20 px, or stepped with the arrow keys;
+//   Δd 0 to DD_MAX µm, its value in the side panel's Δd readout); sliders 'lambda'
 //   (Wavelength λ, 400 to 700 nm), 'shift' (Presented shift, −1 to 1 fringe) and 'dt' (Time
 //   difference Δt, 0 to DT_MAX fs); 'drum' (../drum.js, the micrometer drum below the eyepiece,
 //   ±1 mm, State `reading`); 'white' (toggle, with the whiteLight option only). An Activity
 //   that asks for λ hides 'lambda'; one that presents a shift sets it by Setup and hides
 //   'shift'; one that asks for ΔN locks 'dt' (a locked slider still shows Δt).
 // Displays: 'interferometer' (the schematic: laser, beam splitter, fixed and movable mirror,
-//   eyepiece; the movable mirror's travel drawn exaggerated and labelled with Δd, and Δt
+//   eyepiece; the movable mirror's travel drawn exaggerated and labelled with Δd, the 'dd'
+//   handle laid over the mirror, and Δt
 //   labelled when it is not 0) and 'eyepiece' (../eyepiece.js: the round field of fringes, the
 //   crosshair at the drum's reading, the drum below it; toScreen(x, y) in mm from the
 //   fiducial). White light draws the white-light pattern (x in fringes of λ) in its colours.
@@ -36,6 +39,7 @@ import { h, metric, section, slider, toggle } from '../../../framework/v1/ui-kit
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { fringeIntensity, mirrorFringes, timeFringes, WHITE_LIGHT } from '../engine.js';
 import { createEyepiece, wavelengthColor } from '../eyepiece.js';
+import { mirrorHandle } from '../mirror-handle.js';
 import { micrometerDrum } from '../drum.js';
 import { fontOf, label, lineHeightOf, prepCanvas, readsAsNumber, redrawOnResize, snapshotOf } from '../draw.js';
 import { toolStyles } from '../styles.js';
@@ -70,8 +74,7 @@ export function mount(container, setup = {}) {
 
   // ── Controls ──
   const ctl = {
-    dd: slider({ id: 'dd', label: 'Displacement Δd', name: 'Mirror displacement Δd', unit: 'µm',
-      min: 0, max: DD_MAX, step: 0.001, decimals: 3, value: initial.dd, onChange: changed }),
+    dd: mirrorHandle({ id: 'dd', name: 'Mirror displacement Δd', max: DD_MAX, value: initial.dd, onChange: changed }),
     lambda: slider({ id: 'lambda', label: 'Wavelength λ', name: 'Wavelength λ', unit: 'nm',
       min: 400, max: 700, step: 0.1, decimals: 1, value: initial.lambda, onChange: changed }),
     shift: slider({ id: 'shift', label: 'Presented shift', name: 'Presented fringe shift', unit: 'fringes',
@@ -99,12 +102,13 @@ export function mount(container, setup = {}) {
   const root = h('div', { class: 'fw-tool ae-tool', 'data-tool': 'aether', 'data-mode': id },
     toolStyles(),
     h('aside', { class: 'fw-controls' },
-      section('Movable mirror', ctl.dd.el, ddReadout.el),
+      section('Movable mirror', ddReadout.el,
+        h('p', { class: 'ae-hint' }, 'Drag the movable mirror in the interferometer, or click it and use the arrow keys.')),
       section('Light', ctl.lambda.el, ...(white ? [white.el] : [])),
       section('Fringe shift', ctl.shift.el, ctl.dt.el)),
     h('div', { class: 'fw-displays' },
       h('div', { class: 'ae-displays' },
-        h('div', { class: 'fw-display', 'data-display': 'interferometer' }, schematicCv),
+        h('div', { class: 'fw-display', 'data-display': 'interferometer' }, schematicCv, ctl.dd.el),
         eyepiece.el)));
   eyepiece.el.append(ctl.reading.el);
   container.append(root);
@@ -151,6 +155,7 @@ export function mount(container, setup = {}) {
     ctx.lineWidth = 6;
     seg(cx - 20, fixed.y, cx + 20, fixed.y);
     seg(mx + 3, cy - 20, mx + 3, cy + 20);
+    ctl.dd.place({ x: mx + 3, y: cy, w: 28, h: 44 });
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = colors.axis;
     seg(cx + a - 18, cy + 28, cx + a - 18 + Math.min(36, a * 0.4), cy + 28); // the slide
