@@ -50,7 +50,7 @@ Three Parts. Students may do them in any order relative to the bench.
 
 **Part 1: Light in a moving medium (Moving medium Mode).** Exploration only, with no graded entry.
 - **The message:** light rides the aether. It moves at c/n relative to the aether, so however fast the aether in the water drifts, that much is added to light's lab speed.
-- **Panels:** four side-by-side panels, one per Model, drawn in the lab frame. Each shows water flowing at v, with wavefronts crossing it at that Model's lab speed.
+- **Panels:** one tile per Model, drawn in the lab frame only (no viewpoint selector). Four toggle buttons, one per Model, show and hide the tiles, with at least one always shown. One Model fills the width; two or more tile two to a row in Model order, so all four make a 2×2 grid. Every tile draws speeds on the same scale. Each shows water flowing at v, with wavefronts crossing it at that Model's lab speed. Every moving thing advances by velocity × frame time, so changing a slider or the wind's direction re-aims motion without anything jumping. (Chosen from variant B of the throwaway mockup on branch `prototype/aether-medium-mockup`, commit 8a41cc9.)
 - **Water:** the water's flow is shown as scattered arrows that drift with it, in a water colour.
 - **Aether:** a continuum, shown as scattered arrows in a second colour that point along its drift and move with it. An arrow's length is proportional to the drift speed, and there are no arrows where the aether is at rest.
   - **Stationary:** no aether arrows (the aether is at rest).
@@ -58,11 +58,17 @@ Three Parts. Students may do them in any order relative to the bench.
   - **Fresnel:** the aether in the water drifts uniformly at fv = (1 − 1/n²)v, so its arrows are shorter and slower than the water's. Fresnel's n²-density argument is left to the paper hint.
 - **Arrow sum:** under each aether panel, stacked arrows "light relative to the aether" (c/n) + "the aether's drift" = "light in the lab". The drift arrow is the drag made visible.
 - **Lorentz/Einstein panel:** shows relativistic velocity addition with no aether, in the same stacked layout: "light, seen from the water" + "the water" = "light in the lab", falling short of the plain sum.
-- **Aether wind toggle:** off by default, with a note that Fizeau's loop cancels Earth's motion through the aether. When on, Earth's motion through the aether (a wind W, on its own exaggeration, along the light) is added per Model. Stationary: the aether in the water drifts at −W. Fresnel: the water drags the aether relative to the wind, so it drifts at fv − (1 − f)W, the wind cut to 1/n² of itself. Total drag: no wind (Earth drags its aether), so the drift stays v. Lorentz/Einstein: no aether, nothing changes. The arrow sum includes the wind's share. It sets up Michelson–Morley and shows why Total drag survives it.
-- **Controls:** v and n sliders, and the Aether wind toggle. Running n down to 1 makes Stationary, Fresnel and Lorentz/Einstein alike (no drag in air); Total drag still differs, its light carried at c + v.
+- **Aether wind toggle and direction dial:** the toggle is off by default. When on, Earth's motion E through the aether (fixed strength, on its own exaggeration) is added per Model as a lab-wide wind. E lies in the plane of the picture at an angle ψ from the light, set by dragging a dial that shows the tube, Earth's motion and the wind. Each Model's drift is a vector:
+  - Stationary: the aether in the water drifts at −E.
+  - Fresnel: the water drags the aether relative to the wind, so it drifts at f·v (along the light) − (1 − f)E, the wind cut to 1/n² of itself.
+  - Total drag: no wind (Earth drags its aether), so the drift stays v.
+  - Lorentz/Einstein: no aether, so nothing changes.
+
+  The aether arrows follow the full drift. Light's lab speed, the wavefronts and the arrow sum use its component along the light. This sets up Michelson–Morley and shows why Total drag survives it. Why Fizeau's loop cancels the wind is left to an Activity Task and is not shown in the Tool.
+- **Controls:** the four Model toggles, v and n sliders, the Aether wind toggle and the wind-direction dial. Running n down to 1 makes Stationary, Fresnel and Lorentz/Einstein alike (no drag in air); Total drag still differs, its light carried at c + v.
 - **No numbers:** no speed readout, no f and no formula, because students derive f = 1 − 1/n² on paper during lab.
 - **Labels:** the aether panels are labeled as the 1880s models.
-- **Prompts:** the exploration asks how fast the aether drifts compared with the water (not what share of it moves), and an ungraded follow-up has students turn on the aether wind and say which Models have a wind through the lab and what an experiment that turns with Earth would see.
+- **Prompts:** the exploration asks how fast the aether drifts compared with the water (not what share of it moves), and an ungraded follow-up has students turn on the aether wind, turn the dial, and say which Models have a wind through the lab and what an experiment that turns with Earth would see.
 
 **Part 2: Fizeau (Fizeau Mode).**
 - **Display:** an apparatus schematic, the eyepiece with its micrometer drum, and a plot of reversal shift ΔN_rev against water speed v with a small readings table under it. All three were settled in the prototype (see Further Notes); their arrangement on the page still needs work.
@@ -157,7 +163,7 @@ The deep module, which all Modes and both Activities depend on.
   - **Null Models:** Lorentz/Einstein and Total drag give zero.
 - **Interference:** the fringe count for a mirror displacement (N = 2Δd/λ) and for a time difference (ΔN = cΔt/λ), and the fringe intensity pattern for a given fractional offset. The white-light pattern sums several wavelengths.
 - **Fringe spacing:** the spacing of the fringes in the eyepiece's focal plane, in mm, proportional to λ at a fixed mirror tilt. The implementer picks the tilt so a fringe is a few tenths of a mm and about 100 to 180 px on screen across 400 to 700 nm. A shift in fringes is a micrometer length ÷ the spacing.
-- **Aether drift (Moving medium):** the aether's lab-frame drift in the water for a Model, given n, v and an optional wind W: Stationary −W, Total drag v, Fresnel fv − (1 − f)W; none for Lorentz/Einstein.
+- **Aether drift (Moving medium):** the aether's lab-frame drift in the water for a Model, a 2-D vector (along and across the light), given n, v and an optional in-plane wind E at angle ψ to the light: Stationary −E, Total drag v, Fresnel f·v − (1 − f)E; none for Lorentz/Einstein.
 - **Noisy readings:** the displayed fringe position for nature at a configuration is the nature value plus Gaussian noise with Setup σ. New noise is drawn each time a configuration is presented (each flow reversal, each arrival at a mark), never seeded per Run. The random source can be injected so tests are deterministic.
 - **Normalization:** converts a dimensionless prediction (f, or the normalized M–M factor) into the fringe-unit line or curve, which the plot draws in mm by multiplying by the true fringe spacing.
 - **CSV text:**
