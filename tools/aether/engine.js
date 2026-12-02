@@ -40,7 +40,7 @@
 //       injectable uniform source (default Math.random)
 //   csvText(title, parts, cols, rows)     Copy CSV's text: a '# ' header line, column names, rows;
 //       fizeauCsv(readings, { L, lambda, n }) is the Fizeau one (v (m/s), shift on reversal (mm))
-//       and mmCsv(readings, { L, lambda, v }) the M–M one (mark, θ (degrees), reading (fringes))
+//       and mmCsv(readings, { L, lambda, v }) the M–M one (mark, θ (degrees), reading (mm))
 
 /** Fringes past the fiducial for a mirror displacement dd (m) at wavelength lambda (m). */
 export function mirrorFringes(dd, lambda) {
@@ -284,12 +284,12 @@ export function fizeauCsv(readings, { L, lambda, n }) {
 }
 
 /**
- * The M–M readings ([{ mark, theta (degrees), reading (fringes) }], one per mark) as CSV in mark
+ * The M–M readings ([{ mark, theta (degrees), reading (mm) }], one per mark) as CSV in mark
  * order, headed by setup { L (m), lambda (m), v (m/s) }; the light is in air, n = 1.
  */
 export function mmCsv(readings, { L, lambda, v }) {
   return csvText('Michelson–Morley readings',
     [`L = ${L} m (each arm)`, `λ = ${tidyNumber(lambda * 1e9, 3)} nm`, `v = ${tidyNumber(v / 1000, 3)} km/s (aether wind)`, 'n = 1 (air)'],
-    [{ name: 'mark', digits: 0 }, { name: 'θ (degrees)', digits: 1 }, { name: 'reading (fringes)', digits: 3 }],
+    [{ name: 'mark', digits: 0 }, { name: 'θ (degrees)', digits: 1 }, { name: 'reading (mm)', digits: 3 }],
     [...readings].sort((a, b) => a.mark - b.mark).map((r) => [r.mark, r.theta, r.reading]));
 }

@@ -19,9 +19,10 @@
 //       lines (../plot.js MODEL_STYLE): thinner, dotted, in the Model's colour.
 //   fizeauLinePoints(f, apparatus, xMax) -> [[0, 0], [xMax, ΔN]] or null when f is null: the same
 //       normalization (engine fizeauLine) the Model lines go through.
-//   mmCurvePoints(k, setup, centre) -> [[θ (degrees), reading], ...] over 0..360° or null when k is
-//       null: the cos 2(θ − φ) curve about centre with peak-to-peak mmPeakToPeak(k, setup) (engine),
-//       for the Model curves and the student's alike.
+//   mmCurvePoints(k, setup, centre, scale = 1) -> [[θ (degrees), reading], ...] over 0..360° or null
+//       when k is null: the cos 2(θ − φ) curve about centre with peak-to-peak mmPeakToPeak(k, setup)
+//       (engine) × scale, for the Model curves and the student's alike. scale is the reading unit
+//       per fringe: 1 for fringes, the fringe spacing (mm) for micrometer readings.
 // Node-safe: the DOM is touched only when predictionEntries() is called.
 
 import { createControl } from '../../framework/v1/control.js';
@@ -64,9 +65,9 @@ export function fizeauLinePoints(f, apparatus, xMax) {
 
 const MM_STEP = 2.5; // degrees between the curve's points
 
-export function mmCurvePoints(k, setup, centre = 0) {
+export function mmCurvePoints(k, setup, centre = 0, scale = 1) {
   if (k === null || !Number.isFinite(k)) return null;
-  const half = mmPeakToPeak(k, setup) / 2;
+  const half = (mmPeakToPeak(k, setup) * scale) / 2;
   const phi = setup.phi ?? 0;
   return Array.from({ length: 360 / MM_STEP + 1 }, (_, i) => {
     const th = i * MM_STEP;

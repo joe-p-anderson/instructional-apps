@@ -135,6 +135,20 @@ test("Michelson–Morley has L, λ and σ Controls: Michelson's 1881 arms (1.2 m
   expect((await state(page, 'mm')).readings).toBe(0);
 });
 
+test('Michelson–Morley records the drum reading in mm: the table and Copy CSV show the mm the drum reads', async ({ page }) => {
+  await open(page);
+  await openTab(page, 'Michelson–Morley');
+  const mm = panel(page, 'mm');
+  await dragDrum(page, 'mm', 0.2);
+  const { reading } = await state(page, 'mm');
+  expect(reading).toBeGreaterThan(0.1);
+  await mm.getByRole('button', { name: 'Record' }).click();
+  await expect(mm.locator('.ae-readings thead')).toContainText('Reading (mm)');
+  const lines = (await copyCsv(page, 'mm')).split('\n');
+  expect(lines[1]).toBe('mark,θ (degrees),reading (mm)');
+  expect(lines[2]).toBe(`1,0,${Number(reading.toFixed(3))}`);
+});
+
 test('the micrometer drum has no fine nudge: arrow keys leave the reading, Home and End go to its ends', async ({ page }) => {
   await open(page);
   const drum = panel(page, 'interference').getByRole('slider', { name: /Micrometer/ });
