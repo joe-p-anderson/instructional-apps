@@ -15,7 +15,7 @@
 //   the crosshair's offset from the fiducial in the eyepiece's focal plane), offset (fringes the pattern has slid past
 //   the fiducial, 2Δd/λ + shift + cΔt/λ; it grows past 1 as whole fringes go by).
 // Controls: 'dd' (../mirror-handle.js: the movable mirror itself, grabbed in the schematic and
-//   dragged at a fine fixed gain, about one fringe per 20 px, or stepped with the arrow keys;
+//   dragged at a fine gain fixed in µm per px, about one fringe per 20 px at 633 nm, or stepped with the arrow keys;
 //   Δd 0 to DD_MAX µm, its value in the side panel's Δd readout); sliders 'lambda'
 //   (Wavelength λ, 400 to 700 nm), 'shift' (Presented shift, −1 to 1 fringe) and 'dt' (Time
 //   difference Δt, 0 to DT_MAX fs); 'drum' (../drum.js, the micrometer drum below the eyepiece,

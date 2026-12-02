@@ -39,3 +39,5 @@ Open decisions from tickets 01–02, settled:
 - **Counting mark:** the counting Task uses the crosshair (put on a bright fringe with the drum first), not the fiducial, since the presented shift keeps a bright fringe off the fiducial at the start.
 
 Done on branch `aether` (merge 296215e); code-review fixes in merge `aether-review`.
+
+- 2026-12-02 (code review): two notes above are out of date. The drum-reading Task's tolerance is now ±0.05 fringe, not 0.03, since the drum reads mm and the student divides by a measured spacing (ticket 11). The mirror is no longer a slider with 0.001 µm arrow-key steps: it is dragged in the schematic at 0.016 µm per px, with arrow-key steps of 0.016 µm (ticket 14).

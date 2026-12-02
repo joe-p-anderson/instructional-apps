@@ -21,17 +21,14 @@
 //   Fizeau's locked first placement.
 
 import { h } from '../../framework/v1/ui-kit.js';
-import { createControl } from '../../framework/v1/control.js';
 import { PX_PER_MM } from './eyepiece.js';
-import { prepCanvas } from './draw.js';
+import { clamp, prepCanvas, tidy } from './draw.js';
+import { dragControl } from './drag-control.js';
 import { STYLE } from './styles.js';
 
 const LOOK = STYLE.drum;
 
 const STEP = 0.01; // mm between the scale's ticks
-
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const tidy = (v) => Number(v.toPrecision(12));
 
 /** The reading as the readout shows it: two decimals, a true minus sign. */
 export const formatReading = (v) => {
@@ -101,37 +98,14 @@ export function micrometerDrum({ id = 'drum', name = 'Micrometer', min = -1, max
 
   // Pointer: relative drag, at the eyepiece's scale.
   let last = null;
-  strip.addEventListener('pointerdown', (e) => {
-    if (ctl.isLocked() || ctl.isHidden()) return;
-    last = e.clientX;
-    strip.setPointerCapture?.(e.pointerId);
-    strip.focus();
-    e.preventDefault();
-  });
-  strip.addEventListener('pointermove', (e) => {
-    if (last == null) return;
-    const dx = e.clientX - last;
-    last = e.clientX;
-    if (dx) set(current + dx / PX_PER_MM);
-  });
-  const end = () => { last = null; };
-  strip.addEventListener('pointerup', end);
-  strip.addEventListener('pointercancel', end);
-
-  strip.addEventListener('keydown', (e) => {
-    if (ctl.isLocked() || ctl.isHidden()) return;
-    if (e.key === 'Home') set(min);
-    else if (e.key === 'End') set(max);
-    else return;
-    e.preventDefault();
-  });
-
-  const ctl = createControl({
-    id, label: name, el, get: () => current, set,
-    onLock(locked) {
-      el.classList.toggle('fw-locked', locked);
-      if (locked) { strip.setAttribute('aria-disabled', 'true'); strip.tabIndex = -1; last = null; }
-      else { strip.removeAttribute('aria-disabled'); strip.tabIndex = 0; }
+  const ctl = dragControl({
+    id, label: name, el, target: strip, get: () => current, set,
+    keys: { Home: () => min, End: () => max },
+    grab(e) { last = e.clientX; },
+    move(e) {
+      const dx = e.clientX - last;
+      last = e.clientX;
+      if (dx) set(current + dx / PX_PER_MM);
     },
   });
   render();

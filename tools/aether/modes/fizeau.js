@@ -49,14 +49,14 @@ import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, section, slider } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
-import { FIZEAU, MODELS, fizeauCsv, fizeauLengthLine, fizeauShift, noisyReading } from '../engine.js';
+import { FIZEAU, MODELS, fizeauCsv, fizeauLine, fizeauShift, fringeSpacing, noisyReading } from '../engine.js';
 import { createEyepiece } from '../eyepiece.js';
 import { micrometerDrum } from '../drum.js';
 import { drawFizeauSchematic } from '../fizeau-schematic.js';
 import { MODEL_STYLE, plotFrame, strokeSeries } from '../plot.js';
 import { copyButton, readingsTable } from '../readings.js';
 import { LAYERS } from '../layers.js';
-import { PREDICTIONS, predictedOf, predictionEntries, restorePredictions, savedPredictions }
+import { PREDICTIONS, fizeauLinePoints, predictedOf, predictionEntries, restorePredictions, savedPredictions }
   from '../predictions.js';
 import { prepCanvas, readsAsNumber, redrawOnResize, snapshotOf, textOf } from '../draw.js';
 import { controlValues, drawModelsAndPredictions, lambdaSlider, layerControls, modelLayers, restoreControls,
@@ -261,7 +261,8 @@ export function mount(container, setup = {}) {
     // In mm, as the drum reads: each line is the fringe line × the spacing at λ. The scale fits
     // the steepest Model (Total drag) whether or not its layer is shown, so a hidden line never
     // changes the axes.
-    const top = fizeauLengthLine(1, si) * xMax;
+    const spacing = fringeSpacing(si.lambda);
+    const top = fizeauLine(1, si) * spacing * xMax;
     const yStep = niceStep(top / 4);
     const yMax = Math.max(4 * yStep, Math.ceil(top / yStep) * yStep);
     const digits = Math.max(0, -Math.floor(Math.log10(yStep) + 1e-9));
@@ -275,7 +276,7 @@ export function mount(container, setup = {}) {
     const v = ctl.v.get();
     strokeSeries(ctx, frame, [[v, 0], [v, yMax]], { color: colors.axis, width: 1, dash: [2, 4] });
     drawModelsAndPredictions(ctx, frame, { layers, styles: MODEL_STYLE, modelValue: (m) => m.drag(rig.n),
-      curve: (f) => (Number.isFinite(f) ? [[0, 0], [xMax, fizeauLengthLine(f, si) * xMax]] : null), predictions,
+      curve: (f) => fizeauLinePoints(f, si, xMax, spacing), predictions,
       points: readings.map((r) => [r.v, r.shift]), text });
   }
 
