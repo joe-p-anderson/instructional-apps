@@ -110,7 +110,12 @@
 .ae-tool .ae-model-toggle:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: 2px; }
 .ae-tool .ae-model-toggle:disabled { opacity: 0.5; cursor: not-allowed; }
 .ae-tool .ae-reverse-row { margin: 6px 0 2px; }
-.ae-tool .ae-reverse[aria-pressed="true"] { background: var(--fw-blue); color: #fff; }
+.ae-tool .ae-reverse[aria-pressed="true"], .ae-tool .ae-wind[aria-pressed="true"] { background: var(--fw-blue); color: #fff; }
+/* Moving medium: the aether wind's dial, greyed while the wind is off. */
+.ae-tool .ae-wind-dial { display: block; width: 100%; max-width: 180px; aspect-ratio: 1; margin: 6px auto; cursor: grab; touch-action: none; border-radius: 50%; }
+.ae-tool .ae-wind-dial:focus-visible { outline: 2px solid var(--fw-blue); outline-offset: 2px; }
+.ae-tool .ae-wind-dial-wrap.ae-off .ae-wind-dial { opacity: 0.6; }
+.ae-tool .ae-wind-dial-wrap.fw-locked .ae-wind-dial { cursor: not-allowed; }
 .ae-tool .ae-key { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0 0; font-size: 13px; color: var(--fw-text-dim); }
 .ae-tool .ae-key-item::before {
   content: ''; display: inline-block; width: 18px; height: 3px; margin-right: 5px; vertical-align: middle; background: var(--ae-key);

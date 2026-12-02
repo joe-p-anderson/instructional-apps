@@ -19,15 +19,19 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 
 **Status:** ready-for-agent
 
-- [ ] The engine's aether drift takes an optional wind (E, as a 2-D vector or a speed and an angle ψ). Node tests for each Model with the wind on, at ψ = 0, 90° and 180°:
+- [x] The engine's aether drift takes an optional wind (E, as a 2-D vector or a speed and an angle ψ). Node tests for each Model with the wind on, at ψ = 0, 90° and 180°:
   - Total drag unchanged;
   - Stationary is −E;
   - Fresnel's wind share is (1 − f)E, so at n = 1 it equals Stationary's;
   - Lorentz/Einstein is unchanged.
-- [ ] The toggle is a Control (State `wind`, boolean) and the dial is a Control (State `windAngle`, degrees, 0 = Earth moving along the light). An Activity can show, set and lock both. serialize()/restore() carry both.
-- [ ] The dial is focusable, arrow keys turn it in small steps, and it has an accessible name and value. When locked it ignores the pointer and keys. It is drawn greyed while the wind is off.
-- [ ] With the wind on, the Stationary tile has aether arrows, and Fresnel's turn toward the wind. Total drag's and Lorentz/Einstein's tiles do not change. The arrow sums and wavefront speeds follow the along-light component.
-- [ ] The dial and the tiles agree on direction: with Earth's arrow pointing up on the dial, the wind and the Stationary aether arrows point down. Screen y runs down, so flip y once at the drawing boundary.
-- [ ] Still no numbers in the Mode.
-- [ ] The in-lab Activity's Moving medium Part ends with an ungraded follow-up (recorded only): turn on the aether wind and turn the dial; which Models have a wind through the lab, and what would an experiment that turns with Earth see? The runner test still passes.
-- [ ] Run the existing suites.
+- [x] The toggle is a Control (State `wind`, boolean) and the dial is a Control (State `windAngle`, degrees, 0 = Earth moving along the light). An Activity can show, set and lock both. serialize()/restore() carry both.
+- [x] The dial is focusable, arrow keys turn it in small steps, and it has an accessible name and value. When locked it ignores the pointer and keys. It is drawn greyed while the wind is off.
+- [x] With the wind on, the Stationary tile has aether arrows, and Fresnel's turn toward the wind. Total drag's and Lorentz/Einstein's tiles do not change. The arrow sums and wavefront speeds follow the along-light component.
+- [x] The dial and the tiles agree on direction: with Earth's arrow pointing up on the dial, the wind and the Stationary aether arrows point down. Screen y runs down, so flip y once at the drawing boundary.
+- [x] Still no numbers in the Mode.
+- [x] The in-lab Activity's Moving medium Part ends with an ungraded follow-up (recorded only): turn on the aether wind and turn the dial; which Models have a wind through the lab, and what would an experiment that turns with Earth see? The runner test still passes.
+- [x] Run the existing suites.
+
+## Comments
+
+- 2026-12-02 (agent): Built. Engine: `earthVelocity(speed, ψ°)` gives E as `{ along, across }` (across + is to the light's left, y up); `aetherDrift(m, n, v, earth?)` and `labSpeed(m, n, v, earth?)` take it as an optional fourth argument, through one wind share per Model (Stationary 1, Fresnel 1 − f, Total drag and Lorentz/Einstein 0), so an aether Model's light still runs at c/n + along. In the Mode, E is drawn at a fixed 0.15c (E_SHOWN, as the mockup's default; no wind slider). Controls `wind` (a pressed-state button "Aether wind", like Reverse flow) and `windAngle` (a canvas dial with role slider, 0 to 359, arrow keys ±5°, Home to 0; drag points Earth at the pointer); both are Setup keys and in serialize()/restore(). Locked, the dial is aria-disabled, leaves the tab order and ignores pointer and keys. Off, the dial is greyed. Stationary's key drops "(none: at rest)" while the wind is on. y flips at the canvas boundary only (tick, drawPanel, dial). The Activity's explore Task gets a third, recorded-only text Question `wind` as the Part's last question (kept in the one Task, which the existing test requires). New e2e `tests/e2e/aether-medium.spec.js` covers the toggle, the dial's keys, drag, lock and serialize/restore; tiles checked by screenshot (Earth up on the dial → wind and Stationary arrows down).
