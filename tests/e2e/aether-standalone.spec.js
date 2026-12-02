@@ -61,7 +61,7 @@ test('the Standalone page loads the four Mode tabs, opening on Interference', as
   }
 });
 
-test('one Fizeau reading (drag, Reverse flow, drag again, Record) adds a plot point, and Copy CSV has the header', async ({ page }) => {
+test('one Fizeau reading (drag, Reverse flow, drag again, Record) adds a plot point, and Copy CSV has the header and the shift in mm', async ({ page }) => {
   await open(page);
   await openTab(page, 'Fizeau');
   const fizeau = panel(page, 'fizeau');
@@ -82,8 +82,11 @@ test('one Fizeau reading (drag, Reverse flow, drag again, Record) adds a plot po
   const csv = await copyCsv(page, 'fizeau');
   const [header, cols, row] = csv.split('\n');
   expect(header).toBe('# Fizeau readings: L = 1.487 m (each arm), λ = 526 nm, n = 1.333');
-  expect(cols).toBe('v (m/s),ΔN_rev (fringes)');
-  expect(row).toMatch(/^7,0\.\d+$/);
+  expect(cols).toBe('v (m/s),shift on reversal (mm)');
+  // The drum moved from 0.2 mm (flow +) to 0.05 mm (flow −): the shift is that length, not fringes.
+  const [v, shift] = row.split(',').map(Number);
+  expect(v).toBe(7);
+  expect(Math.abs(shift - 0.15)).toBeLessThan(0.01);
 });
 
 const plotShot = (page, mode) => page.evaluate((i) => window.toolHost.instances[i].displays.find((d) => d.id === 'plot').snapshot(),
