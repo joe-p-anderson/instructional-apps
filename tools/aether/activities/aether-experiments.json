@@ -14,7 +14,7 @@
         "v": 4,
         "n": 1.333
       },
-      "notes": "Exploration only. Every Control stays open (the Model toggles, Water speed, Reverse flow and n), and the panels show no numbers, so the paper derivation of f is not handed over. The observation Questions are recorded, never judged. Their wording allows what the panels really show: the Lorentz/Einstein wavefronts trail Fresnel's a little at high v (the exact velocity sum, drawn exaggerated, falls short of its first order), and at n = 1 Total drag still differs from the other three.",
+      "notes": "Exploration only. Every Control stays open (the Model toggles, Water speed, Reverse flow, n, and the Aether wind toggle and its dial; the wind starts off), and the panels show no numbers, so the paper derivation of f is not handed over. The observation Questions, and the aether wind follow-up that ends the Part, are recorded, never judged. Their wording allows what the panels really show: the Lorentz/Einstein wavefronts trail Fresnel's a little at high v (the exact velocity sum, drawn exaggerated, falls short of its first order), and at n = 1 Total drag still differs from the other three.",
       "tasks": [
         {
           "id": "explore",
@@ -30,6 +30,11 @@
               "id": "air",
               "kind": "text",
               "prompt": "Now slide n down to 1. What happens to the Fresnel aether's drift compared with the water's? Which panels become alike, and which one still differs? What does that say about how much each Model lets air drag light?"
+            },
+            {
+              "id": "wind",
+              "kind": "text",
+              "prompt": "Follow-up: turn on the aether wind, then drag round the dial to turn the lab. Which Models have a wind blowing through the lab, and which do not? If an experiment turned with Earth, what would it see as it turned?"
             }
           ],
           "points": 0

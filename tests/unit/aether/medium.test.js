@@ -2,7 +2,7 @@
 // which the Moving medium Mode's panels follow.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { C, aetherDrift, labSpeed } from '../../../tools/aether/engine.js';
+import { C, aetherDrift, earthVelocity, labSpeed } from '../../../tools/aether/engine.js';
 import { readShown } from '../../../tools/aether/modes/medium.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
@@ -80,4 +80,57 @@ test('a shown list reads in Model order with unknown and repeated ids dropped', 
   assert.deepEqual(readShown(['fresnel', 'ether', 3]), ['fresnel']);
   assert.deepEqual(readShown('stationary,total,fresnel,lorentz'), ['stationary', 'total', 'fresnel', 'lorentz']);
   for (const nothing of [[], '', 'ether', null, undefined, 4, {}]) assert.deepEqual(readShown(nothing), [], String(nothing));
+});
+
+// The aether wind (ticket 17): Earth moves through the aether at E, in the plane of the picture
+// at ψ from the light (earthVelocity(speed, ψ in degrees) gives E as { along, across }). Each
+// aether Model's drift takes it as an optional fourth argument.
+test('with the aether wind, Stationary drifts at −E, at ψ = 0, 90° and 180°', () => {
+  const E = 30e3;
+  const cases = [[0, -E, 0], [90, 0, -E], [180, E, 0]];
+  for (const [psi, along, across] of cases) {
+    const d = aetherDrift('stationary', 1.333, 5, earthVelocity(E, psi));
+    close(d.along, along, 1e-9, `along at ψ = ${psi}`);
+    close(d.across, across, 1e-9, `across at ψ = ${psi}`);
+  }
+});
+
+test('with the aether wind, Total drag is unchanged: Earth drags its aether', () => {
+  for (const psi of [0, 90, 180]) {
+    assert.deepEqual(aetherDrift('total', 1.5, 6, earthVelocity(30e3, psi)), { along: 6, across: 0 }, `ψ = ${psi}`);
+  }
+});
+
+test('with the aether wind, Fresnel drifts at fv along the light less (1 − f)E', () => {
+  // n = 1.5: f = 5/9, so 1 − f = 4/9. v = 6 m/s, E = 9 m/s.
+  const cases = [[0, 10 / 3 - 4, 0], [90, 10 / 3, -4], [180, 10 / 3 + 4, 0]];
+  for (const [psi, along, across] of cases) {
+    const d = aetherDrift('fresnel', 1.5, 6, earthVelocity(9, psi));
+    close(d.along, along, 1e-9, `along at ψ = ${psi}`);
+    close(d.across, across, 1e-9, `across at ψ = ${psi}`);
+  }
+});
+
+test('with the aether wind at n = 1, Fresnel\'s drift equals Stationary\'s', () => {
+  for (const psi of [0, 90, 180]) {
+    const E = earthVelocity(30e3, psi);
+    assert.deepEqual(aetherDrift('fresnel', 1, 5, E), aetherDrift('stationary', 1, 5, E), `ψ = ${psi}`);
+  }
+});
+
+test('with the aether wind, Lorentz/Einstein is unchanged: no aether, the same lab speed', () => {
+  for (const psi of [0, 90, 180]) {
+    const E = earthVelocity(30e3, psi);
+    assert.equal(aetherDrift('lorentz', 1.333, 5, E), null, `ψ = ${psi}`);
+    assert.equal(labSpeed('lorentz', 1.333, 5, E), labSpeed('lorentz', 1.333, 5), `ψ = ${psi}`);
+  }
+});
+
+test('with the aether wind, an aether Model\'s light runs at c/n plus the drift along the light', () => {
+  for (const id of ['stationary', 'total', 'fresnel']) {
+    for (const psi of [0, 90, 180]) {
+      const E = earthVelocity(30e3, psi);
+      close(labSpeed(id, 1.333, 5, E) - C / 1.333, aetherDrift(id, 1.333, 5, E).along, 1e-6, `${id}, ψ = ${psi}`);
+    }
+  }
 });

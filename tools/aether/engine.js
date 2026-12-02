@@ -24,9 +24,11 @@
 //
 //   MODELS, model(id)                     the Model table: per Model its label, note, Fizeau drag
 //       coefficient drag(n) and normalized M–M factor mm
-//   labSpeed(m, n, v) -> m/s              light's lab speed in water moving at v under Model m
-//   aetherDrift(m, n, v) -> { along, across } | null   the aether's lab-frame drift (m/s) in
-//       water moving at v under Model m, along and across the light; null for Lorentz/Einstein
+//   labSpeed(m, n, v, earth?) -> m/s      light's lab speed in water moving at v under Model m
+//   aetherDrift(m, n, v, earth?) -> { along, across } | null   the aether's lab-frame drift (m/s)
+//       in water moving at v under Model m, along and across the light; null for Lorentz/Einstein.
+//       earth (optional) is Earth's velocity E through the aether, the aether wind's source
+//   earthVelocity(speed, psi) -> { along, across }  E at speed (m/s), psi degrees from the light
 //   FIZEAU                                the historical Fizeau setup { L, n, lambda, vMax }
 //   fizeauShift(m, { v, n, L, lambda })   Fizeau's reversal shift ΔN_rev (fringes), exact in v
 //   fizeauLine(f, setup) -> fringes/(m/s) the plotted line's slope for a drag coefficient f,
@@ -133,10 +135,33 @@ const modelOf = (m) => (typeof m === 'string' ? model(m) : m);
 /**
  * The lab speed (m/s) of light in a medium of index n moving at v (m/s, signed: + along the
  * light) under Model m (a Model or its id): Stationary c/n, Total drag c/n + v, Fresnel
- * c/n + fv, Lorentz/Einstein the exact relativistic sum (c/n + v)/(1 + v/(nc)).
+ * c/n + fv, Lorentz/Einstein the exact relativistic sum (c/n + v)/(1 + v/(nc)). With Earth's
+ * velocity `earth` through the aether (optional, { along, across } m/s), an aether Model's light
+ * also runs with the aether wind's part along the light (aetherDrift); Lorentz/Einstein ignores it.
  */
-export function labSpeed(m, n, v) {
-  return C / n + drift(m, n, v);
+export function labSpeed(m, n, v, earth) {
+  return C / n + drift(m, n, v) - windShare(m, n) * (earth?.along ?? 0);
+}
+
+// The share of the aether wind −E that blows through the water under Model m: Stationary all
+// of it, Fresnel 1 − f (the aether the water does not drag), Total drag none (Earth drags its
+// aether), Lorentz/Einstein none (no aether).
+function windShare(m, n) {
+  switch (modelOf(m)?.id) {
+    case 'stationary': return 1;
+    case 'fresnel': return 1 - fresnelDrag(n);
+    default: return 0;
+  }
+}
+
+/**
+ * Earth's velocity E through the aether, as { along, across } the light (m/s): `speed` at `psi`
+ * degrees from the light's direction, in the plane of the picture (90° is across, to the
+ * light's left with y up).
+ */
+export function earthVelocity(speed, psi) {
+  const a = (psi * Math.PI) / 180;
+  return { along: speed * Math.cos(a), across: speed * Math.sin(a) };
 }
 
 // labSpeed − c/n, worked out so it keeps full precision at small v (Fizeau's shift is the
@@ -155,14 +180,17 @@ function drift(m, n, v) {
 /**
  * The aether's lab-frame drift (m/s) in a medium of index n moving at v (m/s, + along the light)
  * under Model m (a Model or its id), as a vector { along, across } the light: Stationary none,
- * Total drag v, Fresnel fv = (1 − 1/n²)v. Lorentz/Einstein has no aether: null. Nothing drifts
- * across the light until an aether wind is added (ticket 17). An aether Model's light runs at
- * c/n + along (labSpeed).
+ * Total drag v, Fresnel fv = (1 − 1/n²)v. Lorentz/Einstein has no aether: null. With Earth's
+ * velocity `earth` through the aether (optional, { along, across } m/s; earthVelocity) a wind
+ * −E adds: Stationary drifts at −E, Fresnel at fv − (1 − f)E, Total drag still at v (Earth
+ * drags its aether). An aether Model's light runs at c/n + along (labSpeed).
  */
-export function aetherDrift(m, n, v) {
+export function aetherDrift(m, n, v, earth) {
   const id = modelOf(m)?.id;
   if (id === 'lorentz') return null;
-  return { along: drift(id, n, v) + 0, across: 0 }; // + 0 turns −0 (no drift, v < 0) into 0
+  const k = windShare(id, n);
+  // + 0 turns −0 (no drift, v < 0, or no wind) into 0
+  return { along: drift(id, n, v) - k * (earth?.along ?? 0) + 0, across: -k * (earth?.across ?? 0) + 0 };
 }
 
 /** The historical Fizeau setup: tube length L (m, each of two), water's n, λ (m), top speed (m/s). */
