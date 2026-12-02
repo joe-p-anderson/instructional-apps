@@ -15,7 +15,7 @@ const activity = JSON.parse(readFileSync(ACTIVITY_FILE, 'utf8'));
 // modules need a DOM). Each list is every Control id that Mode registers, so a Task naming an id
 // the Mode lacks throws here as it would in the page.
 const CONTROLS = {
-  medium: ['v', 'n'],
+  medium: ['shown', 'v', 'reverse', 'n'],
   fizeau: ['v', 'reverse', 'drum', 'record', 'copy-csv', ...LAYERS.fizeau, ...PREDICTIONS.fizeau],
   mm: ['rotate', 'drum', 'record', 'copy-csv', ...LAYERS.mm, ...PREDICTIONS.mm],
 };
@@ -30,7 +30,7 @@ const mm = partOf('mm');
 // student's prediction entries empty and no readings.
 function stateOf(part) {
   const s = part.setup;
-  if (part.mode === 'medium') return { mode: 'medium', v: s.v, n: s.n };
+  if (part.mode === 'medium') return { mode: 'medium', v: s.v, n: s.n, shown: 'stationary,total,fresnel,lorentz' };
   const none = Object.fromEntries(PREDICTIONS[part.mode].map((name) => [name, null]));
   if (part.mode === 'fizeau') {
     return { mode: 'fizeau', v: s.v, flow: s.flow, n: s.n, L: s.L, lambda: s.lambda, reading: s.reading, sigma: s.sigma, readings: 0, ...none };
