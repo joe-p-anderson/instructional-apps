@@ -81,6 +81,12 @@ test('λ and the presented shift stay hidden, Δt is shown locked, and the drum 
   }
 });
 
+test('the counting prompt has the student drag the mirror itself, not a slider', () => {
+  const { prompt, hint } = taskOf('count-fringes');
+  assert.match(prompt, /drag the movable mirror/i);
+  assert.doesNotMatch(`${prompt} ${hint.text}`, /slider|typing in its box/i);
+});
+
 test('the mirror moves in the counting Task and is locked for the reading and the Δt Task', () => {
   const { runner, tool } = start();
   assert.equal(tool.controls.get('dd').isLocked, false);

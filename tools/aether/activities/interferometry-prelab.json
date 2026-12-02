@@ -22,7 +22,7 @@
         {
           "id": "count-fringes",
           "title": "Count fringes to find λ",
-          "prompt": "The laser's wavelength λ is hidden: you will measure it, as you will on the bench. First turn the micrometer drum below the eyepiece until the crosshair sits on the centre of a bright fringe. Then move the mirror slowly, by dragging the <b>Displacement Δd</b> slider or holding down an arrow key on it, and count the bright fringes that cross the crosshair. Stop once at least 10 have crossed and a bright fringe sits back on the crosshair (fine-tune Δd with the arrow keys or by typing in its box). Moving the mirror by Δ<i>d</i> lengthens that arm's round trip by 2Δ<i>d</i>, and each extra wavelength sends one fringe past, so <i>N</i> = 2Δ<i>d</i>/λ. Find λ.",
+          "prompt": "The laser's wavelength λ is hidden: you will measure it, as you will on the bench. First turn the micrometer drum below the eyepiece until the crosshair sits on the centre of a bright fringe. Then drag the movable mirror in the interferometer slowly to the right (or click it and hold down the right arrow key), and count the bright fringes that cross the crosshair. Stop once at least 10 have crossed and a bright fringe sits back on the crosshair (fine-tune with the arrow keys), and read Δ<i>d</i> under <b>Movable mirror</b>. Moving the mirror by Δ<i>d</i> lengthens that arm's round trip by 2Δ<i>d</i>, and each extra wavelength sends one fringe past, so <i>N</i> = 2Δ<i>d</i>/λ. Find λ.",
           "lock": [
             "dt"
           ],
@@ -43,7 +43,7 @@
           "points": 0,
           "hint": {
             "after": 2,
-            "text": "λ = 2Δd/N, with Δd the mirror displacement under the slider and N the bright fringes that crossed the crosshair. A count off by one is the usual slip, so count again slowly. Give λ in nm (1 µm = 1000 nm)."
+            "text": "λ = 2Δd/N, with Δd the mirror displacement shown under Movable mirror and N the bright fringes that crossed the crosshair. A count off by one is the usual slip, so count again slowly. Give λ in nm (1 µm = 1000 nm)."
           }
         },
         {

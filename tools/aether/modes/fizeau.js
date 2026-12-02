@@ -1,16 +1,19 @@
 // Aether Tool, Fizeau Mode: Fizeau's 1851 moving-water experiment. Light is split into two beams
 // that go round a C-shaped water tube in opposite senses, so one runs with the flow in both arms
-// and the other against it; reversing the flow swaps them and shifts the fringes by ΔN_rev. A plot
-// of ΔN_rev against the water speed v shows each Model's prediction, a straight line through the
-// origin whose slope is set by its drag coefficient f.
+// and the other against it; reversing the flow swaps them and shifts the fringes by ΔN_rev. Every
+// reading is a length: the drum reads mm, and the plot of the shift on reversal (mm) against the
+// water speed v shows each Model's prediction, a straight line through the origin whose slope is
+// set by its drag coefficient f (the fringe line × the fringe spacing at λ). Students measure the
+// spacing with the drum and convert to fringes on paper.
 //
 // Setup: { v, flow, n, L, lambda, reading, sigma } (any subset; DEFAULTS below). v in m/s, flow +1
 //   or −1, L in m (each of the two arms), lambda in nm, reading in mm, sigma (the reading
-//   noise σ, default SIGMA) in fringes. An Activity fixes n, L, λ and σ through these.
+//   noise σ, default SIGMA) in fringes (the eyepiece draws it × the spacing, like the shift). An Activity fixes n, L, λ and σ through these.
 // Setup option: adjustable: true adds sliders for them ('L', 'lambda', 'n', 'sigma', in an
 //   "Apparatus" section). Only the Standalone page passes it (index.html); an Activity never does.
 //   Changing L, λ or n redraws the Model lines and the plot's scale and clears the readings (the
-//   CSV header names one apparatus); changing σ draws fresh noise. Either clears the first
+//   CSV header names one apparatus; in mm the lines do not depend on λ, since the spacing grows
+//   as the fringe count falls, but the fringes in the eyepiece do); changing σ draws fresh noise. Either clears the first
 //   placement, as a speed change does. It is not State.
 // State (state.snapshot(), each with a label and unit in describe()): mode ('fizeau'), v (m/s),
 //   flow (+1 or −1), n, L (m), lambda (nm), reading (mm, the micrometer drum), sigma
@@ -21,7 +24,7 @@
 //   drum's reading as the first placement, flips the flow, draws fresh noise, and the fringes
 //   slide to their new place over SLIDE_MS); 'drum' (../drum.js, the micrometer below the
 //   eyepiece, State `reading`); button 'record' (Record: enabled only once the fringes have
-//   settled after a Reverse; stores (reading on flow +) − (reading on flow −) at the current v
+//   settled after a Reverse; stores (reading on flow +) − (reading on flow −) in mm at the current v
 //   and clears the first placement, as a speed change also does); button 'copy-csv' (Copy CSV,
 //   ../readings.js, the engine's fizeauCsv text); and the Revealable layers, one toggle per
 //   Model (ids in ../layers.js: lineStationary, lineTotal, lineFresnel, lineLorentz). Hiding a
@@ -32,8 +35,8 @@
 // Displays: 'apparatus' (../fizeau-schematic.js: the beams, the flowing water paced by v, the v
 //   arrows and the "with the flow" legend, all flipping on Reverse), 'eyepiece' (../eyepiece.js,
 //   the fringes at nature's position for the current flow, the crosshair at the drum's reading)
-//   (the first placement as a dashed crosshair, also marked on the drum) and 'plot' (ΔN_rev
-//   against v: a line per shown Model layer, the student's dotted prediction lines, the current v
+//   (the first placement as a dashed crosshair, also marked on the drum) and 'plot' (the shift
+//   on reversal in mm against v: a line per shown Model layer, the student's dotted prediction lines, the current v
 //   marked, the recorded readings as dots and in a small readings table under the plot).
 // Nature is the Lorentz/Einstein row: the eyepiece's fringes sit at BASE + flow·ΔN_rev/2 + noise,
 //   so a reversal moves them by ΔN_rev give or take the noise. The noise (Gaussian, σ = sigma) is
@@ -46,14 +49,14 @@ import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, section, slider } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
-import { FIZEAU, MODELS, fizeauCsv, fizeauLine, fizeauShift, lengthFringes, noisyReading } from '../engine.js';
+import { FIZEAU, MODELS, fizeauCsv, fizeauLengthLine, fizeauShift, noisyReading } from '../engine.js';
 import { createEyepiece } from '../eyepiece.js';
 import { micrometerDrum } from '../drum.js';
 import { drawFizeauSchematic } from '../fizeau-schematic.js';
 import { MODEL_STYLE, plotFrame, strokeSeries } from '../plot.js';
 import { copyButton, readingsTable } from '../readings.js';
 import { LAYERS } from '../layers.js';
-import { PREDICTIONS, fizeauLinePoints, predictedOf, predictionEntries, restorePredictions, savedPredictions }
+import { PREDICTIONS, predictedOf, predictionEntries, restorePredictions, savedPredictions }
   from '../predictions.js';
 import { prepCanvas, readsAsNumber, redrawOnResize, snapshotOf, textOf } from '../draw.js';
 import { controlValues, drawModelsAndPredictions, lambdaSlider, layerControls, modelLayers, restoreControls,
@@ -91,6 +94,11 @@ const STATE_INFO = {
 };
 
 const sign = (v) => (Number(v) < 0 ? -1 : 1);
+// The smallest 1, 2 or 5 × 10^k at least x: a tick step for the plot's mm axis.
+const niceStep = (x) => {
+  const p = 10 ** Math.floor(Math.log10(x));
+  return [1, 2, 5, 10].map((k) => k * p).find((s) => s >= x * (1 - 1e-9));
+};
 const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 
 export function mount(container, setup = {}) {
@@ -144,7 +152,7 @@ export function mount(container, setup = {}) {
 
   // ── Readings: the first placement, locked by Reverse, and the recorded reversal shifts ──
   let firstPlacement = null; // { flow, reading } once Reverse has locked it
-  const readings = []; // [{ v (m/s), dN (fringes) }], in the order recorded; not State
+  const readings = []; // [{ v (m/s), shift (mm) }], in the order recorded; not State
   const ready = () => firstPlacement !== null && firstPlacement.flow !== flow && !slide;
   const placeFirst = (f) => { firstPlacement = f; ctl.reading.mark(f ? f.reading : null); };
   function syncRecord() { ctl.record.el.disabled = ctl.record.isLocked() || !ready(); }
@@ -180,12 +188,11 @@ export function mount(container, setup = {}) {
   }
   function record() {
     if (!ready()) return;
-    // The drum reads mm; until ticket 12 a reading is stored in fringes (÷ the fringe spacing).
+    // A length, as the drum reads it: (reading on flow +) − (reading on flow −), in mm.
     const now = ctl.reading.get();
     const before = firstPlacement.reading;
-    const dN = lengthFringes(firstPlacement.flow > 0 ? before - now : now - before, rig.lambdaNm * 1e-9);
-    readings.push({ v: ctl.v.get(), dN });
-    table.set(readings.map((r) => [r.v, r.dN]));
+    readings.push({ v: ctl.v.get(), shift: firstPlacement.flow > 0 ? before - now : now - before });
+    table.set(readings.map((r) => [r.v, r.shift]));
     placeFirst(null);
     update();
   }
@@ -214,7 +221,7 @@ export function mount(container, setup = {}) {
   // ── Layout ──
   const schematicCv = h('canvas', { class: 'ae-canvas', role: 'img', 'aria-label': 'Fizeau apparatus' });
   const plotCv = h('canvas', { class: 'ae-canvas', role: 'img', 'aria-label': 'Reversal shift against water speed' });
-  const table = readingsTable({ name: 'Readings', cols: [{ name: 'v (m/s)', digits: 2 }, { name: 'ΔN_rev', digits: 3 }] });
+  const table = readingsTable({ name: 'Readings', cols: [{ name: 'v (m/s)', digits: 2 }, { name: 'shift (mm)', digits: 3 }] });
   const eyepiece = createEyepiece({ draw: () => draw() });
   eyepiece.el.append(ctl.reading.el);
   const root = h('div', { class: 'fw-tool ae-tool', 'data-tool': 'aether', 'data-mode': id },
@@ -251,20 +258,25 @@ export function mount(container, setup = {}) {
     const text = textOf(colors);
     const si = apparatusSI();
     const xMax = Math.ceil(V_MAX);
-    // The scale fits the steepest Model (Total drag) whether or not its layer is shown, so a
-    // hidden line never changes the axes.
-    const yMax = Math.max(0.4, Math.ceil(fizeauLine(1, si) * xMax * 5) / 5);
+    // In mm, as the drum reads: each line is the fringe line × the spacing at λ. The scale fits
+    // the steepest Model (Total drag) whether or not its layer is shown, so a hidden line never
+    // changes the axes.
+    const top = fizeauLengthLine(1, si) * xMax;
+    const yStep = niceStep(top / 4);
+    const yMax = Math.max(4 * yStep, Math.ceil(top / yStep) * yStep);
+    const digits = Math.max(0, -Math.floor(Math.log10(yStep) + 1e-9));
     const frame = plotFrame(ctx, W, H, {
       x: { min: 0, max: xMax, step: 1, title: 'Water speed v (m/s)' },
       // A little below 0, so the Stationary line clears the axis.
-      y: { min: -0.04 * yMax, max: yMax, step: yMax > 1 ? 0.2 : 0.1, title: 'ΔN on reversal (fringes)',
-        format: (t) => t.toFixed(1) },
+      y: { min: -0.04 * yMax, max: yMax, step: yStep, title: 'Shift on reversal (mm)',
+        format: (t) => t.toFixed(digits) },
       ...text,
     });
     const v = ctl.v.get();
     strokeSeries(ctx, frame, [[v, 0], [v, yMax]], { color: colors.axis, width: 1, dash: [2, 4] });
     drawModelsAndPredictions(ctx, frame, { layers, styles: MODEL_STYLE, modelValue: (m) => m.drag(rig.n),
-      curve: (f) => fizeauLinePoints(f, si, xMax), predictions, points: readings.map((r) => [r.v, r.dN]), text });
+      curve: (f) => (Number.isFinite(f) ? [[0, 0], [xMax, fizeauLengthLine(f, si) * xMax]] : null), predictions,
+      points: readings.map((r) => [r.v, r.shift]), text });
   }
 
   function draw() {
