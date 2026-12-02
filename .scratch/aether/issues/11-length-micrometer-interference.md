@@ -6,7 +6,7 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The engine gives the fringe spacing (mm) for a λ, proportional to λ at a fixed tilt chosen so a fringe is a few tenths of a mm and about 100 to 180 px on screen across 400 to 700 nm. Node tests: proportional to λ; a length ÷ the spacing gives fringes.
 - [x] The eyepiece draws at a fixed px per mm; moving the λ slider visibly changes the fringe spacing.
@@ -23,3 +23,5 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 - Pre-lab: the fractional-shift prompt teaches spacing (two neighbouring bright fringes), then position, then position ÷ spacing. The key is unchanged (offset, modulus 1). Tolerance widened from ±0.03 to ±0.05 fringe: with readings to 0.01 mm and a 0.34 mm spacing at 543.5 nm, one reading 0.01 mm off moves the ratio by up to about 0.04; the runner test checks those cases pass and 0.25 (the position in mm undivided) fails.
 - e2e: the drum-drag helper is now in mm and the Home/End ends are ±1 mm; no new e2e.
 - 2026-12-02 (code review): the runner test's 0.25 distractor was checked against the Setup: the right fringe sits at 0.749 fringe × 0.3397 mm (543.5 nm) = 0.254 mm, so 0.25 is that position undivided as the drum reads it (it also sits near 0.251, the left fringe with its sign dropped). The test now lists 0.254 and 0.25 and checks both against the engine's position; both fail. `lengthFringes` was removed from the engine (no caller after 12 and 13); the engine test divides by `fringeSpacing` directly.
+
+Done on branch `aether-revisit` (merge 41ce383); code-review fixes in merge `ae-review`.

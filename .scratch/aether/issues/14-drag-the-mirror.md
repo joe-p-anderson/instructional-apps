@@ -6,7 +6,7 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 
 **Blocked by:** 11 (same Mode and pre-lab file; not a logical dependency)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Dragging the movable mirror changes Δd at a fixed gain in µm per px (about one fringe per 20 px at 633 nm), clamped to 0 to DD_MAX; the cursor shows it can be grabbed.
 - [x] The mirror is focusable and arrow keys move it in small steps; it has an accessible name and value.
@@ -21,3 +21,5 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 - The pre-lab counting prompt and its hint now say to drag the mirror and read Δd under Movable mirror. There is a new runner unit test for this. The pre-lab e2e already found the mirror by role and name, so it needed no change.
 - New e2e tests in aether-standalone.spec.js cover the drag gain and clamping, the cursor, the keys, and a locked or hidden mirror.
 - 2026-12-02 (code review): the gain is fixed in µm per px, so "one fringe per 20 px" holds only at 633 nm; the wording above now says so. The e2e tests this ticket added to aether-standalone.spec.js were cut to one smoke test (a 200 px drag is about ten fringes at 632.8 nm and the Δd readout follows), to keep to the spec's e2e budget; there is no unit seam for the handle's pointer code. The handle's pointer, key and lock plumbing now comes from the shared `tools/aether/drag-control.js` (also used by the drum and the wind dial), with the same behaviour.
+
+Done on branch `aether-revisit` (merge a2bbc0e); code-review fixes in merge `ae-review`.

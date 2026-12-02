@@ -6,7 +6,7 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 
 **Blocked by:** 13 (same Mode; not a logical dependency)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Dragging the slab rotates it with the pointer; on release it snaps to the nearest mark, and State's mark and θ update.
 - [x] Arriving at a different mark draws fresh noise; releasing on the same mark does not.
@@ -21,3 +21,5 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 - Next mark is still the keyboard route; the slab canvas's label says it can be dragged or turned with Next mark.
 - Tests: a unit test for the snap (tests/unit/aether/mm-slab.test.js); tests/e2e/aether-mm-slab.spec.js covers drag-and-snap, fresh noise vs. same mark (via the eyepiece snapshot), Record/CSV after a drag, and the Activity lock.
 - 2026-12-02 (code review): tests/e2e/aether-mm-slab.spec.js was deleted: the spec allows only the three page e2e files, each written by the ticket that created its page. The snap is unit-tested (`nearestMark`, now with a turn back past mark 1); the lock is the in-lab e2e's (reading Controls locked until the prediction Task passes). `nearestMark` and the θ caption use the shared `wrap` (draw.js).
+
+Done on branch `aether-revisit` (merge 7322bd9); code-review fixes in merge `ae-review`.

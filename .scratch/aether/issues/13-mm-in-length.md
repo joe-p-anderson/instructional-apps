@@ -6,7 +6,7 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 
 **Blocked by:** 11
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Readings, the table and the plot's y-axis are in mm; the plot's scale still fits the largest Model curve and a few σ.
 - [x] Model and prediction curves are the fringe-unit curves × the spacing at the apparatus's λ.
@@ -23,3 +23,5 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 - In-lab prompts: the measurement Task opens with measuring and noting the fringe spacing (two neighbouring bright fringes) and says readings and the plot are in mm; the export Task says to convert to fringes on paper by dividing by that spacing. Keys and Conditions untouched.
 - Tests: CSV unit test now expects `reading (mm)`; a unit test for the scaled curve (0.137690 mm peak-to-peak at 550 nm); a Standalone e2e that Record stores the drum's mm reading in the table and CSV.
 - 2026-12-02 (code review): the Standalone criterion said changing λ rescales the curves. In mm it does not: the peak-to-peak 2Lv²/(λc²) fringes × the spacing (∝ λ) is independent of λ, so only L rescales them; λ clears the readings and changes the eyepiece. The Standalone e2e test this ticket added (Record stores the drum's mm in the table and CSV) was removed to keep to the spec's e2e budget; the CSV column is pinned by the `mmCsv` unit test.
+
+Done on branch `aether-revisit` (merge 060a712); code-review fixes in merge `ae-review`.

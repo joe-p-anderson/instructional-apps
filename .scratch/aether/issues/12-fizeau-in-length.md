@@ -6,7 +6,7 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 
 **Blocked by:** 11
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Record stores (reading on flow +) − (reading on flow −) in mm; the dashed first-placement crosshair and drum mark still work.
 - [x] The plot's y-axis is labelled in mm; Model and prediction lines are the fringe-unit lines × the spacing at the apparatus's λ.
@@ -24,3 +24,5 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 - CSV columns: `v (m/s),shift on reversal (mm)` (4 decimals); header unchanged (L, λ, n, no spacing).
 - In-lab measurement prompt now opens "First, measure the fringe spacing with the drum and note it …" (ungraded, points 0); the export prompt says to divide each shift by that spacing. Prediction keys unchanged.
 - 2026-12-02 (code review): the λ criterion above said changing λ rescales the lines; reworded to match the physics note (L and n rescale; λ clears the readings and changes the eyepiece). The Mode now draws its Model and prediction lines through `fizeauLinePoints(f, apparatus, xMax, scale)` (predictions.js) with scale = the fringe spacing, as M–M does with `mmCurvePoints`; `fizeauLengthLine` and the engine's unused `lengthFringes` were removed, and the λ-independence test now goes through `fizeauLinePoints`.
+
+Done on branch `aether-revisit` (merge b879b62); code-review fixes in merge `ae-review`.

@@ -16,7 +16,7 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The engine gives each Model's aether drift for n and v (no wind yet), as a 2-D vector with components along the light and across it (the across component is 0 until ticket 17). Node tests: Stationary 0, Total drag v, Fresnel (1 − 1/n²)v, none for Lorentz/Einstein, and Fresnel equal to Stationary at n = 1.
 - [x] Four Model toggles show and hide tiles, at least one always shown. One shown tile is full width, and two or more tile two per row (four make a 2×2 grid). Each tile keeps its Display id (`stationary`, `total`, `fresnel`, `lorentz`).
@@ -39,3 +39,5 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 
 - 2026-12-02 (agent): Built. Engine `aetherDrift(m, n, v)` returns `{ along, across }` (m/s) or null for Lorentz/Einstein; `across` is 0 until ticket 17, and an aether Model's labSpeed is c/n + along. In the Mode, `shown` is State as text in Model order (`'stationary,total,fresnel,lorentz'`, all four by default) because framework State values are number/boolean/string; the `shown` Control and Setup also take a list, and `readShown` (exported, unit-tested) drops unknown ids, so a set or restore naming no Model is ignored. Control `v` is the 0 to V_MAX speed slider but reads and sets the signed v; `reverse` is a pressed-state toggle (get() is true when reversed) with a line under it saying which way the water runs. serialize() also carries `reverse`, so a still (v = 0) reversed flow restores reversed; a non-zero v's sign wins. Each moving thing (water arrows, aether arrows as a 2-D travel, wavefronts) integrates velocity × frame time per tile. Colours: water arrows teal `#0e7490`, aether arrows purple `#9333ea` (STYLE.medium). Arrow lengths in the water use one fixed px-per-c for every tile; the arrow sums scale c to the tile width, which is equal across tiles whenever two or more are shown. Prompts, both observation Questions, the Part notes and the Fizeau hint now ask how fast the aether drifts compared with the water. No new e2e (per the ticket); checked the panels by screenshot.
 - 2026-12-02 (code review): the pressed toggles' text colour and the mirror handle's hover now use `--fw-*` theme variables, not fixed colours.
+
+Done on branch `aether-revisit` (merge 6507aa3); code-review fixes in merge `ae-review`.

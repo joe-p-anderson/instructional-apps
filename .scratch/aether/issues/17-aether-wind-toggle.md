@@ -17,7 +17,7 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 
 **Blocked by:** 16
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The engine's aether drift takes an optional wind (E, as a 2-D vector or a speed and an angle ψ). Node tests for each Model with the wind on, at ψ = 0, 90° and 180°:
   - Total drag unchanged;
@@ -36,3 +36,5 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 
 - 2026-12-02 (agent): Built. Engine: `earthVelocity(speed, ψ°)` gives E as `{ along, across }` (across + is to the light's left, y up); `aetherDrift(m, n, v, earth?)` and `labSpeed(m, n, v, earth?)` take it as an optional fourth argument, through one wind share per Model (Stationary 1, Fresnel 1 − f, Total drag and Lorentz/Einstein 0), so an aether Model's light still runs at c/n + along. In the Mode, E is drawn at a fixed 0.15c (E_SHOWN, as the mockup's default; no wind slider). Controls `wind` (a pressed-state button "Aether wind", like Reverse flow) and `windAngle` (a canvas dial with role slider, 0 to 359, arrow keys ±5°, Home to 0; drag points Earth at the pointer); both are Setup keys and in serialize()/restore(). Locked, the dial is aria-disabled, leaves the tab order and ignores pointer and keys. Off, the dial is greyed. Stationary's key drops "(none: at rest)" while the wind is on. y flips at the canvas boundary only (tick, drawPanel, dial). The Activity's explore Task gets a third, recorded-only text Question `wind` as the Part's last question (kept in the one Task, which the existing test requires). New e2e `tests/e2e/aether-medium.spec.js` covers the toggle, the dial's keys, drag, lock and serialize/restore; tiles checked by screenshot (Earth up on the dial → wind and Stationary arrows down).
 - 2026-12-02 (code review): tests/e2e/aether-medium.spec.js was deleted: the spec forbids e2e for the Moving-medium panels and allows only the three page e2e files. Its dial geometry moved to unit tests: `wrapAngle` (whole degrees, wrapped to 0 to 359) and `dialAngle(dx, dy)` (the pointer's ψ, y flipped: up the screen is 90°), both exported from modes/medium.js. The dial's pointer, key and lock plumbing now comes from the shared `tools/aether/drag-control.js`. The engine's wind share is now a per-Model `wind(n)` entry in `MODELS`, beside `drag` and `mm`, instead of a switch.
+
+Done on branch `aether-revisit` (merge 80d94ad); code-review fixes in merge `ae-review`.
