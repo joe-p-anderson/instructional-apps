@@ -8,8 +8,15 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 
 **Status:** ready-for-agent
 
-- [ ] Dragging the slab rotates it with the pointer; on release it snaps to the nearest mark, and State's mark and θ update.
-- [ ] Arriving at a different mark draws fresh noise; releasing on the same mark does not.
-- [ ] While the reading Controls are locked (the prediction Task), the slab can't be dragged: the drag is gated by the Next mark Control (id `rotate`), or by a new Control the Activity locks alongside it.
-- [ ] Record, the dataset and Copy CSV are unchanged.
-- [ ] Run the existing suites.
+- [x] Dragging the slab rotates it with the pointer; on release it snaps to the nearest mark, and State's mark and θ update.
+- [x] Arriving at a different mark draws fresh noise; releasing on the same mark does not.
+- [x] While the reading Controls are locked (the prediction Task), the slab can't be dragged: the drag is gated by the Next mark Control (id `rotate`), or by a new Control the Activity locks alongside it.
+- [x] Record, the dataset and Copy CSV are unchanged.
+- [x] Run the existing suites.
+
+## Comments
+
+- Built: the slab canvas takes a pointer drag (within the ring of marks) and turns the slab by the pointer's change of angle about the slab's centre, so it turns from wherever it was grabbed. State's mark and θ move only on release, when the slab snaps to the nearest mark (`nearestMark` in mm-slab.js; `drawMMSlab` now returns the slab's centre and ring radius). Arriving at a new mark goes through the same `goTo` as Next mark (fresh noise, State change); releasing on the starting mark only redraws. Cursor grab/grabbing; `touch-action: none` on the slab canvas.
+- The lock: the drag is gated by Next mark (`rotate`) being locked, so no new Control and no Activity change.
+- Next mark is still the keyboard route; the slab canvas's label says it can be dragged or turned with Next mark.
+- Tests: a unit test for the snap (tests/unit/aether/mm-slab.test.js); tests/e2e/aether-mm-slab.spec.js covers drag-and-snap, fresh noise vs. same mark (via the eyepiece snapshot), Record/CSV after a drag, and the Activity lock.
