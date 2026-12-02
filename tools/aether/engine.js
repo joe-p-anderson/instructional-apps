@@ -21,6 +21,8 @@
 //   MODELS, model(id)                     the Model table: per Model its label, note, Fizeau drag
 //       coefficient drag(n) and normalized M–M factor mm
 //   labSpeed(m, n, v) -> m/s              light's lab speed in water moving at v under Model m
+//   aetherDrift(m, n, v) -> { along, across } | null   the aether's lab-frame drift (m/s) in
+//       water moving at v under Model m, along and across the light; null for Lorentz/Einstein
 //   FIZEAU                                the historical Fizeau setup { L, n, lambda, vMax }
 //   fizeauShift(m, { v, n, L, lambda })   Fizeau's reversal shift ΔN_rev (fringes), exact in v
 //   fizeauLine(f, setup) -> fringes/(m/s) the plotted line's slope for a drag coefficient f,
@@ -128,6 +130,19 @@ function drift(m, n, v) {
     case 'lorentz': return (fresnelDrag(n) * v) / (1 + v / (n * C));
     default: throw new Error(`aether: unknown Model '${m}'`);
   }
+}
+
+/**
+ * The aether's lab-frame drift (m/s) in a medium of index n moving at v (m/s, + along the light)
+ * under Model m (a Model or its id), as a vector { along, across } the light: Stationary none,
+ * Total drag v, Fresnel fv = (1 − 1/n²)v. Lorentz/Einstein has no aether: null. Nothing drifts
+ * across the light until an aether wind is added (ticket 17). An aether Model's light runs at
+ * c/n + along (labSpeed).
+ */
+export function aetherDrift(m, n, v) {
+  const id = modelOf(m)?.id;
+  if (id === 'lorentz') return null;
+  return { along: drift(id, n, v) + 0, across: 0 }; // + 0 turns −0 (no drift, v < 0) into 0
 }
 
 /** The historical Fizeau setup: tube length L (m, each of two), water's n, λ (m), top speed (m/s). */
