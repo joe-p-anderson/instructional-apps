@@ -31,7 +31,10 @@
 //   hides its curve, its legend entry and its Controls-panel entry (label and note); in Standalone
 //   the toggle also turns the curve off.
 // Displays: 'slab' (../mm-slab.js: the slab turned to the current mark, both beam paths, the
-//   wind arrow), 'eyepiece' (../eyepiece.js, the fringes at nature's position at this mark, the
+//   wind arrow; the student can also grab the slab and drag it round: it follows the pointer, and
+//   on release it snaps to the nearest mark, which is then a move like Next mark (fresh noise,
+//   unless it is the mark it started on). The drag is locked whenever Next mark is: no new
+//   Control), 'eyepiece' (../eyepiece.js, the fringes at nature's position at this mark, the
 //   crosshair at the drum's reading) and 'plot' (reading against θ: a curve per shown Model layer,
 //   the student's dotted curves, the current θ marked, the recorded readings as dots and in a
 //   small readings table under the plot). Readings and the plot's reading axis are in mm: the
@@ -52,7 +55,7 @@ import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { MM, MODELS, fringeSpacing, mmCsv, mmPeakToPeak, mmShift, noisyReading } from '../engine.js';
 import { createEyepiece } from '../eyepiece.js';
 import { micrometerDrum } from '../drum.js';
-import { drawMMSlab } from '../mm-slab.js';
+import { drawMMSlab, nearestMark } from '../mm-slab.js';
 import { MODEL_STYLE, plotFrame, strokeSeries } from '../plot.js';
 import { copyButton, readingsTable } from '../readings.js';
 import { LAYERS } from '../layers.js';
@@ -127,6 +130,9 @@ export function mount(container, setup = {}) {
   const predictions = predictionEntries({ prefix: 'mm', name: (m) => `Your M–M shift, ${m.label}`,
     onChange: () => { if (!quiet) update(); } });
 
+  // While the slab is being dragged, the angle it is drawn at (rad); null otherwise. State's mark
+  // and θ move only on release.
+  let dragTheta = null;
   const theta = () => degreesOf(mark);
   const getState = () => ({ mode: id, L: rig.L, v: rig.vKmS, lambda: rig.lambdaNm, sigma, mark, theta: theta(),
     reading: ctl.reading.get(), readings: readings.size, ...predictedOf(predictions) });
@@ -140,6 +146,7 @@ export function mount(container, setup = {}) {
   const readings = new Map(); // mark -> { mark, theta (degrees), reading (mm) }; not State
   const rows = () => [...readings.values()].sort((a, b) => a.mark - b.mark);
   function goTo(next) {
+    if (next === mark) { draw(); return; } // back on the mark it left: the same presentation
     mark = next;
     noise = freshNoise();
     update();
@@ -167,7 +174,8 @@ export function mount(container, setup = {}) {
   }
 
   // ── Layout ──
-  const slabCv = h('canvas', { class: 'ae-canvas', role: 'img', 'aria-label': 'Interferometer on its slab' });
+  const slabCv = h('canvas', { class: 'ae-canvas ae-slab', role: 'img',
+    'aria-label': 'Interferometer on its slab (drag it round, or use Next mark)' });
   const plotCv = h('canvas', { class: 'ae-canvas', role: 'img', 'aria-label': 'Fringe reading against slab angle' });
   const table = readingsTable({ name: 'Readings', cols: [{ name: 'Mark', digits: 0 }, { name: 'θ (°)', digits: 1 },
     { name: 'Reading (mm)', digits: 3 }] });
@@ -193,8 +201,47 @@ export function mount(container, setup = {}) {
   // ── Drawing ──
   function drawSlab() {
     const { ctx, W, H } = prepCanvas(slabCv, colors.background);
-    drawMMSlab(ctx, W, H, { theta: (theta() * Math.PI) / 180, phi: MM.phi, mark, marks: MARKS, ...textOf(colors) });
+    slabAt = drawMMSlab(ctx, W, H, { theta: dragTheta ?? (theta() * Math.PI) / 180, phi: MM.phi, mark, marks: MARKS,
+      ...textOf(colors) });
   }
+
+  // ── Dragging the slab: it turns with the pointer about its centre, from wherever it was grabbed ──
+  let slabAt = null; // { cx, cy, r } from the last drawing, in the canvas's CSS px
+  let grab = null; // { pointerId, from: the pointer's angle at the grab, theta0: the slab's angle then }
+  const pointerAngle = (e) => {
+    const box = slabCv.getBoundingClientRect();
+    return Math.atan2(slabAt.cy - (e.clientY - box.top), e.clientX - box.left - slabAt.cx);
+  };
+  const canGrab = (e) => {
+    if (ctl.rotate.isLocked() || !slabAt) return false;
+    const box = slabCv.getBoundingClientRect();
+    return Math.hypot(e.clientX - box.left - slabAt.cx, e.clientY - box.top - slabAt.cy) <= slabAt.r;
+  };
+  slabCv.addEventListener('pointerdown', (e) => {
+    if (grab || !canGrab(e)) return;
+    e.preventDefault();
+    slabCv.setPointerCapture?.(e.pointerId);
+    grab = { pointerId: e.pointerId, from: pointerAngle(e), theta0: (theta() * Math.PI) / 180 };
+    dragTheta = grab.theta0;
+    slabCv.classList.add('ae-dragging');
+  });
+  slabCv.addEventListener('pointermove', (e) => {
+    if (!grab || e.pointerId !== grab.pointerId) { slabCv.classList.toggle('ae-grabbable', canGrab(e)); return; }
+    dragTheta = grab.theta0 + pointerAngle(e) - grab.from;
+    drawSlab();
+  });
+  const release = (e) => {
+    if (!grab || e.pointerId !== grab.pointerId) return;
+    const at = dragTheta;
+    grab = null;
+    dragTheta = null;
+    slabCv.classList.remove('ae-dragging');
+    // A lock arriving mid-drag (it shouldn't) puts the slab back where it was.
+    if (e.type === 'pointerup' && !ctl.rotate.isLocked()) goTo(nearestMark(at, MARKS));
+    else draw();
+  };
+  slabCv.addEventListener('pointerup', release);
+  slabCv.addEventListener('pointercancel', release);
 
   function drawEyepiece() {
     eyepiece.render({ offset: fringes(), lambda: rig.lambdaNm, crosshair: ctl.reading.get() });

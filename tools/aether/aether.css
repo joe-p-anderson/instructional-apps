@@ -34,6 +34,10 @@
 .ae-tool :is(.ae-fizeau, .ae-mm) > .ae-apparatus { grid-area: apparatus; }
 .ae-tool :is(.ae-fizeau, .ae-mm) > .ae-eyepiece { grid-area: eyepiece; }
 .ae-tool :is(.ae-fizeau, .ae-mm) > .ae-plot { grid-area: plot; }
+/* M–M's slab is turned by dragging it (modes/mm.js). */
+.ae-tool .ae-slab { touch-action: none; }
+.ae-tool .ae-slab.ae-grabbable { cursor: grab; }
+.ae-tool .ae-slab.ae-dragging { cursor: grabbing; }
 @container (max-width: 760px) {
   .ae-tool .ae-displays.ae-fizeau, .ae-tool .ae-displays.ae-mm {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
