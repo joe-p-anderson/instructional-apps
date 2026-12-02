@@ -8,10 +8,17 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 
 **Status:** ready-for-agent
 
-- [ ] Readings, the table and the plot's y-axis are in mm; the plot's scale still fits the largest Model curve and a few σ.
-- [ ] Model and prediction curves are the fringe-unit curves × the spacing at the apparatus's λ.
-- [ ] σ stays a Setup value in fringes, converted with the spacing.
-- [ ] Copy CSV's columns are mark, θ (degrees) and reading (mm); the header is unchanged and carries no spacing. Engine test updated.
-- [ ] In Standalone, changing L or λ rescales the curves and clears the readings as now.
-- [ ] The in-lab M–M measurement and export prompts are updated; the prediction keys are unchanged (runner unit test still passes).
-- [ ] Run the existing suites.
+- [x] Readings, the table and the plot's y-axis are in mm; the plot's scale still fits the largest Model curve and a few σ.
+- [x] Model and prediction curves are the fringe-unit curves × the spacing at the apparatus's λ.
+- [x] σ stays a Setup value in fringes, converted with the spacing.
+- [x] Copy CSV's columns are mark, θ (degrees) and reading (mm); the header is unchanged and carries no spacing. Engine test updated.
+- [x] In Standalone, changing L or λ rescales the curves and clears the readings as now.
+- [x] The in-lab M–M measurement and export prompts are updated; the prediction keys are unchanged (runner unit test still passes).
+- [x] Run the existing suites.
+
+## Comments
+
+- Built: M–M Record stores the drum's mm (ticket 11's temporary `lengthFringes` conversion is gone from M–M; the engine function stays for Fizeau until 12). The table column is "Reading (mm)", `mmCsv`'s column is `reading (mm)` (header unchanged), and the plot's axis is "Reading (mm)", centred in 0.05-mm steps with a scale that still fits the k = 1 curve plus 3σ (+0.05 fringe), converted with the spacing (minimum half-height 0.1 mm; ticks 0.05 or 0.1 mm).
+- `mmCurvePoints(k, setup, centre, scale = 1)` gained an optional scale (mm per fringe); M–M passes `fringeSpacing(λ)`, so the Model and student curves are the fringe curves × spacing. σ stays a Setup value in fringes.
+- In-lab prompts: the measurement Task opens with measuring and noting the fringe spacing (two neighbouring bright fringes) and says readings and the plot are in mm; the export Task says to convert to fringes on paper by dividing by that spacing. Keys and Conditions untouched.
+- Tests: CSV unit test now expects `reading (mm)`; a unit test for the scaled curve (0.137690 mm peak-to-peak at 550 nm); a Standalone e2e that Record stores the drum's mm reading in the table and CSV.

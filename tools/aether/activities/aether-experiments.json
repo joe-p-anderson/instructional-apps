@@ -14,22 +14,22 @@
         "v": 4,
         "n": 1.333
       },
-      "notes": "Exploration only. Both sliders stay open, and the panels show no numbers, so the paper derivation of f is not handed over. The observation Questions are recorded, never judged. Their wording allows what the panels really show: the Lorentz/Einstein wavefronts trail Fresnel's a little at high v (the exact velocity sum, drawn exaggerated, falls short of its first order), and at n = 1 Total drag still differs from the other three.",
+      "notes": "Exploration only. Every Control stays open (the Model toggles, Water speed, Reverse flow and n), and the panels show no numbers, so the paper derivation of f is not handed over. The observation Questions are recorded, never judged. Their wording allows what the panels really show: the Lorentz/Einstein wavefronts trail Fresnel's a little at high v (the exact velocity sum, drawn exaggerated, falls short of its first order), and at n = 1 Total drag still differs from the other three.",
       "tasks": [
         {
           "id": "explore",
           "title": "Watch light cross moving water",
-          "prompt": "Each panel shows light crossing water that flows at speed <i>v</i>, under one Model. Three are the 1880s aether models: the dots are the aether, and each model drags a different share of it along with the water. The Lorentz/Einstein panel has no aether: the light's speed in the water, <i>c</i>/<i>n</i>, is added to <i>v</i> by relativistic velocity addition. Speeds are drawn exaggerated, all by one factor. Turn the flow up and down, then slide <i>n</i> down towards 1. Look at the Fresnel panel closely: what share of the aether moves with the water? You will use it to derive Fresnel's drag coefficient on paper.",
+          "prompt": "Each panel shows light crossing water that flows at speed <i>v</i>, under one Model; the buttons at the top of the controls show and hide them. Three are the 1880s aether models: light moves at <i>c</i>/<i>n</i> relative to the aether, and the aether's arrows show how the aether in the water drifts. Under each panel, light's speed relative to the aether plus the aether's drift gives light's speed in the lab. The Lorentz/Einstein panel has no aether: the light's speed in the water, <i>c</i>/<i>n</i>, is added to <i>v</i> by relativistic velocity addition. Speeds are drawn exaggerated, all by one factor. Turn the flow up and down, reverse it, then slide <i>n</i> down towards 1. In each aether panel, how fast does the aether drift compared with the water? Look at the Fresnel panel closely: you will use its drift to derive Fresnel's drag coefficient on paper.",
           "questions": [
             {
               "id": "compare",
               "kind": "text",
-              "prompt": "With the flow turned well up, how do the wavefronts in the four panels compare? Which panels look nearly alike, and does anything still set them apart?"
+              "prompt": "With the flow turned well up, how fast does the aether drift compared with the water in each aether panel: not at all, as fast, or slower? How do the wavefronts in the four panels compare, and does anything still set Fresnel and Lorentz/Einstein apart?"
             },
             {
               "id": "air",
               "kind": "text",
-              "prompt": "Now slide n down to 1. Which panels become alike, and which one still differs? What does that say about how much each Model lets air drag light?"
+              "prompt": "Now slide n down to 1. What happens to the Fresnel aether's drift compared with the water's? Which panels become alike, and which one still differs? What does that say about how much each Model lets air drag light?"
             }
           ],
           "points": 0
@@ -71,7 +71,7 @@
           "points": 1,
           "hint": {
             "after": 2,
-            "text": "Write the light's lab speed under each Model and read off the coefficient of v. A Model that leaves the aether at rest adds none of the water's speed; one that carries everything along adds all of it. For Fresnel, look again at the Moving medium panel: what share of the aether moves with the water, and so what share of v does the light pick up? For Lorentz/Einstein, expand (c/n + v)/(1 + v/(nc)) to first order in v."
+            "text": "Write the light's lab speed under each Model and read off the coefficient of v. A Model that leaves the aether at rest adds none of the water's speed; one that carries everything along adds all of it. For Fresnel, look again at the Moving medium panel: how fast does its aether drift compared with the water, and so what share of v does the light pick up? For Lorentz/Einstein, expand (c/n + v)/(1 + v/(nc)) to first order in v."
           }
         },
         {
@@ -145,7 +145,7 @@
         {
           "id": "measure",
           "title": "Take one turn of readings",
-          "prompt": "The Model curves are now shown and your predictions are locked. At each mark, turn the micrometer drum until the crosshair sits on the centre of the same bright fringe, press <b>Record</b>, then <b>Next mark</b> to turn the slab on by 22.5°. Go once round all 16 marks. Recording a mark again replaces its reading.",
+          "prompt": "First measure and note the fringe spacing: put the crosshair on one bright fringe, read the drum, move it to the next bright fringe and read it again. The Model curves are now shown and your predictions are locked; readings and the plot are in mm. At each mark, turn the micrometer drum until the crosshair sits on the centre of the same bright fringe, press <b>Record</b>, then <b>Next mark</b> to turn the slab on by 22.5°. Go once round all 16 marks. Recording a mark again replaces its reading.",
           "show": [
             "curveStationary",
             "curveTotal",
@@ -168,7 +168,7 @@
         {
           "id": "export",
           "title": "Copy your readings",
-          "prompt": "Press <b>Copy CSV</b> and paste the readings into your spreadsheet or lab notebook. On paper, estimate the uncertainty from the scatter of this one turn, and decide whether the data is consistent with no shift or with the cos 2θ signal of an aether at rest. Submit once your readings are saved: they are not kept in the Report.",
+          "prompt": "Press <b>Copy CSV</b> and paste the readings into your spreadsheet or lab notebook. The readings are in mm: on paper, convert them to fringes by dividing by the fringe spacing you measured, then estimate the uncertainty from the scatter of this one turn, and decide whether the data is consistent with no shift or with the cos 2θ signal of an aether at rest. Submit once your readings are saved: they are not kept in the Report.",
           "points": 0
         }
       ]

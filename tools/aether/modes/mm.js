@@ -34,9 +34,11 @@
 //   wind arrow), 'eyepiece' (../eyepiece.js, the fringes at nature's position at this mark, the
 //   crosshair at the drum's reading) and 'plot' (reading against θ: a curve per shown Model layer,
 //   the student's dotted curves, the current θ marked, the recorded readings as dots and in a
-//   small readings table under the plot). Every curve is drawn about the mean of the recorded
-//   readings (about the drum's reading before there are any), since a reading's zero is wherever
-//   the student's reference fringe happens to sit.
+//   small readings table under the plot). Readings and the plot's reading axis are in mm: the
+//   Model and student curves are the fringe-unit cos 2θ curves × the fringe spacing at the
+//   apparatus's λ (engine fringeSpacing), and σ, a Setup value in fringes, scales the same way.
+//   Every curve is drawn about the mean of the recorded readings (about the drum's reading before
+//   there are any), since a reading's zero is wherever the student's reference fringe happens to sit.
 // Nature is the Lorentz/Einstein row: the eyepiece's fringes sit at BASE + ΔN(θ) + noise (ΔN = 0),
 //   the noise (Gaussian, σ = sigma) drawn at mount and afresh on each arrival at a mark, never
 //   seeded per Run.
@@ -47,7 +49,7 @@ import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, section, slider } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
-import { MM, MODELS, lengthFringes, mmCsv, mmPeakToPeak, mmShift, noisyReading } from '../engine.js';
+import { MM, MODELS, fringeSpacing, mmCsv, mmPeakToPeak, mmShift, noisyReading } from '../engine.js';
 import { createEyepiece } from '../eyepiece.js';
 import { micrometerDrum } from '../drum.js';
 import { drawMMSlab } from '../mm-slab.js';
@@ -135,7 +137,7 @@ export function mount(container, setup = {}) {
   const fringes = () => BASE + mmShift(NATURE, (theta() * Math.PI) / 180, apparatusSI()) + noise;
 
   // ── Readings: one per mark, this turn's dataset ──
-  const readings = new Map(); // mark -> { mark, theta (degrees), reading (fringes) }; not State
+  const readings = new Map(); // mark -> { mark, theta (degrees), reading (mm) }; not State
   const rows = () => [...readings.values()].sort((a, b) => a.mark - b.mark);
   function goTo(next) {
     mark = next;
@@ -158,10 +160,8 @@ export function mount(container, setup = {}) {
     noise = freshNoise();
     update();
   }
-  // The drum reads mm; until ticket 13 a reading is stored in fringes (÷ the fringe spacing).
-  const drumFringes = () => lengthFringes(ctl.reading.get(), rig.lambdaNm * 1e-9);
   function record() {
-    readings.set(mark, { mark, theta: theta(), reading: drumFringes() });
+    readings.set(mark, { mark, theta: theta(), reading: ctl.reading.get() });
     table.set(rows().map((r) => [r.mark, r.theta, r.reading]));
     update();
   }
@@ -170,7 +170,7 @@ export function mount(container, setup = {}) {
   const slabCv = h('canvas', { class: 'ae-canvas', role: 'img', 'aria-label': 'Interferometer on its slab' });
   const plotCv = h('canvas', { class: 'ae-canvas', role: 'img', 'aria-label': 'Fringe reading against slab angle' });
   const table = readingsTable({ name: 'Readings', cols: [{ name: 'Mark', digits: 0 }, { name: 'θ (°)', digits: 1 },
-    { name: 'Reading', digits: 3 }] });
+    { name: 'Reading (mm)', digits: 3 }] });
   const eyepiece = createEyepiece({ draw: () => draw() });
   eyepiece.el.append(ctl.reading.el);
   const root = h('div', { class: 'fw-tool ae-tool', 'data-tool': 'aether', 'data-mode': id },
@@ -208,21 +208,23 @@ export function mount(container, setup = {}) {
     const recorded = rows();
     const centre = recorded.length
       ? recorded.reduce((s, r) => s + r.reading, 0) / recorded.length
-      : drumFringes();
+      : ctl.reading.get();
+    // Readings are mm; the Model curves and σ are in fringes, so both scale by the fringe spacing.
+    const spacing = fringeSpacing(si.lambda);
     // The scale fits the largest Model curve (k = 1) and a few σ whether or not its layer is
-    // shown, so a hidden curve never changes the axes; it moves only in 0.1-fringe steps.
-    const half = Math.max(0.3, Math.ceil((mmPeakToPeak(1, si) / 2 + 3 * sigma + 0.05) * 10) / 10);
-    const mid = Math.round(centre * 10) / 10;
+    // shown, so a hidden curve never changes the axes; it moves only in 0.05-mm steps.
+    const half = Math.max(0.1, Math.ceil(((mmPeakToPeak(1, si) / 2 + 3 * sigma + 0.05) * spacing) * 20) / 20);
+    const mid = Math.round(centre * 20) / 20;
     const frame = plotFrame(ctx, W, H, {
       x: { min: 0, max: 360, step: 45, title: 'Slab angle θ (degrees)' },
       // Headroom above the curves for the legend.
-      y: { min: mid - half, max: mid + 1.6 * half, step: half > 0.6 ? 0.2 : 0.1, title: 'Reading (fringes)',
-        format: (t) => t.toFixed(1).replace('-', '−') },
+      y: { min: mid - half, max: mid + 1.6 * half, step: half > 0.2 ? 0.1 : 0.05, title: 'Reading (mm)',
+        format: (t) => t.toFixed(2).replace('-', '−') },
       ...text,
     });
     strokeSeries(ctx, frame, [[theta(), mid - half], [theta(), mid + 1.6 * half]], { color: colors.axis, width: 1, dash: [2, 4] });
     drawModelsAndPredictions(ctx, frame, { layers, styles: CURVE_STYLE, modelValue: (m) => m.mm,
-      curve: (k) => mmCurvePoints(k, si, centre), predictions, points: recorded.map((r) => [r.theta, r.reading]), text });
+      curve: (k) => mmCurvePoints(k, si, centre, spacing), predictions, points: recorded.map((r) => [r.theta, r.reading]), text });
   }
 
   function draw() {

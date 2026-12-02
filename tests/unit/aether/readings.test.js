@@ -61,17 +61,17 @@ test('the Fizeau CSV text with no readings is the header alone', () => {
     '# Fizeau readings: L = 2 m (each arm), λ = 500 nm, n = 1.5\nv (m/s),ΔN_rev (fringes)');
 });
 
-test('the M–M CSV text has a short header with L, λ, v and n, then mark, θ (degrees) and reading (fringes), in mark order', () => {
+test('the M–M CSV text has a short header with L, λ, v and n, then mark, θ (degrees) and reading (mm), in mark order', () => {
   const text = mmCsv([{ mark: 4, theta: 67.5, reading: 0.2734 }, { mark: 1, theta: 0, reading: -0.0451 },
     { mark: 16, theta: 337.5, reading: 1.1 }], MM);
   assert.equal(text, [
     '# Michelson–Morley readings: L = 11 m (each arm), λ = 550 nm, v = 30 km/s (aether wind), n = 1 (air)',
-    'mark,θ (degrees),reading (fringes)',
+    'mark,θ (degrees),reading (mm)',
     '1,0,-0.045',
     '4,67.5,0.273',
     '16,337.5,1.1',
   ].join('\n'));
   assert.equal(mmCsv([], { L: 1.2, lambda: 589e-9, v: 3e4 }),
     '# Michelson–Morley readings: L = 1.2 m (each arm), λ = 589 nm, v = 30 km/s (aether wind), n = 1 (air)\n'
-    + 'mark,θ (degrees),reading (fringes)');
+    + 'mark,θ (degrees),reading (mm)');
 });

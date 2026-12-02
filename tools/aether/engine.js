@@ -25,6 +25,8 @@
 //   MODELS, model(id)                     the Model table: per Model its label, note, Fizeau drag
 //       coefficient drag(n) and normalized M–M factor mm
 //   labSpeed(m, n, v) -> m/s              light's lab speed in water moving at v under Model m
+//   aetherDrift(m, n, v) -> { along, across } | null   the aether's lab-frame drift (m/s) in
+//       water moving at v under Model m, along and across the light; null for Lorentz/Einstein
 //   FIZEAU                                the historical Fizeau setup { L, n, lambda, vMax }
 //   fizeauShift(m, { v, n, L, lambda })   Fizeau's reversal shift ΔN_rev (fringes), exact in v
 //   fizeauLine(f, setup) -> fringes/(m/s) the plotted line's slope for a drag coefficient f,
@@ -37,7 +39,7 @@
 //       injectable uniform source (default Math.random)
 //   csvText(title, parts, cols, rows)     Copy CSV's text: a '# ' header line, column names, rows;
 //       fizeauCsv(readings, { L, lambda, n }) is the Fizeau one (v (m/s), ΔN_rev (fringes))
-//       and mmCsv(readings, { L, lambda, v }) the M–M one (mark, θ (degrees), reading (fringes))
+//       and mmCsv(readings, { L, lambda, v }) the M–M one (mark, θ (degrees), reading (mm))
 
 /** Fringes past the fiducial for a mirror displacement dd (m) at wavelength lambda (m). */
 export function mirrorFringes(dd, lambda) {
@@ -150,6 +152,19 @@ function drift(m, n, v) {
   }
 }
 
+/**
+ * The aether's lab-frame drift (m/s) in a medium of index n moving at v (m/s, + along the light)
+ * under Model m (a Model or its id), as a vector { along, across } the light: Stationary none,
+ * Total drag v, Fresnel fv = (1 − 1/n²)v. Lorentz/Einstein has no aether: null. Nothing drifts
+ * across the light until an aether wind is added (ticket 17). An aether Model's light runs at
+ * c/n + along (labSpeed).
+ */
+export function aetherDrift(m, n, v) {
+  const id = modelOf(m)?.id;
+  if (id === 'lorentz') return null;
+  return { along: drift(id, n, v) + 0, across: 0 }; // + 0 turns −0 (no drift, v < 0) into 0
+}
+
 /** The historical Fizeau setup: tube length L (m, each of two), water's n, λ (m), top speed (m/s). */
 export const FIZEAU = Object.freeze({ L: 1.487, n: 1.333, lambda: 526e-9, vMax: 7.06 });
 
@@ -257,12 +272,12 @@ export function fizeauCsv(readings, { L, lambda, n }) {
 }
 
 /**
- * The M–M readings ([{ mark, theta (degrees), reading (fringes) }], one per mark) as CSV in mark
+ * The M–M readings ([{ mark, theta (degrees), reading (mm) }], one per mark) as CSV in mark
  * order, headed by setup { L (m), lambda (m), v (m/s) }; the light is in air, n = 1.
  */
 export function mmCsv(readings, { L, lambda, v }) {
   return csvText('Michelson–Morley readings',
     [`L = ${L} m (each arm)`, `λ = ${tidyNumber(lambda * 1e9, 3)} nm`, `v = ${tidyNumber(v / 1000, 3)} km/s (aether wind)`, 'n = 1 (air)'],
-    [{ name: 'mark', digits: 0 }, { name: 'θ (degrees)', digits: 1 }, { name: 'reading (fringes)', digits: 3 }],
+    [{ name: 'mark', digits: 0 }, { name: 'θ (degrees)', digits: 1 }, { name: 'reading (mm)', digits: 3 }],
     [...readings].sort((a, b) => a.mark - b.mark).map((r) => [r.mark, r.theta, r.reading]));
 }
