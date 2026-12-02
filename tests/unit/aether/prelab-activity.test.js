@@ -119,7 +119,11 @@ test('the fractional-shift Task passes position ÷ spacing for either neighbouri
     ['-0.25', true], // the bright fringe left of the fiducial
     ['1.75', true],
     ['0.37', false], // the presented shift alone, not what the eyepiece shows
-    ['0.25', false], // the position in mm, not divided by the spacing (or the left fringe, sign dropped)
+    // The right fringe's position in mm, not divided by the spacing: 0.749 fringe × 0.3397 mm =
+    // 0.254 mm, read on the drum as 0.25 (checked against the engine in the next test). It sits
+    // near 0.251, the left fringe (−0.251) with its sign dropped, which fails too.
+    ['0.254', false],
+    ['0.25', false],
     ['0.68', false],
     ['0.82', false],
   ]) {
@@ -136,6 +140,11 @@ test('the fractional-shift tolerance passes drum readings each 0.01 mm off, at t
   const offset = stateAt().offset;
   const position = (offset % 1) * spacing;
   assert.ok(Math.abs(spacing - 0.34) < 0.001 && Math.abs(position - 0.254) < 0.001, `${spacing}, ${position}`);
+  for (const undivided of [position.toFixed(3), position.toFixed(2)]) { // the distractor above
+    const { runner } = start();
+    passUpTo(runner, 'fractional-shift');
+    assert.equal(runner.submit(part.id, 'fractional-shift', { shift: undivided }).passed, false, `${undivided} mm undivided`);
+  }
   for (const [s, p] of [[0.34, 0.25], [0.34, 0.24], [0.34, 0.26], [0.33, 0.25], [0.35, 0.25]]) {
     const { runner } = start();
     passUpTo(runner, 'fractional-shift');

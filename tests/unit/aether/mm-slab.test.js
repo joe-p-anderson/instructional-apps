@@ -13,5 +13,6 @@ test('a released slab snaps to the nearest of the 16 marks (mark 1 at θ = 0, 22
   assert.equal(nearestMark(deg(90), 16), 5);
   assert.equal(nearestMark(deg(350), 16), 1, 'near a full turn wraps to mark 1');
   assert.equal(nearestMark(deg(-22.5), 16), 16, 'a negative angle is a turn the other way');
+  assert.equal(nearestMark(deg(90 - 135), 16), 15, 'mark 5 turned back 135° is mark 15 (θ = 315°)');
   assert.equal(nearestMark(deg(720 + 45), 16), 3, 'whole turns drop out');
 });

@@ -20,3 +20,4 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 - The lock: the drag is gated by Next mark (`rotate`) being locked, so no new Control and no Activity change.
 - Next mark is still the keyboard route; the slab canvas's label says it can be dragged or turned with Next mark.
 - Tests: a unit test for the snap (tests/unit/aether/mm-slab.test.js); tests/e2e/aether-mm-slab.spec.js covers drag-and-snap, fresh noise vs. same mark (via the eyepiece snapshot), Record/CSV after a drag, and the Activity lock.
+- 2026-12-02 (code review): tests/e2e/aether-mm-slab.spec.js was deleted: the spec allows only the three page e2e files, each written by the ticket that created its page. The snap is unit-tested (`nearestMark`, now with a turn back past mark 1); the lock is the in-lab e2e's (reading Controls locked until the prediction Task passes). `nearestMark` and the θ caption use the shared `wrap` (draw.js).

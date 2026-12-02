@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { C, aetherDrift, earthVelocity, labSpeed } from '../../../tools/aether/engine.js';
-import { readShown } from '../../../tools/aether/modes/medium.js';
+import { dialAngle, readShown, wrapAngle } from '../../../tools/aether/modes/medium.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -133,4 +133,19 @@ test('with the aether wind, an aether Model\'s light runs at c/n plus the drift 
       close(labSpeed(id, 1.333, 5, E) - C / 1.333, aetherDrift(id, 1.333, 5, E).along, 1e-6, `${id}, ψ = ${psi}`);
     }
   }
+});
+
+test('the wind dial reads whole degrees, wrapped round to 0 to 359', () => {
+  for (const [deg, want] of [[0, 0], [10, 10], [-15, 345], [360, 0], [365, 5], [-725, 355], [89.6, 90], [359.6, 0]]) {
+    assert.equal(wrapAngle(deg), want, String(deg));
+  }
+});
+
+test('the dial points Earth at the pointer, with y flipped: up on the screen is ψ = 90°', () => {
+  assert.equal(dialAngle(40, 0), 0, 'right, along the light');
+  assert.equal(dialAngle(0, -40), 90, 'up the screen');
+  assert.equal(dialAngle(-40, 0), 180);
+  assert.equal(dialAngle(0, 40), 270, 'down the screen');
+  assert.equal(dialAngle(30, -30), 45);
+  assert.equal(dialAngle(1, 1), null, 'too near the centre to read');
 });

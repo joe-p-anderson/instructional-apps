@@ -51,6 +51,9 @@
 // serialize() is { v, n, shown, reverse, wind, windAngle }; restore() ignores non-numbers and unknown Models,
 //   clamps, never leaves no Model shown, and reports once. reverse keeps the direction of a
 //   still (v = 0) flow; a non-zero v's sign wins.
+// Node-safe exports (unit-tested): readShown(value) below; wrapAngle(deg) -> whole degrees, 0 to
+//   359; dialAngle(dx, dy) -> the dial's ψ for a pointer dx, dy CSS px (y down) from its centre,
+//   or null within 2 px of it.
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
@@ -58,7 +61,8 @@ import { h, section, slider } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { C, FIZEAU, MODELS, aetherDrift, earthVelocity, labSpeed } from '../engine.js';
 import { MODEL_STYLE } from '../plot.js';
-import { fontOf, label, lineHeightOf, prepCanvas, readsAsNumber, redrawOnResize, snapshotOf } from '../draw.js';
+import { clamp, fontOf, label, lineHeightOf, prepCanvas, readsAsNumber, redrawOnResize, snapshotOf, wrap } from '../draw.js';
+import { dragControl } from '../drag-control.js';
 import { STYLE, toolStyles } from '../styles.js';
 
 export const id = 'medium';
@@ -93,8 +97,9 @@ const SUBTITLE = {
   lorentz: 'Velocity addition, no aether',
 };
 
-const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
-const wrapAngle = (deg) => ((Math.round(deg) % 360) + 360) % 360;
+export const wrapAngle = (deg) => wrap(Math.round(deg), 360);
+// y flips here: up the screen is +ψ.
+export const dialAngle = (dx, dy) => (Math.hypot(dx, dy) > 2 ? wrapAngle((Math.atan2(-dy, dx) * 180) / Math.PI) : null);
 
 /**
  * The Model ids a Setup, saved or set `shown` value names, in MODELS order: a list of ids or the
@@ -213,37 +218,18 @@ export function mount(container, setup = {}) {
     dialCv.setAttribute('aria-valuetext', `${psi} degrees from the light’s direction, counter-clockwise`);
     changed();
   };
-  let dragging = false;
-  const dialCtl = createControl({ id: 'windAngle', label: 'Earth’s motion ψ', el: dialEl, get: () => psi, set: setAngle,
-    onLock(locked) {
-      if (locked) { dialCv.setAttribute('aria-disabled', 'true'); dialCv.tabIndex = -1; dragging = false; }
-      else { dialCv.removeAttribute('aria-disabled'); dialCv.tabIndex = 0; }
-    } });
-  const pointAt = (e) => { // y flips here: up the screen is +ψ
+  const pointAt = (e) => {
     const r = dialCv.getBoundingClientRect();
-    const dx = e.clientX - r.left - r.width / 2; const dy = e.clientY - r.top - r.height / 2;
-    if (Math.hypot(dx, dy) > 2) setAngle((Math.atan2(-dy, dx) * 180) / Math.PI);
+    const at = dialAngle(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
+    if (at !== null) setAngle(at);
   };
-  dialCv.addEventListener('pointerdown', (e) => {
-    if (dialCtl.isLocked()) return;
-    dragging = true;
-    dialCv.setPointerCapture?.(e.pointerId);
-    dialCv.focus();
-    pointAt(e);
-    e.preventDefault();
-  });
-  dialCv.addEventListener('pointermove', (e) => { if (dragging && !dialCtl.isLocked()) pointAt(e); });
-  const endDrag = () => { dragging = false; };
-  dialCv.addEventListener('pointerup', endDrag);
-  dialCv.addEventListener('pointercancel', endDrag);
-  dialCv.addEventListener('keydown', (e) => {
-    if (dialCtl.isLocked()) return;
-    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') setAngle(psi + ANGLE_STEP);
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') setAngle(psi - ANGLE_STEP);
-    else if (e.key === 'Home') setAngle(0);
-    else return;
-    e.preventDefault();
-  });
+  const dialCtl = dragControl({ id: 'windAngle', label: 'Earth’s motion ψ', el: dialEl, target: dialCv,
+    get: () => psi, set: setAngle, grab: pointAt, move: pointAt,
+    keys: {
+      ArrowUp: () => psi + ANGLE_STEP, ArrowRight: () => psi + ANGLE_STEP,
+      ArrowDown: () => psi - ANGLE_STEP, ArrowLeft: () => psi - ANGLE_STEP,
+      Home: () => 0,
+    } });
 
   const ctl = { shown: shownCtl, v, reverse, n, wind: windCtl, windAngle: dialCtl };
   const getState = () => ({ mode: id, v: signedV(), n: n.get(), shown: shownText(), wind: windOn, windAngle: psi });
@@ -335,7 +321,6 @@ export function mount(container, setup = {}) {
     ctx.closePath(); ctx.fill();
     ctx.restore();
   };
-  const wrap = (x, span) => ((x % span) + span) % span;
 
   // Scattered arrows drifting at velocity (vx, vy) m/s (canvas axes), travelled `at` px so far.
   function driftingArrows(ctx, pts, box, [vx, vy], at, color) {

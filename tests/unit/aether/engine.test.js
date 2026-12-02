@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fringeIntensity, fringeSpacing, lengthFringes, mirrorFringes, timeFringes, whiteLightIntensity } from '../../../tools/aether/engine.js';
+import { fringeIntensity, fringeSpacing, mirrorFringes, timeFringes, whiteLightIntensity } from '../../../tools/aether/engine.js';
 import { PX_PER_MM } from '../../../tools/aether/eyepiece.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
@@ -91,8 +91,7 @@ test('the fringe spacing in the eyepiece is proportional to λ: a few tenths of 
 });
 
 test('a micrometer length ÷ the fringe spacing gives the shift in fringes', () => {
-  close(lengthFringes(0.25, 400e-9), 1, 1e-12, 'one spacing is one fringe');
-  close(lengthFringes(0.1, 400e-9), 0.4, 1e-12, '0.1 mm at 400 nm');
-  close(lengthFringes(-0.21875, 700e-9), -0.5, 1e-12, 'half a fringe back at 700 nm');
-  assert.equal(lengthFringes(0, 600e-9), 0);
+  close(0.25 / fringeSpacing(400e-9), 1, 1e-12, 'one spacing is one fringe');
+  close(0.1 / fringeSpacing(400e-9), 0.4, 1e-12, '0.1 mm at 400 nm');
+  close(-0.21875 / fringeSpacing(700e-9), -0.5, 1e-12, 'half a fringe back at 700 nm');
 });

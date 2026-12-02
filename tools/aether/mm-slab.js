@@ -19,7 +19,7 @@
 // reflections to 11 m). Arm 1's beam is green and arm 2's orange (STYLE.beams, as in Fizeau's figure).
 // The figure scales to fit; its text stays at the font's size.
 
-import { label } from './draw.js';
+import { label, wrap } from './draw.js';
 import { STYLE } from './styles.js';
 
 const { beams: BEAMS, glass: GLASS, metal: METAL, lamp: LAMP } = STYLE;
@@ -30,7 +30,7 @@ const ARM = 76; // splitter to end mirror
 
 export function nearestMark(theta, marks = 16) {
   const step = (2 * Math.PI) / marks;
-  return ((Math.round(theta / step) % marks) + marks) % marks + 1;
+  return wrap(Math.round(theta / step), marks) + 1;
 }
 
 export function drawMMSlab(ctx, W, H, { theta = 0, phi = 0, mark = 0, marks = 16, colors, font, lineH = 17 }) {
@@ -103,7 +103,7 @@ export function drawMMSlab(ctx, W, H, { theta = 0, phi = 0, mark = 0, marks = 16
   ctx.fillStyle = GLASS; ctx.strokeStyle = GLASS_EDGE;
   path([S(-12, 14), S(14, -12), S(12, -14), S(-14, 12)], true); ctx.fill(); ctx.stroke();
 
-  const deg = ((((theta * 180) / Math.PI) % 360) + 360) % 360; // a dragged slab can be past a full turn
+  const deg = wrap((theta * 180) / Math.PI, 360); // a dragged slab can be past a full turn
   label(ctx, `θ = ${Number(deg.toFixed(1))}°, mark ${mark} of ${marks}`, cx, H - 4, { ...text, baseline: 'bottom' });
   ctx.restore();
   return { cx, cy, r: RING * s };

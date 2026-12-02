@@ -12,7 +12,7 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 - [x] The plot's y-axis is labelled in mm; Model and prediction lines are the fringe-unit lines × the spacing at the apparatus's λ.
 - [x] The reading noise σ stays a Setup value in fringes, converted with the spacing.
 - [x] Copy CSV's columns are v (m/s) and shift on reversal (mm); the header has L, λ and n and no spacing. Engine test updated.
-- [x] In Standalone, changing λ rescales the lines and clears the readings as now.
+- [x] In Standalone, changing L or n rescales the lines; changing λ clears the readings as now and changes the eyepiece's fringes (at the fixed tilt the shift in mm does not depend on λ).
 - [x] The in-lab Fizeau measurement prompt asks for the spacing first (ungraded); the prediction keys are unchanged (runner unit test still passes).
 - [x] Run the existing suites; the Standalone e2e's Fizeau reading still adds a point.
 
@@ -23,3 +23,4 @@ Spec: .scratch/aether/spec.md (vocabulary from GLOSSARY.md plus **Model**; build
 - Physics note: with the fixed mirror tilt the spacing is ∝ λ and the fringe line ∝ 1/λ, so in mm the lines do **not** depend on λ. Changing λ in Standalone still clears the readings and changes the eyepiece's fringes, but the plotted lines stay put (L and n still rescale them). The unit test pins this.
 - CSV columns: `v (m/s),shift on reversal (mm)` (4 decimals); header unchanged (L, λ, n, no spacing).
 - In-lab measurement prompt now opens "First, measure the fringe spacing with the drum and note it …" (ungraded, points 0); the export prompt says to divide each shift by that spacing. Prediction keys unchanged.
+- 2026-12-02 (code review): the λ criterion above said changing λ rescales the lines; reworded to match the physics note (L and n rescale; λ clears the readings and changes the eyepiece). The Mode now draws its Model and prediction lines through `fizeauLinePoints(f, apparatus, xMax, scale)` (predictions.js) with scale = the fringe spacing, as M–M does with `mmCurvePoints`; `fizeauLengthLine` and the engine's unused `lengthFringes` were removed, and the λ-independence test now goes through `fizeauLinePoints`.

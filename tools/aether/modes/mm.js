@@ -13,7 +13,9 @@
 //   "Apparatus" section), so an instructor can show, say, Michelson's 1881 arms (1.2 m). Only the
 //   Standalone page passes it (index.html); an Activity never does. Changing L or λ redraws the
 //   Model curves and the plot's scale and clears the readings (the CSV header names one
-//   apparatus); changing σ draws fresh noise. It is not State.
+//   apparatus; in mm only L rescales the curves, since the spacing grows with λ as the fringe
+//   shift falls, but λ changes the fringes in the eyepiece); changing σ draws fresh noise. It is
+//   not State.
 // State (state.snapshot(), each with a label and unit in describe()): mode ('mm'), L (m), v
 //   (km/s), lambda (nm), sigma (fringes), mark (1 to 16), theta (degrees, the slab's angle),
 //   reading (mm, the micrometer drum), readings (the number of marks recorded; the readings

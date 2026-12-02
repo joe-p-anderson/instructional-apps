@@ -15,7 +15,7 @@
 /* Interference Mode's movable mirror (mirror-handle.js): a transparent handle over the drawn
    mirror, grabbed and dragged left or right. */
 .ae-tool .ae-mirror-handle { position: absolute; cursor: grab; touch-action: none; border-radius: 4px; }
-.ae-tool .ae-mirror-handle:hover { background: rgba(127, 127, 127, 0.15); }
+.ae-tool .ae-mirror-handle:hover { background: color-mix(in srgb, var(--fw-border-dk) 15%, transparent); }
 .ae-tool .ae-mirror-handle.ae-grabbed { cursor: grabbing; }
 .ae-tool .ae-mirror-handle:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: 2px; }
 .ae-tool .ae-mirror-handle.fw-locked { cursor: not-allowed; background: none; }
@@ -106,11 +106,11 @@
   flex: 1 1 auto; padding: 4px 8px; border: 1.5px solid var(--ae-model); border-radius: 4px; cursor: pointer;
   background: var(--fw-surface); color: var(--fw-text); font: inherit; font-size: 13px;
 }
-.ae-tool .ae-model-toggle[aria-pressed="true"] { background: var(--ae-model); color: #fff; }
+.ae-tool .ae-model-toggle[aria-pressed="true"] { background: var(--ae-model); color: var(--fw-surface); }
 .ae-tool .ae-model-toggle:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: 2px; }
 .ae-tool .ae-model-toggle:disabled { opacity: 0.5; cursor: not-allowed; }
 .ae-tool .ae-reverse-row { margin: 6px 0 2px; }
-.ae-tool .ae-reverse[aria-pressed="true"], .ae-tool .ae-wind[aria-pressed="true"] { background: var(--fw-blue); color: #fff; }
+.ae-tool .ae-reverse[aria-pressed="true"], .ae-tool .ae-wind[aria-pressed="true"] { background: var(--fw-blue); color: var(--fw-surface); }
 /* Moving medium: the aether wind's dial, greyed while the wind is off. */
 .ae-tool .ae-wind-dial { display: block; width: 100%; max-width: 180px; aspect-ratio: 1; margin: 6px auto; cursor: grab; touch-action: none; border-radius: 50%; }
 .ae-tool .ae-wind-dial:focus-visible { outline: 2px solid var(--fw-blue); outline-offset: 2px; }

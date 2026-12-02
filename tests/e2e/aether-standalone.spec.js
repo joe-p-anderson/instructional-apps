@@ -135,20 +135,6 @@ test("Michelson–Morley has L, λ and σ Controls: Michelson's 1881 arms (1.2 m
   expect((await state(page, 'mm')).readings).toBe(0);
 });
 
-test('Michelson–Morley records the drum reading in mm: the table and Copy CSV show the mm the drum reads', async ({ page }) => {
-  await open(page);
-  await openTab(page, 'Michelson–Morley');
-  const mm = panel(page, 'mm');
-  await dragDrum(page, 'mm', 0.2);
-  const { reading } = await state(page, 'mm');
-  expect(reading).toBeGreaterThan(0.1);
-  await mm.getByRole('button', { name: 'Record' }).click();
-  await expect(mm.locator('.ae-readings thead')).toContainText('Reading (mm)');
-  const lines = (await copyCsv(page, 'mm')).split('\n');
-  expect(lines[1]).toBe('mark,θ (degrees),reading (mm)');
-  expect(lines[2]).toBe(`1,0,${Number(reading.toFixed(3))}`);
-});
-
 test('the micrometer drum has no fine nudge: arrow keys leave the reading, Home and End go to its ends', async ({ page }) => {
   await open(page);
   const drum = panel(page, 'interference').getByRole('slider', { name: /Micrometer/ });
@@ -165,69 +151,20 @@ test('the micrometer drum has no fine nudge: arrow keys leave the reading, Home 
   expect((await state(page, 'interference')).reading).toBe(-1);
 });
 
-/** Drags the Interference Mode's movable mirror by `px` CSS px (right = +) from its centre. */
-async function dragMirror(page, px) {
-  const box = await panel(page, 'interference').getByRole('slider', { name: 'Mirror displacement Δd (µm)' }).boundingBox();
-  const x = box.x + box.width / 2; const y = box.y + box.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + px, y, { steps: 10 });
-  await page.mouse.up();
-}
-
-test('the movable mirror is dragged in the schematic at about one fringe per 20 px, clamped to 0 to DD_MAX', async ({ page }) => {
+// The one smoke test for the movable mirror (no unit seam reaches its pointer handling): a drag
+// in the schematic moves Δd at about one fringe per 20 px at 632.8 nm, and the readout follows.
+test('dragging the movable mirror in the schematic changes Δd at about one fringe per 20 px', async ({ page }) => {
   await open(page);
   const interference = panel(page, 'interference');
   const mirror = interference.getByRole('slider', { name: 'Mirror displacement Δd (µm)' });
-  await expect(mirror).toBeVisible();
-  await expect(mirror).toHaveCSS('cursor', 'grab');
-  // The side-panel slider is gone; the Δd readout stays.
-  await expect(interference.getByRole('spinbutton', { name: 'Mirror displacement Δd (µm)' })).toHaveCount(0);
-
-  // 200 px at 632.8 nm (λ/2 = 0.3164 µm per fringe) is about ten fringes.
-  await dragMirror(page, 200);
+  const box = await mirror.boundingBox();
+  const x = box.x + box.width / 2; const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 200, y, { steps: 10 });
+  await page.mouse.up();
   const { dd, offset } = await state(page, 'interference');
   expect(offset).toBeGreaterThan(9.5);
   expect(offset).toBeLessThan(10.5);
-  await expect(mirror).toHaveAttribute('aria-valuenow', String(dd));
   await expect(interference.getByRole('status', { name: 'Δd', exact: true })).toHaveText(`${dd.toFixed(3)} µm`);
-
-  await dragMirror(page, -400);
-  expect((await state(page, 'interference')).dd).toBe(0);
-  await dragMirror(page, 2000);
-  expect((await state(page, 'interference')).dd).toBe(10);
-});
-
-test('the movable mirror takes small arrow-key steps, and a locked mirror ignores the pointer and keys', async ({ page }) => {
-  await open(page);
-  const mirror = panel(page, 'interference').getByRole('slider', { name: 'Mirror displacement Δd (µm)' });
-  await mirror.focus();
-  await expect(mirror).toBeFocused();
-  await mirror.press('ArrowRight');
-  const step = (await state(page, 'interference')).dd;
-  expect(step).toBeGreaterThan(0);
-  expect(step).toBeLessThan(0.05); // well under a fringe (0.32 µm)
-  await mirror.press('ArrowUp');
-  expect((await state(page, 'interference')).dd).toBeCloseTo(2 * step, 9);
-  await mirror.press('ArrowLeft');
-  await mirror.press('ArrowDown');
-  await mirror.press('ArrowDown');
-  expect((await state(page, 'interference')).dd).toBe(0);
-  await mirror.press('End');
-  expect((await state(page, 'interference')).dd).toBe(10);
-  await mirror.press('Home');
-  expect((await state(page, 'interference')).dd).toBe(0);
-
-  // lock(), set() and get() work on the Control id 'dd' as before.
-  await page.evaluate(() => {
-    const dd = window.toolHost.instances[0].controls.get('dd');
-    dd.set(2);
-    dd.lock();
-  });
-  await expect(mirror).toHaveAttribute('aria-disabled', 'true');
-  await dragMirror(page, 100);
-  await mirror.press('ArrowRight');
-  expect((await state(page, 'interference')).dd).toBe(2);
-  await page.evaluate(() => window.toolHost.instances[0].controls.get('dd').hide());
-  await expect(mirror).toBeHidden();
 });

@@ -17,13 +17,11 @@
 //   Hidden: el.hidden. set(v) clamps, updates the aria value and calls onChange(v).
 
 import { h } from '../../framework/v1/ui-kit.js';
-import { createControl } from '../../framework/v1/control.js';
+import { clamp, tidy } from './draw.js';
+import { dragControl } from './drag-control.js';
 
 export const UM_PER_PX = 0.016; // µm of Δd per px dragged: λ/2 = 0.3164 µm at 632.8 nm in ~20 px
 export const KEY_STEP = UM_PER_PX; // µm per arrow key
-
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const tidy = (v) => Number(v.toPrecision(12));
 
 export function mirrorHandle({ id = 'dd', name = 'Mirror displacement Δd', max, value = 0, onChange = () => {} }) {
   let current = clamp(Number(value) || 0, 0, max);
@@ -48,41 +46,23 @@ export function mirrorHandle({ id = 'dd', name = 'Mirror displacement Δd', max,
 
   // Pointer: Δd from the drag's start, so it does not drift with the pointer's path.
   let start = null; // { x, dd }
-  el.addEventListener('pointerdown', (e) => {
-    if (ctl.isLocked() || ctl.isHidden()) return;
-    start = { x: e.clientX, dd: current };
-    el.setPointerCapture?.(e.pointerId);
-    el.classList.add('ae-grabbed');
-    el.focus();
-    e.preventDefault();
-  });
-  el.addEventListener('pointermove', (e) => {
-    if (start == null) return;
-    const next = clamp(tidy(start.dd + (e.clientX - start.x) * UM_PER_PX), 0, max);
-    if (next !== current) set(next);
-  });
-  const end = () => { start = null; el.classList.remove('ae-grabbed'); };
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', end);
-
-  const KEYS = {
-    ArrowRight: () => current + KEY_STEP, ArrowUp: () => current + KEY_STEP,
-    ArrowLeft: () => current - KEY_STEP, ArrowDown: () => current - KEY_STEP,
-    PageUp: () => current + 10 * KEY_STEP, PageDown: () => current - 10 * KEY_STEP,
-    Home: () => 0, End: () => max,
-  };
-  el.addEventListener('keydown', (e) => {
-    if (ctl.isLocked() || ctl.isHidden() || !KEYS[e.key]) return;
-    set(KEYS[e.key]());
-    e.preventDefault();
-  });
-
-  const ctl = createControl({
+  const ctl = dragControl({
     id, label: name, el, get: () => current, set,
-    onLock(locked) {
-      if (locked) { el.setAttribute('aria-disabled', 'true'); el.tabIndex = -1; end(); }
-      else { el.removeAttribute('aria-disabled'); el.tabIndex = 0; }
+    keys: {
+      ArrowRight: () => current + KEY_STEP, ArrowUp: () => current + KEY_STEP,
+      ArrowLeft: () => current - KEY_STEP, ArrowDown: () => current - KEY_STEP,
+      PageUp: () => current + 10 * KEY_STEP, PageDown: () => current - 10 * KEY_STEP,
+      Home: () => 0, End: () => max,
     },
+    grab(e) {
+      start = { x: e.clientX, dd: current };
+      el.classList.add('ae-grabbed');
+    },
+    move(e) {
+      const next = clamp(tidy(start.dd + (e.clientX - start.x) * UM_PER_PX), 0, max);
+      if (next !== current) set(next);
+    },
+    release() { start = null; el.classList.remove('ae-grabbed'); },
   });
   render();
 
