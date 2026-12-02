@@ -79,12 +79,28 @@
 .ae-tool .ae-prediction-label { flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 1.3; }
 .ae-tool .ae-prediction-box { flex: none; width: 5.5em; }
 
-/* Moving medium Mode: the four Model panels side by side; two by two when narrower. Each panel
-   is a title over its canvas. */
+/* Moving medium Mode: the shown Model tiles. One fills the width; two or more tile two to a row
+   (in MODELS order), so all four make a 2×2 grid. Each tile is a title and key over its canvas. */
+.ae-tool .ae-displays.ae-medium { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+.ae-tool .ae-displays.ae-medium[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
 .ae-tool[data-mode="medium"] .fw-displays { container-type: inline-size; }
-.ae-tool .ae-displays.ae-medium { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
-@container (max-width: 900px) {
-  .ae-tool .ae-displays.ae-medium { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 520px) {
+  .ae-tool .ae-displays.ae-medium { grid-template-columns: minmax(0, 1fr); }
+}
+.ae-tool .ae-displays.ae-medium .ae-panel[hidden] { display: none; }
+.ae-tool .ae-model-toggles { display: flex; flex-wrap: wrap; gap: 4px; }
+.ae-tool .ae-model-toggle {
+  flex: 1 1 auto; padding: 4px 8px; border: 1.5px solid var(--ae-model); border-radius: 4px; cursor: pointer;
+  background: var(--fw-surface); color: var(--fw-text); font: inherit; font-size: 13px;
+}
+.ae-tool .ae-model-toggle[aria-pressed="true"] { background: var(--ae-model); color: #fff; }
+.ae-tool .ae-model-toggle:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: 2px; }
+.ae-tool .ae-model-toggle:disabled { opacity: 0.5; cursor: not-allowed; }
+.ae-tool .ae-reverse-row { margin: 6px 0 2px; }
+.ae-tool .ae-reverse[aria-pressed="true"] { background: var(--fw-blue); color: #fff; }
+.ae-tool .ae-key { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0 0; font-size: 13px; color: var(--fw-text-dim); }
+.ae-tool .ae-key-item::before {
+  content: ''; display: inline-block; width: 18px; height: 3px; margin-right: 5px; vertical-align: middle; background: var(--ae-key);
 }
 .ae-tool .ae-panel { display: flex; flex-direction: column; }
 .ae-tool .ae-panel > .ae-canvas { flex: 1 1 0; height: auto; min-height: 0; }

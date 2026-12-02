@@ -1,6 +1,6 @@
 // Aether Tool (framework v1): interferometric precursors to relativity. A Michelson
 // interferometer's fringes (Interference Mode). Moving medium Mode: light crossing moving water,
-// one panel per Model. Fizeau Mode: the moving-water apparatus, its reversal shift in the
+// one tile per shown Model. Fizeau Mode: the moving-water apparatus, its reversal shift in the
 // eyepiece, and each Model's ΔN_rev-vs-v line. Michelson–Morley Mode ('mm'): the interferometer
 // on its turning slab, a reading at each of 16 marks, and each Model's cos 2θ curve.
 //
