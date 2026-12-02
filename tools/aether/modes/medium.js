@@ -86,15 +86,15 @@ const STATE_INFO = {
   v: { label: 'Water speed v (+ along the light)', unit: 'm/s' },
   n: { label: 'Refractive index of water n', unit: '' },
   shown: { label: 'Models shown', unit: '' },
-  wind: { label: 'Aether wind (Earth moving through the aether)', unit: '' },
+  wind: { label: 'Æther wind (Earth moving through the æther)', unit: '' },
   windAngle: { label: 'Earth’s motion ψ from the light’s direction', unit: 'degrees' },
 };
 
 const SUBTITLE = {
-  stationary: '1880s aether model',
-  total: '1880s aether model',
-  fresnel: '1880s aether model',
-  lorentz: 'Velocity addition, no aether',
+  stationary: '1880s æther model',
+  total: '1880s æther model',
+  fresnel: '1880s æther model',
+  lorentz: 'Velocity addition, no æther',
 };
 
 export const wrapAngle = (deg) => wrap(Math.round(deg), 360);
@@ -196,9 +196,9 @@ export function mount(container, setup = {}) {
   // The aether wind: a toggle and the lab-orientation dial.
   let windOn = Boolean(initial.wind);
   let psi = wrapAngle(initial.windAngle);
-  const windBtn = h('button', { type: 'button', class: 'fw-button ae-wind', 'aria-label': 'Aether wind' }, 'Aether wind');
+  const windBtn = h('button', { type: 'button', class: 'fw-button ae-wind', 'aria-label': 'Æther wind' }, 'Æther wind');
   const dialCv = h('canvas', { class: 'ae-wind-dial', role: 'slider', tabindex: '0',
-    'aria-label': 'Earth’s motion through the aether, from the light’s direction',
+    'aria-label': 'Earth’s motion through the æther, from the light’s direction',
     'aria-valuemin': '0', 'aria-valuemax': '359' });
   const dialEl = h('div', { class: 'ae-wind-dial-wrap' }, dialCv);
   const setWind = (on) => {
@@ -207,7 +207,7 @@ export function mount(container, setup = {}) {
     dialEl.classList.toggle('ae-off', !windOn);
     changed();
   };
-  const windCtl = createControl({ id: 'wind', label: 'Aether wind', el: windBtn, get: () => windOn, set: setWind });
+  const windCtl = createControl({ id: 'wind', label: 'Æther wind', el: windBtn, get: () => windOn, set: setWind });
   windBtn.addEventListener('click', () => { if (!windCtl.isLocked()) setWind(!windOn); });
 
   const setAngle = (deg) => {
@@ -244,7 +244,7 @@ export function mount(container, setup = {}) {
     const aether = m.id !== 'lorentz';
     const key = h('p', { class: 'ae-key' },
       swatch(STYLE.medium.waterArrow, 'the water’s flow'),
-      aether ? swatch(STYLE.medium.aether, 'the aether’s drift') : null,
+      aether ? swatch(STYLE.medium.aether, 'the æther’s drift') : null,
       swatch(MODEL_STYLE[m.id].color, 'wavefronts'));
     const el = h('div', { class: 'fw-display ae-panel', 'data-display': m.id },
       h('div', { class: 'ae-panel-head' },
@@ -263,15 +263,15 @@ export function mount(container, setup = {}) {
       section('Water', speed.el, h('div', { class: 'ae-reverse-row' }, reverseBtn), direction, n.el,
         h('p', { class: 'ae-model-note' },
           'Speeds are drawn exaggerated, by the same factor in every panel.')),
-      section('Aether wind', h('div', { class: 'ae-reverse-row' }, windBtn), dialEl,
+      section('Æther wind', h('div', { class: 'ae-reverse-row' }, windBtn), dialEl,
         h('p', { class: 'ae-model-note' },
-          'Earth moves through the aether. Drag round the dial to turn the lab.'))),
+          'Earth moves through the æther. Drag round the dial to turn the lab.'))),
     h('div', { class: 'fw-displays' }, grid));
   container.append(root);
 
   // Stationary's key says its aether is at rest, until the wind blows through it.
   const stationaryKey = panels[0].el.querySelectorAll('.ae-key-item')[1];
-  const keyWords = () => { stationaryKey.textContent = windOn ? 'the aether’s drift' : 'the aether’s drift (none: at rest)'; };
+  const keyWords = () => { stationaryKey.textContent = windOn ? 'the æther’s drift' : 'the æther’s drift (none: at rest)'; };
 
   function layout() {
     for (const p of panels) p.el.hidden = !shown.has(p.model.id);
@@ -380,8 +380,8 @@ export function mount(container, setup = {}) {
     const cX = x0 + perC;
     const still = x0 + perC / nn; // where c/n ends
     const rows = d
-      ? [['light relative to the aether', x0, still, colors.ink],
-        ['+ the aether’s drift', still, still + (d.along / C) * perC, STYLE.medium.aether],
+      ? [['light relative to the æther', x0, still, colors.ink],
+        ['+ the æther’s drift', still, still + (d.along / C) * perC, STYLE.medium.aether],
         ['= light in the lab', x0, x0 + lab * perC, color]]
       : [['light, seen from the water', x0, still, colors.ink],
         ['+ the water', still, still + (u / C) * perC, STYLE.medium.waterArrow],

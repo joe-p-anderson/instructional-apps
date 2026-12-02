@@ -41,7 +41,7 @@
 //       injectable uniform source (default Math.random)
 //   csvText(title, parts, cols, rows)     Copy CSV's text: a '# ' header line, column names, rows;
 //       fizeauCsv(readings, { L, lambda, n }) is the Fizeau one (v (m/s), shift on reversal (mm))
-//       and mmCsv(readings, { L, lambda, v }) the M–M one (mark, θ (degrees), reading (mm))
+//       and mmCsv(readings, { L, lambda, v }) the M–M one (mark, θ (degrees), reading (mm)), in recorded order
 
 /** Fringes past the fiducial for a mirror displacement dd (m) at wavelength lambda (m). */
 export function mirrorFringes(dd, lambda) {
@@ -100,13 +100,13 @@ const fresnelDrag = (n) => 1 - 1 / (n * n);
  */
 export const MODELS = Object.freeze([
   {
-    id: 'stationary', label: 'Stationary aether, no drag (strawman)', short: 'Stationary (strawman)',
+    id: 'stationary', label: 'Stationary æther, no drag (strawman)', short: 'Stationary (strawman)',
     strawman: true, note: '', drag: () => 0, mm: 1, wind: () => 1,
   },
   {
     id: 'total', label: 'Total drag by all matter (strawman)', short: 'Total drag (strawman)',
     strawman: true,
-    note: 'Not historical Stokes. Stokes’s dragged aether (1845) was given Fresnel’s coefficient inside '
+    note: 'Not historical Stokes. Stokes’s dragged æther (1845) was given Fresnel’s coefficient inside '
       + 'moving bodies, so it survives both experiments here. It fell to stellar aberration (Lorentz, '
       + '1886) and later to rotating-frame experiments.',
     drag: () => 1, mm: 0, wind: () => 0,
@@ -290,12 +290,13 @@ export function fizeauCsv(readings, { L, lambda, n }) {
 }
 
 /**
- * The M–M readings ([{ mark, theta (degrees), reading (mm) }], one per mark) as CSV in mark
- * order, headed by setup { L (m), lambda (m), v (m/s) }; the light is in air, n = 1.
+ * The M–M readings ([{ mark, theta (degrees), reading (mm) }], any number per mark) as CSV, one
+ * row per reading in recorded order, headed by setup { L (m), lambda (m), v (m/s) }; the light is
+ * in air, n = 1.
  */
 export function mmCsv(readings, { L, lambda, v }) {
   return csvText('Michelson–Morley readings',
     [`L = ${L} m (each arm)`, `λ = ${tidyNumber(lambda * 1e9, 3)} nm`, `v = ${tidyNumber(v / 1000, 3)} km/s (aether wind)`, 'n = 1 (air)'],
     [{ name: 'mark', digits: 0 }, { name: 'θ (degrees)', digits: 1 }, { name: 'reading (mm)', digits: 3 }],
-    [...readings].sort((a, b) => a.mark - b.mark).map((r) => [r.mark, r.theta, r.reading]));
+    readings.map((r) => [r.mark, r.theta, r.reading]));
 }

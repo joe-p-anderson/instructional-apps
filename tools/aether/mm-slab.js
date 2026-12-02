@@ -61,7 +61,7 @@ export function drawMMSlab(ctx, W, H, { theta = 0, phi = 0, mark = 0, marks = 16
   path([[cx - wx * half, ay - wy * half], tip]); ctx.stroke();
   const back = (k, side) => [tip[0] - wx * k + side * wy * k * 0.5, tip[1] - wy * k - side * wx * k * 0.5];
   path([tip, back(12, 1), back(12, -1)], true); ctx.fill();
-  label(ctx, 'Aether wind v', cx, 4, { ...text, baseline: 'top' });
+  label(ctx, 'Æther wind v', cx, 4, { ...text, baseline: 'top' });
 
   // The fixed ring of marks, the current one highlighted.
   ctx.strokeStyle = colors.axis; ctx.lineWidth = 1;

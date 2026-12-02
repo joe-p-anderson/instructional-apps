@@ -26,7 +26,8 @@
 //   eyepiece, State `reading`); button 'record' (Record: enabled only once the fringes have
 //   settled after a Reverse; stores (reading on flow +) − (reading on flow −) in mm at the current v
 //   and clears the first placement, as a speed change also does); button 'copy-csv' (Copy CSV,
-//   ../readings.js, the engine's fizeauCsv text); and the Revealable layers, one toggle per
+//   ../readings.js, the engine's fizeauCsv text; locking Record also locks the readings' × and
+//   Clear all); and the Revealable layers, one toggle per
 //   Model (ids in ../layers.js: lineStationary, lineTotal, lineFresnel, lineLorentz). Hiding a
 //   layer hides its line, its legend entry and its Controls-panel entry (label and note); in
 //   Standalone the toggle also turns the line off. Before those, the prediction entries
@@ -37,7 +38,9 @@
 //   the fringes at nature's position for the current flow, the crosshair at the drum's reading)
 //   (the first placement as a dashed crosshair, also marked on the drum) and 'plot' (the shift
 //   on reversal in mm against v: a line per shown Model layer, the student's dotted prediction lines, the current v
-//   marked, the recorded readings as dots and in a small readings table under the plot).
+//   marked, the recorded readings as dots; ../readings.js puts it on the Plot tab of a pane whose
+//   Readings (n) tab is the readings table in recorded order, each row with a delete ×, and a
+//   two-step Clear all).
 // Nature is the Lorentz/Einstein row: the eyepiece's fringes sit at BASE + flow·ΔN_rev/2 + noise,
 //   so a reversal moves them by ΔN_rev give or take the noise. The noise (Gaussian, σ = sigma) is
 //   drawn at mount and afresh on each Reverse, never seeded per Run.
@@ -54,7 +57,7 @@ import { createEyepiece } from '../eyepiece.js';
 import { micrometerDrum } from '../drum.js';
 import { drawFizeauSchematic } from '../fizeau-schematic.js';
 import { MODEL_STYLE, plotFrame, strokeSeries } from '../plot.js';
-import { copyButton, readingsTable } from '../readings.js';
+import { copyButton, recordedReadings } from '../readings.js';
 import { LAYERS } from '../layers.js';
 import { PREDICTIONS, fizeauLinePoints, predictedOf, predictionEntries, restorePredictions, savedPredictions }
   from '../predictions.js';
@@ -118,7 +121,7 @@ export function mount(container, setup = {}) {
       onChange: () => { if (!quiet) speedChanged(); } }),
     reverse: button({ id: 'reverse', name: 'Reverse flow', onClick: () => reverse() }),
     reading: micrometerDrum({ id: 'drum', value: initial.reading, onChange: () => { if (!quiet) update(); } }),
-    record: button({ id: 'record', name: 'Record', onClick: () => record(), onLock: () => syncRecord() }),
+    record: button({ id: 'record', name: 'Record', onClick: () => record(), onLock: (on) => { syncRecord(); recorded.lock(on); } }),
     copy: copyButton({ text: () => fizeauCsv(readings, apparatusSI()) }),
   };
   // Standalone only: the apparatus and the noise as Controls.
@@ -152,7 +155,11 @@ export function mount(container, setup = {}) {
 
   // ── Readings: the first placement, locked by Reverse, and the recorded reversal shifts ──
   let firstPlacement = null; // { flow, reading } once Reverse has locked it
-  const readings = []; // [{ v (m/s), shift (mm) }], in the order recorded; not State
+  const plotCv = h('canvas', { class: 'ae-canvas', role: 'img', 'aria-label': 'Reversal shift against water speed' });
+  // [{ v (m/s), shift (mm) }], in the order recorded; not State
+  const recorded = recordedReadings({ plot: plotCv, cols: [{ name: 'v (m/s)', digits: 2 }, { name: 'shift (mm)', digits: 3 }],
+    row: (r) => [r.v, r.shift], onChange: () => update() });
+  const readings = recorded.list;
   const ready = () => firstPlacement !== null && firstPlacement.flow !== flow && !slide;
   const placeFirst = (f) => { firstPlacement = f; ctl.reading.mark(f ? f.reading : null); };
   function syncRecord() { ctl.record.el.disabled = ctl.record.isLocked() || !ready(); }
@@ -177,8 +184,7 @@ export function mount(container, setup = {}) {
   }
   function apparatusChanged() {
     readApparatus();
-    readings.length = 0;
-    table.set([]);
+    recorded.reset();
     speedChanged();
   }
   function noiseChanged() {
@@ -191,10 +197,9 @@ export function mount(container, setup = {}) {
     // A length, as the drum reads it: (reading on flow +) − (reading on flow −), in mm.
     const now = ctl.reading.get();
     const before = firstPlacement.reading;
-    readings.push({ v: ctl.v.get(), shift: firstPlacement.flow > 0 ? before - now : now - before });
-    table.set(readings.map((r) => [r.v, r.shift]));
+    const shift = firstPlacement.flow > 0 ? before - now : now - before;
     placeFirst(null);
-    update();
+    recorded.add({ v: ctl.v.get(), shift }); // redraws and reports
   }
 
   // One animation loop: the water's dashes while v > 0, the fringes while they slide.
@@ -220,8 +225,6 @@ export function mount(container, setup = {}) {
 
   // ── Layout ──
   const schematicCv = h('canvas', { class: 'ae-canvas', role: 'img', 'aria-label': 'Fizeau apparatus' });
-  const plotCv = h('canvas', { class: 'ae-canvas', role: 'img', 'aria-label': 'Reversal shift against water speed' });
-  const table = readingsTable({ name: 'Readings', cols: [{ name: 'v (m/s)', digits: 2 }, { name: 'shift (mm)', digits: 3 }] });
   const eyepiece = createEyepiece({ draw: () => draw() });
   eyepiece.el.append(ctl.reading.el);
   const root = h('div', { class: 'fw-tool ae-tool', 'data-tool': 'aether', 'data-mode': id },
@@ -235,7 +238,7 @@ export function mount(container, setup = {}) {
       h('div', { class: 'ae-displays ae-fizeau' },
         h('div', { class: 'fw-display ae-apparatus', 'data-display': 'apparatus' }, schematicCv),
         eyepiece.el,
-        h('div', { class: 'fw-display ae-plot', 'data-display': 'plot' }, plotCv, table.el))));
+        recorded.el)));
   container.append(root);
 
   let colors = null;

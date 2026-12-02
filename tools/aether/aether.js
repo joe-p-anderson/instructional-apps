@@ -12,8 +12,8 @@
 // plumbing), styles.js (every fixed drawing colour, STYLE, and the stylesheet link), plot.js (the
 // canvas plot), layers.js (each Mode's Revealable layer ids, Node-safe), experiment.js (what the
 // Fizeau and M–M Modes share: Model-layer toggles, apparatus sliders, the plot's Model and
-// prediction lines), fizeau-schematic.js, mm-slab.js, readings.js (the readings table and Copy
-// CSV), predictions.js (the prediction entries).
+// prediction lines), fizeau-schematic.js, mm-slab.js, readings.js (the recorded readings, their
+// table and Plot | Readings pane, and Copy CSV), predictions.js (the prediction entries).
 // See each Mode module's header for its Setup, State, Controls and Displays.
 
 import { defineTool, modesOf } from '../../framework/v1/tool.js';
@@ -32,7 +32,7 @@ function mount(container, modeId = MODES[0].id, setup = {}) {
 
 export default defineTool({
   id: 'aether',
-  title: 'Aether',
+  title: 'Æther',
   modes: modesOf(MODES),
   layout: 'side',
   mount,

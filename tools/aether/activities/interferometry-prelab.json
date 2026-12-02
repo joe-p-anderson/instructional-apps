@@ -73,7 +73,7 @@
         {
           "id": "time-difference",
           "title": "Turn a time difference into a fringe shift",
-          "prompt": "Light returning along one arm arrives a time Δ<i>t</i> after light along the other: the locked <b>Time difference Δt</b> slider shows it. In that time light travels an extra path <i>c</i>Δ<i>t</i>, so the fringes are shifted by Δ<i>N</i> = <i>c</i>Δ<i>t</i>/λ. Using your λ from the first Task, work out ΔN. This is the bridge to the aether experiments: a difference of a few femtoseconds in the light's travel time is a shift you can see.",
+          "prompt": "Light returning along one arm arrives a time Δ<i>t</i> after light along the other: the locked <b>Time difference Δt</b> slider shows it. In that time light travels an extra path <i>c</i>Δ<i>t</i>, so the fringes are shifted by Δ<i>N</i> = <i>c</i>Δ<i>t</i>/λ. Using your λ from the first Task, work out ΔN. This is the bridge to the æther experiments: a difference of a few femtoseconds in the light's travel time is a shift you can see.",
           "questions": [
             {
               "id": "dN",

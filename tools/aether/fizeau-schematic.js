@@ -25,14 +25,10 @@ const { water: WATER, waterEdge: WATER_EDGE, dash: DASH, glassEdge: GLASS_EDGE, 
 // The figure's own coordinates (the box below is what has to fit).
 const BOX = { x: 10, y: 70, w: 780, h: 360 };
 const TUBE = 'M175 190 H292 V80 H328 V190 H365 V225 H230 V270 H365 V305 H328 V400 H292 V305 H175 Z';
-// Flow + runs each dash line from its first point to its second.
-const FLOW_LINES = [
-  [[310, 86], [310, 190]], // inlet, down
-  [[300, 207], [182, 207]], // upper arm, left
-  [[202, 207], [202, 288]], // bend, down
-  [[182, 288], [360, 288]], // lower arm, right
-  [[310, 305], [310, 396]], // outlet, down
-];
+// The water's centreline, one unbroken path that flow + runs from first point to last: down the
+// inlet, left along the upper arm, down the bend, right along the lower arm, down the outlet. (The
+// arms' stubs beyond the inlet, the outlet and the bend carry light, not flow.)
+const FLOW_PATH = [[310, 86], [310, 207.5], [202.5, 207.5], [202.5, 287.5], [310, 287.5], [310, 396]];
 const GREEN = [[580, 395], [580, 244], [430, 203], [110, 203], [32, 244], [110, 288], [430, 288], [584, 248], [690, 248]];
 const ORANGE = [[574, 395], [574, 236], [430, 296], [110, 296], [32, 236], [110, 211], [430, 211], [576, 232], [690, 232]];
 
@@ -62,7 +58,10 @@ export function drawFizeauSchematic(ctx, W, H, { flow = 1, phase = 0, colors, fo
   ctx.strokeStyle = DASH; ctx.globalAlpha = 0.6; ctx.lineWidth = 2.5;
   ctx.setLineDash([6, 10]);
   ctx.lineDashOffset = plus ? -phase : phase;
-  for (const [a, b] of FLOW_LINES) { ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  FLOW_PATH.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+  ctx.stroke();
   ctx.restore();
   // The v arrows beside the inlet and the outlet.
   for (const y of [125, 355]) vArrow(ctx, 268, y, plus, colors.ink);

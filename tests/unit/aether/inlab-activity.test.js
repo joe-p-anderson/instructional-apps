@@ -62,7 +62,7 @@ const predictTask = (part) => part.tasks[0].id;
 
 test('the Activity names the aether Tool, for PHY 2300, with Moving medium, Fizeau and Michelson–Morley Parts', () => {
   assert.equal(activity.id, 'aether-experiments');
-  assert.equal(activity.title, 'Aether experiments');
+  assert.equal(activity.title, 'Æther experiments');
   assert.equal(activity.course, 'PHY 2300');
   assert.equal(activity.tool, 'aether');
   assert.deepEqual(activity.parts.map((p) => [p.id, p.mode]), [['medium', 'medium'], ['fizeau', 'fizeau'], ['mm', 'mm']]);
@@ -90,7 +90,7 @@ test('the Moving medium Part ends with the aether wind follow-up, recorded only'
   const last = task.questions.at(-1);
   assert.equal(last.id, 'wind');
   assert.equal(last.kind, 'text');
-  assert.match(last.prompt, /aether wind/i);
+  assert.match(last.prompt, /æther wind/i);
   assert.match(last.prompt, /dial/i);
 });
 

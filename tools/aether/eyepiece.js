@@ -20,11 +20,17 @@
 //     shade       optional (x, offset) -> [r, g, b] 0..255, the colour at x outright (white
 //                 light's coloured fringes); it replaces intensity and color
 //     lambda      wavelength in nm, for the default colour (default 550)
+//     full        optional true: the Full pattern instead of the magnified view: the whole
+//                 bullseye of RINGS ring orders out to the field's edge, the same pattern and
+//                 offset (intensity or shade at x = (r/ρ)², so as the offset grows the rings swell
+//                 out of the centre), with a box round the patch the magnified view shows, on the
+//                 right where the rings run nearly straight and up and down; no scale, no
+//                 crosshair
 //   }
 //   display  the Display contract entry: { id, label, snapshot, toScreen }. toScreen(x, y) is the
 //           client position of the point x mm right of the fiducial and y mm above the field's
 //           centre (null until laid out). `draw` (the Mode's full redraw) runs before a
-//           snapshot so it shows the current State.
+//           snapshot so it shows the current State. toScreen is null in the Full pattern too.
 //
 // The scale is fixed at PX_PER_MM CSS px per mm of the focal plane at every Display size, so a
 // fringe's width on screen is its spacing (proportional to λ) and the micrometer drum's gain
@@ -39,6 +45,9 @@ import { STYLE } from './styles.js';
 
 export const PX_PER_MM = 400;
 
+const RINGS = 9; // ring orders from the centre to the edge of the Full pattern
+const BOX_AT = 0.62; // the magnified patch's centre, as a fraction of the field's radius
+
 const LOOK = STYLE.eyepiece;
 
 export function createEyepiece({ id = 'eyepiece', label = 'Eyepiece', draw } = {}) {
@@ -47,7 +56,8 @@ export function createEyepiece({ id = 'eyepiece', label = 'Eyepiece', draw } = {
   let frame = null; // { cx, cy } in canvas CSS px, once laid out
 
   function render(view = {}) {
-    const { offset = 0, crosshair = 0, ghost = null, intensity = fringeIntensity, lambda = 550, shade = null } = view;
+    const { offset = 0, crosshair = 0, ghost = null, intensity = fringeIntensity, lambda = 550, shade = null,
+      full = false } = view;
     const spacing = view.spacing ?? fringeSpacing(lambda * 1e-9);
     const color = view.color ?? wavelengthColor(lambda);
     const { ctx, W, H, laidOut } = prepCanvas(canvas, LOOK.field);
@@ -59,16 +69,22 @@ export function createEyepiece({ id = 'eyepiece', label = 'Eyepiece', draw } = {
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, 2 * Math.PI);
     ctx.clip();
+    const rgbAt = (x) => {
+      if (shade) return shade(x, offset);
+      const k = 0.04 + 0.96 * Math.max(0, Math.min(1, intensity(x, offset)));
+      return color.map((c) => c * k);
+    };
+    if (full) {
+      drawRings(ctx, cx, cy, R, rgbAt, (2 * R) / PX_PER_MM / spacing);
+      ctx.restore();
+      drawBarrel(ctx, cx, cy, R);
+      frame = null; // no mm-from-the-fiducial frame in this view
+      return;
+    }
     // The fringes: one column per CSS px, brightness from the pattern.
     for (let px = Math.floor(cx - R); px < cx + R; px += 1) {
-      const x = (px + 0.5 - cx) / PX_PER_MM / spacing; // fringes
-      let rgb;
-      if (shade) rgb = shade(x, offset);
-      else {
-        const k = 0.04 + 0.96 * Math.max(0, Math.min(1, intensity(x, offset)));
-        rgb = color.map((c) => c * k);
-      }
-      ctx.fillStyle = `rgb(${rgb.map((c) => Math.round(Math.max(0, Math.min(255, c)))).join(',')})`;
+      const rgb = rgbAt((px + 0.5 - cx) / PX_PER_MM / spacing); // x in fringes
+      ctx.fillStyle = `rgb(${rgb.map(toByte).join(',')})`;
       ctx.fillRect(px, cy - R, 1, 2 * R);
     }
     // The fiducial scale: ticks every 0.05 mm over ±0.4 mm, longer each 0.1, longest at the fiducial.
@@ -83,12 +99,7 @@ export function createEyepiece({ id = 'eyepiece', label = 'Eyepiece', draw } = {
     outlinedLine(ctx, X(crosshair), cy - R, X(crosshair), cy + R, 1.5);
     outlinedLine(ctx, X(crosshair) - 26, cy, X(crosshair) + 26, cy, 1.5);
     ctx.restore();
-    // The eyepiece's barrel.
-    ctx.lineWidth = 8;
-    ctx.strokeStyle = LOOK.ring;
-    ctx.beginPath();
-    ctx.arc(cx, cy, R + 4, 0, 2 * Math.PI);
-    ctx.stroke();
+    drawBarrel(ctx, cx, cy, R);
     frame = laidOut ? { cx, cy } : null;
   }
 
@@ -104,6 +115,39 @@ export function createEyepiece({ id = 'eyepiece', label = 'Eyepiece', draw } = {
     render,
     display: { id, label, snapshot: snapshotOf(canvas, draw ?? (() => render())), toScreen },
   };
+}
+
+const toByte = (c) => Math.round(Math.max(0, Math.min(255, c)));
+
+/** The eyepiece's barrel round a field of radius R. */
+function drawBarrel(ctx, cx, cy, R) {
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = LOOK.ring;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R + 4, 0, 2 * Math.PI);
+  ctx.stroke();
+}
+
+/**
+ * The Full pattern in a field of radius R (CSS px): rings at x = (r/ρ)² with ρ = R/√RINGS, drawn
+ * as filled discs from the edge inwards, one px of radius each, and a box round the patch the
+ * magnified view shows. That view's field is `fieldFringes` fringes wide; at the box's centre the
+ * rings are ρ²/(2·r) px apart.
+ */
+function drawRings(ctx, cx, cy, R, rgbAt, fieldFringes) {
+  const rho2 = (R * R) / RINGS;
+  for (let r = Math.ceil(R); r > 0; r -= 1) {
+    const rgb = rgbAt(((r - 0.5) * (r - 0.5)) / rho2);
+    ctx.fillStyle = `rgb(${rgb.map(toByte).join(',')})`;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+  const boxX = cx + BOX_AT * R;
+  const half = Math.min(R / 3, (fieldFringes * (rho2 / (2 * BOX_AT * R))) / 2);
+  const [left, right, top, bottom] = [boxX - half, boxX + half, cy - half, cy + half];
+  for (const [x0, y0, x1, y1] of [[left, top, right, top], [right, top, right, bottom], [right, bottom, left, bottom],
+    [left, bottom, left, top]]) outlinedLine(ctx, x0, y0, x1, y1, 1.5);
 }
 
 /** A white line with a dark edge, readable on bright and dark fringes alike. */

@@ -70,14 +70,32 @@
 .ae-tool .ae-swatch-dashed { background: repeating-linear-gradient(90deg, var(--ae-swatch) 0 7px, transparent 7px 12px); }
 .ae-tool .ae-model-note { margin: 2px 0 8px 28px; font-size: 13px; line-height: 1.35; color: var(--fw-text-dim); }
 
-/* Recorded readings (readings.js): the plot Display is the canvas over a short readings table;
-   Copy CSV sits with its status in the Controls panel. */
+/* The plot pane (readings.js plotPane): Plot | Readings (n) tabs over two panes that share one
+   grid cell; the hidden pane is only invisible, so the plot canvas keeps its size. Copy CSV sits
+   with its status in the Controls panel. */
 .ae-tool .ae-plot { display: flex; flex-direction: column; }
-.ae-tool .ae-plot > .ae-canvas { flex: 1 1 0; height: auto; min-height: 0; }
-.ae-tool .ae-readings {
-  flex: none; max-height: 84px; overflow-y: auto; border-top: 1px solid var(--fw-border);
-  background: var(--fw-surface); font-size: 13px;
+.ae-tool .ae-tabs { flex: none; display: flex; gap: 2px; border-bottom: 1px solid var(--fw-border); background: var(--fw-surface); }
+.ae-tool .ae-tab {
+  border: 0; border-bottom: 3px solid transparent; background: none; padding: 4px 12px; font: inherit;
+  font-size: 14px; color: var(--fw-text-dim); cursor: pointer;
 }
+.ae-tool .ae-tab:hover { color: var(--fw-blue); }
+.ae-tool .ae-tab:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: -3px; }
+.ae-tool .ae-tab[aria-selected="true"] { color: var(--fw-text); border-bottom-color: var(--fw-blue); font-weight: 600; }
+.ae-tool .ae-panes { flex: 1 1 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.ae-tool .ae-pane { grid-area: 1 / 1; min-height: 0; display: flex; flex-direction: column; }
+.ae-tool .ae-pane[data-hidden] { visibility: hidden; }
+.ae-tool .ae-pane > .ae-canvas { flex: 1 1 0; height: auto; min-height: 0; }
+.ae-tool .ae-readings-box { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; background: var(--fw-surface); }
+.ae-tool .ae-readings-bar { flex: none; display: flex; justify-content: flex-end; padding: 4px 8px; }
+.ae-tool .ae-readings { flex: 1 1 0; min-height: 0; overflow-y: auto; font-size: 13px; }
+.ae-tool .ae-delete {
+  border: 0; background: none; padding: 0 4px; font: inherit; font-size: 15px; line-height: 1;
+  color: var(--fw-text-dim); cursor: pointer;
+}
+.ae-tool .ae-delete:hover { color: var(--fw-red); }
+.ae-tool .ae-delete:focus-visible { outline: 2px solid var(--fw-blue); }
+.ae-tool .ae-delete:disabled, .ae-tool .ae-clear:disabled { cursor: not-allowed; opacity: 0.5; }
 .ae-tool .ae-readings table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .ae-tool .ae-readings th, .ae-tool .ae-readings td { padding: 1px 8px; text-align: right; }
 .ae-tool .ae-readings thead th { position: sticky; top: 0; background: var(--fw-surface); color: var(--fw-text-dim); font-weight: 600; }
@@ -125,3 +143,16 @@
 .ae-tool .ae-panel-head { flex: none; min-height: 62px; padding: 6px 8px 4px; border-bottom: 1px solid var(--fw-border); }
 .ae-tool .ae-panel-title { margin: 0; font-size: 14px; line-height: 1.25; color: var(--fw-text); }
 .ae-tool .ae-panel-sub { margin: 2px 0 0; font-size: 13px; line-height: 1.25; color: var(--fw-text-dim); }
+
+/* The Interference eyepiece's view switch (Full pattern | Microscope) over the field; the Full
+   pattern is for looking only, so it has no drum. */
+.ae-tool .ae-view { flex: none; display: flex; justify-content: center; padding: 6px 8px; background: var(--fw-surface); border-bottom: 1px solid var(--fw-border); }
+.ae-tool .ae-view-btn {
+  border: 1px solid var(--fw-border-dk); background: var(--fw-surface); color: var(--fw-text); font: inherit;
+  font-size: 13px; padding: 3px 12px; cursor: pointer;
+}
+.ae-tool .ae-view-btn:first-child { border-radius: 4px 0 0 4px; }
+.ae-tool .ae-view-btn:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
+.ae-tool .ae-view-btn[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue); color: #fff; }
+.ae-tool .ae-view-btn:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: 2px; }
+.ae-tool .ae-eyepiece[data-view="full"] .ae-drum { display: none; }

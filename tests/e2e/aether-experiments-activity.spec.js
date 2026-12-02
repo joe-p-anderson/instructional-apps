@@ -4,13 +4,13 @@ import { test, expect } from '@playwright/test';
 // until it passes. Drawing, physics values and the Moving medium panels are covered elsewhere.
 
 const PAGE = '/tools/aether/activities/aether-experiments.html';
-const MODELS = ['Stationary aether, no drag (strawman)', 'Total drag by all matter (strawman)',
+const MODELS = ['Stationary æther, no drag (strawman)', 'Total drag by all matter (strawman)',
   'Fresnel partial drag', 'Lorentz (contraction + Fresnel drag) / Einstein'];
 
 async function open(page) {
   await page.goto(PAGE);
   await page.waitForFunction(() => window.activityHost);
-  await expect(page).toHaveTitle('Aether experiments');
+  await expect(page).toHaveTitle('Æther experiments');
   await page.getByRole('textbox', { name: 'Your name' }).fill('Ada Lovelace');
   await page.getByRole('button', { name: 'Start' }).click();
 }
