@@ -41,7 +41,8 @@ export const STYLE = freeze({
     mark: '#1b4f8a', index: '#b81c1c', font: '13px system-ui, sans-serif',
   },
   eyepiece: { field: '#050505', ring: '#3a3a3a', line: '#ffffff', lineEdge: 'rgba(0,0,0,0.75)' },
-  medium: { water: 'rgba(56, 140, 220, 0.16)', streak: 'rgba(56, 140, 220, 0.55)' },
+  // The water's fill, its flow's arrows and the aether's arrows (Moving medium).
+  medium: { water: 'rgba(56, 140, 220, 0.16)', waterArrow: '#0e7490', aether: '#9333ea' },
 });
 
 export const toolStyles = () => h('link', { rel: 'stylesheet', href: new URL('./aether.css', import.meta.url).href });
