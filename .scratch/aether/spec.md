@@ -65,7 +65,7 @@ Three Parts. Students may do them in any order relative to the bench.
   - Lorentz/Einstein: no aether, so nothing changes.
 
   The aether arrows follow the full drift. Light's lab speed, the wavefronts and the arrow sum use its component along the light. This sets up Michelson–Morley and shows why Total drag survives it. Why Fizeau's loop cancels the wind is left to an Activity Task and is not shown in the Tool.
-- **Controls:** the four Model toggles, v and n sliders, the Aether wind toggle and the wind-direction dial. Running n down to 1 makes Stationary, Fresnel and Lorentz/Einstein alike (no drag in air); Total drag still differs, its light carried at c + v.
+- **Controls:** the four Model toggles; a Water speed slider (0 to the top speed, its reset at 0) with a Reverse flow button, State v staying signed; an n slider whose reset goes to 1 (air); the Aether wind toggle and the wind-direction dial. Running n down to 1 makes Stationary, Fresnel and Lorentz/Einstein alike (no drag in air); Total drag still differs, its light carried at c + v.
 - **No numbers:** no speed readout, no f and no formula, because students derive f = 1 − 1/n² on paper during lab.
 - **Labels:** the aether panels are labeled as the 1880s models.
 - **Prompts:** the exploration asks how fast the aether drifts compared with the water (not what share of it moves), and an ungraded follow-up has students turn on the aether wind, turn the dial, and say which Models have a wind through the lab and what an experiment that turns with Earth would see.
