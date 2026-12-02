@@ -145,7 +145,7 @@
         {
           "id": "measure",
           "title": "Take one turn of readings",
-          "prompt": "The Model curves are now shown and your predictions are locked. At each mark, turn the micrometer drum until the crosshair sits on the centre of the same bright fringe, press <b>Record</b>, then <b>Next mark</b> to turn the slab on by 22.5°. Go once round all 16 marks. Recording a mark again replaces its reading.",
+          "prompt": "First measure and note the fringe spacing: put the crosshair on one bright fringe, read the drum, move it to the next bright fringe and read it again. The Model curves are now shown and your predictions are locked; readings and the plot are in mm. At each mark, turn the micrometer drum until the crosshair sits on the centre of the same bright fringe, press <b>Record</b>, then <b>Next mark</b> to turn the slab on by 22.5°. Go once round all 16 marks. Recording a mark again replaces its reading.",
           "show": [
             "curveStationary",
             "curveTotal",
@@ -168,7 +168,7 @@
         {
           "id": "export",
           "title": "Copy your readings",
-          "prompt": "Press <b>Copy CSV</b> and paste the readings into your spreadsheet or lab notebook. On paper, estimate the uncertainty from the scatter of this one turn, and decide whether the data is consistent with no shift or with the cos 2θ signal of an aether at rest. Submit once your readings are saved: they are not kept in the Report.",
+          "prompt": "Press <b>Copy CSV</b> and paste the readings into your spreadsheet or lab notebook. The readings are in mm: on paper, convert them to fringes by dividing by the fringe spacing you measured, then estimate the uncertainty from the scatter of this one turn, and decide whether the data is consistent with no shift or with the cos 2θ signal of an aether at rest. Submit once your readings are saved: they are not kept in the Report.",
           "points": 0
         }
       ]
