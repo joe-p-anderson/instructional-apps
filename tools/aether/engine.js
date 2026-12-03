@@ -2,7 +2,7 @@
 // import from Node (tests/unit/aether/engine.test.js pins it down).
 //
 // Units: SI throughout (metres, seconds). Fringe quantities are in fringes (one fringe is one
-// wavelength of optical path difference). A Mode converts to its display units (µm, nm).
+// wavelength of optical path difference). A Mode converts to its display units (µm, nm, mm).
 //
 //   mirrorFringes(dd, lambda) -> N        fringes sent past the fiducial when one mirror of a
 //       Michelson interferometer moves by dd: N = 2Δd/λ (the light crosses the gap twice)
@@ -11,6 +11,9 @@
 //       fringe sits at x = offset and the pattern repeats every fringe
 //   timeFringes(dt, lambda) -> ΔN         the fringe shift for a time difference dt between the
 //       two arms: ΔN = cΔt/λ (C is the speed of light, m/s)
+//   MIRROR_TILT, fringeSpacing(lambda) -> mm   the fringe spacing in the eyepiece's focal plane
+//       for wavelength lambda (m), in mm (the micrometer's unit, the one non-SI result here):
+//       λ/(2·MIRROR_TILT), so it is proportional to λ; 0.25 mm at 400 nm, 0.4375 mm at 700 nm
 //   whiteLightIntensity(x, offset, lambda0) -> 0..1   the white-light pattern: the mean of the
 //       monochrome patterns of WHITE_LIGHT's wavelengths (400 to 700 nm), with x and offset in
 //       fringes of the reference wavelength lambda0 (m, default 550 nm). Every colour is bright
@@ -19,12 +22,17 @@
 //       within a few fringes
 //
 //   MODELS, model(id)                     the Model table: per Model its label, note, Fizeau drag
-//       coefficient drag(n) and normalized M–M factor mm
-//   labSpeed(m, n, v) -> m/s              light's lab speed in water moving at v under Model m
+//       coefficient drag(n), normalized M–M factor mm and aether-wind share wind(n)
+//   labSpeed(m, n, v, earth?) -> m/s      light's lab speed in water moving at v under Model m
+//   aetherDrift(m, n, v, earth?) -> { along, across } | null   the aether's lab-frame drift (m/s)
+//       in water moving at v under Model m, along and across the light; null for Lorentz/Einstein.
+//       earth (optional) is Earth's velocity E through the aether, the aether wind's source
+//   earthVelocity(speed, psi) -> { along, across }  E at speed (m/s), psi degrees from the light
 //   FIZEAU                                the historical Fizeau setup { L, n, lambda, vMax }
 //   fizeauShift(m, { v, n, L, lambda })   Fizeau's reversal shift ΔN_rev (fringes), exact in v
 //   fizeauLine(f, setup) -> fringes/(m/s) the plotted line's slope for a drag coefficient f,
-//       8Ln²f/(λc); dragOfLine(slope, setup) is its inverse
+//       8Ln²f/(λc); dragOfLine(slope, setup) is its inverse. The plot draws it in the drum's mm,
+//       × fringeSpacing(λ) (../predictions.js fizeauLinePoints)
 //   MM                                    the historical Michelson–Morley setup { L, v, lambda, phi }
 //   mmShift(m, theta, { L, v, lambda, phi }) the M–M fringe shift ΔN(θ) (fringes), exact in v
 //   mmPeakToPeak(k, setup) -> fringes     the curve's peak-to-peak for a normalized M–M
@@ -32,8 +40,8 @@
 //   noisyReading(nature, sigma, random) a reading: nature + Gaussian noise of sd sigma, from an
 //       injectable uniform source (default Math.random)
 //   csvText(title, parts, cols, rows)     Copy CSV's text: a '# ' header line, column names, rows;
-//       fizeauCsv(readings, { L, lambda, n }) is the Fizeau one (v (m/s), ΔN_rev (fringes))
-//       and mmCsv(readings, { L, lambda, v }) the M–M one (mark, θ (degrees), reading (fringes))
+//       fizeauCsv(readings, { L, lambda, n }) is the Fizeau one (v (m/s), shift on reversal (mm))
+//       and mmCsv(readings, { L, lambda, v }) the M–M one (mark, θ (degrees), reading (mm)), in recorded order
 
 /** Fringes past the fiducial for a mirror displacement dd (m) at wavelength lambda (m). */
 export function mirrorFringes(dd, lambda) {
@@ -53,6 +61,17 @@ export function timeFringes(dt, lambda) {
   return (C * dt) / lambda;
 }
 
+/**
+ * The fixed mirror tilt (rad) that sets the fringe spacing in the eyepiece. Chosen so a fringe is
+ * a few tenths of a mm and, at the eyepiece's PX_PER_MM, about 100 to 175 px across 400 to 700 nm.
+ */
+export const MIRROR_TILT = 0.8e-3;
+
+/** The fringe spacing (mm) in the eyepiece at wavelength lambda (m): λ/(2·MIRROR_TILT). */
+export function fringeSpacing(lambda) {
+  return (lambda / (2 * MIRROR_TILT)) * 1e3;
+}
+
 /** The wavelengths (m) white light sums, every 25 nm across the visible, equally weighted. */
 export const WHITE_LIGHT = Array.from({ length: 13 }, (_, i) => (400 + 25 * i) * 1e-9);
 
@@ -69,35 +88,38 @@ export function whiteLightIntensity(x, offset = 0, lambda0 = 550e-9) {
 const fresnelDrag = (n) => 1 - 1 / (n * n);
 
 /**
- * The four Models, in display order. Each: { id, label, short, strawman, note, drag(n), mm }.
+ * The four Models, in display order. Each: { id, label, short, strawman, note, drag(n), mm, wind(n) }.
  *   label     the Model's name in the Tool, with "(strawman)" on the two strawmen
  *   short     a compact name for a plot legend
  *   note      a sentence or two shown with the Model ('' when it has none)
  *   drag(n)   Fizeau's drag coefficient f at refractive index n
  *   mm        the normalized Michelson–Morley shift: peak-to-peak over 2Lv²/(λc²), 1 or 0
+ *   wind(n)   the share of the aether wind −E that blows through the water at index n (Moving
+ *             medium): Stationary all of it, Fresnel 1 − f (the aether the water does not drag),
+ *             Total drag none (Earth drags its aether), Lorentz/Einstein none (no aether)
  */
 export const MODELS = Object.freeze([
   {
-    id: 'stationary', label: 'Stationary aether, no drag (strawman)', short: 'Stationary (strawman)',
-    strawman: true, note: '', drag: () => 0, mm: 1,
+    id: 'stationary', label: 'Stationary æther, no drag (strawman)', short: 'Stationary (strawman)',
+    strawman: true, note: '', drag: () => 0, mm: 1, wind: () => 1,
   },
   {
     id: 'total', label: 'Total drag by all matter (strawman)', short: 'Total drag (strawman)',
     strawman: true,
-    note: 'Not historical Stokes. Stokes’s dragged aether (1845) was given Fresnel’s coefficient inside '
+    note: 'Not historical Stokes. Stokes’s dragged æther (1845) was given Fresnel’s coefficient inside '
       + 'moving bodies, so it survives both experiments here. It fell to stellar aberration (Lorentz, '
       + '1886) and later to rotating-frame experiments.',
-    drag: () => 1, mm: 0,
+    drag: () => 1, mm: 0, wind: () => 0,
   },
   {
     id: 'fresnel', label: 'Fresnel partial drag', short: 'Fresnel',
-    strawman: false, note: '', drag: fresnelDrag, mm: 1,
+    strawman: false, note: '', drag: fresnelDrag, mm: 1, wind: (n) => 1 - fresnelDrag(n),
   },
   {
     id: 'lorentz', label: 'Lorentz (contraction + Fresnel drag) / Einstein', short: 'Lorentz / Einstein',
     strawman: false,
     note: 'Lorentz and Einstein agree on every experiment here; they differ in what they explain.',
-    drag: fresnelDrag, mm: 0,
+    drag: fresnelDrag, mm: 0, wind: () => 0,
   },
 ].map((m) => Object.freeze(m)));
 
@@ -111,10 +133,22 @@ const modelOf = (m) => (typeof m === 'string' ? model(m) : m);
 /**
  * The lab speed (m/s) of light in a medium of index n moving at v (m/s, signed: + along the
  * light) under Model m (a Model or its id): Stationary c/n, Total drag c/n + v, Fresnel
- * c/n + fv, Lorentz/Einstein the exact relativistic sum (c/n + v)/(1 + v/(nc)).
+ * c/n + fv, Lorentz/Einstein the exact relativistic sum (c/n + v)/(1 + v/(nc)). With Earth's
+ * velocity `earth` through the aether (optional, { along, across } m/s), an aether Model's light
+ * also runs with the aether wind's part along the light (aetherDrift); Lorentz/Einstein ignores it.
  */
-export function labSpeed(m, n, v) {
-  return C / n + drift(m, n, v);
+export function labSpeed(m, n, v, earth) {
+  return C / n + drift(m, n, v) - modelOf(m).wind(n) * (earth?.along ?? 0);
+}
+
+/**
+ * Earth's velocity E through the aether, as { along, across } the light (m/s): `speed` at `psi`
+ * degrees from the light's direction, in the plane of the picture (90° is across, to the
+ * light's left with y up).
+ */
+export function earthVelocity(speed, psi) {
+  const a = (psi * Math.PI) / 180;
+  return { along: speed * Math.cos(a), across: speed * Math.sin(a) };
 }
 
 // labSpeed − c/n, worked out so it keeps full precision at small v (Fizeau's shift is the
@@ -128,6 +162,22 @@ function drift(m, n, v) {
     case 'lorentz': return (fresnelDrag(n) * v) / (1 + v / (n * C));
     default: throw new Error(`aether: unknown Model '${m}'`);
   }
+}
+
+/**
+ * The aether's lab-frame drift (m/s) in a medium of index n moving at v (m/s, + along the light)
+ * under Model m (a Model or its id), as a vector { along, across } the light: Stationary none,
+ * Total drag v, Fresnel fv = (1 − 1/n²)v. Lorentz/Einstein has no aether: null. With Earth's
+ * velocity `earth` through the aether (optional, { along, across } m/s; earthVelocity) a wind
+ * −E adds: Stationary drifts at −E, Fresnel at fv − (1 − f)E, Total drag still at v (Earth
+ * drags its aether). An aether Model's light runs at c/n + along (labSpeed).
+ */
+export function aetherDrift(m, n, v, earth) {
+  if (modelOf(m)?.id === 'lorentz') return null;
+  const dragged = drift(m, n, v); // throws for an unknown Model
+  const k = modelOf(m).wind(n);
+  // + 0 turns −0 (no drift, v < 0, or no wind) into 0
+  return { along: dragged - k * (earth?.along ?? 0) + 0, across: -k * (earth?.across ?? 0) + 0 };
 }
 
 /** The historical Fizeau setup: tube length L (m, each of two), water's n, λ (m), top speed (m/s). */
@@ -229,20 +279,24 @@ export function csvText(title, parts, cols, rows) {
     ...rows.map((r) => r.map((x, i) => tidyNumber(x, cols[i].digits)).join(','))].join('\n');
 }
 
-/** The Fizeau readings ([{ v (m/s), dN (fringes) }]) as CSV, headed by setup { L (m), lambda (m), n }. */
+/**
+ * The Fizeau readings ([{ v (m/s), shift (mm, the drum's shift on reversal) }]) as CSV, headed by
+ * setup { L (m), lambda (m), n }. No fringe spacing: students measure it and convert on paper.
+ */
 export function fizeauCsv(readings, { L, lambda, n }) {
   return csvText('Fizeau readings', [`L = ${L} m (each arm)`, `λ = ${tidyNumber(lambda * 1e9, 3)} nm`, `n = ${n}`],
-    [{ name: 'v (m/s)', digits: 2 }, { name: 'ΔN_rev (fringes)', digits: 3 }],
-    readings.map((r) => [r.v, r.dN]));
+    [{ name: 'v (m/s)', digits: 2 }, { name: 'shift on reversal (mm)', digits: 4 }],
+    readings.map((r) => [r.v, r.shift]));
 }
 
 /**
- * The M–M readings ([{ mark, theta (degrees), reading (fringes) }], one per mark) as CSV in mark
- * order, headed by setup { L (m), lambda (m), v (m/s) }; the light is in air, n = 1.
+ * The M–M readings ([{ mark, theta (degrees), reading (mm) }], any number per mark) as CSV, one
+ * row per reading in recorded order, headed by setup { L (m), lambda (m), v (m/s) }; the light is
+ * in air, n = 1.
  */
 export function mmCsv(readings, { L, lambda, v }) {
   return csvText('Michelson–Morley readings',
     [`L = ${L} m (each arm)`, `λ = ${tidyNumber(lambda * 1e9, 3)} nm`, `v = ${tidyNumber(v / 1000, 3)} km/s (aether wind)`, 'n = 1 (air)'],
-    [{ name: 'mark', digits: 0 }, { name: 'θ (degrees)', digits: 1 }, { name: 'reading (fringes)', digits: 3 }],
-    [...readings].sort((a, b) => a.mark - b.mark).map((r) => [r.mark, r.theta, r.reading]));
+    [{ name: 'mark', digits: 0 }, { name: 'θ (degrees)', digits: 1 }, { name: 'reading (mm)', digits: 3 }],
+    readings.map((r) => [r.mark, r.theta, r.reading]));
 }

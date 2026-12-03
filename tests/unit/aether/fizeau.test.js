@@ -1,7 +1,8 @@
 // The aether engine's Models and Fizeau physics (the engine seam, tools/aether/engine.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIZEAU, MODELS, dragOfLine, fizeauLine, fizeauShift, model } from '../../../tools/aether/engine.js';
+import { FIZEAU, MODELS, dragOfLine, fizeauLine, fizeauShift, fringeSpacing, model } from '../../../tools/aether/engine.js';
+import { fizeauLinePoints } from '../../../tools/aether/predictions.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -69,4 +70,16 @@ test('normalization turns a dimensionless f into the plotted fringe line and bac
       close(dragOfLine(fizeauLine(f, setup), setup), f, 1e-12, `f ${f} at n ${setup.n}`);
     }
   }
+});
+
+test('in the eyepiece the line is a length: the fringe line times the fringe spacing, in mm per (m/s)', () => {
+  // Historical setup: 0.1340463 fringe per (m/s) × 0.32875 mm (526 nm) = 0.0440677 mm per (m/s) per unit f.
+  const mmSlope = (f, setup) => fizeauLinePoints(f, setup, 1, fringeSpacing(setup.lambda))[1][1];
+  close(mmSlope(1, FIZEAU), 0.0440677, 1e-6, 'unit f');
+  close(mmSlope(0.4372186, FIZEAU), 0.0192673, 1e-6, 'Fresnel in water');
+  assert.equal(mmSlope(0, FIZEAU), 0);
+  // The spacing grows with λ as the fringe count falls, so the length does not depend on λ.
+  close(mmSlope(1, { ...FIZEAU, lambda: 400e-9 }), 0.0440677, 1e-6, '400 nm');
+  close(mmSlope(1, { ...FIZEAU, lambda: 700e-9 }), 0.0440677, 1e-6, '700 nm');
+  assert.deepEqual(fizeauLinePoints(0.5, FIZEAU, 8), fizeauLinePoints(0.5, FIZEAU, 8, 1), 'the default scale is fringes');
 });

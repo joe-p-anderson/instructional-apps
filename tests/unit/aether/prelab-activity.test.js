@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRunner, decodeKey, isEncodedKey } from '../../../framework/v1/runner/index.js';
 import { workOut } from '../../../framework/v1/expression.js';
-import { mirrorFringes, timeFringes } from '../../../tools/aether/engine.js';
+import { fringeSpacing, mirrorFringes, timeFringes } from '../../../tools/aether/engine.js';
 import { stubTool } from '../runner/stub-tool.js';
 
 const ACTIVITY_FILE = new URL('../../../tools/aether/activities/interferometry-prelab.json', import.meta.url);
@@ -81,6 +81,12 @@ test('λ and the presented shift stay hidden, Δt is shown locked, and the drum 
   }
 });
 
+test('the counting prompt has the student drag the mirror itself, not a slider', () => {
+  const { prompt, hint } = taskOf('count-fringes');
+  assert.match(prompt, /drag the movable mirror/i);
+  assert.doesNotMatch(`${prompt} ${hint.text}`, /slider|typing in its box/i);
+});
+
 test('the mirror moves in the counting Task and is locked for the reading and the Δt Task', () => {
   const { runner, tool } = start();
   assert.equal(tool.controls.get('dd').isLocked, false);
@@ -105,20 +111,55 @@ test('the fringe-count Task passes λ within 3% and fails a count off by one fri
   }
 });
 
-test('the fractional-shift Task passes the reading of either neighbouring bright fringe within ±0.03', () => {
+test('the fractional-shift Task passes position ÷ spacing for either neighbouring bright fringe within ±0.05', () => {
   for (const [given, passed] of [
     ['0.75', true],
-    ['0.73', true],
+    ['0.71', true],
+    ['0.79', true],
     ['-0.25', true], // the bright fringe left of the fiducial
     ['1.75', true],
     ['0.37', false], // the presented shift alone, not what the eyepiece shows
-    ['0.25', false], // the distance to the left fringe, sign dropped
-    ['0.70', false],
+    // The right fringe's position in mm, not divided by the spacing: 0.749 fringe × 0.3397 mm =
+    // 0.254 mm, read on the drum as 0.25 (checked against the engine in the next test). It sits
+    // near 0.251, the left fringe (−0.251) with its sign dropped, which fails too.
+    ['0.254', false],
+    ['0.25', false],
+    ['0.68', false],
+    ['0.82', false],
   ]) {
     const { runner } = start();
     passUpTo(runner, 'fractional-shift');
     assert.equal(runner.submit(part.id, 'fractional-shift', { shift: given }).passed, passed, given);
   }
+});
+
+test('the fractional-shift tolerance passes drum readings each 0.01 mm off, at the engine’s spacing', () => {
+  // At 543.5 nm the spacing is 0.3397 mm and the bright fringe right of the fiducial sits at
+  // 0.749 fringe, 0.2544 mm. The drum reads to 0.01 mm: read as 0.34 and 0.25, each 0.01 off.
+  const spacing = fringeSpacing(part.setup.lambda * 1e-9);
+  const offset = stateAt().offset;
+  const position = (offset % 1) * spacing;
+  assert.ok(Math.abs(spacing - 0.34) < 0.001 && Math.abs(position - 0.254) < 0.001, `${spacing}, ${position}`);
+  for (const undivided of [position.toFixed(3), position.toFixed(2)]) { // the distractor above
+    const { runner } = start();
+    passUpTo(runner, 'fractional-shift');
+    assert.equal(runner.submit(part.id, 'fractional-shift', { shift: undivided }).passed, false, `${undivided} mm undivided`);
+  }
+  for (const [s, p] of [[0.34, 0.25], [0.34, 0.24], [0.34, 0.26], [0.33, 0.25], [0.35, 0.25]]) {
+    const { runner } = start();
+    passUpTo(runner, 'fractional-shift');
+    const given = (p / s).toFixed(3);
+    assert.equal(runner.submit(part.id, 'fractional-shift', { shift: given }).passed, true, `${p} ÷ ${s}`);
+  }
+});
+
+test('the fractional-shift prompt teaches the spacing, then the position, then position ÷ spacing', () => {
+  const prompt = taskOf('fractional-shift').prompt;
+  for (const words of ['fringe spacing', 'two neighbouring bright fringes', 'mm', '÷']) {
+    assert.ok(prompt.includes(words), `prompt mentions ${words}`);
+  }
+  assert.ok(prompt.indexOf('spacing') < prompt.indexOf('÷'));
+  assert.equal(questionOf('fractional-shift').prompt, 'Fringe shift (fringes)');
 });
 
 test('the fractional-shift key follows the mirror wherever the counting Task left it', () => {

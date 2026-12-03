@@ -17,11 +17,13 @@
 //   restorePredictions(entries, saved)   sets each entry whose saved value reads as a number
 //   PREDICTION_STYLE[id] -> { color, width, dash, alpha }   a student line, apart from the Model
 //       lines (../plot.js MODEL_STYLE): thinner, dotted, in the Model's colour.
-//   fizeauLinePoints(f, apparatus, xMax) -> [[0, 0], [xMax, ΔN]] or null when f is null: the same
-//       normalization (engine fizeauLine) the Model lines go through.
-//   mmCurvePoints(k, setup, centre) -> [[θ (degrees), reading], ...] over 0..360° or null when k is
-//       null: the cos 2(θ − φ) curve about centre with peak-to-peak mmPeakToPeak(k, setup) (engine),
-//       for the Model curves and the student's alike.
+//   fizeauLinePoints(f, apparatus, xMax, scale = 1) -> [[0, 0], [xMax, shift]] or null when f is
+//       null: the line through the origin with slope fizeauLine(f, apparatus) (engine) × scale, for
+//       the Model lines and the student's alike. scale is the reading unit per fringe, as below.
+//   mmCurvePoints(k, setup, centre, scale = 1) -> [[θ (degrees), reading], ...] over 0..360° or null
+//       when k is null: the cos 2(θ − φ) curve about centre with peak-to-peak mmPeakToPeak(k, setup)
+//       (engine) × scale, for the Model curves and the student's alike. scale is the reading unit
+//       per fringe: 1 for fringes, the fringe spacing (mm) for micrometer readings.
 // Node-safe: the DOM is touched only when predictionEntries() is called.
 
 import { createControl } from '../../framework/v1/control.js';
@@ -57,16 +59,16 @@ export function restorePredictions(entries, saved) {
 export const PREDICTION_STYLE = Object.freeze(Object.fromEntries(MODELS.map((m) => [m.id,
   Object.freeze({ color: MODEL_STYLE[m.id].color, width: 1.5, dash: [1.5, 4], alpha: 0.95 })])));
 
-export function fizeauLinePoints(f, apparatus, xMax) {
+export function fizeauLinePoints(f, apparatus, xMax, scale = 1) {
   if (f === null || !Number.isFinite(f)) return null;
-  return [[0, 0], [xMax, fizeauLine(f, apparatus) * xMax]];
+  return [[0, 0], [xMax, fizeauLine(f, apparatus) * scale * xMax]];
 }
 
 const MM_STEP = 2.5; // degrees between the curve's points
 
-export function mmCurvePoints(k, setup, centre = 0) {
+export function mmCurvePoints(k, setup, centre = 0, scale = 1) {
   if (k === null || !Number.isFinite(k)) return null;
-  const half = mmPeakToPeak(k, setup) / 2;
+  const half = (mmPeakToPeak(k, setup) * scale) / 2;
   const phi = setup.phi ?? 0;
   return Array.from({ length: 360 / MM_STEP + 1 }, (_, i) => {
     const th = i * MM_STEP;

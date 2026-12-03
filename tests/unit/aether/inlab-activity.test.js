@@ -15,7 +15,7 @@ const activity = JSON.parse(readFileSync(ACTIVITY_FILE, 'utf8'));
 // modules need a DOM). Each list is every Control id that Mode registers, so a Task naming an id
 // the Mode lacks throws here as it would in the page.
 const CONTROLS = {
-  medium: ['v', 'n'],
+  medium: ['shown', 'v', 'reverse', 'n', 'wind', 'windAngle'],
   fizeau: ['v', 'reverse', 'drum', 'record', 'copy-csv', ...LAYERS.fizeau, ...PREDICTIONS.fizeau],
   mm: ['rotate', 'drum', 'record', 'copy-csv', ...LAYERS.mm, ...PREDICTIONS.mm],
 };
@@ -30,7 +30,7 @@ const mm = partOf('mm');
 // student's prediction entries empty and no readings.
 function stateOf(part) {
   const s = part.setup;
-  if (part.mode === 'medium') return { mode: 'medium', v: s.v, n: s.n };
+  if (part.mode === 'medium') return { mode: 'medium', v: s.v, n: s.n, shown: 'stationary,total,fresnel,lorentz', wind: false, windAngle: 0 };
   const none = Object.fromEntries(PREDICTIONS[part.mode].map((name) => [name, null]));
   if (part.mode === 'fizeau') {
     return { mode: 'fizeau', v: s.v, flow: s.flow, n: s.n, L: s.L, lambda: s.lambda, reading: s.reading, sigma: s.sigma, readings: 0, ...none };
@@ -62,7 +62,7 @@ const predictTask = (part) => part.tasks[0].id;
 
 test('the Activity names the aether Tool, for PHY 2300, with Moving medium, Fizeau and Michelson–Morley Parts', () => {
   assert.equal(activity.id, 'aether-experiments');
-  assert.equal(activity.title, 'Aether experiments');
+  assert.equal(activity.title, 'Æther experiments');
   assert.equal(activity.course, 'PHY 2300');
   assert.equal(activity.tool, 'aether');
   assert.deepEqual(activity.parts.map((p) => [p.id, p.mode]), [['medium', 'medium'], ['fizeau', 'fizeau'], ['mm', 'mm']]);
@@ -83,6 +83,15 @@ test('the Moving medium Part is one exploratory Task with ungraded observation Q
   for (const q of task.questions ?? []) assert.equal(q.kind, 'text', q.id);
   const { runner } = start();
   assert.equal(runner.submit('medium', task.id, {}).passed, true);
+});
+
+test('the Moving medium Part ends with the aether wind follow-up, recorded only', () => {
+  const [task] = partOf('medium').tasks;
+  const last = task.questions.at(-1);
+  assert.equal(last.id, 'wind');
+  assert.equal(last.kind, 'text');
+  assert.match(last.prompt, /æther wind/i);
+  assert.match(last.prompt, /dial/i);
 });
 
 test('the Fizeau and M–M Parts run predict, measure, export', () => {
@@ -192,4 +201,13 @@ test('every Condition is encoded, and no prompt or Hint states a passing value',
       }
     }
   }
+});
+
+test('the Fizeau measurement prompt opens with measuring the fringe spacing (ungraded), then takes the shifts in mm', () => {
+  const task = fizeau.tasks.find((t) => t.id === 'measure');
+  assert.match(task.prompt, /^[^.]*measure the fringe spacing with the drum and note it/i);
+  assert.ok(task.prompt.includes('mm'), 'the shift is read in mm');
+  assert.equal(task.points, 0);
+  const exportTask = fizeau.tasks.find((t) => t.id === 'export');
+  assert.ok(exportTask.prompt.includes('spacing'), 'the export Task reminds them to convert with their spacing');
 });

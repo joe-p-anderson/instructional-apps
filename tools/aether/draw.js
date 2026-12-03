@@ -13,6 +13,8 @@
 //       drawFizeauSchematic and drawMMSlab take them
 //   readsAsNumber(v) -> boolean                             v is a number or numeric text (not null or
 //       ''), as a Setup or saved value must be to be taken
+//   clamp(v, lo, hi); tidy(v) rounds off float dust (12 significant digits); wrap(x, period)
+//       -> x brought into [0, period) (an angle in degrees, a mark index)
 
 export function prepCanvas(cv, background) {
   const r = cv.getBoundingClientRect();
@@ -34,6 +36,10 @@ export const lineHeightOf = (colors) => Math.max(13, colors.font.size) * 1.3;
 export const textOf = (colors) => ({ colors, font: fontOf(colors), lineH: lineHeightOf(colors) });
 
 export const readsAsNumber = (v) => v !== null && v !== '' && Number.isFinite(Number(v));
+
+export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+export const tidy = (v) => Number(v.toPrecision(12));
+export const wrap = (x, period) => ((x % period) + period) % period;
 
 export function label(ctx, text, x, y, { color, font, align = 'center', baseline = 'middle', W = Infinity, pad = 4 } = {}) {
   ctx.save();

@@ -26,14 +26,14 @@ async function setNumber(scope, name, value) {
   await box.press('Enter');
 }
 
-/** Drags the Mode's micrometer drum by `fringes` (160 CSS px per fringe, drag right = +). */
-async function dragDrum(page, mode, fringes) {
+/** Drags the Mode's micrometer drum by `mm` (400 CSS px per mm, drag right = +). */
+async function dragDrum(page, mode, mm) {
   const box = await panel(page, mode).locator('.ae-drum-strip').boundingBox();
   const y = box.y + box.height / 2;
-  const x0 = box.x + box.width / 2 - (fringes * 160) / 2;
+  const x0 = box.x + box.width / 2 - (mm * 400) / 2;
   await page.mouse.move(x0, y);
   await page.mouse.down();
-  await page.mouse.move(x0 + fringes * 160, y, { steps: 8 });
+  await page.mouse.move(x0 + mm * 400, y, { steps: 8 });
   await page.mouse.up();
 }
 
@@ -48,7 +48,7 @@ async function copyCsv(page, mode) {
 
 test('the Standalone page loads the four Mode tabs, opening on Interference', async ({ page }) => {
   await open(page);
-  await expect(page).toHaveTitle('Aether');
+  await expect(page).toHaveTitle('Æther');
   await expect(page.getByRole('tab')).toHaveText(['Interference', 'Moving medium', 'Fizeau', 'Michelson–Morley']);
   await expect(page.getByRole('tab', { name: 'Interference' })).toHaveAttribute('aria-selected', 'true');
   expect(await page.evaluate(() => window.toolHost.modes.map((m) => m.id))).toEqual(MODES);
@@ -61,7 +61,7 @@ test('the Standalone page loads the four Mode tabs, opening on Interference', as
   }
 });
 
-test('one Fizeau reading (drag, Reverse flow, drag again, Record) adds a plot point, and Copy CSV has the header', async ({ page }) => {
+test('one Fizeau reading (drag, Reverse flow, drag again, Record) adds a plot point, and Copy CSV has the header and the shift in mm', async ({ page }) => {
   await open(page);
   await openTab(page, 'Fizeau');
   const fizeau = panel(page, 'fizeau');
@@ -71,10 +71,10 @@ test('one Fizeau reading (drag, Reverse flow, drag again, Record) adds a plot po
   const record = fizeau.getByRole('button', { name: 'Record' });
   await expect(record).toBeDisabled();
 
-  await dragDrum(page, 'fizeau', 0.5);
+  await dragDrum(page, 'fizeau', 0.2);
   await fizeau.getByRole('button', { name: 'Reverse flow' }).click();
   await expect(record).toBeEnabled();
-  await dragDrum(page, 'fizeau', -0.4);
+  await dragDrum(page, 'fizeau', -0.15);
   await record.click();
 
   await expect(fizeau.locator('.ae-readings tbody tr')).toHaveCount(1);
@@ -82,8 +82,11 @@ test('one Fizeau reading (drag, Reverse flow, drag again, Record) adds a plot po
   const csv = await copyCsv(page, 'fizeau');
   const [header, cols, row] = csv.split('\n');
   expect(header).toBe('# Fizeau readings: L = 1.487 m (each arm), λ = 526 nm, n = 1.333');
-  expect(cols).toBe('v (m/s),ΔN_rev (fringes)');
-  expect(row).toMatch(/^7,0\.\d+$/);
+  expect(cols).toBe('v (m/s),shift on reversal (mm)');
+  // The drum moved from 0.2 mm (flow +) to 0.05 mm (flow −): the shift is that length, not fringes.
+  const [v, shift] = row.split(',').map(Number);
+  expect(v).toBe(7);
+  expect(Math.abs(shift - 0.15)).toBeLessThan(0.01);
 });
 
 const plotShot = (page, mode) => page.evaluate((i) => window.toolHost.instances[i].displays.find((d) => d.id === 'plot').snapshot(),
@@ -109,7 +112,7 @@ test("Michelson–Morley has L, λ and σ Controls: Michelson's 1881 arms (1.2 m
   await openTab(page, 'Michelson–Morley');
   const mm = panel(page, 'mm');
   // Every Model curve can be toggled.
-  for (const name of ['Stationary aether, no drag (strawman) curve', 'Lorentz (contraction + Fresnel drag) / Einstein curve']) {
+  for (const name of ['Stationary æther, no drag (strawman) curve', 'Lorentz (contraction + Fresnel drag) / Einstein curve']) {
     const box = mm.getByRole('checkbox', { name, exact: true });
     await expect(box).toBeChecked();
   }
@@ -143,7 +146,34 @@ test('the micrometer drum has no fine nudge: arrow keys leave the reading, Home 
     expect((await state(page, 'interference')).reading, key).toBe(before);
   }
   await drum.press('End');
-  expect((await state(page, 'interference')).reading).toBe(2);
+  expect((await state(page, 'interference')).reading).toBe(1);
   await drum.press('Home');
-  expect((await state(page, 'interference')).reading).toBe(-2);
+  expect((await state(page, 'interference')).reading).toBe(-1);
+});
+
+// The one smoke test for the movable mirror (no unit seam reaches its pointer handling): a drag
+// in the schematic moves Δd at about one fringe per 20 px at 632.8 nm, and the readout follows.
+test('dragging the movable mirror in the schematic changes Δd at about one fringe per 20 px', async ({ page }) => {
+  await open(page);
+  const interference = panel(page, 'interference');
+  const mirror = interference.getByRole('slider', { name: 'Mirror displacement Δd (µm)' });
+  const box = await mirror.boundingBox();
+  const x = box.x + box.width / 2; const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 200, y, { steps: 10 });
+  await page.mouse.up();
+  const { dd, offset } = await state(page, 'interference');
+  expect(offset).toBeGreaterThan(9.5);
+  expect(offset).toBeLessThan(10.5);
+  await expect(interference.getByRole('status', { name: 'Δd', exact: true })).toHaveText(`${dd.toFixed(3)} µm`);
+});
+
+test('visible text says æther, while the copied CSV keeps aether', async ({ page }) => {
+  await open(page);
+  await openTab(page, 'Michelson–Morley');
+  expect((await page.evaluate(() => window.toolHost.instances[3].state.describe())).v).toMatchObject({ label: 'Æther wind v' });
+  await expect(panel(page, 'mm').getByText('Stationary æther, no drag (strawman)').first()).toBeVisible();
+  await expect(panel(page, 'mm').getByText(/aether/)).toHaveCount(0);
+  expect((await copyCsv(page, 'mm')).split('\n')[0]).toContain('(aether wind)');
 });

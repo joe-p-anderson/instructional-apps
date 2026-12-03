@@ -9,11 +9,17 @@
 //     mark    the current mark (1 to marks; mark 1 is θ = 0), highlighted on the ring
 //     colors  plotTheme(root); font the canvas font (≥ 13 px); lineH its line height in px
 //
+// Returns { cx, cy, r }: the slab's centre on the canvas (CSS px) and the ring's radius, so the
+// Mode can turn the slab with a pointer dragged about that centre.
+//
+//   nearestMark(theta, marks)  the mark (1 to marks) nearest the angle theta (rad, any number of
+//     turns either way): where a dragged slab snaps on release.
+//
 // The beams are drawn as single straight arms (the real light path was folded by repeated
 // reflections to 11 m). Arm 1's beam is green and arm 2's orange (STYLE.beams, as in Fizeau's figure).
 // The figure scales to fit; its text stays at the font's size.
 
-import { label } from './draw.js';
+import { label, wrap } from './draw.js';
 import { STYLE } from './styles.js';
 
 const { beams: BEAMS, glass: GLASS, metal: METAL, lamp: LAMP } = STYLE;
@@ -21,6 +27,11 @@ const { stone: STONE, stoneEdge: STONE_EDGE, glassEdge: GLASS_EDGE, metalEdge: M
 const RING = 150; // the marks' ring, figure units (the figure spans ±(RING + 10))
 const HALF = 92; // half the slab's side
 const ARM = 76; // splitter to end mirror
+
+export function nearestMark(theta, marks = 16) {
+  const step = (2 * Math.PI) / marks;
+  return wrap(Math.round(theta / step), marks) + 1;
+}
 
 export function drawMMSlab(ctx, W, H, { theta = 0, phi = 0, mark = 0, marks = 16, colors, font, lineH = 17 }) {
   const windH = 2 * lineH + 8; // the wind arrow and its label, across the top
@@ -50,7 +61,7 @@ export function drawMMSlab(ctx, W, H, { theta = 0, phi = 0, mark = 0, marks = 16
   path([[cx - wx * half, ay - wy * half], tip]); ctx.stroke();
   const back = (k, side) => [tip[0] - wx * k + side * wy * k * 0.5, tip[1] - wy * k - side * wx * k * 0.5];
   path([tip, back(12, 1), back(12, -1)], true); ctx.fill();
-  label(ctx, 'Aether wind v', cx, 4, { ...text, baseline: 'top' });
+  label(ctx, 'Æther wind v', cx, 4, { ...text, baseline: 'top' });
 
   // The fixed ring of marks, the current one highlighted.
   ctx.strokeStyle = colors.axis; ctx.lineWidth = 1;
@@ -92,7 +103,8 @@ export function drawMMSlab(ctx, W, H, { theta = 0, phi = 0, mark = 0, marks = 16
   ctx.fillStyle = GLASS; ctx.strokeStyle = GLASS_EDGE;
   path([S(-12, 14), S(14, -12), S(12, -14), S(-14, 12)], true); ctx.fill(); ctx.stroke();
 
-  const deg = (theta * 180) / Math.PI;
+  const deg = wrap((theta * 180) / Math.PI, 360); // a dragged slab can be past a full turn
   label(ctx, `θ = ${Number(deg.toFixed(1))}°, mark ${mark} of ${marks}`, cx, H - 4, { ...text, baseline: 'bottom' });
   ctx.restore();
+  return { cx, cy, r: RING * s };
 }

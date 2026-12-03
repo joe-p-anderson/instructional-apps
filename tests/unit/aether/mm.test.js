@@ -66,3 +66,12 @@ test('an entered M–M prediction equal to a Model\'s factor draws that Model\'s
   assert.equal(mmCurvePoints(null, MM, 0), null, 'an empty entry draws no curve');
   assert.deepEqual([...PREDICTIONS.mm], ['mmStationary', 'mmTotal', 'mmFresnel', 'mmLorentz']);
 });
+
+test('in mm, a curve is the fringe curve scaled by the fringe spacing, about a centre in mm', () => {
+  // At 550 nm the spacing is 550e-9 / (2 · 0.8e-3) = 0.34375 mm, so the historical 0.400554-fringe
+  // peak-to-peak is 0.137690 mm.
+  const points = mmCurvePoints(1, MM, 0.1, 0.34375);
+  close(points[0][1], 0.1 + 0.137690 / 2, 1e-5, 'at 0°');
+  close(points.find(([th]) => th === 90)[1], 0.1 - 0.137690 / 2, 1e-5, 'at 90°');
+  assert.deepEqual(mmCurvePoints(0.5, MM, 0.3), mmCurvePoints(0.5, MM, 0.3, 1), 'the default scale is fringes');
+});
