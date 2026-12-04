@@ -21,11 +21,11 @@
 //                 light's coloured fringes); it replaces intensity and color
 //     lambda      wavelength in nm, for the default colour (default 550)
 //     full        optional true: the Full pattern instead of the magnified view: the whole
-//                 bullseye of RINGS ring orders out to the field's edge, the same pattern and
-//                 offset (intensity or shade at x = (r/ρ)², so as the offset grows the rings swell
-//                 out of the centre), with a box round the patch the magnified view shows, on the
-//                 right where the rings run nearly straight and up and down; no scale, no
-//                 crosshair
+//                 bullseye on a fixed screen, the same pattern and offset (intensity or shade at
+//                 x = (r/ρ)², so as the offset grows the rings swell out of the centre), with ρ² ∝
+//                 the fringe spacing, so the rings grow as √λ; and a fixed box round the patch the
+//                 magnified view shows, far out on the right where the rings run nearly straight
+//                 and up and down (see fullPattern); no scale, no crosshair
 //   }
 //   display  the Display contract entry: { id, label, snapshot, toScreen }. toScreen(x, y) is the
 //           client position of the point x mm right of the fiducial and y mm above the field's
@@ -37,6 +37,11 @@
 // (./drum.js) matches it. The fiducial scale has a tick every 0.05 mm over ±0.4 mm.
 //
 //   wavelengthColor(nm) -> [r, g, b]   an approximate display colour for a visible wavelength
+//   fullPattern(R, spacing) -> { rho2, boxX, half, orders }   the Full pattern's geometry in a
+//           field of radius R (px) at a fringe spacing (mm): rings at x = r²/rho2 fringes; the
+//           box's centre boxX px right of the field's centre and its half-side `half` px, both
+//           fixed fractions of R; `orders` ring orders out to the edge. rho2 is set so the box
+//           holds as many fringes as the magnified view's field (2R px at PX_PER_MM) does.
 
 import { h } from '../../framework/v1/ui-kit.js';
 import { fringeIntensity, fringeSpacing } from './engine.js';
@@ -45,8 +50,17 @@ import { STYLE } from './styles.js';
 
 export const PX_PER_MM = 400;
 
-const RINGS = 9; // ring orders from the centre to the edge of the Full pattern
-const BOX_AT = 0.62; // the magnified patch's centre, as a fraction of the field's radius
+const BOX_AT = 0.85; // the magnified patch's centre, as a fraction of the field's radius
+const BOX_SIDE = 0.16; // the box's side, as a fraction of the field's radius
+
+/** The Full pattern's geometry (see the header). */
+export function fullPattern(R, spacing) {
+  const half = (BOX_SIDE * R) / 2;
+  const boxX = BOX_AT * R;
+  // Fringes in the box, 2·half·2·boxX/rho2, equal the magnified field's 2R/(PX_PER_MM·spacing).
+  const rho2 = BOX_SIDE * BOX_AT * R * PX_PER_MM * spacing;
+  return { rho2, boxX, half, orders: (R * R) / rho2 };
+}
 
 const LOOK = STYLE.eyepiece;
 
@@ -75,7 +89,7 @@ export function createEyepiece({ id = 'eyepiece', label = 'Eyepiece', draw } = {
       return color.map((c) => c * k);
     };
     if (full) {
-      drawRings(ctx, cx, cy, R, rgbAt, (2 * R) / PX_PER_MM / spacing);
+      drawRings(ctx, cx, cy, R, rgbAt, fullPattern(R, spacing));
       ctx.restore();
       drawBarrel(ctx, cx, cy, R);
       frame = null; // no mm-from-the-fiducial frame in this view
@@ -129,13 +143,11 @@ function drawBarrel(ctx, cx, cy, R) {
 }
 
 /**
- * The Full pattern in a field of radius R (CSS px): rings at x = (r/ρ)² with ρ = R/√RINGS, drawn
- * as filled discs from the edge inwards, one px of radius each, and a box round the patch the
- * magnified view shows. That view's field is `fieldFringes` fringes wide; at the box's centre the
- * rings are ρ²/(2·r) px apart.
+ * The Full pattern in a field of radius R (CSS px), from fullPattern's geometry: rings at
+ * x = r²/rho2, drawn as filled discs from the edge inwards, one px of radius each, and the box
+ * round the patch the magnified view shows.
  */
-function drawRings(ctx, cx, cy, R, rgbAt, fieldFringes) {
-  const rho2 = (R * R) / RINGS;
+function drawRings(ctx, cx, cy, R, rgbAt, { rho2, boxX, half }) {
   for (let r = Math.ceil(R); r > 0; r -= 1) {
     const rgb = rgbAt(((r - 0.5) * (r - 0.5)) / rho2);
     ctx.fillStyle = `rgb(${rgb.map(toByte).join(',')})`;
@@ -143,9 +155,8 @@ function drawRings(ctx, cx, cy, R, rgbAt, fieldFringes) {
     ctx.arc(cx, cy, r, 0, 2 * Math.PI);
     ctx.fill();
   }
-  const boxX = cx + BOX_AT * R;
-  const half = Math.min(R / 3, (fieldFringes * (rho2 / (2 * BOX_AT * R))) / 2);
-  const [left, right, top, bottom] = [boxX - half, boxX + half, cy - half, cy + half];
+  const bx = cx + boxX;
+  const [left, right, top, bottom] = [bx - half, bx + half, cy - half, cy + half];
   for (const [x0, y0, x1, y1] of [[left, top, right, top], [right, top, right, bottom], [right, bottom, left, bottom],
     [left, bottom, left, top]]) outlinedLine(ctx, x0, y0, x1, y1, 1.5);
 }
