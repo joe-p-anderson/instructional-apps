@@ -5,7 +5,8 @@
 // State (state.snapshot(), each with a label and unit in describe()): mode ('loadline'), model
 //   ('ideal' or 'shockley'), V_on (V), n, I0 (A), T (°C), V_T (V), V_in (V), R (Ω), and the
 //   operating point V_d (V), I_d (A), I_d_mA (mA, the same current, for convenient keys) and
-//   V_R (V, = V_in − V_d).
+//   V_R (V, = V_in − V_d), and transfer_dots, the number of dots on the transfer plot (for
+//   Conditions such as "transfer_dots >= 8").
 // Controls: sliders 'V_in' ("Vin (V)", −3 to +3 V) and 'R' ("R (Ω)", 100 Ω to 1 kΩ); the shared
 //   diode Controls of ../diode-controls.js ('model', 'V_on', 'n', 'I0', 'T').
 //   Intercept handles on the I–V plot (kit 1-D handles, keyboard-operable, not registered: each
@@ -19,21 +20,35 @@
 //     read-outs (State keeps publishing them).
 //   'loadLine' ("Show load line"): the load line, its intercept handles, the Circuit Controls (V_in,
 //     R) and the operating point with them, for "diode alone" Tasks. The diode curve and its model
-//     Controls stay. State keeps publishing everything.
+//     Controls stay. State keeps publishing everything. The transfer plot hides with it.
+//   'fullCurve' ("Show full curve"), a Revealable layer, unticked by default: the complete
+//     transfer curve on the transfer plot. Hide it in a Task so students build the curve from
+//     their dots first.
+// Transfer plot Controls (beside 'fullCurve'): button 'clearDots' ("Clear dots") removes the dots.
 // Displays: 'iv', the I–V plot: V_d from −3 to +3 V across, I from −5 to +30 mA up, both fixed
 //   (never autoscaled, so changing R pivots the load line about V_in). It draws the active
 //   model's curve only (a pure switch), the load line I = (V_in − V_d)/R, which takes no model,
 //   and the operating point. toScreen(V_d in V, I in mA).
-// serialize() is { V_in, R, model, V_on, n, I0, T }; restore() ignores non-numbers and unknown
-//   models, clamps, and reports once.
+//   'transfer', the transfer plot beside it: V_R against V_in, V_in from −3 to +3 V across, V_R
+//   from −0.5 to +3 V up (fixed). A dot at (V_in, V_R) for each V_in the student visits, and the
+//   full curve when 'fullCurve' is shown. toScreen(V_in in V, V_R in V).
+//   Dot sampling rule: a V_in is "visited" once it has rested for SETTLE_MS (400 ms) with no
+//   pointer held down in the Mode. So a drag of the slider or the V-axis handle leaves one dot,
+//   where it is let go (or where the pointer rests after release), keyboard steps leave one dot
+//   where the keys stop, and a typed value leaves one dot. A V_in within half a slider step
+//   (0.005 V) of an existing dot adds none. The starting V_in (Setup or restore) is not a visit.
+//   The dots are cleared when R, the diode model or any of its parameters change (the old dots
+//   belong to a different curve), and by 'clearDots'.
+// serialize() is { V_in, R, model, V_on, n, I0, T, dots } (dots: the visited V_in values, in
+//   order); restore() ignores non-numbers and unknown models, clamps, and reports once.
 //
 // All physics is the engine's (../engine.js).
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h, handle, metric, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
+import { button, h, handle, metric, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
-import { diodeCurve, loadLine, operatingPoint } from '../engine.js';
+import { diodeCurve, loadLine, operatingPoint, transferCurve } from '../engine.js';
 import { DIODE_KEYS, DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
 import { dot, paintSwatches, plotFrame, polyline, prepCanvas, redrawOnResize, screenMapper, snapshotOf } from '../draw.js';
 import { toolStyles } from '../styles.js';
@@ -44,11 +59,17 @@ export const title = 'Load line';
 export const setupKeys = ['V_in', 'R', ...DIODE_KEYS];
 
 const DEFAULTS = { V_in: 2, R: 500 };
-const [POINT_LAYER, LOAD_LAYER] = LAYERS.loadline; // 'opPoint', 'loadLine'
+const [POINT_LAYER, LOAD_LAYER, CURVE_LAYER] = LAYERS.loadline; // 'opPoint', 'loadLine', 'fullCurve'
 const CIRCUIT_KEYS = ['V_in', 'R'];
 /** The I–V plot's fixed ranges: V_d in V, I in mA. */
 export const V_RANGE = Object.freeze([-3, 3]);
 export const I_RANGE_MA = Object.freeze([-5, 30]);
+/** The transfer plot's fixed V_R range in V (its V_in range is V_RANGE). */
+export const VR_RANGE = Object.freeze([-0.5, 3]);
+/** How long V_in must rest, with no pointer held, before it counts as visited (one dot). */
+export const SETTLE_MS = 400;
+/** Two V_in closer than this are the same visit (half the slider's 0.01 V step). */
+const SAME_VIN = 0.005;
 
 const STATE_INFO = {
   mode: { label: 'Mode', unit: '' },
@@ -59,6 +80,7 @@ const STATE_INFO = {
   I_d: { label: 'Diode current I_d at the operating point', unit: 'A' },
   I_d_mA: { label: 'Diode current I_d at the operating point, in mA', unit: 'mA' },
   V_R: { label: 'Resistor voltage V_R = V_in − V_d', unit: 'V' },
+  transfer_dots: { label: 'Number of dots on the transfer plot (V_in values visited)', unit: '' },
 };
 
 const finite = (v) => v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v));
@@ -76,8 +98,10 @@ export function mount(container, setup = {}) {
   const changed = () => { if (!quiet) update(); };
 
   const ivCv = h('canvas', { class: 'dd-canvas', role: 'img', 'aria-label': 'I–V plot: the diode curve, the load line and the operating point' });
-  const frames = { iv: null };
+  const trCv = h('canvas', { class: 'dd-canvas', role: 'img', 'aria-label': 'Transfer plot: V_R against V_in, a dot for each V_in visited' });
+  const frames = { iv: null, transfer: null };
   const ivToScreen = screenMapper(ivCv, frames, 'iv');
+  const trToScreen = screenMapper(trCv, frames, 'transfer');
 
   // ── Controls ──
   const diode = diodeControls({ start: setup, onChange: changed });
@@ -134,11 +158,12 @@ export function mount(container, setup = {}) {
 
   // ── Hideable layers ──
   const swatch = (key, cls = '') => `<span class="fw-legend-line dd-swatch ${cls}" data-color="${key}"></span>`;
-  const layer = (id, name, html, key, cls) => toggle({ id, name, value: true, label: `${swatch(key, cls)}${html}`,
+  const layer = (id, name, html, key, cls, value = true) => toggle({ id, name, value, label: `${swatch(key, cls)}${html}`,
     onChange: () => { applyLayers(); changed(); }, onHide: () => { applyLayers(); draw(); } });
   const layers = {
     [LOAD_LAYER]: layer(LOAD_LAYER, 'Show load line', 'Show load line', 'load'),
     [POINT_LAYER]: layer(POINT_LAYER, 'Show operating point', 'Show operating point', 'point', 'dd-dot'),
+    [CURVE_LAYER]: layer(CURVE_LAYER, 'Show full curve', 'Show full curve', 'transfer', '', false),
   };
   const shown = (c) => !c.isHidden() && c.get();
   /** The load line, its handles and the Circuit Controls. Anything drawn with the line checks this. */
@@ -146,11 +171,34 @@ export function mount(container, setup = {}) {
   /** The operating point needs the load line: no line, no intersection. */
   const pointShown = () => loadShown() && shown(layers[POINT_LAYER]);
 
+  // ── Transfer dots (sampling rule in the header) ──
+  // Each dot is a visited V_in; its V_R is the operating point's, worked out as it is drawn.
+  let dots = [];
+  let dotsKey = null; // the curve the dots belong to: R and the active model with its parameters
+  const curveKey = () => JSON.stringify([ctl.R.get(), diode.model()]);
+  let lastVin = null; // the V_in last seen by update()
+  let unvisited = false; // V_in has moved since the last dot was considered
+  let held = false; // a pointer is down somewhere in the Mode (a drag in progress)
+  let timer = null;
+  function scheduleDot() {
+    clearTimeout(timer);
+    timer = unvisited && !held ? setTimeout(recordDot, SETTLE_MS) : null;
+  }
+  function recordDot() {
+    timer = null;
+    unvisited = false;
+    const vin = ctl.V_in.get();
+    if (dots.some((d) => Math.abs(d - vin) < SAME_VIN)) return;
+    dots.push(vin);
+    update();
+  }
+  const clearBtn = button({ id: 'clearDots', name: 'Clear dots', onClick: () => { dots = []; update(); } });
+
   const op = () => operatingPoint(ctl.V_in.get(), ctl.R.get(), diode.model());
   const getState = () => {
     const p = op();
     return { mode: id, ...diode.state(), V_in: ctl.V_in.get(), R: ctl.R.get(),
-      V_d: p.Vd, I_d: p.Id, I_d_mA: p.Id * 1e3, V_R: p.VR };
+      V_d: p.Vd, I_d: p.Id, I_d_mA: p.Id * 1e3, V_R: p.VR, transfer_dots: dots.length };
   };
 
   // ── Readouts ──
@@ -170,6 +218,11 @@ export function mount(container, setup = {}) {
     readouts.Vd.el, readouts.Id.el, readouts.VR.el);
   const handleLayer = h('div', { class: 'fw-handle-layer' }, handles.R.el, handles.V_in.el);
   const pointToggleRow = h('div', {}, layers[POINT_LAYER].el); // goes with the load line
+  const transferSection = section('Transfer plot',
+    legendRow('point', 'Visited V<sub>in</sub>', 'dd-dot'),
+    layers[CURVE_LAYER].el,
+    clearBtn.el);
+  const trDisplay = h('div', { class: 'fw-display', 'data-display': 'transfer' }, trCv);
   const root = h('div', { class: 'fw-tool dd-tool', 'data-tool': 'diodes', 'data-mode': id },
     toolStyles(),
     h('aside', { class: 'fw-controls' },
@@ -179,10 +232,12 @@ export function mount(container, setup = {}) {
       section('Key',
         legendRow('diode', 'Diode I–V curve'),
         layers[LOAD_LAYER].el,
-        pointToggleRow)),
+        pointToggleRow),
+      transferSection),
     h('div', { class: 'fw-displays' },
       h('div', { class: 'dd-displays' },
-        h('div', { class: 'fw-display', 'data-display': 'iv' }, ivCv, handleLayer))));
+        h('div', { class: 'fw-display', 'data-display': 'iv' }, ivCv, handleLayer),
+        trDisplay)));
   container.append(root);
 
   /** Shows or hides the panel parts of the layers (the plot reads loadShown/pointShown as it draws). */
@@ -191,6 +246,8 @@ export function mount(container, setup = {}) {
     pointToggleRow.hidden = !loadShown();
     pointSection.hidden = !pointShown();
     handleLayer.hidden = !loadShown();
+    trDisplay.hidden = !loadShown();
+    transferSection.hidden = !loadShown();
     syncHandleAccess();
   }
 
@@ -199,7 +256,7 @@ export function mount(container, setup = {}) {
   const readColors = () => {
     const theme = plotTheme(root);
     const { green } = themeVars(root, { green: '--fw-green' });
-    colors = { ...theme, diode: theme.traces[0], load: theme.traces[1], point: green };
+    colors = { ...theme, diode: theme.traces[0], load: theme.traces[1], point: green, transfer: theme.traces[2] };
     paintSwatches(root, colors);
   };
 
@@ -227,13 +284,31 @@ export function mount(container, setup = {}) {
     frames.iv = laidOut ? f : null;
   }
 
+  function drawTransfer() {
+    const { ctx, W, H, laidOut } = prepCanvas(trCv, colors);
+    const f = plotFrame(ctx, { x: 0, y: 0, w: W, h: H }, V_RANGE, VR_RANGE,
+      { colors, xTitle: 'Vin (V)', yTitle: 'VR (V)' });
+    const R = ctl.R.get(); const model = diode.model();
+    if (shown(layers[CURVE_LAYER])) {
+      const [vMin, vMax] = V_RANGE;
+      polyline(ctx, f, transferCurve(R, model, { vMin, vMax }).map((p) => ({ x: p.vin, y: p.vr })), colors.transfer);
+    }
+    for (const vin of dots) dot(ctx, { x: f.X(vin), y: f.Y(operatingPoint(vin, R, model).VR) }, colors.point, 5, colors.background);
+    frames.transfer = laidOut ? f : null;
+  }
+
   function draw() {
     if (!colors) readColors();
     drawIV();
+    if (!trDisplay.hidden) drawTransfer(); else frames.transfer = null;
     for (const hd of Object.values(handles)) hd.place();
   }
 
   function update() {
+    const key = curveKey();
+    if (key !== dotsKey) { dots = []; dotsKey = key; }
+    const vin = ctl.V_in.get();
+    if (vin !== lastVin) { lastVin = vin; unvisited = true; scheduleDot(); }
     const p = op();
     readouts.Vd.update(p.Vd);
     readouts.Id.update(p.Id);
@@ -244,8 +319,17 @@ export function mount(container, setup = {}) {
     changes.emit(getState());
   }
 
+  // A drag holds the dot back until the pointer is let go. Capture phase: the kit's handles stop
+  // their pointerdown from bubbling.
+  const press = () => { held = true; clearTimeout(timer); timer = null; };
+  const release = () => { if (held) { held = false; scheduleDot(); } };
+  root.addEventListener('pointerdown', press, true);
+  globalThis.addEventListener('pointerup', release, true);
+  globalThis.addEventListener('pointercancel', release, true);
+
   const stopResizing = redrawOnResize(root, draw);
   readColors();
+  lastVin = ctl.V_in.get(); // the starting V_in is not a visit
   update();
 
   return {
@@ -254,11 +338,12 @@ export function mount(container, setup = {}) {
       describe: () => structuredClone(STATE_INFO),
       onChange: (fn) => changes.on(fn),
     },
-    controls: controlRegistry({ ...ctl, ...diode.controls, ...layers }),
+    controls: controlRegistry({ ...ctl, ...diode.controls, ...layers, clearDots: clearBtn }),
     displays: [
       { id: 'iv', label: 'I–V plot', snapshot: snapshotOf(ivCv, draw), toScreen: ivToScreen },
+      { id: 'transfer', label: 'Transfer plot (V_R against V_in)', snapshot: snapshotOf(trCv, draw), toScreen: trToScreen },
     ],
-    serialize: () => ({ V_in: ctl.V_in.get(), R: ctl.R.get(), ...diode.serialize() }),
+    serialize: () => ({ V_in: ctl.V_in.get(), R: ctl.R.get(), ...diode.serialize(), dots: [...dots] }),
     restore(saved = {}) {
       quiet = true;
       try {
@@ -267,11 +352,24 @@ export function mount(container, setup = {}) {
       } finally {
         quiet = false;
       }
+      // Restored dots belong to the restored curve; the restored V_in is not a new visit.
+      dotsKey = curveKey();
+      lastVin = ctl.V_in.get();
+      unvisited = false; clearTimeout(timer); timer = null;
+      const [vMin, vMax] = V_RANGE;
+      dots = Array.isArray(saved?.dots)
+        ? saved.dots.filter(finite).map(Number).filter((v) => v >= vMin && v <= vMax)
+          .filter((v, k, all) => all.findIndex((w) => Math.abs(w - v) < SAME_VIN) === k)
+        : [];
       update();
     },
     resize: () => { readColors(); draw(); },
     destroy() {
       stopResizing();
+      clearTimeout(timer);
+      root.removeEventListener('pointerdown', press, true);
+      globalThis.removeEventListener('pointerup', release, true);
+      globalThis.removeEventListener('pointercancel', release, true);
       for (const hd of Object.values(handles)) hd.destroy();
       changes.clear();
       root.remove();
