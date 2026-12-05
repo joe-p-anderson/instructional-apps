@@ -7,7 +7,8 @@
 // a Mode, write its module and list it in MODES.
 // Shared pieces: engine.js (the diode engine, the Tool's only physics, no DOM), diode-controls.js
 // (the diode-model Controls both Modes share), draw.js (canvas helpers and Display plumbing),
-// styles.js. See each Mode module's header for its Setup, State, Controls and Displays.
+// layers.js (each Mode's hideable layer ids, Node-safe), styles.js. See each Mode module's header
+// for its Setup, State, Controls and Displays.
 
 import { defineTool, modesOf } from '../../framework/v1/tool.js';
 import * as loadline from './modes/loadline.js';

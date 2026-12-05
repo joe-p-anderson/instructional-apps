@@ -58,7 +58,7 @@ test('Load line State publishes the Mode, model, V_on, V_in, R and the operating
     const i = window.toolHost.instances[0];
     return { s: i.state.snapshot(), info: i.state.describe(), ids: i.controls.ids() };
   });
-  expect(ids.sort()).toEqual(['R', 'V_in', 'V_on']);
+  expect(ids.sort()).toEqual(['R', 'V_in', 'V_on', 'loadLine', 'opPoint']);
   expect(s).toMatchObject({ mode: 'loadline', model: 'ideal', V_on: 0.7, V_in: 2, R: 500 });
   expect(s.V_d).toBeCloseTo(0.7, 12);
   expect(s.I_d).toBeCloseTo(0.0026, 12);
@@ -242,4 +242,97 @@ test('hiding or locking a circuit slider hides or locks its handle too, as a Tas
   await handle(page, I_HANDLE).focus();
   await page.keyboard.press('ArrowUp');
   expect((await state(page)).R).toBe(499);
+});
+
+// ── Hideable layers: the Controls an Activity's Task hide/show lists act on ──
+const layer = (page, id, how) => page.evaluate(({ id, how }) => {
+  window.toolHost.instances[0].controls.get(id)[how]();
+}, { id, how });
+const readout = (page, name) => page.getByRole('status', { name, exact: true });
+
+test('Load line registers a Control for each of its layers, shown by default in Standalone', async ({ page }) => {
+  await open(page);
+  const { LAYERS, ids } = await page.evaluate(async () => {
+    const { LAYERS } = await import('/tools/diodes/layers.js');
+    return { LAYERS, ids: window.toolHost.instances[0].controls.ids() };
+  });
+  expect(LAYERS.loadline.length).toBeGreaterThan(0);
+  for (const id of LAYERS.loadline) expect(ids, id).toContain(id);
+  for (const name of ['Show load line', 'Show operating point']) {
+    await expect(page.getByRole('checkbox', { name, exact: true }), name).toBeChecked();
+  }
+  for (const name of ['Vd', 'Id', 'VR']) await expect(readout(page, name)).toBeVisible();
+});
+
+test('hiding the operating point hides its dot and read-outs; State keeps publishing them', async ({ page }) => {
+  await open(page);
+  await settle(page);
+  const s = await state(page);
+  const green = await colourAt(page, 0.7, 2.6);
+  await layer(page, 'opPoint', 'hide');
+  await settle(page);
+  expect(near(await colourAt(page, 0.7, 2.6), green), 'dot hidden').toBe(false);
+  for (const name of ['Vd', 'Id', 'VR']) await expect(readout(page, name)).toBeHidden();
+  await expect(page.getByRole('checkbox', { name: 'Show operating point', exact: true })).toBeHidden();
+  const red = await colourAt(page, -1, 6); // the load line I = (2 − V_d)/500 Ω stays
+  await enter(page, 'Vin (V)', 3);
+  const t = await state(page);
+  expect(t.V_d).toBeCloseTo(0.7, 12);
+  expect(t.I_d_mA).toBeCloseTo(4.6, 9);
+  expect(t.V_R).toBeCloseTo(2.3, 12);
+  await enter(page, 'Vin (V)', s.V_in);
+  await layer(page, 'opPoint', 'show');
+  await settle(page);
+  expect(near(await colourAt(page, 0.7, 2.6), green), 'dot back').toBe(true);
+  expect(near(await colourAt(page, -1, 6), red), 'load line still drawn').toBe(true);
+  await expect(readout(page, 'Id')).toHaveText('2.60 mA');
+});
+
+test('unticking a layer\'s toggle in Standalone hides it too', async ({ page }) => {
+  await open(page);
+  await settle(page);
+  const green = await colourAt(page, 0.7, 2.6);
+  await page.getByRole('checkbox', { name: 'Show operating point', exact: true }).uncheck();
+  await settle(page);
+  expect(near(await colourAt(page, 0.7, 2.6), green)).toBe(false);
+  await expect(readout(page, 'Id')).toBeHidden();
+  await page.getByRole('checkbox', { name: 'Show operating point', exact: true }).check();
+  await expect(readout(page, 'Id')).toBeVisible();
+});
+
+test('hiding the load line leaves only the diode curve and its model Controls', async ({ page }) => {
+  await open(page);
+  await settle(page);
+  const s = await state(page);
+  const red = await colourAt(page, -1, 6);
+  const green = await colourAt(page, 0.7, 2.6);
+  const blue = await colourAt(page, -2, 0); // the diode curve's flat part
+  await layer(page, 'loadLine', 'hide');
+  await settle(page);
+  expect(near(await colourAt(page, -1, 6), red), 'load line hidden').toBe(false);
+  expect(near(await colourAt(page, 0.7, 2.6), green), 'operating point hidden with it').toBe(false);
+  expect(near(await colourAt(page, -2, 0), blue), 'diode curve still drawn').toBe(true);
+  for (const name of ['Vin (V)', 'R (Ω)']) await expect(slider(page, name), name).toBeHidden();
+  for (const name of ['Vd', 'Id', 'VR']) await expect(readout(page, name)).toBeHidden();
+  await expect(page.getByRole('checkbox', { name: 'Show load line', exact: true })).toBeHidden();
+  await expect(page.getByRole('checkbox', { name: 'Show operating point', exact: true })).toBeHidden();
+  await expect(slider(page, 'Von (V)')).toBeVisible();
+  expect(await state(page)).toEqual(s); // State still publishes the circuit and the operating point
+  // The intercept handles go with the line, and ignore the keyboard while hidden.
+  for (const name of [V_HANDLE, I_HANDLE]) await expect(handle(page, name), name).toBeHidden();
+  await page.evaluate(() => document.querySelector('[data-mode="loadline"] .fw-handle[aria-label^="V-axis"]').focus());
+  await page.keyboard.press('ArrowRight');
+  expect((await state(page)).V_in).toBe(s.V_in);
+  await layer(page, 'loadLine', 'show');
+  await settle(page);
+  expect(near(await colourAt(page, -1, 6), red), 'load line back').toBe(true);
+  expect(near(await colourAt(page, 0.7, 2.6), green), 'operating point back').toBe(true);
+  await expect(slider(page, 'Vin (V)')).toBeVisible();
+  await expect(readout(page, 'Id')).toBeVisible();
+  for (const name of [V_HANDLE, I_HANDLE]) await expect(handle(page, name), name).toBeVisible();
+  // Unticking the toggle hides the handles too.
+  await page.getByRole('checkbox', { name: 'Show load line', exact: true }).uncheck();
+  for (const name of [V_HANDLE, I_HANDLE]) await expect(handle(page, name), name).toBeHidden();
+  await page.getByRole('checkbox', { name: 'Show load line', exact: true }).check();
+  await expect(handle(page, V_HANDLE)).toBeVisible();
 });
