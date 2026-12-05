@@ -10,13 +10,13 @@ See [spec](../spec.md): Rectifier Mode, The diode engine.
 
 **Blocked by:** 06.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] node:test unit tests check:
+- [x] node:test unit tests check:
   - for all 16 assumptions at positive, negative and dead-zone v_in (including 2V_on > v_in > V_on), exactly the true assumption is consistent, and every other is flagged on at least one diode;
   - for v_in > 2V_on, the correct pair conducts and v_out = v_in − 2V_on;
   - for negative v_in, the opposite pair conducts and v_out keeps its sign.
-- [ ] Assumptions with no consistent solution (for example two conducting diodes fighting the source) flag every diode involved.
-- [ ] Switching the circuit resets every diode to unset.
-- [ ] The schematic fits within display-fit.
-- [ ] A Playwright test checks the bridge's right pair at a positive phase and the right pair at a negative phase.
+- [x] Assumptions with no consistent solution (for example two conducting diodes fighting the source) flag every diode involved.
+- [x] Switching the circuit resets every diode to unset.
+- [x] The schematic fits within display-fit.
+- [x] A Playwright test checks the bridge's right pair at a positive phase and the right pair at a negative phase.
