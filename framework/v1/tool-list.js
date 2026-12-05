@@ -6,6 +6,7 @@
 export const TOOLS = Object.freeze([
   { id: 'aether', title: 'Æther' },
   { id: 'bench-scope', title: 'Bench Oscilloscope' },
+  { id: 'diodes', title: 'Diode Circuit Behavior' },
   { id: 'electrostatics', title: 'Electrostatics' },
   { id: 'fourier', title: 'Fourier Series' },
   { id: 'least-squares', title: 'Least Squares Fitting' },
