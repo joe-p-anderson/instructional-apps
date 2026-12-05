@@ -33,3 +33,20 @@ for (const layer of LAYERS.loadline) {
     assert.equal(visible(layer), true, `${layer} shown by the next Task`);
   });
 }
+
+test('Rectifier Mode has the value-label layer, which a Task hides until a later Task shows it', () => {
+  assert.deepEqual([...LAYERS.rectifier], ['values']);
+  const activity = { id: 'values', version: 1, title: 'Values', tool: 'diodes',
+    parts: [{ id: 'p', title: 'Part 1', mode: 'rectifier', setup: { phase: 90 }, tasks: [
+      { id: 'predict', title: 'Predict', prompt: 'Find v_out.', hide: ['values'], points: 0,
+        questions: [{ id: 'q', kind: 'numeric', prompt: 'v_out (V)', answer: 2.3, tol: 0.05, points: 1 }] },
+      { id: 'look', title: 'Look', prompt: 'Compare.', show: ['values'], points: 0,
+        questions: [{ id: 'q', kind: 'text', prompt: 'Were you right?', points: 1 }] },
+    ] }] };
+  const tool = stubTool({ state: { mode: { value: 'rectifier' }, v_out: { value: 2.3 } }, controls: LAYERS.rectifier });
+  const runner = createRunner(activity, { tools: { p: tool } });
+  runner.start('Ada');
+  assert.equal(tool.controls.get('values').isVisible, false);
+  assert.equal(runner.submit('p', 'predict', { q: '2.3' }).passed, true);
+  assert.equal(tool.controls.get('values').isVisible, true);
+});

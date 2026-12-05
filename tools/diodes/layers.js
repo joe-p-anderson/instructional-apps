@@ -7,7 +7,9 @@
 //             Controls, for "diode alone" Tasks (the operating point goes with it).
 //   fullCurve the transfer plot's complete curve (a Revealable layer, off by default): hide it so
 //             students build the curve from their own dots before they may draw it.
+//   values    (Rectifier) the value labels: each diode's I or V_d and v_out, on the schematic and
+//             in the Values read-outs (a Revealable layer; State keeps publishing them).
 export const LAYERS = Object.freeze({
   loadline: Object.freeze(['opPoint', 'loadLine', 'fullCurve']),
-  rectifier: Object.freeze([]),
+  rectifier: Object.freeze(['values']),
 });
