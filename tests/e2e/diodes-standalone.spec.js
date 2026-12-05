@@ -47,7 +47,7 @@ test('the Standalone page loads both Mode tabs, opening on Load line', async ({ 
   expect(await state(page, 1)).toMatchObject({ mode: 'rectifier' });
 
   const ids = await page.evaluate(() => window.toolHost.instances.map((i) => i.displays.map((d) => d.id)));
-  expect(ids).toEqual([['iv'], ['schematic']]);
+  expect(ids).toEqual([['iv', 'transfer'], ['schematic']]);
   const shots = await page.evaluate(() => Promise.all(window.toolHost.instances.map((i) => i.displays[0].snapshot())));
   for (const png of shots) expect(png).toMatch(/^data:image\/png;base64,/);
 });
@@ -58,7 +58,7 @@ test('Load line State publishes the Mode, model, V_on, V_in, R and the operating
     const i = window.toolHost.instances[0];
     return { s: i.state.snapshot(), info: i.state.describe(), ids: i.controls.ids() };
   });
-  expect(ids.sort()).toEqual(['I0', 'R', 'T', 'V_in', 'V_on', 'loadLine', 'model', 'n', 'opPoint']);
+  expect(ids.sort()).toEqual(['I0', 'R', 'T', 'V_in', 'V_on', 'clearDots', 'fullCurve', 'loadLine', 'model', 'n', 'opPoint']);
   expect(s).toMatchObject({ mode: 'loadline', model: 'ideal', V_on: 0.7, n: 1, I0: 1e-14, T: 25, V_in: 2, R: 500 });
   expect(s.V_T).toBeCloseTo(0.025693, 6);
   expect(info.V_T.unit).toBe('V');
@@ -476,4 +476,135 @@ test('with the Shockley model the handles still set the circuit: the load line f
   await settle(page);
   expect(await at()).toEqual(boxes);
   expect((await state(page)).V_d).not.toBeCloseTo(s.V_d, 3);
+});
+
+// ── Transfer plot (ticket 05) ──
+
+/** The colour the transfer plot draws at plot point (V_in in V, V_R in V), as [r, g, b]. */
+const transferColourAt = (page, vin, vr) => page.evaluate(({ vin, vr }) => {
+  const p = window.toolHost.instances[0].displays.find((d) => d.id === 'transfer').toScreen(vin, vr);
+  const cv = document.querySelector('[data-mode="loadline"] [data-display="transfer"] canvas');
+  const r = cv.getBoundingClientRect();
+  const k = cv.width / r.width;
+  const px = cv.getContext('2d').getImageData(Math.round((p.x - r.left) * k), Math.round((p.y - r.top) * k), 1, 1).data;
+  return [px[0], px[1], px[2]];
+}, { vin, vr });
+const dots = async (page) => (await state(page)).transfer_dots;
+/** Sets V_in by its number box and waits for the dot it leaves once it has settled. */
+async function visit(page, vin, expected) {
+  await enter(page, 'Vin (V)', vin);
+  await expect.poll(() => dots(page)).toBe(expected);
+}
+
+test('the transfer plot sits beside the I–V plot and its State key counts the dots', async ({ page }) => {
+  await open(page);
+  const { ids, info, s, controls } = await page.evaluate(() => {
+    const i = window.toolHost.instances[0];
+    return { ids: i.displays.map((d) => d.id), info: i.state.describe(), s: i.state.snapshot(), controls: i.controls.ids() };
+  });
+  expect(ids).toEqual(['iv', 'transfer']);
+  expect(s.transfer_dots).toBe(0); // the starting V_in is not a visit
+  expect(info.transfer_dots.unit).toBe('');
+  expect(controls).toEqual(expect.arrayContaining(['fullCurve', 'clearDots']));
+  await expect(page.getByRole('checkbox', { name: 'Show full curve', exact: true })).not.toBeChecked();
+  const iv = await page.locator('[data-mode="loadline"] [data-display="iv"]').boundingBox();
+  const tr = await page.locator('[data-mode="loadline"] [data-display="transfer"]').boundingBox();
+  expect(tr.width).toBeGreaterThan(200);
+  expect(tr.height).toBeGreaterThan(200);
+  expect(Math.abs(tr.y - iv.y) < 2 || tr.y >= iv.y + iv.height - 1, 'beside or below, never overlapping').toBe(true);
+});
+
+test('visiting several V_in values leaves a dot at each (V_in, V_R); revisiting adds none', async ({ page }) => {
+  await open(page);
+  await settle(page);
+  const bg = await transferColourAt(page, 1.25, 2.25); // empty plot, off the grid lines
+  await visit(page, 1.5, 1);
+  await visit(page, -2, 2);
+  await visit(page, 0.4, 3);
+  await visit(page, 2.5, 4);
+  await visit(page, 1.5, 4); // already a dot there
+  await settle(page);
+  // Ideal model, V_on = 0.7: V_R = V_in − 0.7 above the knee, 0 below.
+  for (const [vin, vr] of [[1.5, 0.8], [-2, 0], [0.4, 0], [2.5, 1.8]]) {
+    expect(near(await transferColourAt(page, vin, vr), bg), `dot at (${vin}, ${vr})`).toBe(false);
+  }
+  expect(near(await transferColourAt(page, 1.25, 2.25), bg), 'no dot where none was visited').toBe(true);
+});
+
+test('changing R, the model or a model parameter clears the dots, and so does the clear button', async ({ page }) => {
+  await open(page);
+  await visit(page, 1.5, 1);
+  await visit(page, 2.5, 2);
+  await enter(page, 'R (Ω)', 300);
+  expect(await dots(page)).toBe(0);
+
+  await visit(page, 1, 1);
+  await enter(page, 'Von (V)', 0.5);
+  expect(await dots(page)).toBe(0);
+
+  await visit(page, 2, 1);
+  await page.getByRole('combobox', { name: 'Diode model' }).selectOption('shockley');
+  expect(await dots(page)).toBe(0);
+
+  await visit(page, 1.2, 1);
+  await visit(page, 2.2, 2);
+  await page.getByRole('button', { name: 'Clear dots', exact: true }).click();
+  expect(await dots(page)).toBe(0);
+  await settle(page);
+  const bg = await transferColourAt(page, 1.25, 2.25);
+  expect(near(await transferColourAt(page, 2.2, (await state(page)).V_R), bg), 'the dot is gone').toBe(true);
+});
+
+test('a drag of the V-axis handle leaves one dot, where it settles, not one per step', async ({ page }) => {
+  await open(page);
+  await settle(page);
+  const b = await handle(page, V_HANDLE).boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  for (const v of [1.5, 1, 0.5, 0, -0.5, -1]) {
+    const to = await toScreen(page, v, 0);
+    await page.mouse.move(to.x, to.y, { steps: 3 });
+  }
+  await page.waitForTimeout(700); // the pointer rests, still held: no dot until it is let go
+  expect(await dots(page)).toBe(0);
+  await page.mouse.up();
+  await expect.poll(() => dots(page)).toBe(1);
+  expect((await state(page)).V_in).toBeCloseTo(-1, 1);
+});
+
+test('the full-curve toggle draws the complete transfer curve', async ({ page }) => {
+  await open(page);
+  await settle(page);
+  const bg = await transferColourAt(page, 1.25, 2.25);
+  const before = await transferColourAt(page, 2.5, 1.8);
+  const curve = page.getByRole('checkbox', { name: 'Show full curve', exact: true });
+  await curve.check();
+  await settle(page);
+  // Ideal, V_on = 0.7: through (2.5, 1.8) and flat along V_R = 0 in the dead zone.
+  const ink = await transferColourAt(page, 2.5, 1.8);
+  expect(near(ink, before)).toBe(false);
+  expect(near(await transferColourAt(page, -1.5, 0), ink)).toBe(true);
+  expect(near(await transferColourAt(page, 1.25, 2.25), bg), 'nothing off the curve').toBe(true);
+  expect(await dots(page), 'the curve is not dots').toBe(0);
+  await curve.uncheck();
+  await settle(page);
+  expect(await transferColourAt(page, 2.5, 1.8)).toEqual(before);
+});
+
+test('the dots survive serialize/restore without a new visit, and the transfer plot hides with the load line', async ({ page }) => {
+  await open(page);
+  await visit(page, 1.5, 1);
+  await visit(page, 2.5, 2);
+  const saved = await page.evaluate(() => window.toolHost.instances[0].serialize());
+  expect(saved.dots).toEqual([1.5, 2.5]);
+  await page.evaluate((s) => window.toolHost.instances[0].restore({ ...s, V_in: -1, dots: [0.5, 2] }), saved);
+  await page.waitForTimeout(700);
+  expect(await dots(page), 'restored dots only; the restored V_in is no visit').toBe(2);
+
+  await page.getByRole('checkbox', { name: 'Show load line', exact: true }).uncheck();
+  await expect(page.locator('[data-mode="loadline"] [data-display="transfer"]')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Clear dots', exact: true })).toBeHidden();
+  await page.getByRole('checkbox', { name: 'Show load line', exact: true }).check();
+  await expect(page.locator('[data-mode="loadline"] [data-display="transfer"]')).toBeVisible();
+  expect(await dots(page)).toBe(2);
 });

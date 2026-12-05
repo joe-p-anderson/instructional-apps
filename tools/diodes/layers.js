@@ -5,7 +5,9 @@
 //             (a Revealable layer; State keeps publishing V_d, I_d, V_R).
 //   loadLine  the load line visibility: the load line, its intercept handles and the V_in and R
 //             Controls, for "diode alone" Tasks (the operating point goes with it).
+//   fullCurve the transfer plot's complete curve (a Revealable layer, off by default): hide it so
+//             students build the curve from their own dots before they may draw it.
 export const LAYERS = Object.freeze({
-  loadline: Object.freeze(['opPoint', 'loadLine']),
+  loadline: Object.freeze(['opPoint', 'loadLine', 'fullCurve']),
   rectifier: Object.freeze([]),
 });

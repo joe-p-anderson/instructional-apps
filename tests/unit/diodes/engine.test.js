@@ -1,7 +1,7 @@
 // The diode engine (tools/diodes/engine.js): the Diodes Tool's only physics, no DOM.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { diodeCurrent, diodeCurve, loadLine, operatingPoint, thermalVoltage } from '../../../tools/diodes/engine.js';
+import { diodeCurrent, diodeCurve, loadLine, operatingPoint, thermalVoltage, transferCurve } from '../../../tools/diodes/engine.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 const ideal = (Von) => ({ kind: 'ideal', Von });
@@ -156,4 +156,52 @@ test('the Shockley curve is a rising polyline on I = I₀(e^{V/(nV_T)} − 1) th
   // A curve whose knee is past vMax stops at vMax.
   const late = diodeCurve(shockley({ n: 2, I0: 1e-15, C: 0 }), { vMin: -3, vMax: 1, iMax: 0.03 });
   assert.equal(late.at(-1).v, 1);
+});
+
+test('the ideal transfer curve is zero in the dead zone and has slope 1 above the knee', () => {
+  for (const Von of [0, 0.3, 0.7, 1]) {
+    const pts = transferCurve(500, ideal(Von), { vMin: -3, vMax: 3 });
+    assert.equal(pts[0].vin, -3);
+    assert.equal(pts.at(-1).vin, 3);
+    assert.ok(pts.some((p) => p.vin === Von), `the knee at V_on = ${Von} is a sample`);
+    for (const p of pts) {
+      if (p.vin <= Von) assert.equal(p.vr, 0, `dead zone at V_in = ${p.vin}`);
+      else close(p.vr, p.vin - Von, 1e-12, `V_R = V_in − V_on at V_in = ${p.vin}`);
+    }
+    // Slope 1 between neighbours above the knee, 0 below.
+    for (let k = 1; k < pts.length; k++) {
+      const slope = (pts[k].vr - pts[k - 1].vr) / (pts[k].vin - pts[k - 1].vin);
+      close(slope, pts[k - 1].vin >= Von ? 1 : 0, 1e-9, `slope at V_in = ${pts[k].vin}`);
+    }
+  }
+  // Worked example: V_on = 0.7, V_in = 2 gives V_R = 1.3 whatever R is.
+  const at2 = transferCurve(100, ideal(0.7), { vMin: -3, vMax: 3 }).find((p) => Math.abs(p.vin - 2) < 1e-12);
+  close(at2.vr, 1.3, 1e-12);
+});
+
+test('the Shockley transfer curve is monotonic and stays within a small band of the ideal curve near the knee', () => {
+  const sh = { kind: 'shockley', n: 1, I0: 1e-14, T: 298.15 };
+  for (const R of [100, 500, 1000]) {
+    const pts = transferCurve(R, sh, { vMin: -3, vMax: 3 });
+    assert.ok(pts.length >= 100, 'enough samples to draw');
+    for (let k = 1; k < pts.length; k++) {
+      assert.ok(pts[k].vin > pts[k - 1].vin, 'V_in rises');
+      assert.ok(pts[k].vr >= pts[k - 1].vr, `V_R never falls (R = ${R}, V_in = ${pts[k].vin})`);
+    }
+    // V_on chosen at the knee: the diode voltage at the midpoint of the range of currents.
+    const Von = operatingPoint(2, R, sh).Vd;
+    for (const p of pts) {
+      const vi = operatingPoint(p.vin, R, ideal(Von)).VR;
+      assert.ok(Math.abs(p.vr - vi) <= 0.1, `|Shockley − ideal| ≤ 0.1 V at V_in = ${p.vin}, R = ${R}: ${p.vr} vs ${vi}`);
+    }
+    // Reverse bias: essentially no output.
+    assert.ok(Math.abs(pts[0].vr) < 1e-9);
+  }
+});
+
+test('the transfer curve takes its range: V_in from vMin to vMax', () => {
+  const pts = transferCurve(500, ideal(0.7), { vMin: -1, vMax: 2, samples: 31 });
+  assert.equal(pts[0].vin, -1);
+  assert.equal(pts.at(-1).vin, 2);
+  assert.ok(pts.length >= 31);
 });

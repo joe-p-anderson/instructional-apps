@@ -17,6 +17,9 @@
 //       with V_R = V_in − V_d across the resistor. Ideal: closed form. Shockley: a safeguarded
 //       Newton iteration, converged to machine precision over every slider range. I_d is always
 //       (V_in − V_d)/R, so the point lies exactly on the load line.
+//   transferCurve(R, model, { vMin, vMax, samples = 241 }) -> [{ vin, vr }]   the circuit's
+//       transfer curve, V_R against V_in: the operating point's V_R at evenly spaced V_in from vMin
+//       to vMax (plus the ideal model's knee at V_on, so the corner is drawn sharp). V_in rises.
 
 const unknown = (model) => new Error(`diodes engine: unknown diode model '${model?.kind}'`);
 
@@ -93,4 +96,12 @@ function shockleyOperatingVoltage(Vin, R, { n, I0, T }) {
     x = next;
   }
   return x;
+}
+
+export function transferCurve(R, model, { vMin, vMax, samples = 241 }) {
+  const vins = [];
+  for (let k = 0; k < samples; k++) vins.push(k === samples - 1 ? vMax : vMin + ((vMax - vMin) * k) / (samples - 1));
+  if (model?.kind === 'ideal' && model.Von > vMin && model.Von < vMax) vins.push(model.Von);
+  vins.sort((x, y) => x - y);
+  return vins.filter((v, k) => k === 0 || v > vins[k - 1]).map((vin) => ({ vin, vr: operatingPoint(vin, R, model).VR }));
 }

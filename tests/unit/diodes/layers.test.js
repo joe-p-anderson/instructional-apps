@@ -9,11 +9,11 @@ import { LAYERS } from '../../../tools/diodes/layers.js';
 // (tests/e2e/diodes-standalone.spec.js checks that the Load line Mode registers both ids and what
 // hiding each one hides.)
 
-test('Load line Mode has the operating-point layer and the load line visibility', () => {
-  assert.deepEqual([...LAYERS.loadline].sort(), ['loadLine', 'opPoint']);
+test('Load line Mode has the operating-point layer, the load line visibility and the full transfer curve', () => {
+  assert.deepEqual([...LAYERS.loadline].sort(), ['fullCurve', 'loadLine', 'opPoint']);
 });
 
-for (const layer of ['opPoint', 'loadLine']) {
+for (const layer of LAYERS.loadline) {
   test(`a Task that hides ${layer} followed by a Task that shows it`, () => {
     const activity = { id: 'layers', version: 1, title: 'Layers', tool: 'diodes',
       parts: [{ id: 'p', title: 'Part 1', mode: 'loadline', setup: {}, tasks: [
