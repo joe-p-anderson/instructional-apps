@@ -8,6 +8,13 @@
 //   V_R (V, = V_in − V_d).
 // Controls: sliders 'V_in' ("Vin (V)", −3 to +3 V) and 'R' ("R (Ω)", 100 Ω to 1 kΩ); the shared
 //   diode Controls of ../diode-controls.js ('model', 'V_on', 'n', 'I0', 'T').
+// Hideable layers (ids in ../layers.js, for Activity Task hide/show lists), each a toggle in the
+//   Key, ticked in Standalone; hiding the Control or unticking it hides the layer:
+//   'opPoint' ("Show operating point"), a Revealable layer: the dot and the V_d, I_d and V_R
+//     read-outs (State keeps publishing them).
+//   'loadLine' ("Show load line"): the load line, its intercept handles, the Circuit Controls (V_in,
+//     R) and the operating point with them, for "diode alone" Tasks. The diode curve and its model
+//     Controls stay. State keeps publishing everything.
 // Displays: 'iv', the I–V plot: V_d from −3 to +3 V across, I from −5 to +30 mA up, both fixed
 //   (never autoscaled, so changing R pivots the load line about V_in). It draws the active
 //   model's curve only (a pure switch), the load line I = (V_in − V_d)/R, which takes no model,
@@ -19,18 +26,20 @@
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h, metric, section, slider, themeVars } from '../../../framework/v1/ui-kit.js';
+import { h, metric, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { diodeCurve, loadLine, operatingPoint } from '../engine.js';
 import { DIODE_KEYS, DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
 import { dot, paintSwatches, plotFrame, polyline, prepCanvas, redrawOnResize, screenMapper, snapshotOf } from '../draw.js';
 import { toolStyles } from '../styles.js';
+import { LAYERS } from '../layers.js';
 
 export const id = 'loadline';
 export const title = 'Load line';
 export const setupKeys = ['V_in', 'R', ...DIODE_KEYS];
 
 const DEFAULTS = { V_in: 2, R: 500 };
+const [POINT_LAYER, LOAD_LAYER] = LAYERS.loadline; // 'opPoint', 'loadLine'
 const CIRCUIT_KEYS = ['V_in', 'R'];
 /** The I–V plot's fixed ranges: V_d in V, I in mA. */
 export const V_RANGE = Object.freeze([-3, 3]);
@@ -70,6 +79,20 @@ export function mount(container, setup = {}) {
       value: start.R, reset: DEFAULTS.R, decimals: 0, onChange: changed }),
   };
 
+  // ── Hideable layers ──
+  const swatch = (key, cls = '') => `<span class="fw-legend-line dd-swatch ${cls}" data-color="${key}"></span>`;
+  const layer = (id, name, html, key, cls) => toggle({ id, name, value: true, label: `${swatch(key, cls)}${html}`,
+    onChange: () => { applyLayers(); changed(); }, onHide: () => { applyLayers(); draw(); } });
+  const layers = {
+    [LOAD_LAYER]: layer(LOAD_LAYER, 'Show load line', 'Show load line', 'load'),
+    [POINT_LAYER]: layer(POINT_LAYER, 'Show operating point', 'Show operating point', 'point', 'dd-dot'),
+  };
+  const shown = (c) => !c.isHidden() && c.get();
+  /** The load line, its handles and the Circuit Controls. Anything drawn with the line checks this. */
+  const loadShown = () => shown(layers[LOAD_LAYER]);
+  /** The operating point needs the load line: no line, no intersection. */
+  const pointShown = () => loadShown() && shown(layers[POINT_LAYER]);
+
   const op = () => operatingPoint(ctl.V_in.get(), ctl.R.get(), diode.model());
   const getState = () => {
     const p = op();
@@ -88,23 +111,33 @@ export function mount(container, setup = {}) {
   const ivCv = h('canvas', { class: 'dd-canvas', role: 'img', 'aria-label': 'I–V plot: the diode curve, the load line and the operating point' });
   const legendRow = (key, html, cls = '') => h('div', { class: 'fw-legend-row' },
     h('span', { class: `fw-legend-line dd-swatch ${cls}`, 'data-color': key }), h('span', { html }));
+  const circuitSection = section('Circuit',
+    h('div', { class: 'dd-formula', html: 'I = (V<sub>in</sub> − V<sub>d</sub>) / R' }),
+    ctl.V_in.el, ctl.R.el);
+  const pointSection = section('Operating point',
+    readouts.Vd.el, readouts.Id.el, readouts.VR.el);
+  const pointToggleRow = h('div', {}, layers[POINT_LAYER].el); // goes with the load line
   const root = h('div', { class: 'fw-tool dd-tool', 'data-tool': 'diodes', 'data-mode': id },
     toolStyles(),
     h('aside', { class: 'fw-controls' },
-      section('Circuit',
-        h('div', { class: 'dd-formula', html: 'I = (V<sub>in</sub> − V<sub>d</sub>) / R' }),
-        ctl.V_in.el, ctl.R.el),
+      circuitSection,
       diode.el,
-      section('Operating point',
-        readouts.Vd.el, readouts.Id.el, readouts.VR.el),
+      pointSection,
       section('Key',
         legendRow('diode', 'Diode I–V curve'),
-        legendRow('load', 'Load line'),
-        legendRow('point', 'Operating point', 'dd-dot'))),
+        layers[LOAD_LAYER].el,
+        pointToggleRow)),
     h('div', { class: 'fw-displays' },
       h('div', { class: 'dd-displays' },
         h('div', { class: 'fw-display', 'data-display': 'iv' }, ivCv))));
   container.append(root);
+
+  /** Shows or hides the panel parts of the layers (the plot reads loadShown/pointShown as it draws). */
+  function applyLayers() {
+    circuitSection.hidden = !loadShown();
+    pointToggleRow.hidden = !loadShown();
+    pointSection.hidden = !pointShown();
+  }
 
   // One colour per quantity, in every Display and the key.
   let colors = null;
@@ -125,10 +158,14 @@ export function mount(container, setup = {}) {
     const [v0, v1] = V_RANGE;
     const iMax = (I_RANGE_MA[1] * 2) / 1e3; // past the top, so the vertical runs off the plot
     polyline(ctx, f, mA(diodeCurve(diode.model(), { vMin: v0, vMax: v1, iMax })), colors.diode, { width: 3 });
-    const ll = loadLine(ctl.V_in.get(), ctl.R.get());
-    polyline(ctx, f, mA([{ v: v0, i: ll.current(v0) }, { v: v1, i: ll.current(v1) }]), colors.load);
-    const p = op();
-    dot(ctx, { x: f.X(p.Vd), y: f.Y(p.Id * 1e3) }, colors.point, 6, colors.background);
+    if (loadShown()) {
+      const ll = loadLine(ctl.V_in.get(), ctl.R.get());
+      polyline(ctx, f, mA([{ v: v0, i: ll.current(v0) }, { v: v1, i: ll.current(v1) }]), colors.load);
+    }
+    if (pointShown()) {
+      const p = op();
+      dot(ctx, { x: f.X(p.Vd), y: f.Y(p.Id * 1e3) }, colors.point, 6, colors.background);
+    }
     frames.iv = laidOut ? f : null;
   }
 
@@ -158,7 +195,7 @@ export function mount(container, setup = {}) {
       describe: () => structuredClone(STATE_INFO),
       onChange: (fn) => changes.on(fn),
     },
-    controls: controlRegistry({ ...ctl, ...diode.controls }),
+    controls: controlRegistry({ ...ctl, ...diode.controls, ...layers }),
     displays: [
       { id: 'iv', label: 'I–V plot', snapshot: snapshotOf(ivCv, draw), toScreen: ivToScreen },
     ],
