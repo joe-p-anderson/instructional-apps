@@ -4,7 +4,7 @@
 //
 // A circuit is a netlist in CIRCUITS, by id. Node '0' is ground. Each circuit names its source
 // (v_in from source[0] to source[1]), its load R (load[0] to load[1], v_out = V(load[0]) − V(load[1]))
-// and its diodes ({ id, anode, cathode }, in order). Ticket 07 adds the bridge here: everything
+// and its diodes ({ id, anode, cathode }, in order): the half-wave and the full-wave bridge. Everything
 // below works for any number of diodes.
 //
 // A diode's assumed state is 'on' or 'off' (the Mode also has 'unset' before the student picks):
@@ -22,8 +22,9 @@
 //                          an OFF diode's I is 0), v_out (V) and I_R (A, the load current);
 //         'contradiction': flagged = the diodes whose rule fails; diodes, v_out, I_R are null;
 //         'no solution':   the assumed circuit has no unique solution (ON diodes forming a loop
-//                          of sources, e.g. two in parallel fighting the source); flagged = every
-//                          assumed-ON diode; diodes, v_out, I_R are null.
+//                          of sources, e.g. two in parallel fighting the source); flagged = the
+//                          ON diodes in such a loop (not an ON diode elsewhere); diodes, v_out,
+//                          I_R are null.
 //   assumptions(circuitId) -> [states]   every one of the 2^n assumptions, all-ON first
 //   trueSolution(circuitId, vin, R, Von) -> consistent result + { states }   the first consistent
 //       assumption (there is exactly one for an ideal diode)
@@ -35,6 +36,19 @@ export const CIRCUITS = Object.freeze({
     id: 'half', label: 'Half-wave',
     source: ['a', '0'], load: ['k', '0'],
     diodes: Object.freeze([{ id: 'D1', anode: 'a', cathode: 'k' }]),
+  }),
+  // The full-wave bridge: the load runs from p (+) to n (−). D1 and D4 conduct on the positive
+  // half-cycle (a → D1 → p → R → n → D4 → 0), D2 and D3 on the negative one (0 → D2 → p → R → n
+  // → D3 → a), so v_out = |v_in| − 2V_on either way.
+  bridge: Object.freeze({
+    id: 'bridge', label: 'Full-wave bridge',
+    source: ['a', '0'], load: ['p', 'n'],
+    diodes: Object.freeze([
+      { id: 'D1', anode: 'a', cathode: 'p' },
+      { id: 'D2', anode: '0', cathode: 'p' },
+      { id: 'D3', anode: 'n', cathode: 'a' },
+      { id: 'D4', anode: 'n', cathode: '0' },
+    ]),
   }),
 });
 
@@ -138,6 +152,22 @@ function nodal(c, vin, Von, states) {
   return { V, IR };
 }
 
+/**
+ * The ON diodes that lie in a loop of sources (v_in and the ON diodes' V_on): those whose two ends
+ * the other sources still join. The only way the nodal solve is singular.
+ */
+function inSourceLoop(c, states) {
+  const edges = [{ ends: c.source }, ...c.diodes.filter((d) => states[d.id] === 'on')
+    .map((d) => ({ ends: [d.anode, d.cathode], id: d.id }))];
+  const joined = (without) => {
+    const parent = new Map();
+    const find = (n) => (parent.has(n) && parent.get(n) !== n ? find(parent.get(n)) : n);
+    for (const e of edges) if (e !== without) parent.set(find(e.ends[0]), find(e.ends[1]));
+    return find(without.ends[0]) === find(without.ends[1]);
+  };
+  return edges.filter((e) => e.id && joined(e)).map((e) => e.id);
+}
+
 export function assumeAndVerify(circuitId, vin, R, Von, states) {
   const c = circuitOf(circuitId);
   for (const d of c.diodes) {
@@ -147,9 +177,7 @@ export function assumeAndVerify(circuitId, vin, R, Von, states) {
   }
   const none = { diodes: null, v_out: null, I_R: null };
   const sol = nodal(c, vin, Von, states);
-  if (!sol) {
-    return { status: 'no solution', flagged: c.diodes.filter((d) => states[d.id] === 'on').map((d) => d.id), ...none };
-  }
+  if (!sol) return { status: 'no solution', flagged: inSourceLoop(c, states), ...none };
   const diodes = {};
   const flagged = [];
   for (const d of c.diodes) {

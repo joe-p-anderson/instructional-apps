@@ -1,25 +1,30 @@
 // Diodes Tool, Rectifier Mode: a source v_in = V_p sin θ, diodes and a load R. The student clicks
 // each diode to assume it ON or OFF; once every diode is set, the circuit is solved under that
 // assumption with the constant-drop rules (../rectifier-engine.js) and says whether it holds.
-// Ticket 06: the half-wave circuit. The bridge (07) and the v_out strip (08) join here.
+// Circuits: the half-wave (D1) and the full-wave bridge (D1–D4). The v_out strip (08) joins here.
 //
 // Setup: { circuit, V_p, R, phase, model, V_on, n, I0, T } (any subset; DEFAULTS below and
 //   ../diode-controls.js).
 // State (state.snapshot(), each with a label and unit in describe()): mode ('rectifier'), the
 //   shared diode keys model ('ideal' | 'shockley'), V_on (V), n, I0 (A), T (°C), V_T (V);
-//   circuit ('half'), V_p (V), R (Ω), phase (θ, °), v_in (V, = V_p sin θ);
+//   circuit ('half' | 'bridge'), V_p (V), R (Ω), phase (θ, °), v_in (V, = V_p sin θ);
 //   per diode (D1, …): its assumption D1 ('unset' | 'on' | 'off') and true_D1 (the state the
 //   circuit really has, 'on' | 'off'); assumption ('incomplete' | 'consistent' | 'contradiction' |
 //   'no solution'), complete, consistent and contradiction (booleans; contradiction is true for
 //   'no solution' too); and, only while consistent (null otherwise), v_out (V) and per diode
-//   I_D1 (A) and V_D1 (V). The values are published while the 'values' layer is hidden.
-// Controls: 'circuit' (select "Circuit"; half-wave only for now), sliders 'V_p' ("Vp (V)", 0 to
+//   I_D1 (A) and V_D1 (V). The values are published while the 'values' layer is hidden. The
+//   per-diode keys are the current circuit's diodes only (D1 for the half-wave, D1–D4 for the
+//   bridge), and describe() follows the circuit.
+// Controls: 'circuit' (select "Circuit": 'half' | 'bridge'; switching resets every diode to
+//   unset), sliders 'V_p' ("Vp (V)", 0 to
 //   10 V), 'R' ("R (Ω)", 100 Ω to 10 kΩ, log), 'phase' ("θ (°)", 0 to 360°; an Activity sets it in
 //   its Setup and hides it), the shared diode Controls of ../diode-controls.js ('model', 'V_on',
 //   'n', 'I0', 'T'; assume-and-verify is always constant-drop with V_on, whatever the model
 //   switch says: the Shockley model only shapes ticket 08's revealed waveform), one
-//   Control per diode ('D1': its click target on the schematic, a button named "Diode D1: …";
-//   get() is 'unset' | 'on' | 'off', set() takes one of those, a click cycles unset → ON → OFF),
+//   Control per diode of every circuit ('D1'–'D4', always registered: its click target on the
+//   schematic, a button named "Diode D1: …"; get() is 'unset' | 'on' | 'off', set() takes one of
+//   those, a click cycles unset → ON → OFF; a diode the current circuit lacks is not shown,
+//   reads 'unset' and ignores set()),
 //   and the Revealable layer 'values' (toggle "Show values": the diodes' I or V_d and v_out, on
 //   the schematic and in the Values read-outs).
 // Displays: 'schematic'. toScreen(x, y) maps schematic units (../schematic.js LAYOUTS, MARKS) to
@@ -27,7 +32,8 @@
 //   assumption draws the current path and, with the layer shown, the values.
 // Read-outs (role=status): 'Assumption', and in the Values section 'D1' ("I = 2.30 mA" or
 //   "Vd = −3.00 V") and 'vout' ("2.30 V"), "—" unless consistent.
-// serialize() is { circuit, V_p, R, phase, model, V_on, n, I0, T, D1, … }; restore() ignores bad
+// serialize() is { circuit, V_p, R, phase, model, V_on, n, I0, T, D1, … } (the circuit's diodes);
+//   restore() sets the circuit first, then its diodes; ignores bad
 //   values, clamps, and reports once. Changing the source, R or V_on keeps the assumptions (the student sees them
 //   hold or fail as the instant moves).
 
@@ -53,13 +59,14 @@ const NEXT = { unset: 'on', on: 'off', off: 'unset' };
 const [VALUES_LAYER] = LAYERS.rectifier; // 'values'
 const SHOWN = { unset: 'unset', on: 'ON', off: 'OFF' };
 
+const ALL_DIODES = [...new Set(Object.values(CIRCUITS).flatMap((c) => c.diodes.map((d) => d.id)))].sort();
 const finite = (v) => v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v));
 
 function stateInfo(circuit) {
   const info = {
     mode: { label: 'Mode', unit: '' },
     ...DIODE_STATE_INFO,
-    circuit: { label: 'Circuit (half = half-wave)', unit: '' },
+    circuit: { label: 'Circuit (half = half-wave, bridge = full-wave bridge)', unit: '' },
     V_p: { label: 'Source peak voltage V_p', unit: 'V' },
     R: { label: 'Load resistance R', unit: 'Ω' },
     phase: { label: 'Source phase θ', unit: '°' },
@@ -92,7 +99,8 @@ export function mount(container, setup = {}) {
   const diode = diodeControls({ start: setup, onChange: changed });
   const ctl = {
     circuit: select({ id: 'circuit', name: 'Circuit',
-      options: Object.values(CIRCUITS).map((c) => ({ value: c.id, label: c.label })), value: start.circuit, onChange: changed }),
+      options: Object.values(CIRCUITS).map((c) => ({ value: c.id, label: c.label })), value: start.circuit,
+      onChange: () => switchCircuit() }),
     V_p: slider({ id: 'V_p', name: 'Vp', label: 'V<sub>p</sub>', unit: 'V', min: 0, max: 10, step: 0.1,
       value: start.V_p, reset: DEFAULTS.V_p, decimals: 2, onChange: changed }),
     R: slider({ id: 'R', name: 'R', unit: 'Ω', min: 100, max: 10000, log: true,
@@ -104,18 +112,29 @@ export function mount(container, setup = {}) {
     onHide: (hidden) => { valuesSection.hidden = hidden; draw(); } });
   const valuesShown = () => !values.isHidden() && values.get();
 
-  // One Control per diode of the circuit: its click target on the schematic.
+  // One Control per diode of every circuit, so the registry is fixed: its click target on the
+  // schematic. The current circuit's diodes are shown; the others are not, and stay unset.
   const circuit = () => ctl.circuit.get();
-  const assumed = {};
+  const present = (d) => CIRCUITS[circuit()].diodes.some((x) => x.id === d);
+  const assumed = Object.fromEntries(ALL_DIODES.map((d) => [d, 'unset']));
   const targets = h('div', { class: 'dd-targets' });
   const diodeCtl = {};
-  for (const { id: d } of CIRCUITS[circuit()].diodes) {
-    assumed[d] = 'unset';
+  for (const d of ALL_DIODES) {
     const btn = h('button', { type: 'button', class: 'dd-target' });
     btn.addEventListener('click', () => { if (!diodeCtl[d].isLocked()) diodeCtl[d].set(NEXT[assumed[d]]); });
     diodeCtl[d] = createControl({ id: d, label: `Diode ${d}`, el: btn, get: () => assumed[d],
-      set: (v) => { if (STATES.includes(v)) { assumed[d] = v; changed(); } } });
+      set: (v) => { if (STATES.includes(v) && present(d)) { assumed[d] = v; changed(); } } });
     targets.append(btn);
+  }
+  // A new circuit starts with every diode unset (select.set() reports even an unchanged value).
+  let shownCircuit = circuit();
+  function switchCircuit() {
+    if (circuit() !== shownCircuit) {
+      shownCircuit = circuit();
+      for (const d of ALL_DIODES) assumed[d] = 'unset';
+      showCircuitDiodes();
+    }
+    changed();
   }
 
   // ── The solution ──
@@ -157,9 +176,17 @@ export function mount(container, setup = {}) {
     assumption: metric({ name: 'Assumption', label: 'Assumption', format: (s) => ASSUMPTION_TEXT[s] }),
     vout: metric({ name: 'vout', label: 'v<sub>out</sub>', format: (v) => (v == null ? '—' : volts(v)) }),
   };
-  const diodeReadouts = Object.fromEntries(Object.keys(assumed).map((d) => [d,
+  const diodeReadouts = Object.fromEntries(ALL_DIODES.map((d) => [d,
     metric({ name: d, label: d, format: (r) => (r == null ? '—' : diodeValue(r)) })]));
   const valuesSection = section('Values', values.el, ...Object.values(diodeReadouts).map((m) => m.el), readouts.vout.el);
+  function showCircuitDiodes() { // display, not el.hidden: hide() and show() belong to an Activity
+    for (const d of ALL_DIODES) {
+      const display = present(d) ? '' : 'none';
+      diodeCtl[d].el.style.display = display;
+      diodeReadouts[d].el.style.display = display;
+    }
+  }
+  showCircuitDiodes();
 
   // ── Layout ──
   const cv = h('canvas', { class: 'dd-canvas', role: 'img', 'aria-label': 'Rectifier schematic: the source, the diodes and the load' });
@@ -199,6 +226,7 @@ export function mount(container, setup = {}) {
     }, colors);
     frames.schematic = laidOut ? { f, W } : null;
     for (const [d, c] of Object.entries(diodeCtl)) {
+      if (!present(d)) continue;
       const r = diodeRect(f, circuit(), d);
       Object.assign(c.el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
       const note = !result ? '' : result.flagged.includes(d)
@@ -213,7 +241,7 @@ export function mount(container, setup = {}) {
     const ok = status === 'consistent';
     readouts.assumption.update(status);
     readouts.vout.update(ok ? result.v_out : null);
-    for (const [d, m] of Object.entries(diodeReadouts)) m.update(ok ? result.diodes[d] : null);
+    for (const [d, m] of Object.entries(diodeReadouts)) m.update(ok && present(d) ? result.diodes[d] : null);
     draw();
     changes.emit(getState());
   }
@@ -239,14 +267,14 @@ export function mount(container, setup = {}) {
     controls: controlRegistry({ ...ctl, ...diode.controls, ...diodeCtl, values }),
     displays: [{ id: 'schematic', label: 'Schematic', snapshot: snapshotOf(cv, draw), toScreen }],
     serialize: () => ({ circuit: circuit(), V_p: ctl.V_p.get(), R: ctl.R.get(), phase: ctl.phase.get(),
-      ...diode.serialize(), ...assumed }),
+      ...diode.serialize(), ...Object.fromEntries(CIRCUITS[circuit()].diodes.map(({ id: d }) => [d, assumed[d]])) }),
     restore(saved = {}) {
       quiet = true;
       try {
         if (CIRCUITS[saved?.circuit]) ctl.circuit.set(saved.circuit);
         for (const k of SOURCE_KEYS) if (finite(saved?.[k])) ctl[k].set(Number(saved[k]));
         diode.restore(saved ?? {});
-        for (const d of Object.keys(assumed)) if (STATES.includes(saved?.[d])) assumed[d] = saved[d];
+        for (const d of ALL_DIODES) if (STATES.includes(saved?.[d]) && present(d)) assumed[d] = saved[d];
       } finally {
         quiet = false;
       }

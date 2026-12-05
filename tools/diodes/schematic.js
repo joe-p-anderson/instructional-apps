@@ -3,16 +3,22 @@
 //
 // LAYOUTS[circuitId] = {
 //   size: [w, h]                          the drawing's extent, in schematic units
-//   source: { x, y, r }                   v_in's circle, + at the top
+//   source: { x, y, r }                   v_in's circle, + at the top (its + and − marks on the left)
 //   load: { a: [x, y], b: [x, y] }        the resistor, from its + end (v_out's +) to its − end
 //   diodes: { [id]: { a: [x, y], k: [x, y], tag: [x, y], value: [x, y] } }   anode and cathode
 //       ends (at any angle), where its name/assumption tag and its value label go
 //   wires: [[[x, y], ...], ...]           every wire, as polylines
 //   path(result) -> [wire index]          the wires carrying current in a consistent result
+//   dots: [[x, y], ...]                   junction dots (optional)
 //   labels: { vin: [x, y], R: [x, y], vout: [x, y], plus: [x, y], minus: [x, y] }
-// }   Ticket 07 adds the bridge's layout here.
+// }   'half' and 'bridge'. The bridge is drawn as two rows of diodes (D3 → D1 above, D4 → D2
+//   below, all pointing right) with the source upright between their middles, the + rail on the
+//   right to the load's top and the − rail on the left, back under everything to its bottom: no
+//   wire crosses another.
 // MARKS[circuitId] = { [diodeId]: a point inside the diode's triangle, wire: a point on a wire
-//   that is on the current path } — for tests that check colours.
+//   that is on the current path (through the load) } — for tests that check colours. The
+//   bridge adds pos and neg: a point on a wire only the positive (D1, D4) or only the negative
+//   (D2, D3) half-cycle's path takes.
 //
 //   drawSchematic(ctx, { W, H }, circuitId, view, colors) -> frame
 //       view = { vin, R, assumed: { [id]: 'unset'|'on'|'off' }, flagged: [id], result (the
@@ -38,10 +44,47 @@ export const LAYOUTS = Object.freeze({
     path: (r) => (r.diodes.D1.state === 'on' ? [0, 1, 2] : []),
     labels: { vin: [24, 32], R: [84, 27], vout: [84, 37], plus: [73, 18], minus: [73, 46] },
   },
+  // Nodes: a (34, 14), 0 (34, 58), p the right rail (x 66), n the left rail (x 4).
+  bridge: {
+    size: [116, 76],
+    source: { x: 34, y: 36, r: 7 },
+    load: { a: [84, 26], b: [84, 46] },
+    diodes: {
+      D3: { a: [10, 14], k: [26, 14], tag: [18, 6.5], value: [18, 22] },
+      D1: { a: [42, 14], k: [58, 14], tag: [50, 6.5], value: [50, 22] },
+      D4: { a: [10, 58], k: [26, 58], tag: [18, 50.5], value: [18, 66] },
+      D2: { a: [42, 58], k: [58, 58], tag: [50, 50.5], value: [50, 66] },
+    },
+    wires: [
+      [[34, 14], [34, 29]], // 0: a to the source's +
+      [[34, 43], [34, 58]], // 1: the source's − to 0
+      [[26, 14], [34, 14]], // 2: D3 to a
+      [[34, 14], [42, 14]], // 3: a to D1
+      [[58, 14], [66, 14]], // 4: D1 to p
+      [[66, 14], [84, 14], [84, 26]], // 5: p to the load
+      [[66, 58], [66, 14]], // 6: the p rail, from D2
+      [[58, 58], [66, 58]], // 7: D2 to the p rail
+      [[34, 58], [42, 58]], // 8: 0 to D2
+      [[26, 58], [34, 58]], // 9: D4 to 0
+      [[4, 14], [10, 14]], // 10: the n rail to D3
+      [[4, 58], [10, 58]], // 11: the n rail to D4
+      [[4, 14], [4, 58]], // 12: the n rail, up to D3
+      [[84, 46], [84, 72], [4, 72], [4, 58]], // 13: the load back to the n rail
+    ],
+    path: (r) => (r.diodes.D1.state === 'on' && r.diodes.D4.state === 'on' ? [0, 3, 4, 5, 13, 11, 9, 1]
+      : r.diodes.D2.state === 'on' && r.diodes.D3.state === 'on' ? [1, 8, 7, 6, 5, 13, 12, 10, 2, 0]
+        : []),
+    dots: [[34, 14], [34, 58], [66, 14], [4, 58]],
+    labels: { vin: [43, 36], R: [90, 31], vout: [90, 41], plus: [79, 22], minus: [79, 50] },
+  },
 });
 
 export const MARKS = Object.freeze({
   half: { D1: { x: 43, y: 10 }, wire: { x: 47, y: 54 } },
+  bridge: {
+    D1: { x: 47, y: 14 }, D2: { x: 47, y: 58 }, D3: { x: 15, y: 14 }, D4: { x: 15, y: 58 },
+    wire: { x: 44, y: 72 }, pos: { x: 38, y: 14 }, neg: { x: 4, y: 36 },
+  },
 });
 
 const fixed = (v, d) => {
@@ -138,6 +181,12 @@ export function drawSchematic(ctx, { W, H }, circuitId, view, colors) {
   if (view.result) for (const i of L.path(view.result)) stroke(ctx, f, L.wires[i], colors.current, 6);
   drawSource(ctx, f, L.source, colors);
   drawResistor(ctx, f, L.load, colors);
+  for (const [x, y] of L.dots ?? []) {
+    ctx.save();
+    ctx.fillStyle = colors.ink;
+    ctx.beginPath(); ctx.arc(f.X(x), f.Y(y), Math.max(3, f.s * 0.9), 0, 2 * Math.PI); ctx.fill();
+    ctx.restore();
+  }
 
   for (const [id, d] of Object.entries(L.diodes)) {
     const st = view.assumed[id];
