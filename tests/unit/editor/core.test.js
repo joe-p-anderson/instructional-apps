@@ -32,7 +32,7 @@ test('every Activity on the site is found', () => {
   const found = FILES.map((f) => f.where);
   for (const where of ['electrostatics/conductor-properties.json', 'fourier/fourier-series.json',
     'oscilloscope/phase-period-amplitude.json', 'phasors/phasors-impedance.json', 'spacetime/lab10.json',
-    'semiconductors/energy-bands-and-doping.json', 'semiconductors/pn-junction.json',
+    'semiconductors/energy-bands-and-doping.json', 'semiconductors/pn-junction.json', 'diodes/diodes-load-line.json',
     'aether/interferometry-prelab.json', 'aether/aether-experiments.json']) {
     assert.ok(found.includes(where), where);
   }

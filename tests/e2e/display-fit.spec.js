@@ -16,6 +16,7 @@ const minDisplayWidth = (page) => page.evaluate(() => window.toolHost.tool.minDi
 const TEXT_FLOOR = 12;
 
 const ACTIVITIES = [
+  '/tools/diodes/activities/diodes-load-line.html',
   '/tools/electrostatics/activities/conductor-properties.html',
   '/tools/fourier/activities/fourier-series.html',
   '/tools/oscilloscope/activities/phase-period-amplitude.html',
