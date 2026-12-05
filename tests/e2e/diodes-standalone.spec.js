@@ -141,6 +141,109 @@ test('each Mode mounts several times on one page, each instance with its own Sta
   expect(out).toEqual({ loadline: [0.9, 0.3], rectifier: [0.9, 0.3] });
 });
 
+// ── Intercept handles (ticket 03) ──
+const handle = (page, name) => page.getByRole('slider', { name, exact: true });
+const V_HANDLE = 'V-axis intercept (Vin)';
+const I_HANDLE = 'I-axis intercept (Vin/R)';
+/** Drag the handle `name` to plot point (V_d in V, I in mA). */
+async function drag(page, name, v, i) {
+  const b = await handle(page, name).boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  const to = await toScreen(page, v, i);
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+}
+
+test('dragging the V-axis intercept handle sets V_in, and the V_in slider moves the handle', async ({ page }) => {
+  await open(page);
+  await settle(page);
+  await drag(page, V_HANDLE, 1, 0);
+  let s = await state(page);
+  expect(s.V_in).toBeCloseTo(1, 1);
+  expect(s.R).toBe(500);
+  await expect(box(page, 'Vin (V)')).toHaveValue(s.V_in.toFixed(2));
+  await expect(handle(page, V_HANDLE)).toHaveAttribute('aria-valuenow', String(s.V_in));
+
+  await enter(page, 'Vin (V)', -1.5);
+  await settle(page);
+  await expect(handle(page, V_HANDLE)).toHaveAttribute('aria-valuenow', '-1.5');
+  const at = await toScreen(page, -1.5, 0);
+  const b = await handle(page, V_HANDLE).boundingBox();
+  expect(Math.abs(b.x + b.width / 2 - at.x)).toBeLessThan(1.5);
+  expect(Math.abs(b.y + b.height / 2 - at.y)).toBeLessThan(1.5);
+});
+
+test('dragging the I-axis intercept handle sets R through V_in/R, clamped to 100 Ω to 1 kΩ', async ({ page }) => {
+  await open(page);
+  await settle(page);
+  // V_in = 2 V: an intercept of 10 mA is R = 200 Ω.
+  await drag(page, I_HANDLE, 0, 10);
+  let s = await state(page);
+  expect(s.V_in).toBe(2);
+  expect(s.R).toBeGreaterThan(190);
+  expect(s.R).toBeLessThan(210);
+  await expect(box(page, 'R (Ω)')).toHaveValue(s.R.toFixed(0));
+
+  // Past the top of R's range: 2 V / 1 mA would be 2 kΩ, kept at 1 kΩ.
+  await drag(page, I_HANDLE, 0, 1);
+  expect((await state(page)).R).toBe(1000);
+  // Past the bottom: 2 V / 28 mA would be 71 Ω, kept at 100 Ω.
+  await drag(page, I_HANDLE, 0, 28);
+  expect((await state(page)).R).toBe(100);
+
+  // The R slider moves the handle to the new intercept.
+  await enter(page, 'R (Ω)', 400);
+  await settle(page);
+  const at = await toScreen(page, 0, 5);
+  const b = await handle(page, I_HANDLE).boundingBox();
+  expect(Math.abs(b.x + b.width / 2 - at.x)).toBeLessThan(1.5);
+  expect(Math.abs(b.y + b.height / 2 - at.y)).toBeLessThan(1.5);
+});
+
+test('the intercept handles are keyboard-operable', async ({ page }) => {
+  await open(page);
+  await handle(page, V_HANDLE).focus();
+  await page.keyboard.press('ArrowRight');
+  expect((await state(page)).V_in).toBeCloseTo(2.01, 9);
+  await page.keyboard.press('Shift+ArrowLeft');
+  expect((await state(page)).V_in).toBeCloseTo(1.91, 9);
+  await page.keyboard.press('End');
+  expect((await state(page)).V_in).toBe(3);
+
+  // Up raises the I-axis intercept, which lowers R.
+  await handle(page, I_HANDLE).focus();
+  await page.keyboard.press('ArrowUp');
+  expect((await state(page)).R).toBe(499);
+  await page.keyboard.press('Home');
+  expect((await state(page)).R).toBe(100);
+  await expect(handle(page, I_HANDLE)).toHaveAttribute('aria-valuetext', /R = 100 Ω/);
+});
+
+test('hiding or locking a circuit slider hides or locks its handle too, as a Task hide list does', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const c = window.toolHost.instances[0].controls;
+    c.get('V_in').hide();
+    c.get('R').lock();
+  });
+  await expect(handle(page, V_HANDLE)).toBeHidden();
+  await expect(slider(page, 'Vin (V)')).toBeHidden();
+  await handle(page, I_HANDLE).focus();
+  await page.keyboard.press('ArrowUp');
+  expect((await state(page)).R).toBe(500);
+
+  await page.evaluate(() => {
+    const c = window.toolHost.instances[0].controls;
+    c.get('V_in').show();
+    c.get('R').unlock();
+  });
+  await expect(handle(page, V_HANDLE)).toBeVisible();
+  await handle(page, I_HANDLE).focus();
+  await page.keyboard.press('ArrowUp');
+  expect((await state(page)).R).toBe(499);
+});
+
 // ── Hideable layers: the Controls an Activity's Task hide/show lists act on ──
 const layer = (page, id, how) => page.evaluate(({ id, how }) => {
   window.toolHost.instances[0].controls.get(id)[how]();
@@ -215,10 +318,21 @@ test('hiding the load line leaves only the diode curve and its model Controls', 
   await expect(page.getByRole('checkbox', { name: 'Show operating point', exact: true })).toBeHidden();
   await expect(slider(page, 'Von (V)')).toBeVisible();
   expect(await state(page)).toEqual(s); // State still publishes the circuit and the operating point
+  // The intercept handles go with the line, and ignore the keyboard while hidden.
+  for (const name of [V_HANDLE, I_HANDLE]) await expect(handle(page, name), name).toBeHidden();
+  await page.evaluate(() => document.querySelector('[data-mode="loadline"] .fw-handle[aria-label^="V-axis"]').focus());
+  await page.keyboard.press('ArrowRight');
+  expect((await state(page)).V_in).toBe(s.V_in);
   await layer(page, 'loadLine', 'show');
   await settle(page);
   expect(near(await colourAt(page, -1, 6), red), 'load line back').toBe(true);
   expect(near(await colourAt(page, 0.7, 2.6), green), 'operating point back').toBe(true);
   await expect(slider(page, 'Vin (V)')).toBeVisible();
   await expect(readout(page, 'Id')).toBeVisible();
+  for (const name of [V_HANDLE, I_HANDLE]) await expect(handle(page, name), name).toBeVisible();
+  // Unticking the toggle hides the handles too.
+  await page.getByRole('checkbox', { name: 'Show load line', exact: true }).uncheck();
+  for (const name of [V_HANDLE, I_HANDLE]) await expect(handle(page, name), name).toBeHidden();
+  await page.getByRole('checkbox', { name: 'Show load line', exact: true }).check();
+  await expect(handle(page, V_HANDLE)).toBeVisible();
 });
