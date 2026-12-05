@@ -51,11 +51,12 @@ test('Rectifier State publishes the circuit, the source, each diode\'s assumptio
     const t = window.toolHost.instances[i];
     return { s: t.state.snapshot(), info: t.state.describe(), ids: t.controls.ids() };
   }, RECT);
-  expect(ids.sort()).toEqual(['D1', 'R', 'V_on', 'V_p', 'circuit', 'phase', 'values'].sort());
-  expect(s).toMatchObject({ mode: 'rectifier', model: 'ideal', V_on: 0.7, circuit: 'half', V_p: 3, R: 1000, phase: 90,
+  expect(ids.sort()).toEqual(['D1', 'I0', 'R', 'T', 'V_on', 'V_p', 'circuit', 'model', 'n', 'phase', 'values'].sort());
+  expect(s).toMatchObject({ mode: 'rectifier', model: 'ideal', V_on: 0.7, n: 1, I0: 1e-14, T: 25, circuit: 'half', V_p: 3, R: 1000, phase: 90,
     D1: 'unset', assumption: 'incomplete', complete: false, consistent: false, contradiction: false,
     true_D1: 'on', v_out: null, I_D1: null, V_D1: null });
   expect(s.v_in).toBeCloseTo(3, 12);
+  expect(s.V_T).toBeCloseTo(0.025693, 5);
   for (const k of Object.keys(s)) expect(info[k], k).toBeTruthy();
   await expect(diode(page)).toHaveAccessibleName('Diode D1: unset');
 });
@@ -151,8 +152,15 @@ test('V_p, R, V_on and the phase set the source and the solution; serialize and 
   expect(s.I_D1).toBeCloseTo(4.7 / 2000, 12);
   await expect(page.getByRole('combobox', { name: 'Circuit' })).toHaveValue('half');
 
+  // The model switch leaves assume-and-verify alone: it stays constant-drop with V_on.
+  await page.locator('[data-mode="rectifier"]').getByRole('combobox', { name: 'Diode model' }).selectOption('shockley');
+  await settle(page);
+  s = await state(page);
+  expect(s).toMatchObject({ model: 'shockley', V_on: 0.3, assumption: 'consistent' });
+  expect(s.v_out).toBeCloseTo(4.7, 9);
+
   const saved = await page.evaluate((i) => window.toolHost.instances[i].serialize(), RECT);
-  expect(saved).toEqual({ circuit: 'half', V_p: 10, R: 2000, phase: 30, V_on: 0.3, D1: 'on' });
+  expect(saved).toEqual({ circuit: 'half', V_p: 10, R: 2000, phase: 30, model: 'shockley', V_on: 0.3, n: 1, I0: 1e-14, T: 25, D1: 'on' });
   await page.evaluate((i) => window.toolHost.instances[i].restore({ V_p: 3, phase: 270, D1: 'off', R: 'x' }), RECT);
   s = await state(page);
   expect(s).toMatchObject({ V_p: 3, phase: 270, R: 2000, D1: 'off', assumption: 'consistent' });
