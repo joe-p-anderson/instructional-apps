@@ -5,10 +5,11 @@
 // Each Mode is its own module in ./modes/ exporting { id, title, setupKeys, mount(container, setup) },
 // which returns a v1 ToolInstance; a page may mount each Mode many times (one per Part). To add
 // a Mode, write its module and list it in MODES.
-// Shared pieces: engine.js (the diode engine, the Tool's only physics, no DOM), diode-controls.js
+// Shared pieces: engine.js (the diode engine: the models and the load line, no DOM), diode-controls.js
 // (the diode-model Controls both Modes share), draw.js (canvas helpers and Display plumbing),
-// layers.js (each Mode's hideable layer ids, Node-safe), styles.js. See each Mode module's header
-// for its Setup, State, Controls and Displays.
+// layers.js (each Mode's hideable layer ids, Node-safe), styles.js; the Rectifier Mode's
+// rectifier-engine.js (assume-and-verify, no DOM) and schematic.js (its circuit drawings and click
+// targets). See each Mode module's header for its Setup, State, Controls and Displays.
 
 import { defineTool, modesOf } from '../../framework/v1/tool.js';
 import * as loadline from './modes/loadline.js';

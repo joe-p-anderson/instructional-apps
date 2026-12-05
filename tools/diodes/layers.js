@@ -5,7 +5,9 @@
 //             (a Revealable layer; State keeps publishing V_d, I_d, V_R).
 //   loadLine  the load line visibility: the load line, its intercept handles and the V_in and R
 //             Controls, for "diode alone" Tasks (the operating point goes with it).
+//   values    (Rectifier) the value labels: each diode's I or V_d and v_out, on the schematic and
+//             in the Values read-outs (a Revealable layer; State keeps publishing them).
 export const LAYERS = Object.freeze({
   loadline: Object.freeze(['opPoint', 'loadLine']),
-  rectifier: Object.freeze([]),
+  rectifier: Object.freeze(['values']),
 });

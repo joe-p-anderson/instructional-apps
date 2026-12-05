@@ -15,6 +15,17 @@
 .dd-tool .dd-swatch.dd-dot { width: 12px; height: 12px; border-radius: 50%; }
 .dd-tool [hidden] { display: none !important; }
 
+/* The Rectifier schematic's click targets: one transparent button over each diode, placed by the
+   Mode at each draw; the canvas beneath shows the diode and its state. */
+.dd-tool .dd-targets { position: absolute; inset: 0; pointer-events: none; }
+.dd-tool .dd-target {
+  position: absolute; pointer-events: auto; padding: 0; margin: 0; cursor: pointer;
+  background: transparent; border: 2px solid transparent; border-radius: 6px;
+}
+.dd-tool .dd-target:hover { border-color: var(--fw-border-dk); }
+.dd-tool .dd-target:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: 2px; }
+.dd-tool .dd-target:disabled { cursor: default; border-color: transparent; }
+
 /* Each model's sliders sit in a fieldset; the inactive model's is disabled and greyed out. */
 .dd-tool .dd-model-group { border: 0; margin: 0; padding: 0; min-width: 0; }
 .dd-tool .dd-model-group > legend { padding: 0; margin: 6px 0 2px; font-size: 13px; color: var(--fw-text-dim); }
