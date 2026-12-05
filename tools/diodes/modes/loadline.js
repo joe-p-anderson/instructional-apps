@@ -7,6 +7,11 @@
 //   the same current, for convenient keys) and V_R (V, = V_in − V_d).
 // Controls: sliders 'V_in' ("Vin (V)", −3 to +3 V) and 'R' ("R (Ω)", 100 Ω to 1 kΩ); the shared
 //   diode Controls of ../diode-controls.js ('V_on', "Von (V)").
+//   Intercept handles on the I–V plot (kit 1-D handles, keyboard-operable, not registered: each
+//   follows its slider's hide and lock, so a Task hide list or lock list naming 'V_in' or 'R'
+//   covers the handle too): "V-axis intercept (Vin)", value V_in, at (V_in, 0); and
+//   "I-axis intercept (Vin/R)", value R (so Up, raising the intercept, lowers R), at
+//   (0, V_in/R), hidden while that is off the plot. The sliders are the one source of truth.
 // Displays: 'iv', the I–V plot: V_d from −3 to +3 V across, I from −5 to +30 mA up, both fixed
 //   (never autoscaled, so changing R pivots the load line about V_in). It draws the diode curve,
 //   the load line I = (V_in − V_d)/R and the operating point. toScreen(V_d in V, I in mA).
@@ -16,7 +21,7 @@
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h, metric, section, slider, themeVars } from '../../../framework/v1/ui-kit.js';
+import { h, handle, metric, section, slider, themeVars } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { diodeCurve, loadLine, operatingPoint } from '../engine.js';
 import { DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
@@ -58,6 +63,10 @@ export function mount(container, setup = {}) {
   let quiet = false; // restore() sets several Controls, then reports once
   const changed = () => { if (!quiet) update(); };
 
+  const ivCv = h('canvas', { class: 'dd-canvas', role: 'img', 'aria-label': 'I–V plot: the diode curve, the load line and the operating point' });
+  const frames = { iv: null };
+  const ivToScreen = screenMapper(ivCv, frames, 'iv');
+
   // ── Controls ──
   const diode = diodeControls({ start: setup, onChange: changed });
   const ctl = {
@@ -66,6 +75,51 @@ export function mount(container, setup = {}) {
     R: slider({ id: 'R', name: 'R', unit: 'Ω', min: 100, max: 1000, step: 1,
       value: start.R, reset: DEFAULTS.R, decimals: 0, onChange: changed }),
   };
+
+  // ── Intercept handles ──
+  // A handle reports by setting its slider (whose onChange runs update()), and update() moves
+  // both handles to match, so the handles and sliders never drift apart.
+  const local = (cx, cy) => { const r = ivCv.getBoundingClientRect(); return [cx - r.left, cy - r.top]; };
+  const handles = {
+    // The I-axis handle comes first, so at V_in = 0 (both at the origin) the V-axis one is on top.
+    R: handle({ id: 'R-handle', name: 'I-axis intercept (Vin/R)', min: 100, max: 1000, step: 1, coarse: 10,
+      reversed: true, value: ctl.R.get(),
+      format: (R) => `I = ${fixed((ctl.V_in.get() / R) * 1e3, 2)} mA, R = ${R.toFixed(0)} Ω`,
+      toScreen: (R) => {
+        const i = (ctl.V_in.get() / R) * 1e3;
+        return i >= I_RANGE_MA[0] && i <= I_RANGE_MA[1] ? ivToScreen(0, i) : null;
+      },
+      fromScreen: (cx, cy) => {
+        const f = frames.iv; const Vin = ctl.V_in.get();
+        if (!f || Vin === 0) return ctl.R.get(); // at V_in = 0 every R gives the same intercept
+        const iA = f.iy(local(cx, cy)[1]) / 1e3;
+        return iA * Vin > 0 ? Vin / iA : 1000; // the wrong side of zero: the flattest line
+      },
+      onChange: (R) => ctl.R.set(Math.round(R)) }),
+    V_in: handle({ id: 'V_in-handle', name: 'V-axis intercept (Vin)', min: -3, max: 3, step: 0.01, coarse: 0.1,
+      value: ctl.V_in.get(),
+      format: (v) => `Vin = ${fixed(v, 2)} V`,
+      toScreen: (v) => ivToScreen(v, 0),
+      fromScreen: (cx) => (frames.iv ? Math.round(frames.iv.ix(local(cx, 0)[0]) * 100) / 100 : ctl.V_in.get()),
+      onChange: (v) => ctl.V_in.set(v) }),
+  };
+  // Each handle follows its slider's hide and lock. Ticket 04's load line toggle can add its own
+  // condition here (handlesOff) to hide both with the line.
+  const handlesOff = () => false;
+  function syncHandleAccess() {
+    for (const k of CIRCUIT_KEYS) {
+      const s = ctl[k]; const hd = handles[k];
+      if (s.isHidden() || handlesOff()) hd.hide(); else hd.show();
+      if (s.isLocked()) hd.lock(); else hd.unlock();
+    }
+  }
+  for (const k of CIRCUIT_KEYS) {
+    const s = ctl[k];
+    for (const m of ['hide', 'show', 'lock', 'unlock']) {
+      const base = s[m];
+      s[m] = () => { base(); syncHandleAccess(); draw(); };
+    }
+  }
 
   const op = () => operatingPoint(ctl.V_in.get(), ctl.R.get(), diode.model());
   const getState = () => {
@@ -82,7 +136,6 @@ export function mount(container, setup = {}) {
   };
 
   // ── Layout ──
-  const ivCv = h('canvas', { class: 'dd-canvas', role: 'img', 'aria-label': 'I–V plot: the diode curve, the load line and the operating point' });
   const legendRow = (key, html, cls = '') => h('div', { class: 'fw-legend-row' },
     h('span', { class: `fw-legend-line dd-swatch ${cls}`, 'data-color': key }), h('span', { html }));
   const root = h('div', { class: 'fw-tool dd-tool', 'data-tool': 'diodes', 'data-mode': id },
@@ -100,7 +153,8 @@ export function mount(container, setup = {}) {
         legendRow('point', 'Operating point', 'dd-dot'))),
     h('div', { class: 'fw-displays' },
       h('div', { class: 'dd-displays' },
-        h('div', { class: 'fw-display', 'data-display': 'iv' }, ivCv))));
+        h('div', { class: 'fw-display', 'data-display': 'iv' }, ivCv,
+          h('div', { class: 'fw-handle-layer' }, handles.R.el, handles.V_in.el)))));
   container.append(root);
 
   // One colour per quantity, in every Display and the key.
@@ -113,7 +167,6 @@ export function mount(container, setup = {}) {
   };
 
   // ── Drawing ──
-  const frames = { iv: null };
   function drawIV() {
     const { ctx, W, H, laidOut } = prepCanvas(ivCv, colors);
     const f = plotFrame(ctx, { x: 0, y: 0, w: W, h: H }, V_RANGE, I_RANGE_MA,
@@ -124,6 +177,10 @@ export function mount(container, setup = {}) {
     polyline(ctx, f, mA(diodeCurve(diode.model(), { vMin: v0, vMax: v1, iMax })), colors.diode, { width: 3 });
     const ll = loadLine(ctl.V_in.get(), ctl.R.get());
     polyline(ctx, f, mA([{ v: v0, i: ll.current(v0) }, { v: v1, i: ll.current(v1) }]), colors.load);
+    // The intercept handles' markers, under the operating point.
+    if (!handles.V_in.isHidden()) dot(ctx, { x: f.X(ll.vIntercept), y: f.Y(0) }, colors.load, 5);
+    const iI = ll.iIntercept * 1e3;
+    if (!handles.R.isHidden() && iI >= I_RANGE_MA[0] && iI <= I_RANGE_MA[1]) dot(ctx, { x: f.X(0), y: f.Y(iI) }, colors.load, 5);
     const p = op();
     dot(ctx, { x: f.X(p.Vd), y: f.Y(p.Id * 1e3) }, colors.point, 6, colors.background);
     frames.iv = laidOut ? f : null;
@@ -132,6 +189,7 @@ export function mount(container, setup = {}) {
   function draw() {
     if (!colors) readColors();
     drawIV();
+    for (const hd of Object.values(handles)) hd.place();
   }
 
   function update() {
@@ -139,13 +197,13 @@ export function mount(container, setup = {}) {
     readouts.Vd.update(p.Vd);
     readouts.Id.update(p.Id);
     readouts.VR.update(p.VR);
+    handles.V_in.update(ctl.V_in.get());
+    handles.R.update(ctl.R.get());
     draw();
     changes.emit(getState());
   }
 
   const stopResizing = redrawOnResize(root, draw);
-  const ivToScreen = screenMapper(ivCv, frames, 'iv');
-
   readColors();
   update();
 
@@ -173,6 +231,7 @@ export function mount(container, setup = {}) {
     resize: () => { readColors(); draw(); },
     destroy() {
       stopResizing();
+      for (const hd of Object.values(handles)) hd.destroy();
       changes.clear();
       root.remove();
     },
