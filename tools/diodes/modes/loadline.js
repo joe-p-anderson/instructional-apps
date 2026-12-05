@@ -1,12 +1,13 @@
 // Diodes Tool, Load line Mode: a source V_in, a resistor R and a diode in series, solved as the
 // intersection of the diode's I–V curve with the circuit's straight load line.
 //
-// Setup: { V_in, R, V_on } (any subset; DEFAULTS below and ../diode-controls.js).
+// Setup: { V_in, R, model, V_on, n, I0, T } (any subset; DEFAULTS below and ../diode-controls.js).
 // State (state.snapshot(), each with a label and unit in describe()): mode ('loadline'), model
-//   ('ideal'), V_on (V), V_in (V), R (Ω), and the operating point V_d (V), I_d (A), I_d_mA (mA,
-//   the same current, for convenient keys) and V_R (V, = V_in − V_d).
+//   ('ideal' or 'shockley'), V_on (V), n, I0 (A), T (°C), V_T (V), V_in (V), R (Ω), and the
+//   operating point V_d (V), I_d (A), I_d_mA (mA, the same current, for convenient keys) and
+//   V_R (V, = V_in − V_d).
 // Controls: sliders 'V_in' ("Vin (V)", −3 to +3 V) and 'R' ("R (Ω)", 100 Ω to 1 kΩ); the shared
-//   diode Controls of ../diode-controls.js ('V_on', "Von (V)").
+//   diode Controls of ../diode-controls.js ('model', 'V_on', 'n', 'I0', 'T').
 //   Intercept handles on the I–V plot (kit 1-D handles, keyboard-operable, not registered: each
 //   follows its slider's hide and lock, so a Task hide list or lock list naming 'V_in' or 'R'
 //   covers the handle too, and both hide with the 'loadLine' layer): "V-axis intercept (Vin)", value V_in, at (V_in, 0); and
@@ -20,9 +21,11 @@
 //     R) and the operating point with them, for "diode alone" Tasks. The diode curve and its model
 //     Controls stay. State keeps publishing everything.
 // Displays: 'iv', the I–V plot: V_d from −3 to +3 V across, I from −5 to +30 mA up, both fixed
-//   (never autoscaled, so changing R pivots the load line about V_in). It draws the diode curve,
-//   the load line I = (V_in − V_d)/R and the operating point. toScreen(V_d in V, I in mA).
-// serialize() is { V_in, R, V_on }; restore() ignores non-numbers, clamps, and reports once.
+//   (never autoscaled, so changing R pivots the load line about V_in). It draws the active
+//   model's curve only (a pure switch), the load line I = (V_in − V_d)/R, which takes no model,
+//   and the operating point. toScreen(V_d in V, I in mA).
+// serialize() is { V_in, R, model, V_on, n, I0, T }; restore() ignores non-numbers and unknown
+//   models, clamps, and reports once.
 //
 // All physics is the engine's (../engine.js).
 
@@ -31,14 +34,14 @@ import { createEmitter } from '../../../framework/v1/tool.js';
 import { h, handle, metric, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { diodeCurve, loadLine, operatingPoint } from '../engine.js';
-import { DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
+import { DIODE_KEYS, DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
 import { dot, paintSwatches, plotFrame, polyline, prepCanvas, redrawOnResize, screenMapper, snapshotOf } from '../draw.js';
 import { toolStyles } from '../styles.js';
 import { LAYERS } from '../layers.js';
 
 export const id = 'loadline';
 export const title = 'Load line';
-export const setupKeys = ['V_in', 'R', 'V_on'];
+export const setupKeys = ['V_in', 'R', ...DIODE_KEYS];
 
 const DEFAULTS = { V_in: 2, R: 500 };
 const [POINT_LAYER, LOAD_LAYER] = LAYERS.loadline; // 'opPoint', 'loadLine'
