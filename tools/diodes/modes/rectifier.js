@@ -35,6 +35,7 @@ import { CIRCUITS, assumeAndVerify, trueSolution } from '../rectifier-engine.js'
 import { DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
 import { diodeRect, diodeValue, drawSchematic, volts } from '../schematic.js';
 import { prepCanvas, redrawOnResize, snapshotOf } from '../draw.js';
+import { LAYERS } from '../layers.js';
 import { toolStyles } from '../styles.js';
 
 export const id = 'rectifier';
@@ -45,6 +46,7 @@ const DEFAULTS = { circuit: 'half', V_p: 3, R: 1000, phase: 90 };
 const SOURCE_KEYS = ['V_p', 'R', 'phase'];
 const STATES = ['unset', 'on', 'off'];
 const NEXT = { unset: 'on', on: 'off', off: 'unset' };
+const [VALUES_LAYER] = LAYERS.rectifier; // 'values'
 const SHOWN = { unset: 'unset', on: 'ON', off: 'OFF' };
 
 const finite = (v) => v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v));
@@ -94,7 +96,7 @@ export function mount(container, setup = {}) {
     phase: slider({ id: 'phase', name: 'θ', unit: '°', min: 0, max: 360, step: 1,
       value: start.phase, reset: DEFAULTS.phase, decimals: 0, onChange: changed }),
   };
-  const values = toggle({ id: 'values', name: 'Show values', value: true, onChange: changed,
+  const values = toggle({ id: VALUES_LAYER, name: 'Show values', value: true, onChange: changed,
     onHide: (hidden) => { valuesSection.hidden = hidden; draw(); } });
   const valuesShown = () => !values.isHidden() && values.get();
 
