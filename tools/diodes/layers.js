@@ -1,0 +1,11 @@
+// The Diodes Tool's hideable layers: per Mode, the ids of the Controls an Activity's Task
+// hide/show lists act on (each Mode's header says what each one hides).
+// Node-safe, so Activity tests can check their hide/show lists against it.
+//   opPoint   the operating point: its dot on the I–V plot and its V_d, I_d and V_R read-outs
+//             (a Revealable layer; State keeps publishing V_d, I_d, V_R).
+//   loadLine  the load line visibility: the load line, its intercept handles and the V_in and R
+//             Controls, for "diode alone" Tasks (the operating point goes with it).
+export const LAYERS = Object.freeze({
+  loadline: Object.freeze(['opPoint', 'loadLine']),
+  rectifier: Object.freeze([]),
+});
