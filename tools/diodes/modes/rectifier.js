@@ -1,23 +1,23 @@
 // Diodes Tool, Rectifier Mode: a placeholder until the rectifier tickets (06–08) build the
 // half-wave and bridge circuits, assume-and-verify and the v_out strip.
 //
-// Setup: { V_on } (../diode-controls.js).
-// State: mode ('rectifier'), model ('ideal'), V_on (V).
-// Controls: the shared diode Controls of ../diode-controls.js ('V_on', "Von (V)").
+// Setup: { model, V_on, n, I0, T } (../diode-controls.js).
+// State: mode ('rectifier'), model ('ideal' or 'shockley'), V_on (V), n, I0 (A), T (°C), V_T (V).
+// Controls: the shared diode Controls of ../diode-controls.js ('model', 'V_on', 'n', 'I0', 'T').
 // Displays: 'schematic', which says the circuits are still to come.
-// serialize() is { V_on }; restore() ignores non-numbers, clamps, and reports once.
+// serialize() is { model, V_on, n, I0, T }; restore() ignores non-numbers, clamps, and reports once.
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { h } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
-import { DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
+import { DIODE_KEYS, DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
 import { centredText, prepCanvas, redrawOnResize, snapshotOf } from '../draw.js';
 import { toolStyles } from '../styles.js';
 
 export const id = 'rectifier';
 export const title = 'Rectifier';
-export const setupKeys = ['V_on'];
+export const setupKeys = [...DIODE_KEYS];
 
 const STATE_INFO = { mode: { label: 'Mode', unit: '' }, ...DIODE_STATE_INFO };
 

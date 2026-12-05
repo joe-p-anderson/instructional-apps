@@ -1,7 +1,7 @@
 // The diode engine (tools/diodes/engine.js): the Diodes Tool's only physics, no DOM.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { diodeCurve, loadLine, operatingPoint } from '../../../tools/diodes/engine.js';
+import { diodeCurrent, diodeCurve, loadLine, operatingPoint, thermalVoltage } from '../../../tools/diodes/engine.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
 const ideal = (Von) => ({ kind: 'ideal', Von });
@@ -57,4 +57,103 @@ test('V_R = V_in − V_d, and the operating point lies on the load line', () => 
       }
     }
   }
+});
+
+// ── Shockley ──
+const K = (C) => C + 273.15;
+const shockley = ({ n = 1, I0 = 1e-14, C = 25 } = {}) => ({ kind: 'shockley', n, I0, T: K(C) });
+
+test('V_T = kT/q: about 25.7 mV at 25 °C, and raising T raises V_T', () => {
+  close(thermalVoltage(K(25)), 0.025693, 1e-6);
+  close(thermalVoltage(K(0)), 0.023539, 1e-6);
+  assert.ok(thermalVoltage(K(100)) > thermalVoltage(K(50)));
+  assert.ok(thermalVoltage(K(50)) > thermalVoltage(K(0)));
+});
+
+test('Shockley I–V: I(0) = 0, and I → −I₀ in reverse', () => {
+  for (const d of [shockley(), shockley({ n: 2, I0: 1e-9, C: 100 }), shockley({ I0: 1e-15, C: 0 })]) {
+    assert.equal(diodeCurrent(d, 0), 0);
+    close(diodeCurrent(d, -1), -d.I0, d.I0 * 1e-6, 'at −1 V');
+    close(diodeCurrent(d, -3), -d.I0, d.I0 * 1e-12, 'at −3 V');
+  }
+  // forward: I = I₀(e^{V/(nV_T)} − 1)
+  const d = shockley();
+  close(diodeCurrent(d, 0.6), 1e-14 * (Math.exp(0.6 / 0.025693) - 1), 1e-7);
+});
+
+/** The knee: the V_d at which the diode carries 1 mA. */
+function knee(d) {
+  let lo = 0, hi = 3;
+  for (let k = 0; k < 200; k++) { const m = (lo + hi) / 2; if (diodeCurrent(d, m) < 1e-3) lo = m; else hi = m; }
+  return lo;
+}
+
+test('the Shockley knee is near 0.6–0.7 V at I₀ = 10⁻¹⁴ A, n = 1 and 25 °C', () => {
+  const v = knee(shockley());
+  assert.ok(v > 0.6 && v < 0.7, `knee ${v}`);
+});
+
+test('raising I₀ or lowering n moves the knee down', () => {
+  assert.ok(knee(shockley({ I0: 1e-12 })) < knee(shockley({ I0: 1e-14 })));
+  assert.ok(knee(shockley({ I0: 1e-9 })) < knee(shockley({ I0: 1e-12 })));
+  assert.ok(knee(shockley({ n: 1 })) < knee(shockley({ n: 1.5 })));
+  assert.ok(knee(shockley({ n: 1.5 })) < knee(shockley({ n: 2 })));
+});
+
+test('the Shockley operating point lies on both the curve and the load line across every slider range', () => {
+  let cases = 0;
+  for (const Vin of [-3, -1, -0.01, 0, 0.01, 0.3, 0.6, 0.7, 1, 2, 3]) {
+    for (const R of [100, 220, 1000]) {
+      for (const n of [1, 1.5, 2]) {
+        for (const I0 of [1e-15, 1e-14, 1e-12, 1e-9]) {
+          for (const C of [0, 25, 100]) {
+            const d = shockley({ n, I0, C });
+            const op = operatingPoint(Vin, R, d);
+            const tag = `V_in ${Vin}, R ${R}, n ${n}, I₀ ${I0}, ${C} °C`;
+            assert.ok([op.Vd, op.Id, op.VR].every(Number.isFinite), tag);
+            close(op.Id, (Vin - op.Vd) / R, 1e-15, `load line: ${tag}`);
+            close(diodeCurrent(d, op.Vd), op.Id, 1e-12 + 1e-9 * Math.abs(op.Id), `curve: ${tag}`);
+            close(op.VR, Vin - op.Vd, 1e-15, `V_R: ${tag}`);
+            cases++;
+          }
+        }
+      }
+    }
+  }
+  assert.equal(cases, 11 * 3 * 3 * 4 * 3);
+});
+
+test('Shockley in reverse: I ≈ −I₀ and V_d ≈ V_in; forward at 3 V the drop sits near the knee', () => {
+  const rev = operatingPoint(-2, 500, shockley({ I0: 1e-9 }));
+  close(rev.Id, -1e-9, 1e-15);
+  close(rev.Vd, -2, 1e-6);
+  const fwd = operatingPoint(3, 100, shockley());
+  assert.ok(fwd.Vd > 0.6 && fwd.Vd < 0.8, `V_d ${fwd.Vd}`);
+  close(fwd.Id, (3 - fwd.Vd) / 100, 1e-15);
+});
+
+test('the load line takes no diode model: switching the model leaves it unchanged and moves the point', () => {
+  assert.equal(loadLine.length, 2);
+  const a = operatingPoint(2, 500, ideal(0.7));
+  const b = operatingPoint(2, 500, shockley());
+  const ll = loadLine(2, 500);
+  for (const op of [a, b]) close(op.Id, ll.current(op.Vd), 1e-15);
+  assert.ok(Math.abs(a.Vd - b.Vd) > 1e-3, 'the operating point moves with the model');
+});
+
+test('the Shockley curve is a rising polyline on I = I₀(e^{V/(nV_T)} − 1) that runs from vMin up to iMax', () => {
+  const d = shockley();
+  const pts = diodeCurve(d, VIEW);
+  assert.equal(pts[0].v, -3);
+  close(pts.at(-1).i, 0.03, 1e-12, 'ends at iMax');
+  assert.ok(pts.at(-1).v > 0.6 && pts.at(-1).v < 0.8);
+  for (let k = 1; k < pts.length; k++) {
+    assert.ok(pts[k].v > pts[k - 1].v && pts[k].i >= pts[k - 1].i, `rising at ${k}`);
+    close(pts[k].i, diodeCurrent(d, pts[k].v), 1e-12 + 1e-9 * Math.abs(pts[k].i));
+    // Fine enough to draw: no jump of more than 1 mA between neighbours.
+    assert.ok(pts[k].i - pts[k - 1].i <= 1e-3, `step at ${k}`);
+  }
+  // A curve whose knee is past vMax stops at vMax.
+  const late = diodeCurve(shockley({ n: 2, I0: 1e-15, C: 0 }), { vMin: -3, vMax: 1, iMax: 0.03 });
+  assert.equal(late.at(-1).v, 1);
 });
