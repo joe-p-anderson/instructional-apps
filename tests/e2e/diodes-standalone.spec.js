@@ -58,8 +58,12 @@ test('Load line State publishes the Mode, model, V_on, V_in, R and the operating
     const i = window.toolHost.instances[0];
     return { s: i.state.snapshot(), info: i.state.describe(), ids: i.controls.ids() };
   });
-  expect(ids.sort()).toEqual(['R', 'V_in', 'V_on', 'loadLine', 'opPoint']);
-  expect(s).toMatchObject({ mode: 'loadline', model: 'ideal', V_on: 0.7, V_in: 2, R: 500 });
+  expect(ids.sort()).toEqual(['I0', 'R', 'T', 'V_in', 'V_on', 'loadLine', 'model', 'n', 'opPoint']);
+  expect(s).toMatchObject({ mode: 'loadline', model: 'ideal', V_on: 0.7, n: 1, I0: 1e-14, T: 25, V_in: 2, R: 500 });
+  expect(s.V_T).toBeCloseTo(0.025693, 6);
+  expect(info.V_T.unit).toBe('V');
+  expect(info.I0.unit).toBe('A');
+  expect(info.T.unit).toBe('°C');
   expect(s.V_d).toBeCloseTo(0.7, 12);
   expect(s.I_d).toBeCloseTo(0.0026, 12);
   expect(s.I_d_mA).toBeCloseTo(2.6, 12);
@@ -141,6 +145,197 @@ test('each Mode mounts several times on one page, each instance with its own Sta
   expect(out).toEqual({ loadline: [0.9, 0.3], rectifier: [0.9, 0.3] });
 });
 
+const model = (page) => page.getByRole('combobox', { name: 'Diode model', exact: true });
+
+test('the model and Shockley Controls have the same ids in both Modes, and their State is published', async ({ page }) => {
+  await open(page);
+  const out = await page.evaluate(() => window.toolHost.instances.map((i) => ({ ids: i.controls.ids(), s: i.state.snapshot() })));
+  for (const { ids, s } of out) {
+    for (const k of ['model', 'V_on', 'n', 'I0', 'T']) expect(ids, k).toContain(k);
+    expect(s).toMatchObject({ model: 'ideal', n: 1, I0: 1e-14, T: 25 });
+    expect(s.V_T).toBeCloseTo(0.025693, 6);
+  }
+  const modes = await page.evaluate(() => window.toolHost.modes.map((m) => m.setupKeys));
+  for (const keys of modes) for (const k of ['model', 'V_on', 'n', 'I0', 'T']) expect(keys, k).toContain(k);
+});
+
+test('the Shockley sliders: n, I₀ by decade, T in °C with K beside, and the V_T read-out in mV', async ({ page }) => {
+  await open(page);
+  const panel = page.locator('[data-mode="loadline"]');
+  await model(page).selectOption('shockley');
+  await expect(panel.getByRole('status', { name: 'VT', exact: true })).toHaveText('25.7 mV');
+  await expect(panel.getByRole('status', { name: 'T in kelvin', exact: true })).toHaveText('298.15 K');
+
+  await enter(page, 'T (°C)', 100);
+  let s = await state(page);
+  expect(s.T).toBe(100);
+  expect(s.V_T).toBeCloseTo(0.0321556, 6);
+  await expect(panel.getByRole('status', { name: 'VT', exact: true })).toHaveText('32.2 mV');
+  await expect(panel.getByRole('status', { name: 'T in kelvin', exact: true })).toHaveText('373.15 K');
+
+  // I₀ moves a decade at a time, from 10⁻¹⁵ to 10⁻⁹ A.
+  const i0 = slider(page, 'I0 (A)');
+  await expect(i0).toHaveAttribute('aria-valuetext', '1e-14 A');
+  await i0.focus();
+  await page.keyboard.press('ArrowRight');
+  expect((await state(page)).I0).toBeCloseTo(1e-13, 25);
+  await expect(i0).toHaveAttribute('aria-valuetext', '1e-13 A');
+  await page.keyboard.press('End');
+  expect((await state(page)).I0).toBeCloseTo(1e-9, 21);
+  await page.keyboard.press('Home');
+  expect((await state(page)).I0).toBeCloseTo(1e-15, 27);
+
+  await enter(page, 'n', 2);
+  expect((await state(page)).n).toBe(2);
+});
+
+test("the inactive model's sliders grey out", async ({ page }) => {
+  await open(page);
+  await expect(slider(page, 'Von (V)')).toBeEnabled();
+  for (const name of ['n', 'I0 (A)', 'T (°C)']) await expect(slider(page, name)).toBeDisabled();
+  await model(page).selectOption('shockley');
+  await expect(slider(page, 'Von (V)')).toBeDisabled();
+  for (const name of ['n', 'I0 (A)', 'T (°C)']) await expect(slider(page, name)).toBeEnabled();
+  // A Control the Activity locked stays locked when its model becomes active.
+  await model(page).selectOption('ideal');
+  await page.evaluate(() => window.toolHost.instances[0].controls.get('n').lock());
+  await model(page).selectOption('shockley');
+  await expect(slider(page, 'n')).toBeDisabled();
+  await expect(slider(page, 'T (°C)')).toBeEnabled();
+});
+
+test("switching the model leaves the load line's endpoints unchanged and moves the operating point", async ({ page }) => {
+  await open(page);
+  await enter(page, 'Von (V)', 0.3);
+  await settle(page);
+  const red = await colourAt(page, 1, 2); // on I = (2 − V_d)/500 Ω
+  const blue = await colourAt(page, 0.3, 20); // the ideal curve's vertical at V_on
+  const ideal = await state(page);
+  const dot = await colourAt(page, ideal.V_d, ideal.I_d_mA);
+  const ends = async () => [await colourAt(page, 0.02, 3.96), await colourAt(page, 1.95, 0.1)];
+  const before = await ends();
+  for (const c of before) expect(near(c, red), 'load line endpoint').toBe(true);
+
+  await model(page).selectOption('shockley');
+  await settle(page);
+  const shock = await state(page);
+  expect(shock.model).toBe('shockley');
+  // The load line is the circuit's: same intercepts.
+  for (const c of await ends()) expect(near(c, red), 'load line endpoint after the switch').toBe(true);
+  expect(shock.V_in).toBe(ideal.V_in);
+  expect(shock.R).toBe(ideal.R);
+  // The operating point moved, and still sits on the load line.
+  expect(Math.abs(shock.V_d - ideal.V_d)).toBeGreaterThan(0.2);
+  expect(shock.I_d).toBeCloseTo((shock.V_in - shock.V_d) / shock.R, 12);
+  await expect(page.getByRole('status', { name: 'Vd', exact: true })).toHaveText(`${shock.V_d.toFixed(3)} V`);
+  // A pure switch: the ideal curve is gone.
+  expect(near(await colourAt(page, 0.3, 20), blue), 'no ghost of the ideal curve').toBe(false);
+  expect(near(await colourAt(page, shock.V_d, shock.I_d_mA), dot), 'the point is drawn where it moved').toBe(true);
+});
+
+// ── Intercept handles (ticket 03) ──
+const handle = (page, name) => page.getByRole('slider', { name, exact: true });
+const V_HANDLE = 'V-axis intercept (Vin)';
+const I_HANDLE = 'I-axis intercept (Vin/R)';
+/** Drag the handle `name` to plot point (V_d in V, I in mA). */
+async function drag(page, name, v, i) {
+  const b = await handle(page, name).boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  const to = await toScreen(page, v, i);
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+}
+
+test('dragging the V-axis intercept handle sets V_in, and the V_in slider moves the handle', async ({ page }) => {
+  await open(page);
+  await settle(page);
+  await drag(page, V_HANDLE, 1, 0);
+  let s = await state(page);
+  expect(s.V_in).toBeCloseTo(1, 1);
+  expect(s.R).toBe(500);
+  await expect(box(page, 'Vin (V)')).toHaveValue(s.V_in.toFixed(2));
+  await expect(handle(page, V_HANDLE)).toHaveAttribute('aria-valuenow', String(s.V_in));
+
+  await enter(page, 'Vin (V)', -1.5);
+  await settle(page);
+  await expect(handle(page, V_HANDLE)).toHaveAttribute('aria-valuenow', '-1.5');
+  const at = await toScreen(page, -1.5, 0);
+  const b = await handle(page, V_HANDLE).boundingBox();
+  expect(Math.abs(b.x + b.width / 2 - at.x)).toBeLessThan(1.5);
+  expect(Math.abs(b.y + b.height / 2 - at.y)).toBeLessThan(1.5);
+});
+
+test('dragging the I-axis intercept handle sets R through V_in/R, clamped to 100 Ω to 1 kΩ', async ({ page }) => {
+  await open(page);
+  await settle(page);
+  // V_in = 2 V: an intercept of 10 mA is R = 200 Ω.
+  await drag(page, I_HANDLE, 0, 10);
+  let s = await state(page);
+  expect(s.V_in).toBe(2);
+  expect(s.R).toBeGreaterThan(190);
+  expect(s.R).toBeLessThan(210);
+  await expect(box(page, 'R (Ω)')).toHaveValue(s.R.toFixed(0));
+
+  // Past the top of R's range: 2 V / 1 mA would be 2 kΩ, kept at 1 kΩ.
+  await drag(page, I_HANDLE, 0, 1);
+  expect((await state(page)).R).toBe(1000);
+  // Past the bottom: 2 V / 28 mA would be 71 Ω, kept at 100 Ω.
+  await drag(page, I_HANDLE, 0, 28);
+  expect((await state(page)).R).toBe(100);
+
+  // The R slider moves the handle to the new intercept.
+  await enter(page, 'R (Ω)', 400);
+  await settle(page);
+  const at = await toScreen(page, 0, 5);
+  const b = await handle(page, I_HANDLE).boundingBox();
+  expect(Math.abs(b.x + b.width / 2 - at.x)).toBeLessThan(1.5);
+  expect(Math.abs(b.y + b.height / 2 - at.y)).toBeLessThan(1.5);
+});
+
+test('the intercept handles are keyboard-operable', async ({ page }) => {
+  await open(page);
+  await handle(page, V_HANDLE).focus();
+  await page.keyboard.press('ArrowRight');
+  expect((await state(page)).V_in).toBeCloseTo(2.01, 9);
+  await page.keyboard.press('Shift+ArrowLeft');
+  expect((await state(page)).V_in).toBeCloseTo(1.91, 9);
+  await page.keyboard.press('End');
+  expect((await state(page)).V_in).toBe(3);
+
+  // Up raises the I-axis intercept, which lowers R.
+  await handle(page, I_HANDLE).focus();
+  await page.keyboard.press('ArrowUp');
+  expect((await state(page)).R).toBe(499);
+  await page.keyboard.press('Home');
+  expect((await state(page)).R).toBe(100);
+  await expect(handle(page, I_HANDLE)).toHaveAttribute('aria-valuetext', /R = 100 Ω/);
+});
+
+test('hiding or locking a circuit slider hides or locks its handle too, as a Task hide list does', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const c = window.toolHost.instances[0].controls;
+    c.get('V_in').hide();
+    c.get('R').lock();
+  });
+  await expect(handle(page, V_HANDLE)).toBeHidden();
+  await expect(slider(page, 'Vin (V)')).toBeHidden();
+  await handle(page, I_HANDLE).focus();
+  await page.keyboard.press('ArrowUp');
+  expect((await state(page)).R).toBe(500);
+
+  await page.evaluate(() => {
+    const c = window.toolHost.instances[0].controls;
+    c.get('V_in').show();
+    c.get('R').unlock();
+  });
+  await expect(handle(page, V_HANDLE)).toBeVisible();
+  await handle(page, I_HANDLE).focus();
+  await page.keyboard.press('ArrowUp');
+  expect((await state(page)).R).toBe(499);
+});
+
 // ── Hideable layers: the Controls an Activity's Task hide/show lists act on ──
 const layer = (page, id, how) => page.evaluate(({ id, how }) => {
   window.toolHost.instances[0].controls.get(id)[how]();
@@ -214,11 +409,71 @@ test('hiding the load line leaves only the diode curve and its model Controls', 
   await expect(page.getByRole('checkbox', { name: 'Show load line', exact: true })).toBeHidden();
   await expect(page.getByRole('checkbox', { name: 'Show operating point', exact: true })).toBeHidden();
   await expect(slider(page, 'Von (V)')).toBeVisible();
+  await expect(model(page)).toBeVisible();
+  for (const name of ['n', 'I0 (A)', 'T (°C)']) await expect(slider(page, name), name).toBeVisible();
   expect(await state(page)).toEqual(s); // State still publishes the circuit and the operating point
+  // The intercept handles go with the line, and ignore the keyboard while hidden.
+  for (const name of [V_HANDLE, I_HANDLE]) await expect(handle(page, name), name).toBeHidden();
+  await page.evaluate(() => document.querySelector('[data-mode="loadline"] .fw-handle[aria-label^="V-axis"]').focus());
+  await page.keyboard.press('ArrowRight');
+  expect((await state(page)).V_in).toBe(s.V_in);
   await layer(page, 'loadLine', 'show');
   await settle(page);
   expect(near(await colourAt(page, -1, 6), red), 'load line back').toBe(true);
   expect(near(await colourAt(page, 0.7, 2.6), green), 'operating point back').toBe(true);
   await expect(slider(page, 'Vin (V)')).toBeVisible();
   await expect(readout(page, 'Id')).toBeVisible();
+  for (const name of [V_HANDLE, I_HANDLE]) await expect(handle(page, name), name).toBeVisible();
+  // Unticking the toggle hides the handles too.
+  await page.getByRole('checkbox', { name: 'Show load line', exact: true }).uncheck();
+  for (const name of [V_HANDLE, I_HANDLE]) await expect(handle(page, name), name).toBeHidden();
+  await page.getByRole('checkbox', { name: 'Show load line', exact: true }).check();
+  await expect(handle(page, V_HANDLE)).toBeVisible();
+});
+
+test('the layers work with the Shockley model too', async ({ page }) => {
+  await open(page);
+  await model(page).selectOption('shockley');
+  await settle(page);
+  const s = await state(page);
+  const green = await colourAt(page, s.V_d, s.I_d_mA);
+  await layer(page, 'opPoint', 'hide');
+  await settle(page);
+  expect(near(await colourAt(page, s.V_d, s.I_d_mA), green), 'dot hidden').toBe(false);
+  for (const name of ['Vd', 'Id', 'VR']) await expect(readout(page, name)).toBeHidden();
+  expect(await state(page)).toEqual(s);
+  await layer(page, 'opPoint', 'show');
+  await layer(page, 'loadLine', 'hide');
+  await settle(page);
+  await expect(model(page)).toBeVisible();
+  await expect(slider(page, 'n')).toBeEnabled();
+  expect(near(await colourAt(page, s.V_d, s.I_d_mA), green), 'point hidden with the line').toBe(false);
+  await layer(page, 'loadLine', 'show');
+  await settle(page);
+  expect(near(await colourAt(page, s.V_d, s.I_d_mA), green), 'point back').toBe(true);
+});
+
+test('with the Shockley model the handles still set the circuit: the load line follows them, the operating point follows the model', async ({ page }) => {
+  await open(page);
+  await model(page).selectOption('shockley');
+  await settle(page);
+  const before = await state(page);
+  await drag(page, V_HANDLE, 1, 0);
+  let s = await state(page);
+  expect(s.V_in).toBeCloseTo(1, 1);
+  expect(s.model).toBe('shockley');
+  expect(s.I_d).toBeCloseTo((s.V_in - s.V_d) / s.R, 12);
+  expect(s.V_d).not.toBeCloseTo(before.V_d, 3);
+  await drag(page, I_HANDLE, 0, 10 * s.V_in / 2); // R ≈ 200 Ω
+  s = await state(page);
+  expect(s.R).toBeGreaterThan(190);
+  expect(s.R).toBeLessThan(210);
+  expect(s.I_d).toBeCloseTo((s.V_in - s.V_d) / s.R, 12);
+  // Switching the model moves neither handle.
+  const at = async () => Promise.all([V_HANDLE, I_HANDLE].map((n) => handle(page, n).boundingBox()));
+  const boxes = await at();
+  await model(page).selectOption('ideal');
+  await settle(page);
+  expect(await at()).toEqual(boxes);
+  expect((await state(page)).V_d).not.toBeCloseTo(s.V_d, 3);
 });

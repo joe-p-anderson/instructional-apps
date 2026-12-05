@@ -3,9 +3,11 @@
 // assumption with the constant-drop rules (../rectifier-engine.js) and says whether it holds.
 // Ticket 06: the half-wave circuit. The bridge (07) and the v_out strip (08) join here.
 //
-// Setup: { circuit, V_p, R, phase, V_on } (any subset; DEFAULTS below and ../diode-controls.js).
-// State (state.snapshot(), each with a label and unit in describe()): mode ('rectifier'), model
-//   ('ideal'), V_on (V), circuit ('half'), V_p (V), R (Ω), phase (θ, °), v_in (V, = V_p sin θ);
+// Setup: { circuit, V_p, R, phase, model, V_on, n, I0, T } (any subset; DEFAULTS below and
+//   ../diode-controls.js).
+// State (state.snapshot(), each with a label and unit in describe()): mode ('rectifier'), the
+//   shared diode keys model ('ideal' | 'shockley'), V_on (V), n, I0 (A), T (°C), V_T (V);
+//   circuit ('half'), V_p (V), R (Ω), phase (θ, °), v_in (V, = V_p sin θ);
 //   per diode (D1, …): its assumption D1 ('unset' | 'on' | 'off') and true_D1 (the state the
 //   circuit really has, 'on' | 'off'); assumption ('incomplete' | 'consistent' | 'contradiction' |
 //   'no solution'), complete, consistent and contradiction (booleans; contradiction is true for
@@ -13,7 +15,9 @@
 //   I_D1 (A) and V_D1 (V). The values are published while the 'values' layer is hidden.
 // Controls: 'circuit' (select "Circuit"; half-wave only for now), sliders 'V_p' ("Vp (V)", 0 to
 //   10 V), 'R' ("R (Ω)", 100 Ω to 10 kΩ, log), 'phase' ("θ (°)", 0 to 360°; an Activity sets it in
-//   its Setup and hides it), the shared diode Controls of ../diode-controls.js ('V_on'), one
+//   its Setup and hides it), the shared diode Controls of ../diode-controls.js ('model', 'V_on',
+//   'n', 'I0', 'T'; assume-and-verify is always constant-drop with V_on, whatever the model
+//   switch says: the Shockley model only shapes ticket 08's revealed waveform), one
 //   Control per diode ('D1': its click target on the schematic, a button named "Diode D1: …";
 //   get() is 'unset' | 'on' | 'off', set() takes one of those, a click cycles unset → ON → OFF),
 //   and the Revealable layer 'values' (toggle "Show values": the diodes' I or V_d and v_out, on
@@ -23,8 +27,8 @@
 //   assumption draws the current path and, with the layer shown, the values.
 // Read-outs (role=status): 'Assumption', and in the Values section 'D1' ("I = 2.30 mA" or
 //   "Vd = −3.00 V") and 'vout' ("2.30 V"), "—" unless consistent.
-// serialize() is { circuit, V_p, R, phase, V_on, D1, … }; restore() ignores bad values, clamps,
-//   and reports once. Changing the source, R or V_on keeps the assumptions (the student sees them
+// serialize() is { circuit, V_p, R, phase, model, V_on, n, I0, T, D1, … }; restore() ignores bad
+//   values, clamps, and reports once. Changing the source, R or V_on keeps the assumptions (the student sees them
 //   hold or fail as the instant moves).
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
@@ -32,7 +36,7 @@ import { createEmitter } from '../../../framework/v1/tool.js';
 import { h, metric, section, select, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { CIRCUITS, assumeAndVerify, trueSolution } from '../rectifier-engine.js';
-import { DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
+import { DIODE_KEYS, DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
 import { diodeRect, diodeValue, drawSchematic, volts } from '../schematic.js';
 import { prepCanvas, redrawOnResize, snapshotOf } from '../draw.js';
 import { LAYERS } from '../layers.js';
@@ -40,7 +44,7 @@ import { toolStyles } from '../styles.js';
 
 export const id = 'rectifier';
 export const title = 'Rectifier';
-export const setupKeys = ['circuit', 'V_p', 'R', 'phase', 'V_on'];
+export const setupKeys = ['circuit', 'V_p', 'R', 'phase', ...DIODE_KEYS];
 
 const DEFAULTS = { circuit: 'half', V_p: 3, R: 1000, phase: 90 };
 const SOURCE_KEYS = ['V_p', 'R', 'phase'];
@@ -117,7 +121,7 @@ export function mount(container, setup = {}) {
   // ── The solution ──
   const vin = () => ctl.V_p.get() * Math.sin((ctl.phase.get() * Math.PI) / 180);
   function solution() {
-    const c = circuit(); const v = vin(); const R = ctl.R.get(); const Von = diode.model().Von;
+    const c = circuit(); const v = vin(); const R = ctl.R.get(); const Von = diode.state().V_on; // constant-drop, whatever the model
     const ids = CIRCUITS[c].diodes.map((d) => d.id);
     const complete = ids.every((d) => assumed[d] !== 'unset');
     const result = complete ? assumeAndVerify(c, v, R, Von, assumed) : null;

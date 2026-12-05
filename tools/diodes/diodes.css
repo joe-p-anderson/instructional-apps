@@ -25,3 +25,11 @@
 .dd-tool .dd-target:hover { border-color: var(--fw-border-dk); }
 .dd-tool .dd-target:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: 2px; }
 .dd-tool .dd-target:disabled { cursor: default; border-color: transparent; }
+
+/* Each model's sliders sit in a fieldset; the inactive model's is disabled and greyed out. */
+.dd-tool .dd-model-group { border: 0; margin: 0; padding: 0; min-width: 0; }
+.dd-tool .dd-model-group > legend { padding: 0; margin: 6px 0 2px; font-size: 13px; color: var(--fw-text-dim); }
+.dd-tool .dd-model-group:disabled { opacity: 0.45; }
+.dd-tool .dd-decade-value, .dd-tool .dd-kelvin { font-size: 13px; color: var(--fw-text-dim); }
+.dd-tool .dd-kelvin { margin: -2px 0 6px; text-align: right; }
+.dd-tool .fw-select select { flex: 1; min-width: 0; }

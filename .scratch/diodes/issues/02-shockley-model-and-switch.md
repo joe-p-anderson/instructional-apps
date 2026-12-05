@@ -12,15 +12,15 @@ See [spec](../spec.md): Diode models, The diode engine.
 
 **Blocked by:** 01.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The model and Shockley Controls have the same ids in both Modes.
-- [ ] node:test unit tests check:
+- [x] The model and Shockley Controls have the same ids in both Modes.
+- [x] node:test unit tests check:
   - I(0) = 0, and I → −I₀ in reverse;
   - raising T raises V_T;
   - raising I₀ or lowering n moves the knee down;
   - at I₀ = 10⁻¹⁴ A, n = 1 and 25 °C, the knee is near 0.6–0.7 V;
   - the Shockley operating point satisfies both the curve and the load line to a tight tolerance across every slider range, including reverse V_in and the largest forward exponents;
   - the load line does not depend on the model.
-- [ ] The State publishes n, I₀, T and V_T.
-- [ ] A Playwright test checks that switching the model leaves the load line's endpoints unchanged and moves the operating point.
+- [x] The State publishes n, I₀, T and V_T.
+- [x] A Playwright test checks that switching the model leaves the load line's endpoints unchanged and moves the operating point.
