@@ -13,16 +13,16 @@ See [spec](../spec.md): Diode models, Load line Mode, The diode engine, Tool and
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The Tool follows the framework v1 Tool contract with Modes `loadline` and `rectifier`. Each Mode can be mounted several times on one page (ADR 0002).
-- [ ] The engine is a pure module with no DOM. node:test unit tests check:
+- [x] The Tool follows the framework v1 Tool contract with Modes `loadline` and `rectifier`. Each Mode can be mounted several times on one page (ADR 0002).
+- [x] The engine is a pure module with no DOM. node:test unit tests check:
   - the ideal curve is I = 0 below V_on, with its vertical segment at V_on, and V_on = 0 gives the perfect switch;
   - the load line's intercepts are V_in and V_in/R;
   - V_in ≤ V_on gives I = 0 and V_d = V_in; otherwise I = (V_in − V_on)/R;
   - V_R = V_in − V_d.
-- [ ] The I axis is fixed and never autoscales, so changing R pivots the load line around V_in.
-- [ ] The State publishes the Mode, model, V_on, V_in, R, V_d, I_d (in A and mA) and V_R.
-- [ ] The Displays never scroll, and drawn text is at least 13 px. The Controls are keyboard-operable.
-- [ ] The Standalone page loads both Mode tabs and is listed in the index and the README.
-- [ ] A Playwright Standalone spec covers the Mode tabs and the sliders moving the operating point. The Tool is added to the display-fit spec's list.
+- [x] The I axis is fixed and never autoscales, so changing R pivots the load line around V_in.
+- [x] The State publishes the Mode, model, V_on, V_in, R, V_d, I_d (in A and mA) and V_R.
+- [x] The Displays never scroll, and drawn text is at least 13 px. The Controls are keyboard-operable.
+- [x] The Standalone page loads both Mode tabs and is listed in the index and the README.
+- [x] A Playwright Standalone spec covers the Mode tabs and the sliders moving the operating point. The Tool is added to the display-fit spec's list.

@@ -1,0 +1,180 @@
+// Diodes Tool, Load line Mode: a source V_in, a resistor R and a diode in series, solved as the
+// intersection of the diode's I–V curve with the circuit's straight load line.
+//
+// Setup: { V_in, R, V_on } (any subset; DEFAULTS below and ../diode-controls.js).
+// State (state.snapshot(), each with a label and unit in describe()): mode ('loadline'), model
+//   ('ideal'), V_on (V), V_in (V), R (Ω), and the operating point V_d (V), I_d (A), I_d_mA (mA,
+//   the same current, for convenient keys) and V_R (V, = V_in − V_d).
+// Controls: sliders 'V_in' ("Vin (V)", −3 to +3 V) and 'R' ("R (Ω)", 100 Ω to 1 kΩ); the shared
+//   diode Controls of ../diode-controls.js ('V_on', "Von (V)").
+// Displays: 'iv', the I–V plot: V_d from −3 to +3 V across, I from −5 to +30 mA up, both fixed
+//   (never autoscaled, so changing R pivots the load line about V_in). It draws the diode curve,
+//   the load line I = (V_in − V_d)/R and the operating point. toScreen(V_d in V, I in mA).
+// serialize() is { V_in, R, V_on }; restore() ignores non-numbers, clamps, and reports once.
+//
+// All physics is the engine's (../engine.js).
+
+import { controlRegistry } from '../../../framework/v1/control.js';
+import { createEmitter } from '../../../framework/v1/tool.js';
+import { h, metric, section, slider, themeVars } from '../../../framework/v1/ui-kit.js';
+import { plotTheme } from '../../../framework/v1/plot-theme.js';
+import { diodeCurve, loadLine, operatingPoint } from '../engine.js';
+import { DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
+import { dot, paintSwatches, plotFrame, polyline, prepCanvas, redrawOnResize, screenMapper, snapshotOf } from '../draw.js';
+import { toolStyles } from '../styles.js';
+
+export const id = 'loadline';
+export const title = 'Load line';
+export const setupKeys = ['V_in', 'R', 'V_on'];
+
+const DEFAULTS = { V_in: 2, R: 500 };
+const CIRCUIT_KEYS = ['V_in', 'R'];
+/** The I–V plot's fixed ranges: V_d in V, I in mA. */
+export const V_RANGE = Object.freeze([-3, 3]);
+export const I_RANGE_MA = Object.freeze([-5, 30]);
+
+const STATE_INFO = {
+  mode: { label: 'Mode', unit: '' },
+  ...DIODE_STATE_INFO,
+  V_in: { label: 'Source voltage V_in', unit: 'V' },
+  R: { label: 'Resistance R', unit: 'Ω' },
+  V_d: { label: 'Diode voltage V_d at the operating point', unit: 'V' },
+  I_d: { label: 'Diode current I_d at the operating point', unit: 'A' },
+  I_d_mA: { label: 'Diode current I_d at the operating point, in mA', unit: 'mA' },
+  V_R: { label: 'Resistor voltage V_R = V_in − V_d', unit: 'V' },
+};
+
+const finite = (v) => v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v));
+/** Fixed decimals, with a true minus and no "−0". */
+const fixed = (v, d) => {
+  const s = v.toFixed(d);
+  return (Number(s) === 0 ? (0).toFixed(d) : s).replace('-', '−');
+};
+
+export function mount(container, setup = {}) {
+  const start = { ...DEFAULTS };
+  for (const k of CIRCUIT_KEYS) if (finite(setup[k])) start[k] = Number(setup[k]);
+  const changes = createEmitter();
+  let quiet = false; // restore() sets several Controls, then reports once
+  const changed = () => { if (!quiet) update(); };
+
+  // ── Controls ──
+  const diode = diodeControls({ start: setup, onChange: changed });
+  const ctl = {
+    V_in: slider({ id: 'V_in', name: 'Vin', label: 'V<sub>in</sub>', unit: 'V', min: -3, max: 3, step: 0.01,
+      value: start.V_in, reset: DEFAULTS.V_in, decimals: 2, onChange: changed }),
+    R: slider({ id: 'R', name: 'R', unit: 'Ω', min: 100, max: 1000, step: 1,
+      value: start.R, reset: DEFAULTS.R, decimals: 0, onChange: changed }),
+  };
+
+  const op = () => operatingPoint(ctl.V_in.get(), ctl.R.get(), diode.model());
+  const getState = () => {
+    const p = op();
+    return { mode: id, ...diode.state(), V_in: ctl.V_in.get(), R: ctl.R.get(),
+      V_d: p.Vd, I_d: p.Id, I_d_mA: p.Id * 1e3, V_R: p.VR };
+  };
+
+  // ── Readouts ──
+  const readouts = {
+    Vd: metric({ name: 'Vd', label: 'V<sub>d</sub>', format: (v) => `${fixed(v, 3)} V` }),
+    Id: metric({ name: 'Id', label: 'I<sub>d</sub>', format: (v) => `${fixed(v * 1e3, 2)} mA` }),
+    VR: metric({ name: 'VR', label: 'V<sub>R</sub> = V<sub>in</sub> − V<sub>d</sub>', format: (v) => `${fixed(v, 3)} V` }),
+  };
+
+  // ── Layout ──
+  const ivCv = h('canvas', { class: 'dd-canvas', role: 'img', 'aria-label': 'I–V plot: the diode curve, the load line and the operating point' });
+  const legendRow = (key, html, cls = '') => h('div', { class: 'fw-legend-row' },
+    h('span', { class: `fw-legend-line dd-swatch ${cls}`, 'data-color': key }), h('span', { html }));
+  const root = h('div', { class: 'fw-tool dd-tool', 'data-tool': 'diodes', 'data-mode': id },
+    toolStyles(),
+    h('aside', { class: 'fw-controls' },
+      section('Circuit',
+        h('div', { class: 'dd-formula', html: 'I = (V<sub>in</sub> − V<sub>d</sub>) / R' }),
+        ctl.V_in.el, ctl.R.el),
+      diode.el,
+      section('Operating point',
+        readouts.Vd.el, readouts.Id.el, readouts.VR.el),
+      section('Key',
+        legendRow('diode', 'Diode I–V curve'),
+        legendRow('load', 'Load line'),
+        legendRow('point', 'Operating point', 'dd-dot'))),
+    h('div', { class: 'fw-displays' },
+      h('div', { class: 'dd-displays' },
+        h('div', { class: 'fw-display', 'data-display': 'iv' }, ivCv))));
+  container.append(root);
+
+  // One colour per quantity, in every Display and the key.
+  let colors = null;
+  const readColors = () => {
+    const theme = plotTheme(root);
+    const { green } = themeVars(root, { green: '--fw-green' });
+    colors = { ...theme, diode: theme.traces[0], load: theme.traces[1], point: green };
+    paintSwatches(root, colors);
+  };
+
+  // ── Drawing ──
+  const frames = { iv: null };
+  function drawIV() {
+    const { ctx, W, H, laidOut } = prepCanvas(ivCv, colors);
+    const f = plotFrame(ctx, { x: 0, y: 0, w: W, h: H }, V_RANGE, I_RANGE_MA,
+      { colors, xTitle: 'Vd (V)', yTitle: 'Id (mA)' });
+    const mA = (pts) => pts.map((p) => ({ x: p.v, y: p.i * 1e3 }));
+    const [v0, v1] = V_RANGE;
+    const iMax = (I_RANGE_MA[1] * 2) / 1e3; // past the top, so the vertical runs off the plot
+    polyline(ctx, f, mA(diodeCurve(diode.model(), { vMin: v0, vMax: v1, iMax })), colors.diode, { width: 3 });
+    const ll = loadLine(ctl.V_in.get(), ctl.R.get());
+    polyline(ctx, f, mA([{ v: v0, i: ll.current(v0) }, { v: v1, i: ll.current(v1) }]), colors.load);
+    const p = op();
+    dot(ctx, { x: f.X(p.Vd), y: f.Y(p.Id * 1e3) }, colors.point, 6, colors.background);
+    frames.iv = laidOut ? f : null;
+  }
+
+  function draw() {
+    if (!colors) readColors();
+    drawIV();
+  }
+
+  function update() {
+    const p = op();
+    readouts.Vd.update(p.Vd);
+    readouts.Id.update(p.Id);
+    readouts.VR.update(p.VR);
+    draw();
+    changes.emit(getState());
+  }
+
+  const stopResizing = redrawOnResize(root, draw);
+  const ivToScreen = screenMapper(ivCv, frames, 'iv');
+
+  readColors();
+  update();
+
+  return {
+    state: {
+      snapshot: getState,
+      describe: () => structuredClone(STATE_INFO),
+      onChange: (fn) => changes.on(fn),
+    },
+    controls: controlRegistry({ ...ctl, ...diode.controls }),
+    displays: [
+      { id: 'iv', label: 'I–V plot', snapshot: snapshotOf(ivCv, draw), toScreen: ivToScreen },
+    ],
+    serialize: () => ({ V_in: ctl.V_in.get(), R: ctl.R.get(), ...diode.serialize() }),
+    restore(saved = {}) {
+      quiet = true;
+      try {
+        for (const k of CIRCUIT_KEYS) if (finite(saved?.[k])) ctl[k].set(Number(saved[k]));
+        diode.restore(saved ?? {});
+      } finally {
+        quiet = false;
+      }
+      update();
+    },
+    resize: () => { readColors(); draw(); },
+    destroy() {
+      stopResizing();
+      changes.clear();
+      root.remove();
+    },
+  };
+}
