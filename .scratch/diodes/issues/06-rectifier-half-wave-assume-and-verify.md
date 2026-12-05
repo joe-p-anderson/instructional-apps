@@ -14,11 +14,11 @@ See [spec](../spec.md): Rectifier Mode, The diode engine (rectifier assume-and-v
 
 **Blocked by:** 01.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The engine's assume-and-verify takes the circuit, v_in, R, V_on and the assumed states, and returns `consistent` with the values, `contradiction` with the offending diodes, or `no solution` with the involved diodes. node:test unit tests check:
+- [x] The engine's assume-and-verify takes the circuit, v_in, R, V_on and the assumed states, and returns `consistent` with the values, `contradiction` with the offending diodes, or `no solution` with the involved diodes. node:test unit tests check:
   - for both assumptions at positive, negative and dead-zone v_in, exactly the true one is consistent;
   - half-wave v_out = v_in − V_on above V_on, and 0 otherwise.
-- [ ] The State publishes the circuit, V_p, R, phase, each diode's assumed state, whether the assumption is complete, consistent or contradictory, the true states, and v_out when consistent.
-- [ ] The value labels hide and show as a Revealable layer, and the State keeps publishing the values while they are hidden.
-- [ ] A Playwright test checks that a wrong assumption flags the diode with no values shown, and that the right assumption draws the path and the values.
+- [x] The State publishes the circuit, V_p, R, phase, each diode's assumed state, whether the assumption is complete, consistent or contradictory, the true states, and v_out when consistent.
+- [x] The value labels hide and show as a Revealable layer, and the State keeps publishing the values while they are hidden.
+- [x] A Playwright test checks that a wrong assumption flags the diode with no values shown, and that the right assumption draws the path and the values.
