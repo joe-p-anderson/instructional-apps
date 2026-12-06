@@ -52,6 +52,7 @@ import { diodeCurve, loadLine, operatingPoint, transferCurve } from '../engine.j
 import { DIODE_KEYS, DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
 import { dot, paintSwatches, plotFrame, polyline, prepCanvas, redrawOnResize, screenMapper, snapshotOf } from '../draw.js';
 import { toolStyles } from '../styles.js';
+import { finite, fixed, legendRow, swatch } from '../format.js';
 import { LAYERS } from '../layers.js';
 
 export const id = 'loadline';
@@ -83,12 +84,6 @@ const STATE_INFO = {
   transfer_dots: { label: 'Number of dots on the transfer plot (V_in values visited)', unit: '' },
 };
 
-const finite = (v) => v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v));
-/** Fixed decimals, with a true minus and no "−0". */
-const fixed = (v, d) => {
-  const s = v.toFixed(d);
-  return (Number(s) === 0 ? (0).toFixed(d) : s).replace('-', '−');
-};
 
 export function mount(container, setup = {}) {
   const start = { ...DEFAULTS };
@@ -148,6 +143,9 @@ export function mount(container, setup = {}) {
       if (s.isLocked()) hd.lock(); else hd.unlock();
     }
   }
+  // The kit's slider takes no onHide/onLock (it uses onLock itself for its reset button) and has
+  // no observable hidden/locked state, so wrapping its methods is the one way, short of changing
+  // the framework, for an Activity's hide or lock of 'V_in' or 'R' to reach the handle too.
   for (const k of CIRCUIT_KEYS) {
     const s = ctl[k];
     for (const m of ['hide', 'show', 'lock', 'unlock']) {
@@ -157,7 +155,6 @@ export function mount(container, setup = {}) {
   }
 
   // ── Hideable layers ──
-  const swatch = (key, cls = '') => `<span class="fw-legend-line dd-swatch ${cls}" data-color="${key}"></span>`;
   const layer = (id, name, html, key, cls, value = true) => toggle({ id, name, value, label: `${swatch(key, cls)}${html}`,
     onChange: () => { applyLayers(); changed(); }, onHide: () => { applyLayers(); draw(); } });
   const layers = {
@@ -209,8 +206,6 @@ export function mount(container, setup = {}) {
   };
 
   // ── Layout ──
-  const legendRow = (key, html, cls = '') => h('div', { class: 'fw-legend-row' },
-    h('span', { class: `fw-legend-line dd-swatch ${cls}`, 'data-color': key }), h('span', { html }));
   const circuitSection = section('Circuit',
     h('div', { class: 'dd-formula', html: 'I = (V<sub>in</sub> − V<sub>d</sub>) / R' }),
     ctl.V_in.el, ctl.R.el);
@@ -240,7 +235,8 @@ export function mount(container, setup = {}) {
         trDisplay)));
   container.append(root);
 
-  /** Shows or hides the panel parts of the layers (the plot reads loadShown/pointShown as it draws). */
+  /** Shows or hides the panel parts of the layers (the plot reads loadShown/pointShown as it draws).
+   *  The transfer plot hides with the load line on purpose: without the circuit there is no V_R. */
   function applyLayers() {
     circuitSection.hidden = !loadShown();
     pointToggleRow.hidden = !loadShown();

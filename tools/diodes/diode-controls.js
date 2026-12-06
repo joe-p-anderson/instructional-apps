@@ -23,6 +23,7 @@
 import { createControl } from '../../framework/v1/control.js';
 import { h, metric, resetButton, section, select, slider } from '../../framework/v1/ui-kit.js';
 import { thermalVoltage } from './engine.js';
+import { finite } from './format.js';
 
 export const DIODE_DEFAULTS = Object.freeze({ model: 'ideal', V_on: 0.7, n: 1, I0: 1e-14, T: 25 });
 export const DIODE_KEYS = Object.freeze(['model', 'V_on', 'n', 'I0', 'T']);
@@ -39,7 +40,6 @@ export const DIODE_STATE_INFO = Object.freeze({
   V_T: { label: 'Thermal voltage V_T = kT/q at T', unit: 'V' },
 });
 
-const finite = (v) => v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v));
 const superscript = (k) => String(k).replace('-', '−');
 
 /** A slider over decades: get/set in plain units, moving 10× per step. */
@@ -98,12 +98,12 @@ export function diodeControls({ start = {}, onChange = () => {} } = {}) {
   const shockleySet = h('fieldset', { class: 'dd-model-group', 'data-model': 'shockley' },
     h('legend', {}, 'Shockley'), n.el, I0.el, T.el, kelvin, VT.el);
 
-  const VTof = () => thermalVoltage(T.get() + ZERO_C);
+  const thermalVoltageOf = () => thermalVoltage(T.get() + ZERO_C);
   function sync() {
     idealSet.disabled = model.get() !== 'ideal';
     shockleySet.disabled = model.get() !== 'shockley';
     kelvin.textContent = `${(T.get() + ZERO_C).toFixed(2)} K`;
-    VT.update(VTof());
+    VT.update(thermalVoltageOf());
   }
   sync();
 
@@ -113,7 +113,7 @@ export function diodeControls({ start = {}, onChange = () => {} } = {}) {
     model: () => (model.get() === 'shockley'
       ? { kind: 'shockley', n: n.get(), I0: I0.get(), T: T.get() + ZERO_C }
       : { kind: 'ideal', Von: V_on.get() }),
-    state: () => ({ model: model.get(), V_on: V_on.get(), n: n.get(), I0: I0.get(), T: T.get(), V_T: VTof() }),
+    state: () => ({ model: model.get(), V_on: V_on.get(), n: n.get(), I0: I0.get(), T: T.get(), V_T: thermalVoltageOf() }),
     serialize: () => ({ model: model.get(), V_on: V_on.get(), n: n.get(), I0: I0.get(), T: T.get() }),
     restore(saved = {}) {
       if (MODELS.includes(saved?.model)) model.set(saved.model);

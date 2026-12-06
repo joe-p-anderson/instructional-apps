@@ -73,7 +73,7 @@
             {
               "id": "temperature",
               "kind": "text",
-              "prompt": "Explain how the temperature <i>T</i> moves the knee, the diode's \"ideal\" turn-on voltage, and why."
+              "prompt": "Explain how the temperature <i>T</i> moves the knee, the diode's \"ideal\" turn-on voltage, and why. (This model holds <i>I</i>₀ fixed; in a real diode <i>I</i>₀ grows steeply with <i>T</i>, so the real knee moves left, by about −2 mV/°C.)"
             }
           ],
           "points": 0
