@@ -11,13 +11,13 @@ See [spec](../spec.md): Rectifier Mode, The diode engine (rectifier true solutio
 
 **Blocked by:** 02, 07.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] node:test unit tests check:
+- [x] node:test unit tests check:
   - dead-zone half-widths of sin⁻¹(V_on/V_p) for the half-wave and sin⁻¹(2V_on/V_p) for the bridge;
   - peaks of V_p − V_on and V_p − 2V_on;
   - the Shockley waveform is continuous, with no sharp turn-on;
   - the true solution matches the single consistent assumption from tickets 06 and 07.
-- [ ] Student points persist across phase changes within a Part and clear when the circuit, V_p or R changes.
-- [ ] The State publishes the number of student points.
-- [ ] A Playwright test checks that a consistent assumption adds a point, that the reveal toggles, and that its model switch changes the waveform.
+- [x] Student points persist across phase changes within a Part and clear when the circuit, V_p or R changes.
+- [x] The State publishes the number of student points.
+- [x] A Playwright test checks that a consistent assumption adds a point, that the reveal toggles, and that its model switch changes the waveform.

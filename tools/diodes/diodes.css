@@ -7,11 +7,14 @@
   flex: 1; min-height: 0; display: grid; gap: 12px;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); grid-auto-rows: minmax(0, 1fr);
 }
+/* The Rectifier's schematic with the v_out strip stacked beneath it. */
+.dd-tool .dd-displays.dd-stacked { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
 .dd-tool .dd-displays .fw-display { position: relative; min-width: 0; min-height: 0; }
 .dd-tool .dd-canvas { display: block; width: 100%; height: 100%; }
 
 .dd-tool .dd-formula { font-size: 15px; margin-bottom: 6px; }
 .dd-tool .dd-swatch { height: 3px; }
+.dd-tool .dd-swatch.dd-block { width: 18px; height: 12px; opacity: 0.55; }
 .dd-tool .dd-swatch.dd-dot { width: 12px; height: 12px; border-radius: 50%; }
 .dd-tool [hidden] { display: none !important; }
 

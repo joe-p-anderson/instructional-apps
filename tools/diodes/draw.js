@@ -2,8 +2,8 @@
 // CSS px on a canvas scaled for the device pixel ratio, so text is the plot-theme font size (13 px).
 //
 //   prepCanvas(cv, colors) -> { ctx, W, H, laidOut }  sizes the canvas to its box and clears it
-//   plotFrame(ctx, rect, xr, yr, { colors, xTitle, yTitle }) -> frame   grid, ticks, zero axes and
-//       titles for fixed ranges xr, yr; frame = { X(v), Y(v), ix(px), iy(px), rect: { L, R, T, B } }
+//   plotFrame(ctx, rect, xr, yr, { colors, xTitle, yTitle, xStep }) -> frame   grid, ticks, zero axes and
+//       titles for fixed ranges xr, yr (xStep: a fixed x tick spacing, e.g. 90 for θ in degrees); frame = { X(v), Y(v), ix(px), iy(px), rect: { L, R, T, B } }
 //   polyline(ctx, frame, pts, color, { width, dashed })   [{ x, y }] in plot units, clipped to the plot
 //   dot(ctx, at, color, r)                     a filled marker at a canvas point, ringed in the background
 //   centredText(ctx, text, at, colors)         a line of plot-font text centred on a canvas point
@@ -44,7 +44,7 @@ export function prepCanvas(cv, colors) {
   return { ctx, W, H, laidOut: r.width > 0 };
 }
 
-export function plotFrame(ctx, rect, [x0, x1], [y0, y1], { colors, xTitle, yTitle }) {
+export function plotFrame(ctx, rect, [x0, x1], [y0, y1], { colors, xTitle, yTitle, xStep }) {
   const L = rect.x + PAD.l; const R = rect.x + rect.w - PAD.r;
   const T = rect.y + PAD.t; const B = rect.y + rect.h - PAD.b;
   const X = (v) => L + ((v - x0) / (x1 - x0)) * (R - L);
@@ -52,7 +52,7 @@ export function plotFrame(ctx, rect, [x0, x1], [y0, y1], { colors, xTitle, yTitl
   const ix = (px) => x0 + ((px - L) / (R - L)) * (x1 - x0);
   const iy = (py) => y0 + ((B - py) / (B - T)) * (y1 - y0);
 
-  const xs = niceStep(x1 - x0, Math.max(2, (R - L) / 70));
+  const xs = xStep ?? niceStep(x1 - x0, Math.max(2, (R - L) / 70));
   const ys = niceStep(y1 - y0, Math.max(2, (B - T) / 40));
   ctx.lineWidth = 1;
   ctx.font = fontOf(colors);

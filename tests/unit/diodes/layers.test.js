@@ -35,7 +35,7 @@ for (const layer of LAYERS.loadline) {
 }
 
 test('Rectifier Mode has the value-label layer, which a Task hides until a later Task shows it', () => {
-  assert.deepEqual([...LAYERS.rectifier], ['values']);
+  assert.deepEqual([...LAYERS.rectifier], ['values', 'waveform']);
   const activity = { id: 'values', version: 1, title: 'Values', tool: 'diodes',
     parts: [{ id: 'p', title: 'Part 1', mode: 'rectifier', setup: { phase: 90 }, tasks: [
       { id: 'predict', title: 'Predict', prompt: 'Find v_out.', hide: ['values'], points: 0,
