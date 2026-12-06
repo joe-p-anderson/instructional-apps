@@ -24,14 +24,16 @@ See [spec](../spec.md): Activity 1, Activities, Site.
 
 **Blocked by:** 03, 04, 05.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The Activity is pure data in the Tool's activities, with encoded answer keys (ADR 0004 and ADR 0005), and the implementer picks the Setups.
-- [ ] Runner-core unit tests with `stubTool` check that:
+- [x] The Activity is pure data in the Tool's activities, with encoded answer keys (ADR 0004 and ADR 0005), and the implementer picks the Setups.
+- [x] Runner-core unit tests with `stubTool` check that:
   - the Activity names the `diodes` Tool, and its Parts use the `loadline` Mode;
   - hidden layers are hidden where a reading is asked and shown afterward;
   - correct choice answers pass and wrong ones fail;
   - the State-expression keys judge correctly against a stub State;
   - the keys are encoded.
-- [ ] A Playwright Activity spec covers the Name gate, Submitting a numeric reading Task, the layer appearing after Submit, and downloading the Report.
-- [ ] The Activity is listed in the index and the README, and `DiodesLoadLines/` is removed.
+- [x] A Playwright Activity spec covers the Name gate, Submitting a numeric reading Task, the layer appearing after Submit, and downloading the Report.
+- [x] The Activity is listed in the index and the README, and `DiodesLoadLines/` is removed.
+
+Done on branch `diodes-09`: tools/diodes/activities/diodes-load-line.json and its generated page. Setups: Parts 1–2 at V_in = 2 V, R = 500 Ω, ideal 0.7 V (Shockley n = 1, I₀ = 10⁻¹⁴ A, 25 °C); Part 3 a Shockley diode at V_in = 2.5 V, R = 200 Ω (operating point near 9 mA, 0.71 V); Part 4 ideal at R = 500 Ω with V_in starting at −3 V. The derivation key is "it depends on all" (KVL, Ohm and KCL all go into the load line). The reading Task also hides `fullCurve`, whose V_R at the locked V_in would give V_d away. Part 1's knee Tasks lock the model on Shockley and have no Condition, as in diodeequation.py. Unit: tests/unit/diodes/load-line-activity.test.js; e2e: tests/e2e/diodes-load-line-activity.spec.js. `DiodesLoadLines/` removed.
