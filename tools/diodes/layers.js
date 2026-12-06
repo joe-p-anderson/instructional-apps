@@ -9,7 +9,9 @@
 //             students build the curve from their own dots before they may draw it.
 //   values    (Rectifier) the value labels: each diode's I or V_d and v_out, on the schematic and
 //             in the Values read-outs (a Revealable layer; State keeps publishing them).
+//   waveform  (Rectifier) the true v_out(θ) on the v_out strip, with the all-off intervals shaded
+//             (a Revealable layer, off by default; its model is the diode model switch).
 export const LAYERS = Object.freeze({
   loadline: Object.freeze(['opPoint', 'loadLine', 'fullCurve']),
-  rectifier: Object.freeze(['values']),
+  rectifier: Object.freeze(['values', 'waveform']),
 });

@@ -47,7 +47,7 @@ test('the Standalone page loads both Mode tabs, opening on Load line', async ({ 
   expect(await state(page, 1)).toMatchObject({ mode: 'rectifier' });
 
   const ids = await page.evaluate(() => window.toolHost.instances.map((i) => i.displays.map((d) => d.id)));
-  expect(ids).toEqual([['iv', 'transfer'], ['schematic']]);
+  expect(ids).toEqual([['iv', 'transfer'], ['schematic', 'vout']]);
   const shots = await page.evaluate(() => Promise.all(window.toolHost.instances.map((i) => i.displays[0].snapshot())));
   for (const png of shots) expect(png).toMatch(/^data:image\/png;base64,/);
 });

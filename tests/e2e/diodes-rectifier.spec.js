@@ -51,7 +51,7 @@ test('Rectifier State publishes the circuit, the source, each diode\'s assumptio
     const t = window.toolHost.instances[i];
     return { s: t.state.snapshot(), info: t.state.describe(), ids: t.controls.ids() };
   }, RECT);
-  expect(ids.sort()).toEqual(['D1', 'D2', 'D3', 'D4', 'I0', 'R', 'T', 'V_on', 'V_p', 'circuit', 'model', 'n', 'phase', 'values'].sort());
+  expect(ids.sort()).toEqual(['D1', 'D2', 'D3', 'D4', 'I0', 'R', 'T', 'V_on', 'V_p', 'circuit', 'model', 'n', 'phase', 'values', 'waveform'].sort());
   expect(s).toMatchObject({ mode: 'rectifier', model: 'ideal', V_on: 0.7, n: 1, I0: 1e-14, T: 25, circuit: 'half', V_p: 3, R: 1000, phase: 90,
     D1: 'unset', assumption: 'incomplete', complete: false, consistent: false, contradiction: false,
     true_D1: 'on', v_out: null, I_D1: null, V_D1: null });
@@ -160,7 +160,7 @@ test('V_p, R, V_on and the phase set the source and the solution; serialize and 
   expect(s.v_out).toBeCloseTo(4.7, 9);
 
   const saved = await page.evaluate((i) => window.toolHost.instances[i].serialize(), RECT);
-  expect(saved).toEqual({ circuit: 'half', V_p: 10, R: 2000, phase: 30, model: 'shockley', V_on: 0.3, n: 1, I0: 1e-14, T: 25, D1: 'on' });
+  expect(saved).toEqual({ circuit: 'half', V_p: 10, R: 2000, phase: 30, model: 'shockley', V_on: 0.3, n: 1, I0: 1e-14, T: 25, D1: 'on', points: [30] });
   await page.evaluate((i) => window.toolHost.instances[i].restore({ V_p: 3, phase: 270, D1: 'off', R: 'x' }), RECT);
   s = await state(page);
   expect(s).toMatchObject({ V_p: 3, phase: 270, R: 2000, D1: 'off', assumption: 'consistent' });
@@ -292,4 +292,131 @@ test('bridge: at the narrowest Display, the schematic\'s labels stay on the canv
       }
     }
   }
+});
+
+// ── The v_out strip and the revealed waveform ──
+
+const STRIP = '[data-mode="rectifier"] [data-display="vout"] canvas';
+/** The colour the v_out strip draws at plot point (θ°, v_out V), as [r, g, b]. */
+const stripAt = (page, theta, v) => page.evaluate(({ i, theta, v, sel }) => {
+  const p = window.toolHost.instances[i].displays.find((d) => d.id === 'vout').toScreen(theta, v);
+  const cv = document.querySelector(sel);
+  const r = cv.getBoundingClientRect();
+  const k = cv.width / r.width;
+  const px = cv.getContext('2d').getImageData(Math.round((p.x - r.left) * k), Math.round((p.y - r.top) * k), 1, 1).data;
+  return [px[0], px[1], px[2]];
+}, { i: RECT, theta, v, sel: STRIP });
+const points = async (page) => (await state(page)).strip_points;
+const waveToggle = (page) => page.locator('[data-mode="rectifier"]').getByRole('checkbox', { name: 'Show waveform', exact: true });
+
+test('the v_out strip sits under the schematic; each consistent assumption adds a point at (θ, v_out)', async ({ page }) => {
+  await open(page);
+  const { ids, info } = await page.evaluate((i) => {
+    const t = window.toolHost.instances[i];
+    return { ids: t.displays.map((d) => d.id), info: t.state.describe() };
+  }, RECT);
+  expect(ids).toEqual(['schematic', 'vout']);
+  expect(info.strip_points).toBeTruthy();
+  const sch = await page.locator('[data-mode="rectifier"] [data-display="schematic"]').boundingBox();
+  const strip = await page.locator('[data-mode="rectifier"] [data-display="vout"]').boundingBox();
+  expect(strip.y, 'under the schematic').toBeGreaterThanOrEqual(sch.y + sch.height - 1);
+  expect(strip.height).toBeGreaterThan(120);
+  expect(await points(page)).toBe(0);
+
+  const bg = await stripAt(page, 90, 2.3);
+  await diode(page).click(); // ON at 90°: consistent, v_out = 2.3 V
+  expect(await points(page)).toBe(1);
+  expect(near(await stripAt(page, 90, 2.3), bg), 'a point at (90°, 2.3 V)').toBe(false);
+
+  await enter(page, 'θ (°)', 270); // ON is now a contradiction: no point
+  expect(await points(page)).toBe(1);
+  await diode(page).click(); // OFF: consistent, v_out = 0
+  expect(await points(page)).toBe(2);
+  await enter(page, 'θ (°)', 8); // OFF still holds in the dead zone
+  expect(await points(page)).toBe(3);
+  await enter(page, 'θ (°)', 90); // a contradiction again; the points stay
+  expect(await points(page)).toBe(3);
+  expect(near(await stripAt(page, 90, 2.3), bg), 'the first point is still there').toBe(false);
+
+  const saved = await page.evaluate((i) => window.toolHost.instances[i].serialize(), RECT);
+  expect(saved.points).toEqual([90, 270, 8]);
+  await page.evaluate(({ i, s }) => window.toolHost.instances[i].restore({ ...s, points: [45, 135] }), { i: RECT, s: saved });
+  expect(await points(page), 'restored, with no new point for the restored phase').toBe(2);
+});
+
+test('the strip\'s points clear when the circuit, V_p, R or V_on changes, not the model switch', async ({ page }) => {
+  await open(page);
+  const bg = await stripAt(page, 90, 2.3);
+  await diode(page).click(); // ON at 90°
+  await enter(page, 'θ (°)', 60); // ON still holds
+  expect(await points(page)).toBe(2);
+  await enter(page, 'R (Ω)', 2000); // cleared; ON at 60° holds for the new R, so it is plotted again
+  expect(await points(page)).toBe(1);
+  expect(near(await stripAt(page, 90, 2.3), bg), 'the 90° point is gone').toBe(true);
+  await enter(page, 'θ (°)', 90);
+  expect(await points(page)).toBe(2);
+  await enter(page, 'Vp (V)', 4);
+  expect(await points(page)).toBe(1);
+  await enter(page, 'θ (°)', 60);
+  expect(await points(page)).toBe(2);
+  await enter(page, 'Von (V)', 0.5); // the points are constant-drop with V_on: a new V_on, a new waveform
+  expect(await points(page)).toBe(1);
+  await page.locator('[data-mode="rectifier"]').getByRole('combobox', { name: 'Diode model' }).selectOption('shockley');
+  await settle(page);
+  expect(await points(page), 'the model switch only reshapes the revealed waveform').toBe(1);
+  await bridge(page); // every diode resets to unset: nothing consistent
+  expect(await points(page)).toBe(0);
+});
+
+test('the revealed waveform: off by default, a toggle, with the all-off intervals shaded', async ({ page }) => {
+  await open(page);
+  await settle(page);
+  await expect(waveToggle(page)).not.toBeChecked();
+  const bgOn = await stripAt(page, 62, 3 * Math.sin((62 * Math.PI) / 180) - 0.7);
+  const bgOff = await stripAt(page, 5, 1.25);
+  await waveToggle(page).check();
+  await settle(page);
+  // Ideal, V_on = 0.7: v_out = 3 sin θ − 0.7 at 62°; all off below sin⁻¹(0.7/3) ≈ 13.5°.
+  expect(near(await stripAt(page, 62, 3 * Math.sin((62 * Math.PI) / 180) - 0.7), bgOn), 'the waveform').toBe(false);
+  expect(near(await stripAt(page, 5, 1.25), bgOff), 'the dead zone is shaded').toBe(false);
+  expect(await stripAt(page, 62, 1.25), 'no shading while a diode conducts').toEqual(bgOff);
+  expect(await points(page), 'the waveform is not points').toBe(0);
+  await waveToggle(page).uncheck();
+  await settle(page);
+  expect(await stripAt(page, 5, 1.25)).toEqual(bgOff);
+
+  // An Activity hides the layer as a Control.
+  await waveToggle(page).check();
+  await page.evaluate((i) => window.toolHost.instances[i].controls.get('waveform').hide(), RECT);
+  await settle(page);
+  expect(await stripAt(page, 5, 1.25)).toEqual(bgOff);
+});
+
+test('the waveform\'s model switch: Shockley reshapes it, while the student\'s decisions stay constant-drop', async ({ page }) => {
+  await open(page);
+  await enter(page, 'Von (V)', 0.3);
+  await waveToggle(page).check();
+  await settle(page);
+  const bg = await stripAt(page, 7, 1.25);
+  const ideal30 = 3 * 0.5 - 0.3; // 1.2 V at 30°
+  const wave = await stripAt(page, 30, ideal30);
+  expect(near(wave, bg)).toBe(false);
+  expect(near(await stripAt(page, 7, 1.25), bg), 'ideal, V_on = 0.3: conducting from sin⁻¹(0.1) ≈ 5.7°').toBe(true);
+
+  await page.locator('[data-mode="rectifier"]').getByRole('combobox', { name: 'Diode model' }).selectOption('shockley');
+  await settle(page);
+  const shockley30 = await page.evaluate(async () => {
+    const { trueOutput } = await import('/tools/diodes/rectifier-engine.js');
+    return trueOutput('half', 1.5, 1000, { kind: 'shockley', n: 1, I0: 1e-14, T: 298.15 }).v_out;
+  });
+  expect(shockley30).toBeLessThan(ideal30 - 0.2);
+  expect(near(await stripAt(page, 30, shockley30), bg), 'the Shockley waveform').toBe(false);
+  expect(near(await stripAt(page, 30, ideal30), wave), 'no ideal ghost').toBe(false);
+  expect(near(await stripAt(page, 7, 1.25), bg), 'Shockley: still all off at 7°').toBe(false);
+
+  await enter(page, 'θ (°)', 90);
+  await diode(page).click(); // ON
+  const s = await state(page);
+  expect(s).toMatchObject({ model: 'shockley', assumption: 'consistent', strip_points: 1 });
+  expect(s.v_out).toBeCloseTo(2.7, 9); // constant drop with V_on = 0.3
 });

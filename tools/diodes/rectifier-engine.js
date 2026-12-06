@@ -30,6 +30,19 @@
 //       assumption (there is exactly one for an ideal diode)
 //
 // Results are rounded to 1 nV (and 1 nV/R), so that 3 − 0.7 reads 2.3.
+//
+// The true solution and the waveform take a diode model from engine.js (ideal or Shockley):
+//   trueOutput(circuitId, vin, R, model) -> { states, v_out, nodes? }
+//       ideal: the single consistent assumption (trueSolution with model.Von). Shockley: the
+//       nonlinear circuit solved directly (half-wave: the load-line operating point; bridge: one
+//       equation by symmetry, bisected), states = which diodes are forward biased, and nodes the
+//       node voltages. The bridge's v_out is ≥ 0 on both half-cycles.
+//   waveform(circuitId, Vp, R, model, { step = 1 }) -> { points, off, threshold }
+//       points [{ theta (°), v_out }] from 0° to 360° every `step`, plus the edges of the off
+//       intervals (so the ideal model's corners are sharp); off [[θ0, θ1], …] the intervals where
+//       every diode is off: |v_in| ≤ threshold, which is V_on (half-wave) or 2V_on (bridge) for the
+//       ideal model, and for Shockley the |v_in| at which the load carries OFF_CURRENT (1 µA): a
+//       Shockley diode never quite turns off.
 
 export const CIRCUITS = Object.freeze({
   half: Object.freeze({
@@ -51,6 +64,8 @@ export const CIRCUITS = Object.freeze({
     ]),
   }),
 });
+
+import { diodeCurrent, operatingPoint, thermalVoltage } from './engine.js';
 
 const TOL = 1e-7; // V: the rules' tolerance (on V_d, and on I·R)
 const SINGULAR = 1e-12; // pivots are of order 1, so this is only a loop of sources
@@ -204,4 +219,79 @@ export function trueSolution(circuitId, vin, R, Von) {
     if (r.status === 'consistent') return { ...r, states };
   }
   throw new Error(`rectifier engine: no consistent assumption for '${circuitId}' at v_in = ${vin} V`);
+}
+
+// ── The true solution and the waveform, for either diode model ──
+
+const OFF_CURRENT = 1e-6; // A: a Shockley diode never quite turns off; below this load current, call it off
+/** The diode drops in the conducting path: one for the half-wave, two for the bridge. */
+const drops = (c) => (c.id === 'bridge' ? 2 : 1);
+
+export function trueOutput(circuitId, vin, R, model) {
+  const c = circuitOf(circuitId);
+  if (model?.kind === 'ideal') {
+    const { states, v_out } = trueSolution(circuitId, vin, R, model.Von);
+    return { states, v_out };
+  }
+  if (model?.kind === 'shockley') {
+    if (c.id === 'half') {
+      const { VR } = operatingPoint(vin, R, model);
+      return { states: { D1: vin > 0 ? 'on' : 'off' }, v_out: VR, nodes: { a: vin, k: VR } };
+    }
+    const u = bridgeOutput(Math.abs(vin), R, model);
+    const p = (vin + u) / 2; const n = vin - p; // by symmetry, V_n = v_in − V_p
+    const V = { a: vin, 0: 0, p, n };
+    const states = Object.fromEntries(c.diodes.map((d) => [d.id, V[d.anode] - V[d.cathode] > 0 ? 'on' : 'off']));
+    return { states, v_out: u, nodes: { a: vin, p, n } };
+  }
+  throw new Error(`rectifier engine: unknown diode model '${model?.kind}'`);
+}
+
+/**
+ * The Shockley bridge's v_out for |v_in| = A ≥ 0. With four identical diodes the solution is
+ * symmetric, V_n = v_in − V_p, so KCL at p alone decides it: in u = v_out = V_p − V_n,
+ *   g(u) = I((A − u)/2) + I(−(A + u)/2) − u/R = 0
+ * (the conducting pair's forward current plus the blocking pair's leakage equals the load's).
+ * g falls as u rises, with g(0) ≥ 0 ≥ g(A), so bisection over [0, A] always converges; the
+ * exponents stay below A/(2nV_T) < 250 over every slider range, so nothing overflows.
+ */
+function bridgeOutput(A, R, model) {
+  const g = (u) => diodeCurrent(model, (A - u) / 2) + diodeCurrent(model, -(A + u) / 2) - u / R;
+  let lo = 0; let hi = A;
+  if (g(lo) <= 0) return 0;
+  for (let k = 0; k < 200 && hi - lo > 1e-15 * Math.max(1, hi); k++) {
+    const mid = (lo + hi) / 2;
+    if (g(mid) > 0) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/** The all-off threshold on |v_in| for the model (see the header). */
+function offThreshold(c, R, model) {
+  if (model?.kind === 'ideal') return drops(c) * model.Von;
+  if (model?.kind === 'shockley') {
+    return OFF_CURRENT * R + drops(c) * model.n * thermalVoltage(model.T) * Math.log1p(OFF_CURRENT / model.I0);
+  }
+  throw new Error(`rectifier engine: unknown diode model '${model?.kind}'`);
+}
+
+export function waveform(circuitId, Vp, R, model, { step = 1 } = {}) {
+  const c = circuitOf(circuitId);
+  const Vth = offThreshold(c, R, model);
+  // The angle where |v_in| reaches the threshold; none (every diode off all cycle) if V_p ≤ it.
+  const t = Vp > Vth ? (Math.asin(Vth / Vp) * 180) / Math.PI : null;
+  let off;
+  if (t === null) off = [[0, 360]];
+  else if (c.id === 'bridge') off = [[0, t], [180 - t, 180 + t], [360 - t, 360]];
+  else off = [[0, t], [180 - t, 360]];
+  const thetas = [];
+  for (let k = 0; k * step < 360; k++) thetas.push(k * step);
+  thetas.push(360);
+  for (const [a, b] of off) thetas.push(a, b);
+  thetas.sort((x, y) => x - y);
+  const points = thetas.filter((x, k) => k === 0 || x > thetas[k - 1]).map((theta) => {
+    const vin = Vp * Math.sin((theta * Math.PI) / 180);
+    return { theta, v_out: trueOutput(circuitId, vin, R, model).v_out };
+  });
+  return { points, off: off.filter(([a, b]) => b > a), threshold: Vth };
 }
