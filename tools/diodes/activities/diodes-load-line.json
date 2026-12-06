@@ -1,0 +1,460 @@
+{
+  "id": "diodes-load-line",
+  "version": 1,
+  "title": "Diodes and the Load Line",
+  "course": "PHY/EGR 3120",
+  "tool": "diodes",
+  "notes": "Activity \"Diodes and the Load Line\" (PHY/EGR 3120), on the diodes Tool, Load line Mode throughout, about 50 minutes. Takeaway: the circuit alone (KVL + Ohm) fixes a straight load line; the diode alone fixes its I–V curve; the current is where both are true at once, and as V_in changes that point slides along the curve. Part 1 meets the diode alone (load line hidden): the ideal constant-drop model against Shockley, then how T, n and I₀ each move the knee (the three text Questions from the instructor's diodeequation.py). Part 2 derives and drags the load line, and switches models to see the line stay put (the choice Question from diodeOperatingPoint.py). Part 3 reads the operating point off the grid with the operating point layer hidden, then reveals it, sets V_in below the knee (I ≈ 0, V_d ≈ V_in), and asks why the intersection (diodeOperatingPoint.py). Part 4 sweeps V_in from −3 to +3 V to build the transfer curve dot by dot, then reads the dead zone and the slope-1 region and explains why the circuit decides on or off.\n\nGrid readings are numeric Questions whose keys are State expressions worked out at Submit (ADR 0005), with grid-reading tolerances of ±0.5 mA and ±0.05 V. Explanations are text Questions, recorded in the Report and never judged. Conditions read the published State (model, V_in, R, the dot count). Choice keys, numeric keys and Conditions are encoded answer keys (framework/v1/authoring/encode-keys.html, or encodeKey() from framework/v1/runner/keys.js); tests/unit/diodes/load-line-activity.test.js checks them. Points: 1 per Task with a Condition, none for a Task without one, 1 per graded Question.",
+  "parts": [
+    {
+      "id": "diode",
+      "title": "Part 1: The diode alone",
+      "mode": "loadline",
+      "setup": {
+        "V_in": 2,
+        "R": 500,
+        "model": "ideal",
+        "V_on": 0.7,
+        "n": 1,
+        "I0": 1e-14,
+        "T": 25
+      },
+      "notes": "The load line, its Controls and the transfer plot are hidden all Part, so only the diode's I–V curve and its model Controls are on screen. The first Task needs the Shockley model; the knee Tasks lock it there, so the T, n and I₀ sliders stay active. The knee Tasks have no Condition, as in diodeequation.py. In this model I₀ does not change with T, so warming the diode moves the knee right (V_T grows); a real diode's I₀ grows fast enough with T that its knee moves left, which a good answer to the I₀ Question can connect.",
+      "tasks": [
+        {
+          "id": "models",
+          "title": "Two models of a diode",
+          "prompt": "The plot shows a diode on its own: the current <i>I</i><sub>d</sub> through it against the voltage <i>V</i><sub>d</sub> across it. It starts on the <b>ideal</b> (constant-drop) model, with turn-on voltage <i>V</i><sub>on</sub> = 0.7 V. Look at its shape, then switch the <b>Diode model</b> to <b>Shockley</b>, I = <i>I</i>₀(e<sup>V/nV<sub>T</sub></sup> − 1), and compare. Submit with the Shockley model showing.",
+          "hide": [
+            "loadLine"
+          ],
+          "condition": "enc1:HVVeAlBUBkNJVwwDSQEJVklQFxQbFUwYR0MZUxsKBkstISsCTQ",
+          "questions": [
+            {
+              "id": "ideal",
+              "kind": "choice",
+              "prompt": "What does the ideal model say the diode does?",
+              "choices": [
+                {
+                  "id": "flat-then-vertical",
+                  "text": "No current at all until <i>V</i><sub>d</sub> reaches <i>V</i><sub>on</sub>; then any current at all, with <i>V</i><sub>d</sub> stuck at <i>V</i><sub>on</sub>."
+                },
+                {
+                  "id": "resistor",
+                  "text": "The current grows in proportion to <i>V</i><sub>d</sub>, like a resistor of <i>V</i><sub>on</sub> per amp."
+                },
+                {
+                  "id": "always-on",
+                  "text": "It always has <i>V</i><sub>on</sub> across it, in either direction."
+                },
+                {
+                  "id": "exponential",
+                  "text": "The current grows smoothly and exponentially with <i>V</i><sub>d</sub>."
+                }
+              ],
+              "correct": "enc1:RBFBF0UNFwkWG0waSBYRHQYTHkc",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Open the Diode model menu above the sliders and choose Shockley."
+          }
+        },
+        {
+          "id": "temperature",
+          "title": "Temperature and the knee",
+          "prompt": "The Shockley curve has no sharp corner, but it has a <b>knee</b>: the voltage where the current takes off. That knee is the \"ideal\" diode's <i>V</i><sub>on</sub>. Drag the temperature <i>T</i> from 0 °C to 100 °C and watch the knee and the thermal voltage <i>V</i><sub>T</sub> = <i>kT</i>/<i>q</i>.",
+          "lock": [
+            "model"
+          ],
+          "questions": [
+            {
+              "id": "temperature",
+              "kind": "text",
+              "prompt": "Explain how the temperature <i>T</i> moves the knee, the diode's \"ideal\" turn-on voltage, and why."
+            }
+          ],
+          "points": 0
+        },
+        {
+          "id": "ideality",
+          "title": "The ideality factor and the knee",
+          "prompt": "Now drag the ideality factor <i>n</i> from 1 to 2 and watch the knee.",
+          "questions": [
+            {
+              "id": "ideality",
+              "kind": "text",
+              "prompt": "Explain how the ideality factor <i>n</i> moves the knee, the diode's \"ideal\" turn-on voltage, and why."
+            }
+          ],
+          "points": 0
+        },
+        {
+          "id": "leakage",
+          "title": "The leakage current and the knee",
+          "prompt": "Now step the leakage (saturation) current <i>I</i>₀ through its decades, from 10⁻¹⁵ A to 10⁻⁹ A, and watch the knee.",
+          "questions": [
+            {
+              "id": "leakage",
+              "kind": "text",
+              "prompt": "Explain how the leakage current <i>I</i>₀ moves the knee, the diode's \"ideal\" turn-on voltage, and why."
+            }
+          ],
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "load-line",
+      "title": "Part 2: The load line",
+      "mode": "loadline",
+      "setup": {
+        "V_in": 2,
+        "R": 500,
+        "model": "ideal",
+        "V_on": 0.7,
+        "n": 1,
+        "I0": 1e-14,
+        "T": 25
+      },
+      "notes": "The circuit appears: a source V_in and resistor R in series with the diode. The derivation Task is the choice Question from diodeOperatingPoint.py; the load line uses KVL (V_in = V_R + V_d), Ohm's law (V_R = IR) and KCL (the same current through R and the diode), so the key is \"all\". The drag Tasks lock the other intercept so each drag shows one effect: V_in to 1 V slides the line parallel; R to 200 Ω (intercept 5 mA at V_in = 1 V) pivots it about (V_in, 0). The last Task locks the circuit and opens the model switch.",
+      "tasks": [
+        {
+          "id": "derivation",
+          "title": "Where the load line comes from",
+          "prompt": "Now the diode is in a circuit: a source <i>V</i><sub>in</sub> drives a current through a resistor <i>R</i> and the diode in series. The straight line on the plot is the circuit's <b>load line</b>, every (<i>V</i><sub>d</sub>, <i>I</i>) the source and resistor allow: <i>I</i> = (<i>V</i><sub>in</sub> − <i>V</i><sub>d</sub>)/<i>R</i>. Derive it for yourself.",
+          "questions": [
+            {
+              "id": "depends",
+              "kind": "choice",
+              "prompt": "The load line expression <i>I</i> = (<i>V</i><sub>in</sub> − <i>V</i><sub>d</sub>)/<i>R</i> does <b>not</b> depend on:",
+              "choices": [
+                {
+                  "id": "kvl",
+                  "text": "Kirchhoff's voltage law (the loop rule)"
+                },
+                {
+                  "id": "kcl",
+                  "text": "Kirchhoff's current law (the junction rule)"
+                },
+                {
+                  "id": "ohm",
+                  "text": "Ohm's law"
+                },
+                {
+                  "id": "all",
+                  "text": "None of these: it depends on all of the above"
+                }
+              ],
+              "correct": "enc1:RBZBGhM",
+              "points": 1
+            }
+          ],
+          "points": 0,
+          "hint": {
+            "after": 1,
+            "text": "Write the loop equation around the circuit, put in the resistor's voltage, and ask which current goes through the resistor."
+          }
+        },
+        {
+          "id": "drag-vin",
+          "title": "The V-axis intercept",
+          "prompt": "The load line meets the <i>V</i> axis where <i>I</i> = 0, at <i>V</i><sub>d</sub> = <i>V</i><sub>in</sub>. Drag the dot there (the V-axis intercept) to <i>V</i><sub>in</sub> = 1 V, or use the <i>V</i><sub>in</sub> slider. <i>R</i> is locked.",
+          "lock": [
+            "R"
+          ],
+          "condition": "enc1:HVVeAlBUBkNJVzczRApHWEcGExcJEVRJX0gXAgcKCQJ7dHwQBU0",
+          "questions": [
+            {
+              "id": "slide",
+              "kind": "choice",
+              "prompt": "What does changing <i>V</i><sub>in</sub> with <i>R</i> fixed do to the load line?",
+              "choices": [
+                {
+                  "id": "parallel",
+                  "text": "It slides it sideways, parallel to itself: the slope −1/<i>R</i> is unchanged."
+                },
+                {
+                  "id": "pivot-i",
+                  "text": "It pivots it about the I-axis intercept."
+                },
+                {
+                  "id": "pivot-v",
+                  "text": "It pivots it about the V-axis intercept."
+                },
+                {
+                  "id": "nothing",
+                  "text": "Nothing: the line is set by the diode."
+                }
+              ],
+              "correct": "enc1:RAdMBFBMDwQfVw",
+              "points": 1
+            }
+          ],
+          "points": 1
+        },
+        {
+          "id": "drag-r",
+          "title": "The I-axis intercept",
+          "prompt": "The load line meets the <i>I</i> axis where <i>V</i><sub>d</sub> = 0, at <i>I</i> = <i>V</i><sub>in</sub>/<i>R</i>. Drag the dot there (the I-axis intercept) up to 5 mA, or use the <i>R</i> slider. <i>V</i><sub>in</sub> is locked at 1 V, so this drag sets <i>R</i>.",
+          "show": [
+            "R"
+          ],
+          "lock": [
+            "V_in"
+          ],
+          "condition": "enc1:HVVeAlBUBkNJDkMJVRQXVl9QQ1VeRABBRS9kSR1FSgATZi8MEkRRQwESWVQLFU9DBxoNThdUS0VQXlARDwZHDhE1WkIWCUcaY3FyTXESTQ",
+          "questions": [
+            {
+              "id": "pivot",
+              "kind": "choice",
+              "prompt": "What does changing <i>R</i> do to the load line?",
+              "choices": [
+                {
+                  "id": "about-vin",
+                  "text": "It pivots it about the V-axis intercept (<i>V</i><sub>in</sub>, 0): a smaller <i>R</i> makes it steeper."
+                },
+                {
+                  "id": "about-i",
+                  "text": "It pivots it about the I-axis intercept."
+                },
+                {
+                  "id": "parallel",
+                  "text": "It slides it parallel to itself."
+                },
+                {
+                  "id": "nothing",
+                  "text": "Nothing: the line is set by the diode."
+                }
+              ],
+              "correct": "enc1:RBZPGURUThcaG0M",
+              "points": 1
+            }
+          ],
+          "points": 1
+        },
+        {
+          "id": "switch-models",
+          "title": "Switching the diode",
+          "prompt": "The circuit is now locked. Switch the <b>Diode model</b> between ideal and Shockley a few times, and change the diode's sliders, watching the load line and where it crosses the diode curve. Submit with the Shockley model showing.",
+          "show": [
+            "model"
+          ],
+          "lock": [
+            "V_in",
+            "R"
+          ],
+          "condition": "enc1:HVVeAlBUBkNJVwwDSQEJVklQFxQbFUwYR0MZUxsKBkstISsCTQ",
+          "questions": [
+            {
+              "id": "line",
+              "kind": "choice",
+              "prompt": "When you changed the diode, the load line:",
+              "choices": [
+                {
+                  "id": "stays",
+                  "text": "stayed put: it is set by <i>V</i><sub>in</sub> and <i>R</i> alone. Only the crossing point moved."
+                },
+                {
+                  "id": "moved",
+                  "text": "moved with the diode curve."
+                },
+                {
+                  "id": "pivoted",
+                  "text": "pivoted about the crossing point."
+                }
+              ],
+              "correct": "enc1:RARZF0hTQQ",
+              "points": 1
+            }
+          ],
+          "points": 1
+        }
+      ]
+    },
+    {
+      "id": "reading",
+      "title": "Part 3: Reading the operating point",
+      "mode": "loadline",
+      "setup": {
+        "V_in": 2.5,
+        "R": 200,
+        "model": "shockley",
+        "V_on": 0.7,
+        "n": 1,
+        "I0": 1e-14,
+        "T": 25
+      },
+      "notes": "A Shockley diode (n = 1, I₀ = 10⁻¹⁴ A, 25 °C) with V_in = 2.5 V and R = 200 Ω: the operating point sits mid-plot, near the knee, where the grid can be read. The reading Task locks the circuit and the diode and hides the operating point layer (its dot and read-outs) and the full transfer curve (whose V_R at this V_in would give V_d away); its keys are the live State, the operating point current in mA and V_d, with ±0.5 mA and ±0.05 V. The next Task reveals the point and opens V_in alone: below 0.6 V (and above 0) the Shockley current is micro-amps, so I ≈ 0 and V_d ≈ V_in. The why-the-intersection Question is from diodeOperatingPoint.py.",
+      "tasks": [
+        {
+          "id": "read-point",
+          "title": "Read the operating point",
+          "prompt": "The circuit and the diode are locked, and the operating point is hidden. The current that actually flows must lie on the diode curve and on the load line at once. Find where they cross, and read <i>I</i><sub>d</sub> and <i>V</i><sub>d</sub> off the grid. Submit to see the operating point.",
+          "lock": [
+            "V_in",
+            "R",
+            "model",
+            "V_on",
+            "n",
+            "I0",
+            "T"
+          ],
+          "hide": [
+            "opPoint",
+            "fullCurve"
+          ],
+          "questions": [
+            {
+              "id": "I",
+              "kind": "numeric",
+              "prompt": "<i>I</i><sub>d</sub> (mA)",
+              "answer": "enc1:HVVIDkFSQVtRPD4IcgkkVhg",
+              "tol": 0.5,
+              "points": 1
+            },
+            {
+              "id": "Vd",
+              "kind": "numeric",
+              "prompt": "<i>V</i><sub>d</sub> (V)",
+              "answer": "enc1:HVVIDkFSQVtRIz4IDxk",
+              "tol": 0.05,
+              "points": 1
+            }
+          ],
+          "points": 0,
+          "hint": {
+            "after": 2,
+            "text": "Follow the grid lines from the crossing point across to the current axis and down to the voltage axis. The current is in mA."
+          }
+        },
+        {
+          "id": "below-on",
+          "title": "Below the knee",
+          "prompt": "Here is the operating point, with its read-outs. Is a diode always at about 0.7 V? <i>V</i><sub>in</sub> is now open: set it between 0 and 0.6 V, below the knee, and look where the load line meets the curve.",
+          "show": [
+            "opPoint",
+            "fullCurve",
+            "V_in"
+          ],
+          "condition": "enc1:HVVZD0FFQVtRBwACSgFHWEcBBgQaEQJRRy9kSR1HSQIgJj1WVRIKAUpVTxNdTxRDSUVPWlA",
+          "questions": [
+            {
+              "id": "off",
+              "kind": "choice",
+              "prompt": "With <i>V</i><sub>in</sub> below the knee, what do you see?",
+              "choices": [
+                {
+                  "id": "off",
+                  "text": "<i>I</i> ≈ 0 and <i>V</i><sub>d</sub> ≈ <i>V</i><sub>in</sub>: the diode is off and the whole source voltage is across it."
+                },
+                {
+                  "id": "drop",
+                  "text": "<i>V</i><sub>d</sub> is still 0.7 V, and <i>I</i> = (<i>V</i><sub>in</sub> − 0.7 V)/<i>R</i>."
+                },
+                {
+                  "id": "short",
+                  "text": "<i>V</i><sub>d</sub> ≈ 0, and the whole source voltage is across <i>R</i>."
+                }
+              ],
+              "correct": "enc1:RBhLEBM",
+              "points": 1
+            }
+          ],
+          "points": 1
+        },
+        {
+          "id": "why-intersection",
+          "title": "Why the intersection?",
+          "prompt": "You have found the current twice now by looking for a crossing point.",
+          "questions": [
+            {
+              "id": "why",
+              "kind": "text",
+              "prompt": "Why are we looking for the intersection between the load line and the diode curve?"
+            }
+          ],
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "transfer",
+      "title": "Part 4: The transfer curve",
+      "mode": "loadline",
+      "setup": {
+        "V_in": -3,
+        "R": 500,
+        "model": "ideal",
+        "V_on": 0.7,
+        "n": 1,
+        "I0": 1e-14,
+        "T": 25
+      },
+      "notes": "An ideal diode (V_on = 0.7 V) with R = 500 Ω, V_in starting at −3 V (a starting V_in is not a visit, so the plot starts empty). The sweep Task locks everything but V_in and hides the full transfer curve, so students build V_R against V_in from their own dots; its Condition needs at least 8 dots (the Mode counts one per resting V_in). The next Task shows the full curve toggle and asks for the dead zone's edge (key: the live V_on) and the slope above it (1), each ±0.05 and ±0.1. The model and the diode stay locked, so the corner stays sharp. The last Question is the takeaway: the circuit (V_in against the knee) decides on or off.",
+      "tasks": [
+        {
+          "id": "sweep",
+          "title": "Build the transfer curve",
+          "prompt": "The plot beside the I–V plot is the <b>transfer plot</b>: <i>V</i><sub>R</sub>, the voltage across the resistor, against <i>V</i><sub>in</sub>. Each time you stop at a value of <i>V</i><sub>in</sub>, it adds a dot there. Sweep <i>V</i><sub>in</sub> from −3 V up to +3 V in steps, by the slider or the V-axis intercept, stopping at least 8 times, with several stops near the knee. Watch the operating point slide along the diode curve as you go.",
+          "lock": [
+            "R",
+            "model",
+            "V_on",
+            "n",
+            "I0",
+            "T"
+          ],
+          "hide": [
+            "fullCurve"
+          ],
+          "condition": "enc1:HVVZD0FFQVtRBwACSgFHWEcBBgQaEQJRRw1JQR0WA0UzGzZPREMSHUQWTxlHRUFbRFtUQA8QBAYCFwYpDxZFB0dDGUEHRQlFIDcmAAgQVF4SBA8L",
+          "questions": [],
+          "points": 1
+        },
+        {
+          "id": "regions",
+          "title": "Dead zone and slope",
+          "prompt": "Your dots should trace two straight pieces. Read them off the transfer plot. You can now tick <b>Show full curve</b> to check your dots.",
+          "show": [
+            "fullCurve"
+          ],
+          "questions": [
+            {
+              "id": "edge",
+              "kind": "numeric",
+              "prompt": "The dead zone, where <i>V</i><sub>R</sub> = 0, ends at <i>V</i><sub>in</sub> = (V)",
+              "answer": "enc1:HVVIDkFSQVtRIz4DQ0YY",
+              "tol": 0.05,
+              "points": 1
+            },
+            {
+              "id": "slope",
+              "kind": "numeric",
+              "prompt": "Above it, the slope Δ<i>V</i><sub>R</sub>/Δ<i>V</i><sub>in</sub> is",
+              "answer": "enc1:Vw",
+              "tol": 0.1,
+              "points": 1
+            }
+          ],
+          "points": 0
+        },
+        {
+          "id": "on-off",
+          "title": "Who decides on or off?",
+          "prompt": "The diode is the same in every dot. Only <i>V</i><sub>in</sub> changed.",
+          "questions": [
+            {
+              "id": "decides",
+              "kind": "text",
+              "prompt": "Explain why it is the circuit, not the diode, that decides whether the diode is on or off."
+            }
+          ],
+          "points": 0
+        }
+      ]
+    }
+  ]
+}
