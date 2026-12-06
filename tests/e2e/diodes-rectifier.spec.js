@@ -332,14 +332,14 @@ test('the v_out strip sits under the schematic; each consistent assumption adds 
   expect(await points(page)).toBe(1);
   await diode(page).click(); // OFF: consistent, v_out = 0
   expect(await points(page)).toBe(2);
-  await enter(page, 'θ (°)', 8); // OFF still holds in the dead zone
-  expect(await points(page)).toBe(3);
+  await enter(page, 'θ (°)', 8); // OFF still holds in the dead zone, but the student decided nothing
+  expect(await points(page)).toBe(2);
   await enter(page, 'θ (°)', 90); // a contradiction again; the points stay
-  expect(await points(page)).toBe(3);
+  expect(await points(page)).toBe(2);
   expect(near(await stripAt(page, 90, 2.3), bg), 'the first point is still there').toBe(false);
 
   const saved = await page.evaluate((i) => window.toolHost.instances[i].serialize(), RECT);
-  expect(saved.points).toEqual([90, 270, 8]);
+  expect(saved.points).toEqual([90, 270]);
   await page.evaluate(({ i, s }) => window.toolHost.instances[i].restore({ ...s, points: [45, 135] }), { i: RECT, s: saved });
   expect(await points(page), 'restored, with no new point for the restored phase').toBe(2);
 });
@@ -347,25 +347,53 @@ test('the v_out strip sits under the schematic; each consistent assumption adds 
 test('the strip\'s points clear when the circuit, V_p, R or V_on changes, not the model switch', async ({ page }) => {
   await open(page);
   const bg = await stripAt(page, 90, 2.3);
+  /** Re-decide D1 as ON (OFF, unset, ON): the student's own decision, plotting a point if it holds. */
+  const redecideOn = async () => { for (let k = 0; k < 3; k++) await diode(page).click(); };
   await diode(page).click(); // ON at 90°
-  await enter(page, 'θ (°)', 60); // ON still holds
-  expect(await points(page)).toBe(2);
-  await enter(page, 'R (Ω)', 2000); // cleared; ON at 60° holds for the new R, so it is plotted again
   expect(await points(page)).toBe(1);
+  await enter(page, 'R (Ω)', 2000); // cleared; ON still holds, but only a decision plots a point
+  expect(await points(page)).toBe(0);
   expect(near(await stripAt(page, 90, 2.3), bg), 'the 90° point is gone').toBe(true);
-  await enter(page, 'θ (°)', 90);
-  expect(await points(page)).toBe(2);
-  await enter(page, 'Vp (V)', 4);
+  await redecideOn();
   expect(await points(page)).toBe(1);
-  await enter(page, 'θ (°)', 60);
-  expect(await points(page)).toBe(2);
+  await enter(page, 'Vp (V)', 4);
+  expect(await points(page)).toBe(0);
+  await redecideOn();
+  expect(await points(page)).toBe(1);
   await enter(page, 'Von (V)', 0.5); // the points are constant-drop with V_on: a new V_on, a new waveform
+  expect(await points(page)).toBe(0);
+  await redecideOn();
   expect(await points(page)).toBe(1);
   await page.locator('[data-mode="rectifier"]').getByRole('combobox', { name: 'Diode model' }).selectOption('shockley');
   await settle(page);
   expect(await points(page), 'the model switch only reshapes the revealed waveform').toBe(1);
   await bridge(page); // every diode resets to unset: nothing consistent
   expect(await points(page)).toBe(0);
+});
+
+test('scrubbing the phase adds no points: only the student\'s own diode decision plots one', async ({ page }) => {
+  await open(page);
+  await diode(page).click(); // ON at 90°: consistent, one point
+  expect(await points(page)).toBe(1);
+  for (const theta of [80, 70, 60, 50, 40]) await enter(page, 'θ (°)', theta); // ON holds at each
+  expect(await points(page), 'the phase moved; the student decided nothing').toBe(1);
+  expect((await page.evaluate((i) => window.toolHost.instances[i].serialize(), RECT)).points).toEqual([90]);
+  await diode(page).click(); // OFF at 40°: a contradiction
+  await diode(page).click(); // unset
+  await diode(page).click(); // ON again at 40°: the student's decision, consistent
+  expect(await points(page)).toBe(2);
+});
+
+test('an Activity-set phase then the student\'s click adds a point', async ({ page }) => {
+  await open(page);
+  await page.evaluate((i) => window.toolHost.instances[i].controls.get('phase').set(270), RECT);
+  await settle(page);
+  expect(await points(page)).toBe(0);
+  await diode(page).click(); // ON at 270°: a contradiction
+  expect(await points(page)).toBe(0);
+  await diode(page).click(); // OFF: consistent
+  expect(await points(page)).toBe(1);
+  expect((await page.evaluate((i) => window.toolHost.instances[i].serialize(), RECT)).points).toEqual([270]);
 });
 
 test('the revealed waveform: off by default, a toggle, with the all-off intervals shaded', async ({ page }) => {

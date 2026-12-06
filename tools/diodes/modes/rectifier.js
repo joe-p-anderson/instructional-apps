@@ -31,9 +31,11 @@
 //   "Show waveform", off by default: the true v_out(θ) over one cycle for the diode model switch's
 //   model, ideal or Shockley, with the intervals where every diode is off shaded).
 // Displays: 'schematic', and 'vout' beneath it, the v_out strip: v_out against θ (0 to 360°),
-//   toScreen(θ, v_out). Each consistent assumption plots a point at (θ, v_out), always
-//   constant-drop with V_on; the points stay as the phase moves and are cleared when the circuit,
-//   V_p, R or V_on changes (they belong to a different waveform then).
+//   toScreen(θ, v_out). A diode decision (a click on a diode, its Control's set(), or restore)
+//   that leaves the assumption consistent plots a point at (θ, v_out), always constant-drop with
+//   V_on; moving the phase, V_p, R or V_on plots nothing, even while the assumption holds. The
+//   points stay as the phase moves and are cleared when the circuit, V_p, R or V_on changes (they
+//   belong to a different waveform then).
 // 'schematic': toScreen(x, y) maps schematic units (../schematic.js LAYOUTS, MARKS) to
 //   client px. A contradiction colours the flagged diodes red with no values; a consistent
 //   assumption draws the current path and, with the layer shown, the values.
@@ -136,7 +138,7 @@ export function mount(container, setup = {}) {
     const btn = h('button', { type: 'button', class: 'dd-target' });
     btn.addEventListener('click', () => { if (!diodeCtl[d].isLocked()) diodeCtl[d].set(NEXT[assumed[d]]); });
     diodeCtl[d] = createControl({ id: d, label: `Diode ${d}`, el: btn, get: () => assumed[d],
-      set: (v) => { if (STATES.includes(v) && present(d)) { assumed[d] = v; changed(); } } });
+      set: (v) => { if (STATES.includes(v) && present(d)) { assumed[d] = v; decided = true; changed(); } } });
     targets.append(btn);
   }
   // A new circuit starts with every diode unset (select.set() reports even an unchanged value).
@@ -151,15 +153,18 @@ export function mount(container, setup = {}) {
   }
 
   // ── The strip's points: the phases of the consistent assumptions (header) ──
+  // A point is the student's own result: it is plotted only when their diode decision (a click,
+  // or restore) leaves the assumption consistent. Moving the phase, V_p, R or V_on with an
+  // assumption that still holds plots nothing, so scrubbing θ does not draw the waveform for them.
   let points = [];
   let pointsKey = null; // the waveform the points belong to
   const pointsKeyNow = () => JSON.stringify([circuit(), ctl.V_p.get(), ctl.R.get(), diode.state().V_on]);
-  let restoring = false; // restore() with saved points: they are the whole list
+  let decided = false; // this update follows a diode decision
   function recordPoint(ok) {
-    if (restoring) return;
     const key = pointsKeyNow();
     if (key !== pointsKey) { points = []; pointsKey = key; }
-    if (ok && !points.includes(ctl.phase.get())) points.push(ctl.phase.get());
+    if (ok && decided && !points.includes(ctl.phase.get())) points.push(ctl.phase.get());
+    decided = false;
   }
 
   // ── The solution ──
@@ -346,17 +351,19 @@ export function mount(container, setup = {}) {
         for (const k of SOURCE_KEYS) if (finite(saved?.[k])) ctl[k].set(Number(saved[k]));
         diode.restore(saved ?? {});
         for (const d of ALL_DIODES) if (STATES.includes(saved?.[d]) && present(d)) assumed[d] = saved[d];
-        // Restored points belong to the restored circuit; the restored phase is not a new point.
+        // Restored points belong to the restored circuit and are the whole list: the restored
+        // phase is not a new point. Without saved points, the restored diodes are a decision.
         if (Array.isArray(saved?.points)) {
           pointsKey = pointsKeyNow();
           points = [...new Set(saved.points.filter(finite).map(Number).filter((t) => t >= 0 && t <= 360))];
-          restoring = true;
+          decided = false;
+        } else {
+          decided = true;
         }
       } finally {
         quiet = false;
       }
       update();
-      restoring = false;
     },
     resize: () => { readColors(); draw(); },
     destroy() {
