@@ -57,6 +57,7 @@ import { diodeRect, diodeValue, drawSchematic, volts } from '../schematic.js';
 import { dot, paintSwatches, plotFrame, polyline, prepCanvas, redrawOnResize, screenMapper, snapshotOf } from '../draw.js';
 import { LAYERS } from '../layers.js';
 import { toolStyles } from '../styles.js';
+import { finite, legendRow, swatch } from '../format.js';
 
 export const id = 'rectifier';
 export const title = 'Rectifier';
@@ -64,13 +65,12 @@ export const setupKeys = ['circuit', 'V_p', 'R', 'phase', ...DIODE_KEYS];
 
 const DEFAULTS = { circuit: 'half', V_p: 3, R: 1000, phase: 90 };
 const SOURCE_KEYS = ['V_p', 'R', 'phase'];
-const STATES = ['unset', 'on', 'off'];
-const NEXT = { unset: 'on', on: 'off', off: 'unset' };
+const ASSUMPTIONS = ['unset', 'on', 'off'];
+const NEXT_ASSUMPTION = { unset: 'on', on: 'off', off: 'unset' }; // a click cycles
 const [VALUES_LAYER, WAVE_LAYER] = LAYERS.rectifier; // 'values', 'waveform'
-const SHOWN = { unset: 'unset', on: 'ON', off: 'OFF' };
+const ASSUMPTION_LABEL = { unset: 'unset', on: 'ON', off: 'OFF' }; // in the diode's accessible name
 
 const ALL_DIODES = [...new Set(Object.values(CIRCUITS).flatMap((c) => c.diodes.map((d) => d.id)))].sort();
-const finite = (v) => v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v));
 
 function stateInfo(circuit) {
   const info = {
@@ -122,7 +122,6 @@ export function mount(container, setup = {}) {
   const values = toggle({ id: VALUES_LAYER, name: 'Show values', value: true, onChange: changed,
     onHide: (hidden) => { valuesSection.hidden = hidden; draw(); } });
   const valuesShown = () => !values.isHidden() && values.get();
-  const swatch = (key, cls = '') => `<span class="fw-legend-line dd-swatch ${cls}" data-color="${key}"></span>`;
   const wave = toggle({ id: WAVE_LAYER, name: 'Show waveform', value: false,
     label: `${swatch('wave')}Show waveform`, onChange: changed, onHide: () => draw() });
   const waveShown = () => !wave.isHidden() && wave.get();
@@ -136,9 +135,9 @@ export function mount(container, setup = {}) {
   const diodeCtl = {};
   for (const d of ALL_DIODES) {
     const btn = h('button', { type: 'button', class: 'dd-target' });
-    btn.addEventListener('click', () => { if (!diodeCtl[d].isLocked()) diodeCtl[d].set(NEXT[assumed[d]]); });
+    btn.addEventListener('click', () => { if (!diodeCtl[d].isLocked()) diodeCtl[d].set(NEXT_ASSUMPTION[assumed[d]]); });
     diodeCtl[d] = createControl({ id: d, label: `Diode ${d}`, el: btn, get: () => assumed[d],
-      set: (v) => { if (STATES.includes(v) && present(d)) { assumed[d] = v; decided = true; changed(); } } });
+      set: (v) => { if (ASSUMPTIONS.includes(v) && present(d)) { assumed[d] = v; decided = true; changed(); } } });
     targets.append(btn);
   }
   // A new circuit starts with every diode unset (select.set() reports even an unchanged value).
@@ -222,8 +221,6 @@ export function mount(container, setup = {}) {
   // ── Layout ──
   const cv = h('canvas', { class: 'dd-canvas', role: 'img', 'aria-label': 'Rectifier schematic: the source, the diodes and the load' });
   const stripCv = h('canvas', { class: 'dd-canvas', role: 'img', 'aria-label': 'v_out strip: v_out against θ over one cycle, a point for each consistent assumption' });
-  const legendRow = (key, html, cls = '') => h('div', { class: 'fw-legend-row' },
-    h('span', { class: `fw-legend-line dd-swatch ${cls}`, 'data-color': key }), h('span', { html }));
   const offRow = legendRow('off', 'All diodes off', 'dd-block'); // shown with the waveform
   const root = h('div', { class: 'fw-tool dd-tool', 'data-tool': 'diodes', 'data-mode': id },
     toolStyles(),
@@ -248,8 +245,7 @@ export function mount(container, setup = {}) {
   let colors = null;
   const readColors = () => {
     const theme = plotTheme(root);
-    const { red } = themeVars(root, { red: '--fw-red' });
-    const { green } = themeVars(root, { green: '--fw-green' });
+    const { red, green } = themeVars(root, { red: '--fw-red', green: '--fw-green' });
     colors = { ...theme, current: theme.traces[2], flag: red, point: green, wave: theme.traces[0], off: theme.muted };
     paintSwatches(root, colors);
   };
@@ -296,7 +292,7 @@ export function mount(container, setup = {}) {
       result: status === 'consistent' ? result : null,
       showValues: valuesShown(),
     }, colors);
-    frames.schematic = laidOut ? { f, W } : null;
+    frames.schematic = laidOut ? f : null;
     for (const [d, c] of Object.entries(diodeCtl)) {
       if (!present(d)) continue;
       const r = diodeRect(f, circuit(), d);
@@ -304,7 +300,7 @@ export function mount(container, setup = {}) {
       const note = !result ? '' : result.flagged.includes(d)
         ? (status === 'no solution' ? ', no consistent solution' : ', contradicts its rule')
         : status === 'consistent' ? ', consistent' : '';
-      c.el.setAttribute('aria-label', `Diode ${d}: ${SHOWN[assumed[d]]}${note}`);
+      c.el.setAttribute('aria-label', `Diode ${d}: ${ASSUMPTION_LABEL[assumed[d]]}${note}`);
     }
   }
 
@@ -320,13 +316,6 @@ export function mount(container, setup = {}) {
   }
 
   const stopResizing = redrawOnResize(root, draw);
-  const toScreen = (x, y) => {
-    const fr = frames.schematic;
-    if (!fr) return null;
-    const r = cv.getBoundingClientRect();
-    if (Math.abs(r.width - fr.W) > 1) return null;
-    return { x: r.left + fr.f.X(x), y: r.top + fr.f.Y(y) };
-  };
 
   readColors();
   update();
@@ -338,7 +327,8 @@ export function mount(container, setup = {}) {
       onChange: (fn) => changes.on(fn),
     },
     controls: controlRegistry({ ...ctl, ...diode.controls, ...diodeCtl, values, [WAVE_LAYER]: wave }),
-    displays: [{ id: 'schematic', label: 'Schematic', snapshot: snapshotOf(cv, draw), toScreen },
+    displays: [{ id: 'schematic', label: 'Schematic', snapshot: snapshotOf(cv, draw),
+      toScreen: screenMapper(cv, frames, 'schematic') },
       { id: 'vout', label: 'v_out strip (v_out against θ)', snapshot: snapshotOf(stripCv, draw),
         toScreen: screenMapper(stripCv, frames, 'vout') }],
     serialize: () => ({ circuit: circuit(), V_p: ctl.V_p.get(), R: ctl.R.get(), phase: ctl.phase.get(),
@@ -350,7 +340,7 @@ export function mount(container, setup = {}) {
         if (CIRCUITS[saved?.circuit]) ctl.circuit.set(saved.circuit);
         for (const k of SOURCE_KEYS) if (finite(saved?.[k])) ctl[k].set(Number(saved[k]));
         diode.restore(saved ?? {});
-        for (const d of ALL_DIODES) if (STATES.includes(saved?.[d]) && present(d)) assumed[d] = saved[d];
+        for (const d of ALL_DIODES) if (ASSUMPTIONS.includes(saved?.[d]) && present(d)) assumed[d] = saved[d];
         // Restored points belong to the restored circuit and are the whole list: the restored
         // phase is not a new point. Without saved points, the restored diodes are a decision.
         if (Array.isArray(saved?.points)) {

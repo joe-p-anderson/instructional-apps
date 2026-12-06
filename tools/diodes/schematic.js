@@ -28,6 +28,8 @@
 //   diodeRect(frame, circuitId, id) -> { left, top, width, height }   the diode's click target
 //       in canvas CSS px
 
+import { fixed } from './format.js';
+
 const DIODE = { len: 12, half: 5.5 }; // triangle length and half-width, in units
 
 export const LAYOUTS = Object.freeze({
@@ -87,10 +89,6 @@ export const MARKS = Object.freeze({
   },
 });
 
-const fixed = (v, d) => {
-  const s = v.toFixed(d);
-  return (Number(s) === 0 ? (0).toFixed(d) : s).replace('-', '−');
-};
 export const ohms = (R) => (R < 1000 ? `${fixed(R, 0)} Ω` : `${fixed(R / 1000, 2)} kΩ`);
 export const diodeValue = (d) => (d.state === 'on' ? `I = ${fixed(d.I * 1e3, 2)} mA` : `Vd = ${fixed(d.Vd, 2)} V`);
 export const volts = (v) => `${fixed(v, 2)} V`;
