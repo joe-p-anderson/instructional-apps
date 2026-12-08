@@ -1,4 +1,5 @@
-// Diodes Tool, Rectifier Mode: a source v_in = V_p sin θ, diodes and a load R. The student works
+// Diodes Tool, Rectifier Mode: a source v_in = V_p sin θ, diodes and a load R. (On screen it is
+// V_in and V_out, uppercase as in Load line Mode; the State keys stay v_in and v_out.) The student works
 // one instant at a time:
 //   1. drag the handle along the v_in curve on the signal plot to choose the instant θ;
 //   2. click each diode to predict it ON or OFF (no feedback yet);
@@ -6,7 +7,7 @@
 //      (../rectifier-engine.js), which says whether it holds; a consistent prediction draws the
 //      current path (with moving current dots) and plots its point (θ, v_out).
 // Moving θ starts a new instant: every diode goes back to unset.
-// Circuits: the half-wave (D1; v_in is the Vin tag, measured to ground) and the full-wave bridge
+// Circuits: the half-wave (D1; v_in is the V_in tag, measured to ground) and the full-wave bridge
 // (D1–D4) fed by a 1:1 transformer whose secondary floats: v_in is probed across the secondary,
 // v_out from the load to ground (../schematic.js).
 //
@@ -26,7 +27,7 @@
 //   diodes only (D1 for the half-wave, D1–D4 for the bridge), and describe() follows the circuit.
 // Controls: 'circuit' (select "Circuit": 'half' | 'bridge'; switching resets every diode to
 //   unset), sliders 'V_p' ("Vp (V)", 0 to 10 V; the secondary's peak for the bridge), 'R'
-//   ("R (Ω)", 100 Ω to 10 kΩ, log), 'phase' ("θ (°)", 0 to 360°; an Activity sets it in its
+//   ("RL (Ω)", shown R_L, 100 Ω to 10 kΩ, log), 'phase' ("θ (°)", 0 to 360°; an Activity sets it in its
 //   Setup and hides or locks it), the shared diode Controls of ../diode-controls.js ('model',
 //   'V_on', 'n', 'I0', 'T'; assume-and-verify is always constant-drop with V_on, whatever the
 //   model switch says: the Shockley model only shapes the revealed waveform), one Control per
@@ -86,8 +87,8 @@ const NEXT_ASSUMPTION = { unset: 'on', on: 'off', off: 'unset' }; // a click cyc
 const [VALUES_LAYER, WAVE_LAYER] = LAYERS.rectifier; // 'values', 'waveform'
 const ASSUMPTION_LABEL = { unset: 'unset', on: 'ON', off: 'OFF' }; // in the diode's accessible name
 const VIN_NOTE = {
-  half: 'v<sub>in</sub>: the Vin tag, to ground',
-  bridge: 'v<sub>in</sub>: across the secondary (floating, no ground)',
+  half: 'V<sub>in</sub>: the V<sub>in</sub> tag, to ground',
+  bridge: 'V<sub>in</sub>: across the secondary (floating, no ground)',
 };
 
 const ALL_DIODES = [...new Set(Object.values(CIRCUITS).flatMap((c) => c.diodes.map((d) => d.id)))].sort();
@@ -98,15 +99,15 @@ function stateInfo(circuit) {
     ...DIODE_STATE_INFO,
     circuit: { label: 'Circuit (half = half-wave, bridge = full-wave bridge)', unit: '' },
     V_p: { label: 'Source peak voltage V_p', unit: 'V' },
-    R: { label: 'Load resistance R', unit: 'Ω' },
+    R: { label: 'Load resistance R_L', unit: 'Ω' },
     phase: { label: 'Source phase θ', unit: '°' },
-    v_in: { label: 'Source voltage v_in = V_p sin θ', unit: 'V' },
+    v_in: { label: 'Source voltage V_in = V_p sin θ', unit: 'V' },
     checked: { label: 'The current prediction has been Checked', unit: '' },
     assumption: { label: 'The prediction: incomplete, unchecked, or once checked consistent, contradiction or no solution', unit: '' },
     complete: { label: 'Every diode is predicted ON or OFF', unit: '' },
     consistent: { label: 'The checked prediction is consistent', unit: '' },
     contradiction: { label: 'The checked prediction contradicts the circuit (or has no solution)', unit: '' },
-    v_out: { label: 'Output voltage v_out across R (when checked and consistent)', unit: 'V' },
+    v_out: { label: 'Output voltage V_out across R (when checked and consistent)', unit: 'V' },
     strip_points: { label: 'Number of points on the signal plot (consistent predictions Checked)', unit: '' },
   };
   for (const { id: d } of CIRCUITS[circuit].diodes) {
@@ -144,7 +145,7 @@ export function mount(container, setup = {}) {
       onChange: () => switchCircuit() }),
     V_p: slider({ id: 'V_p', name: 'Vp', label: 'V<sub>p</sub>', unit: 'V', min: 0, max: 10, step: 0.1,
       value: start.V_p, reset: DEFAULTS.V_p, decimals: 2, onChange: unchecked }),
-    R: slider({ id: 'R', name: 'R', unit: 'Ω', min: 100, max: 10000, log: true,
+    R: slider({ id: 'R', name: 'RL', label: 'R<sub>L</sub>', unit: 'Ω', min: 100, max: 10000, log: true,
       value: start.R, reset: DEFAULTS.R, decimals: 0, onChange: unchecked }),
     phase: slider({ id: 'phase', name: 'θ', unit: '°', min: 0, max: 360, step: 1,
       value: start.phase, reset: DEFAULTS.phase, decimals: 0, onChange: () => newInstant() }),
@@ -259,10 +260,10 @@ export function mount(container, setup = {}) {
   };
   const readouts = {
     assumption: metric({ name: 'Assumption', label: 'Assumption', format: (s) => ASSUMPTION_TEXT[s] }),
-    vout: metric({ name: 'vout', label: 'v<sub>out</sub>', format: (v) => (v == null ? '—' : volts(v)) }),
+    vout: metric({ name: 'vout', label: 'V<sub>out</sub>', format: (v) => (v == null ? '—' : volts(v)) }),
   };
   const diodeReadouts = Object.fromEntries(ALL_DIODES.map((d) => [d,
-    metric({ name: d, label: d, format: (r) => (r == null ? '—' : diodeValue(r)) })]));
+    metric({ name: d, label: d, format: (r) => (r == null ? '—' : diodeValue(r, { sub: false })) })]));
   const valuesSection = section('Values', values.el, ...Object.values(diodeReadouts).map((m) => m.el), readouts.vout.el);
   const vinNote = h('span', { html: VIN_NOTE[circuit()] });
   function showCircuitDiodes() { // display, not el.hidden: hide() and show() belong to an Activity
@@ -278,7 +279,7 @@ export function mount(container, setup = {}) {
   // ── Layout ──
   const cv = h('canvas', { class: 'dd-canvas', role: 'img', 'aria-label': 'Rectifier schematic: the source, the diodes and the load' });
   const flowCv = h('canvas', { class: 'dd-canvas dd-overlay', 'aria-hidden': 'true' });
-  const stripCv = h('canvas', { class: 'dd-canvas', role: 'img', 'aria-label': 'Signal plot: v_in and v_out against θ over one cycle, a point for each consistent prediction Checked' });
+  const stripCv = h('canvas', { class: 'dd-canvas', role: 'img', 'aria-label': 'Signal plot: V_in and V_out against θ over one cycle, a point for each consistent prediction Checked' });
   const frames = { schematic: null, vout: null };
   const stripToScreen = screenMapper(stripCv, frames, 'vout');
 
@@ -286,7 +287,7 @@ export function mount(container, setup = {}) {
   const local = (cx) => cx - stripCv.getBoundingClientRect().left;
   const thetaHandle = handle({ id: 'theta-handle', name: 'Source phase θ', min: 0, max: 360, step: 1, coarse: 15,
     value: ctl.phase.get(),
-    format: (t) => `θ = ${Math.round(t)}°, vin = ${fixed(vinAt(t), 2)} V`,
+    format: (t) => `θ = ${Math.round(t)}°, Vin = ${fixed(vinAt(t), 2)} V`,
     toScreen: (t) => stripToScreen(t, vinAt(t)),
     fromScreen: (cx) => (frames.vout ? Math.round(frames.vout.ix(local(cx))) : ctl.phase.get()),
     onChange: (t) => ctl.phase.set(Math.round(t)) });
@@ -304,17 +305,17 @@ export function mount(container, setup = {}) {
     h('aside', { class: 'fw-controls' },
       section('Circuit',
         ctl.circuit.el,
-        h('div', { class: 'dd-formula', html: 'v<sub>in</sub> = V<sub>p</sub> sin θ' }),
+        h('div', { class: 'dd-formula', html: 'V<sub>in</sub> = V<sub>p</sub> sin θ' }),
         ctl.V_p.el, ctl.R.el, ctl.phase.el),
       diode.el,
       section('Assumption',
-        h('div', { class: 'dd-steps', html: 'Drag the point on v<sub>in</sub> to an instant, click each diode ON or OFF, then Check.' }),
+        h('div', { class: 'dd-steps', html: 'Drag the point on V<sub>in</sub> to an instant, click each diode ON or OFF, then Check.' }),
         checkBtn.el,
         readouts.assumption.el),
       valuesSection,
       section('Signal plot',
         h('div', { class: 'fw-legend-row' }, h('span', { class: 'fw-legend-line dd-swatch dd-dashed', 'data-color': 'vin' }), vinNote),
-        legendRow('point', 'Your v<sub>out</sub> points (to ground)', 'dd-dot'),
+        legendRow('point', 'Your V<sub>out</sub> points (to ground)', 'dd-dot'),
         wave.el,
         offRow)),
     h('div', { class: 'fw-displays' },
@@ -343,7 +344,7 @@ export function mount(container, setup = {}) {
     const { ctx, W, H, laidOut } = prepCanvas(stripCv, colors);
     const top = Math.max(1, Math.ceil(ctl.V_p.get() * 2.1) / 2); // a little headroom over V_p
     const f = plotFrame(ctx, { x: 0, y: 0, w: W, h: H }, [0, 360], [-top, top],
-      { colors, xTitle: 'θ (°)', yTitle: 'v (V)', xStep: 90 });
+      { colors, xTitle: 'θ (°)', yTitle: 'Voltage (V)', xStep: 90 });
     offRow.hidden = !waveShown();
     if (waveShown()) {
       const w = waveNow();
@@ -396,7 +397,7 @@ export function mount(container, setup = {}) {
     const showValues = ok && valuesShown();
     const fl = flowNow();
     const view = { diodes: {}, path: fl?.key ?? null,
-      labels: { vin: `vin = ${volts(vin())}`, R: `R = ${ohms(ctl.R.get())}`, vout: showValues ? `vout = ${volts(result.v_out)}` : null } };
+      labels: { vin: `V_in = ${volts(vin())}`, R: `R_L = ${ohms(ctl.R.get())}`, vout: showValues ? `V_out = ${volts(result.v_out)}` : null } };
     for (const d of CIRCUITS[circuit()].diodes.map((x) => x.id)) {
       const st = assumed[d];
       view.diodes[d] = { look: flagged.includes(d) ? 'flagged' : st,
@@ -445,7 +446,7 @@ export function mount(container, setup = {}) {
     controls: controlRegistry({ ...ctl, ...diode.controls, ...diodeCtl, check: checkBtn, values, [WAVE_LAYER]: wave }),
     displays: [{ id: 'schematic', label: 'Schematic', snapshot: snapshotOf(cv, draw),
       toScreen: screenMapper(cv, frames, 'schematic') },
-      { id: 'vout', label: 'Signal plot (v_in and v_out against θ)', snapshot: snapshotOf(stripCv, draw),
+      { id: 'vout', label: 'Signal plot (V_in and V_out against θ)', snapshot: snapshotOf(stripCv, draw),
         toScreen: stripToScreen }],
     serialize: () => ({ circuit: circuit(), V_p: ctl.V_p.get(), R: ctl.R.get(), phase: ctl.phase.get(),
       ...diode.serialize(), ...Object.fromEntries(CIRCUITS[circuit()].diodes.map(({ id: d }) => [d, assumed[d]])),

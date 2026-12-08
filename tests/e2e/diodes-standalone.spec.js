@@ -39,7 +39,7 @@ test('the Standalone page loads both Mode tabs, opening on Load line', async ({ 
   await expect(page.getByRole('tab')).toHaveText(['Load line', 'Rectifier']);
   await expect(page.getByRole('tab', { name: 'Load line' })).toHaveAttribute('aria-selected', 'true');
   expect(await page.evaluate(() => window.toolHost.modes.map((m) => m.id))).toEqual(['loadline', 'rectifier']);
-  for (const name of ['Vin (V)', 'R (Ω)', 'Von (V)']) await expect(slider(page, name)).toBeVisible();
+  for (const name of ['Vin (V)', 'RL (Ω)', 'Von (V)']) await expect(slider(page, name)).toBeVisible();
 
   await page.getByRole('tab', { name: 'Rectifier' }).click();
   await expect(page.getByRole('tab', { name: 'Rectifier' })).toHaveAttribute('aria-selected', 'true');
@@ -94,8 +94,8 @@ test('the sliders move the operating point, and its read-outs follow', async ({ 
 
   // R from the keyboard: the slider is operable without a mouse.
   await enter(page, 'Vin (V)', 3);
-  await enter(page, 'R (Ω)', 100);
-  await slider(page, 'R (Ω)').focus();
+  await enter(page, 'RL (Ω)', 100);
+  await slider(page, 'RL (Ω)').focus();
   await page.keyboard.press('End');
   let s = await state(page);
   expect(s.R).toBe(1000);
@@ -118,7 +118,7 @@ test('the I axis is fixed: changing R pivots the load line about V_in', async ({
   await open(page);
   await settle(page);
   const before = { origin: await toScreen(page, 0, 0), top: await toScreen(page, 0, 25), vin: await toScreen(page, 2, 0) };
-  await enter(page, 'R (Ω)', 100);
+  await enter(page, 'RL (Ω)', 100);
   await settle(page);
   expect(await toScreen(page, 0, 0)).toEqual(before.origin);
   expect(await toScreen(page, 0, 25)).toEqual(before.top);
@@ -236,7 +236,7 @@ test("switching the model leaves the load line's endpoints unchanged and moves t
 // ── Intercept handles (ticket 03) ──
 const handle = (page, name) => page.getByRole('slider', { name, exact: true });
 const V_HANDLE = 'V-axis intercept (Vin)';
-const I_HANDLE = 'I-axis intercept (Vin/R)';
+const I_HANDLE = 'I-axis intercept (Vin/RL)';
 /** Drag the handle `name` to plot point (V_d in V, I in mA). */
 async function drag(page, name, v, i) {
   const b = await handle(page, name).boundingBox();
@@ -275,7 +275,7 @@ test('dragging the I-axis intercept handle sets R through V_in/R, clamped to 100
   expect(s.V_in).toBe(2);
   expect(s.R).toBeGreaterThan(190);
   expect(s.R).toBeLessThan(210);
-  await expect(box(page, 'R (Ω)')).toHaveValue(s.R.toFixed(0));
+  await expect(box(page, 'RL (Ω)')).toHaveValue(s.R.toFixed(0));
 
   // Past the top of R's range: 2 V / 1 mA would be 2 kΩ, kept at 1 kΩ.
   await drag(page, I_HANDLE, 0, 1);
@@ -285,7 +285,7 @@ test('dragging the I-axis intercept handle sets R through V_in/R, clamped to 100
   expect((await state(page)).R).toBe(100);
 
   // The R slider moves the handle to the new intercept.
-  await enter(page, 'R (Ω)', 400);
+  await enter(page, 'RL (Ω)', 400);
   await settle(page);
   const at = await toScreen(page, 0, 5);
   const b = await handle(page, I_HANDLE).boundingBox();
@@ -309,7 +309,7 @@ test('the intercept handles are keyboard-operable', async ({ page }) => {
   expect((await state(page)).R).toBe(499);
   await page.keyboard.press('Home');
   expect((await state(page)).R).toBe(100);
-  await expect(handle(page, I_HANDLE)).toHaveAttribute('aria-valuetext', /R = 100 Ω/);
+  await expect(handle(page, I_HANDLE)).toHaveAttribute('aria-valuetext', /RL = 100 Ω/);
 });
 
 test('hiding or locking a circuit slider hides or locks its handle too, as a Task hide list does', async ({ page }) => {
@@ -366,7 +366,7 @@ test('hiding the operating point hides its dot and read-outs; State keeps publis
   expect(near(await colourAt(page, 0.7, 2.6), green), 'dot hidden').toBe(false);
   for (const name of ['Vd', 'Id', 'VR']) await expect(readout(page, name)).toBeHidden();
   await expect(page.getByRole('checkbox', { name: 'Show operating point', exact: true })).toBeHidden();
-  const red = await colourAt(page, -1, 6); // the load line I = (2 − V_d)/500 Ω stays
+  const red = await colourAt(page, 1, 2); // the load line I = (2 − V_d)/500 Ω, between its intercepts, stays
   await enter(page, 'Vin (V)', 3);
   const t = await state(page);
   expect(t.V_d).toBeCloseTo(0.7, 12);
@@ -376,7 +376,7 @@ test('hiding the operating point hides its dot and read-outs; State keeps publis
   await layer(page, 'opPoint', 'show');
   await settle(page);
   expect(near(await colourAt(page, 0.7, 2.6), green), 'dot back').toBe(true);
-  expect(near(await colourAt(page, -1, 6), red), 'load line still drawn').toBe(true);
+  expect(near(await colourAt(page, 1, 2), red), 'load line still drawn').toBe(true);
   await expect(readout(page, 'Id')).toHaveText('2.60 mA');
 });
 
@@ -396,15 +396,15 @@ test('hiding the load line leaves only the diode curve and its model Controls', 
   await open(page);
   await settle(page);
   const s = await state(page);
-  const red = await colourAt(page, -1, 6);
+  const red = await colourAt(page, 1, 2);
   const green = await colourAt(page, 0.7, 2.6);
   const blue = await colourAt(page, -2, 0); // the diode curve's flat part
   await layer(page, 'loadLine', 'hide');
   await settle(page);
-  expect(near(await colourAt(page, -1, 6), red), 'load line hidden').toBe(false);
+  expect(near(await colourAt(page, 1, 2), red), 'load line hidden').toBe(false);
   expect(near(await colourAt(page, 0.7, 2.6), green), 'operating point hidden with it').toBe(false);
   expect(near(await colourAt(page, -2, 0), blue), 'diode curve still drawn').toBe(true);
-  for (const name of ['Vin (V)', 'R (Ω)']) await expect(slider(page, name), name).toBeHidden();
+  for (const name of ['Vin (V)', 'RL (Ω)']) await expect(slider(page, name), name).toBeHidden();
   for (const name of ['Vd', 'Id', 'VR']) await expect(readout(page, name)).toBeHidden();
   await expect(page.getByRole('checkbox', { name: 'Show load line', exact: true })).toBeHidden();
   await expect(page.getByRole('checkbox', { name: 'Show operating point', exact: true })).toBeHidden();
@@ -419,7 +419,7 @@ test('hiding the load line leaves only the diode curve and its model Controls', 
   expect((await state(page)).V_in).toBe(s.V_in);
   await layer(page, 'loadLine', 'show');
   await settle(page);
-  expect(near(await colourAt(page, -1, 6), red), 'load line back').toBe(true);
+  expect(near(await colourAt(page, 1, 2), red), 'load line back').toBe(true);
   expect(near(await colourAt(page, 0.7, 2.6), green), 'operating point back').toBe(true);
   await expect(slider(page, 'Vin (V)')).toBeVisible();
   await expect(readout(page, 'Id')).toBeVisible();
@@ -535,7 +535,7 @@ test('changing R, the model or a model parameter clears the dots, and so does th
   await open(page);
   await visit(page, 1.5, 1);
   await visit(page, 2.5, 2);
-  await enter(page, 'R (Ω)', 300);
+  await enter(page, 'RL (Ω)', 300);
   expect(await dots(page)).toBe(0);
 
   await visit(page, 1, 1);

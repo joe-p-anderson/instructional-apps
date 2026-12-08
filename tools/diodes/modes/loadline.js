@@ -7,12 +7,12 @@
 //   operating point V_d (V), I_d (A), I_d_mA (mA, the same current, for convenient keys) and
 //   V_R (V, = V_in − V_d), and transfer_dots, the number of dots on the transfer plot (for
 //   Conditions such as "transfer_dots >= 8").
-// Controls: sliders 'V_in' ("Vin (V)", −3 to +3 V) and 'R' ("R (Ω)", 100 Ω to 1 kΩ); the shared
+// Controls: sliders 'V_in' ("Vin (V)", −3 to +3 V) and 'R' ("RL (Ω)", shown R_L: the load, 100 Ω to 1 kΩ); the shared
 //   diode Controls of ../diode-controls.js ('model', 'V_on', 'n', 'I0', 'T').
 //   Intercept handles on the I–V plot (kit 1-D handles, keyboard-operable, not registered: each
 //   follows its slider's hide and lock, so a Task hide list or lock list naming 'V_in' or 'R'
 //   covers the handle too, and both hide with the 'loadLine' layer): "V-axis intercept (Vin)", value V_in, at (V_in, 0); and
-//   "I-axis intercept (Vin/R)", value R (so Up, raising the intercept, lowers R), at
+//   "I-axis intercept (Vin/RL)", value R (so Up, raising the intercept, lowers R), at
 //   (0, V_in/R), hidden while that is off the plot. The sliders are the one source of truth.
 // Hideable layers (ids in ../layers.js, for Activity Task hide/show lists), each a toggle in the
 //   Key, ticked in Standalone; hiding the Control or unticking it hides the layer:
@@ -25,18 +25,20 @@
 //     transfer curve on the transfer plot. Hide it in a Task so students build the curve from
 //     their dots first.
 // Transfer plot Controls (beside 'fullCurve'): button 'clearDots' ("Clear dots") removes the dots.
-// Displays: 'circuit', the circuit: a Vin tag, the diode, the output node with its Vout tag, and R
+// Displays: 'circuit', the circuit: a V_in tag, the diode, the output node with its V_out tag, and R
 //   down to ground, with V_in and R labelled. While the operating point is shown it adds I_d at
-//   the diode and V_R at the Vout tag, and current dots run along the path at a speed set by I_d
+//   the diode and V_R at the V_out tag, and current dots run along the path at a speed set by I_d
 //   (none below 1 µA; still arrows for reduced motion); hidden, the dots go too, since their speed
 //   would give I_d away. It hides with the load line. toScreen(x, y) in ../schematic.js units.
 //   'iv', the I–V plot (its plot area square, as is the transfer plot's): V_d from −3 to +3 V across, I from −5 to +30 mA up, both fixed
 //   (never autoscaled, so changing R pivots the load line about V_in). It draws the active
 //   model's curve only (a pure switch), the load line I = (V_in − V_d)/R, which takes no model,
-//   and the operating point. toScreen(V_d in V, I in mA).
+//   drawn only between its intercepts (V_in, 0) and (0, V_in/R_L), so it vanishes at V_in = 0, with the intercept markers labelled V_in and V_in/R_L, and
+//   the operating point. toScreen(V_d in V, I in mA).
 //   'transfer', the transfer plot beside it: V_R against V_in, V_in from −3 to +3 V across, V_R
-//   from −0.5 to +3 V up (fixed). A dot at (V_in, V_R) for each V_in the student visits, and the
-//   full curve when 'fullCurve' is shown. toScreen(V_in in V, V_R in V).
+//   from −0.5 to +3 V up (fixed). A muted dotted V_R = V_in line for reference (what V_R would be
+//   with no diode drop), a dot at (V_in, V_R) for each V_in the student visits, and the full curve
+//   when 'fullCurve' is shown. toScreen(V_in in V, V_R in V).
 //   Dot sampling rule: a V_in is "visited" once it has rested for SETTLE_MS (400 ms) with no
 //   pointer held down in the Mode. So a drag of the slider or the V-axis handle leaves one dot,
 //   where it is let go (or where the pointer rests after release), keyboard steps leave one dot
@@ -55,7 +57,7 @@ import { button, h, handle, metric, section, slider, themeVars, toggle } from '.
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { diodeCurve, loadLine, operatingPoint, transferCurve } from '../engine.js';
 import { DIODE_KEYS, DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
-import { dot, paintSwatches, plotFrame, polyline, prepCanvas, prepOverlay, redrawOnResize, screenMapper, snapshotOf } from '../draw.js';
+import { dot, paintSwatches, plotFrame, plotText, polyline, prepCanvas, prepOverlay, redrawOnResize, screenMapper, snapshotOf } from '../draw.js';
 import { drawFlow, drawSchematic, flowSpeed, ohms, volts } from '../schematic.js';
 import { createFlow } from '../flow.js';
 import { toolStyles } from '../styles.js';
@@ -74,6 +76,8 @@ export const V_RANGE = Object.freeze([-3, 3]);
 export const I_RANGE_MA = Object.freeze([-5, 30]);
 /** The transfer plot's fixed V_R range in V (its V_in range is V_RANGE). */
 export const VR_RANGE = Object.freeze([-0.5, 3]);
+/** Where along the V_R = V_in reference line (in V) its label sits. */
+const REF_LABEL_AT = 2.5;
 /** How long V_in must rest, with no pointer held, before it counts as visited (one dot). */
 export const SETTLE_MS = 400;
 /** Two V_in closer than this are the same visit (half the slider's 0.01 V step). */
@@ -83,7 +87,7 @@ const STATE_INFO = {
   mode: { label: 'Mode', unit: '' },
   ...DIODE_STATE_INFO,
   V_in: { label: 'Source voltage V_in', unit: 'V' },
-  R: { label: 'Resistance R', unit: 'Ω' },
+  R: { label: 'Load resistance R_L', unit: 'Ω' },
   V_d: { label: 'Diode voltage V_d at the operating point', unit: 'V' },
   I_d: { label: 'Diode current I_d at the operating point', unit: 'A' },
   I_d_mA: { label: 'Diode current I_d at the operating point, in mA', unit: 'mA' },
@@ -112,7 +116,7 @@ export function mount(container, setup = {}) {
   const ctl = {
     V_in: slider({ id: 'V_in', name: 'Vin', label: 'V<sub>in</sub>', unit: 'V', min: -3, max: 3, step: 0.01,
       value: start.V_in, reset: DEFAULTS.V_in, decimals: 2, onChange: changed }),
-    R: slider({ id: 'R', name: 'R', unit: 'Ω', min: 100, max: 1000, step: 1,
+    R: slider({ id: 'R', name: 'RL', label: 'R<sub>L</sub>', unit: 'Ω', min: 100, max: 1000, step: 1,
       value: start.R, reset: DEFAULTS.R, decimals: 0, onChange: changed }),
   };
 
@@ -122,9 +126,9 @@ export function mount(container, setup = {}) {
   const local = (cx, cy) => { const r = ivCv.getBoundingClientRect(); return [cx - r.left, cy - r.top]; };
   const handles = {
     // The I-axis handle comes first, so at V_in = 0 (both at the origin) the V-axis one is on top.
-    R: handle({ id: 'R-handle', name: 'I-axis intercept (Vin/R)', min: 100, max: 1000, step: 1, coarse: 10,
+    R: handle({ id: 'R-handle', name: 'I-axis intercept (Vin/RL)', min: 100, max: 1000, step: 1, coarse: 10,
       reversed: true, value: ctl.R.get(),
-      format: (R) => `I = ${fixed((ctl.V_in.get() / R) * 1e3, 2)} mA, R = ${R.toFixed(0)} Ω`,
+      format: (R) => `I = ${fixed((ctl.V_in.get() / R) * 1e3, 2)} mA, RL = ${R.toFixed(0)} Ω`,
       toScreen: (R) => {
         const i = (ctl.V_in.get() / R) * 1e3;
         return i >= I_RANGE_MA[0] && i <= I_RANGE_MA[1] ? ivToScreen(0, i) : null;
@@ -216,7 +220,7 @@ export function mount(container, setup = {}) {
 
   // ── Layout ──
   const circuitSection = section('Circuit',
-    h('div', { class: 'dd-formula', html: 'I = (V<sub>in</sub> − V<sub>d</sub>) / R' }),
+    h('div', { class: 'dd-formula', html: 'I = (V<sub>in</sub> − V<sub>d</sub>) / R<sub>L</sub>' }),
     ctl.V_in.el, ctl.R.el);
   const pointSection = section('Operating point',
     readouts.Vd.el, readouts.Id.el, readouts.VR.el);
@@ -275,18 +279,29 @@ export function mount(container, setup = {}) {
   function drawIV() {
     const { ctx, W, H, laidOut } = prepCanvas(ivCv, colors);
     const f = plotFrame(ctx, { x: 0, y: 0, w: W, h: H }, V_RANGE, I_RANGE_MA,
-      { colors, xTitle: 'Vd (V)', yTitle: 'Id (mA)' });
+      { colors, xTitle: 'V_d (V)', yTitle: 'I_d (mA)' });
     const mA = (pts) => pts.map((p) => ({ x: p.v, y: p.i * 1e3 }));
     const [v0, v1] = V_RANGE;
     const iMax = (I_RANGE_MA[1] * 2) / 1e3; // past the top, so the vertical runs off the plot
     polyline(ctx, f, mA(diodeCurve(diode.model(), { vMin: v0, vMax: v1, iMax })), colors.diode, { width: 3 });
     if (loadShown()) {
       const ll = loadLine(ctl.V_in.get(), ctl.R.get());
-      polyline(ctx, f, mA([{ v: v0, i: ll.current(v0) }, { v: v1, i: ll.current(v1) }]), colors.load);
+      // Only between its intercepts (V_in, 0) and (0, V_in/R): nothing at V_in = 0.
+      polyline(ctx, f, mA([{ v: ll.vIntercept, i: 0 }, { v: 0, i: ll.iIntercept }]), colors.load);
       // The intercept handles' markers, under the operating point.
-      if (!handles.V_in.isHidden()) dot(ctx, { x: f.X(ll.vIntercept), y: f.Y(0) }, colors.load, 5);
+      // Each marker is named by what sets it: V_in below the V axis, V_in/R_L left of the I axis.
+      // At V_in = 0 both sit at the origin with no line between them, so neither is named.
+      const named = ctl.V_in.get() !== 0;
+      const note = { color: colors.load };
+      if (!handles.V_in.isHidden()) {
+        dot(ctx, { x: f.X(ll.vIntercept), y: f.Y(0) }, colors.load, 5);
+        if (named) plotText(ctx, 'V_in', { x: f.X(ll.vIntercept), y: f.Y(0) + 9 }, colors, { ...note, baseline: 'top' });
+      }
       const iI = ll.iIntercept * 1e3;
-      if (!handles.R.isHidden() && iI >= I_RANGE_MA[0] && iI <= I_RANGE_MA[1]) dot(ctx, { x: f.X(0), y: f.Y(iI) }, colors.load, 5);
+      if (!handles.R.isHidden() && iI >= I_RANGE_MA[0] && iI <= I_RANGE_MA[1]) {
+        dot(ctx, { x: f.X(0), y: f.Y(iI) }, colors.load, 5);
+        if (named) plotText(ctx, 'V_in/R_L', { x: f.X(0) - 9, y: f.Y(iI) }, colors, { ...note, align: 'right' });
+      }
     }
     if (pointShown()) {
       const p = op();
@@ -298,7 +313,10 @@ export function mount(container, setup = {}) {
   function drawTransfer() {
     const { ctx, W, H, laidOut } = prepCanvas(trCv, colors);
     const f = plotFrame(ctx, { x: 0, y: 0, w: W, h: H }, V_RANGE, VR_RANGE,
-      { colors, xTitle: 'Vin (V)', yTitle: 'VR (V)' });
+      { colors, xTitle: 'V_in (V)', yTitle: 'V_R (V)' });
+    // The reference V_R = V_in (no diode drop), labelled above its upper end, clear of the curve below it.
+    polyline(ctx, f, [{ x: V_RANGE[0], y: V_RANGE[0] }, { x: V_RANGE[1], y: V_RANGE[1] }], colors.muted, { width: 2, dotted: true });
+    plotText(ctx, 'V_R = V_in', { x: f.X(REF_LABEL_AT) - 14, y: f.Y(REF_LABEL_AT) - 10 }, colors, { align: 'right' });
     const R = ctl.R.get(); const model = diode.model();
     if (shown(layers[CURVE_LAYER])) {
       const [vMin, vMax] = V_RANGE;
@@ -317,7 +335,7 @@ export function mount(container, setup = {}) {
     const f = drawSchematic(ctx, { W, H }, 'half', {
       diodes: { D1: { look: 'plain', value: showPoint ? `I = ${fixed(p.Id * 1e3, 2)} mA` : null } },
       path: flowSpeed(current()) !== 0 ? 'fwd' : null,
-      labels: { vin: `Vin = ${volts(ctl.V_in.get())}`, R: `R = ${ohms(ctl.R.get())}`, vout: showPoint ? `VR = ${volts(p.VR)}` : null },
+      labels: { vin: `V_in = ${volts(ctl.V_in.get())}`, R: `R_L = ${ohms(ctl.R.get())}`, vout: showPoint ? `V_R = ${volts(p.VR)}` : null },
     }, colors);
     frames.circuit = laidOut ? f : null;
     flow.set(flowSpeed(current()));

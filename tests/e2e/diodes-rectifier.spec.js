@@ -49,7 +49,20 @@ const RED = [0xb8, 0x1c, 0x1c]; // --fw-red
 const ORANGE = [0xe8, 0x72, 0x0c]; // --fw-plot-trace-3: the current path
 
 /** The text now drawn on the schematic. */
-const drawnText = async (page) => (await canvasTextBoxes(page, CANVAS)).boxes.map((b) => b.text).join(' | ');
+/** The schematic's labels: subscripted text is drawn a run at a time ('V', 'out', ' = 2.30 V'), so
+ *  runs drawn one after another on the same line are joined back into one label ('Vout = 2.30 V'). */
+async function labelBoxes(page) {
+  const { boxes, W, H } = await canvasTextBoxes(page, CANVAS);
+  const labels = [];
+  for (const b of boxes) {
+    const a = labels.at(-1);
+    if (a && b.L - a.R > -2 && b.L - a.R < 10 && b.T < a.B && a.T < b.B) {
+      Object.assign(a, { text: a.text + b.text, R: b.R, T: Math.min(a.T, b.T), B: Math.max(a.B, b.B) });
+    } else labels.push({ ...b });
+  }
+  return { boxes: labels, W, H };
+}
+const drawnText = async (page) => (await labelBoxes(page)).boxes.map((b) => b.text).join(' | ');
 
 test('Rectifier State publishes the circuit, the source, each diode\'s assumption and the true state, each described', async ({ page }) => {
   await open(page);
@@ -89,7 +102,7 @@ test('a prediction shows nothing until Check: a wrong one turns red with no valu
   expect(near(await colourAt(page, 'wire'), ink), 'no current path').toBe(true);
   await expect(readout(page, 'vout')).toHaveText('—');
   await expect(readout(page, 'D1')).toHaveText('—');
-  expect(await drawnText(page)).not.toMatch(/mA|vout =/);
+  expect(await drawnText(page)).not.toMatch(/mA|Vout =/);
 
   // ON is right: the path is drawn, and the diode's current and v_out appear.
   await diode(page).click(); // OFF → unset
@@ -110,7 +123,7 @@ test('a prediction shows nothing until Check: a wrong one turns red with no valu
   await expect(readout(page, 'vout')).toHaveText('2.30 V');
   await expect(readout(page, 'D1')).toHaveText('I = 2.30 mA');
   expect(await drawnText(page)).toMatch(/2\.30 mA/);
-  expect(await drawnText(page)).toMatch(/vout = 2\.30 V/);
+  expect(await drawnText(page)).toMatch(/Vout = 2\.30 V/);
 });
 
 test('in the dead zone and in reverse, OFF is the consistent assumption and v_out = 0', async ({ page }) => {
@@ -149,7 +162,7 @@ test('the value labels are a Revealable layer: hidden, the State still publishes
   await settle(page);
   await expect(readout(page, 'vout')).toBeHidden();
   await expect(readout(page, 'D1')).toBeHidden();
-  expect(await drawnText(page)).not.toMatch(/mA|vout =/);
+  expect(await drawnText(page)).not.toMatch(/mA|Vout =/);
   expect(near(await colourAt(page, 'wire'), ORANGE), 'the path still shows the assumption holds').toBe(true);
   const s = await state(page);
   expect(s.v_out).toBeCloseTo(2.3, 9);
@@ -158,13 +171,13 @@ test('the value labels are a Revealable layer: hidden, the State still publishes
   await page.evaluate((i) => window.toolHost.instances[i].controls.get('values').show(), RECT);
   await settle(page);
   await expect(readout(page, 'vout')).toHaveText('2.30 V');
-  expect(await drawnText(page)).toMatch(/vout = 2\.30 V/);
+  expect(await drawnText(page)).toMatch(/Vout = 2\.30 V/);
 });
 
 test('V_p, R, V_on and the phase set the source and the solution; serialize and restore round-trip', async ({ page }) => {
   await open(page);
   await enter(page, 'Vp (V)', 10);
-  await enter(page, 'R (Ω)', 2000);
+  await enter(page, 'RL (Ω)', 2000);
   await enter(page, 'Von (V)', 0.3);
   await enter(page, 'θ (°)', 30);
   await diode(page).click();
@@ -197,7 +210,7 @@ test('changing V_p, R or V_on keeps the prediction but un-checks it; moving θ s
   await diode(page).click(); // ON at 90°
   await check(page);
   expect(await state(page)).toMatchObject({ checked: true, assumption: 'consistent' });
-  for (const [name, v] of [['Vp (V)', 4], ['R (Ω)', 2000], ['Von (V)', 0.5]]) {
+  for (const [name, v] of [['Vp (V)', 4], ['RL (Ω)', 2000], ['Von (V)', 0.5]]) {
     await enter(page, name, v);
     expect(await state(page), name).toMatchObject({ D1: 'on', checked: false, assumption: 'unchecked', v_out: null });
     await check(page);
@@ -265,7 +278,7 @@ test('bridge: at 90° D1 and D4 conduct, at 270° D2 and D3 do, and v_out is +1.
   expect(near(await colourAt(page, 'neg', 'bridge'), ink), 'not the negative pair\'s').toBe(true);
   expect(near(await colourAt(page, 'wire', 'bridge'), ORANGE), 'through the load').toBe(true);
   await expect(readout(page, 'vout')).toHaveText('1.60 V');
-  expect(await drawnText(page)).toMatch(/vout = 1\.60 V/);
+  expect(await drawnText(page)).toMatch(/Vout = 1\.60 V/);
 
   // Half a cycle on (a new instant, so a new prediction), the positive pair contradicts: it would carry no current.
   await enter(page, 'θ (°)', 270);
@@ -323,7 +336,7 @@ test('bridge: serialize and restore carry the circuit and its four assumptions',
 test('bridge: at the narrowest Display, the schematic\'s labels stay on the canvas and clear of each other', async ({ page }) => {
   await open(page);
   await bridge(page);
-  await enter(page, 'θ (°)', 200); // v_in ≈ −1.03 V: all OFF, so every diode shows its longest label, "Vd = …"
+  await enter(page, 'θ (°)', 200); // v_in ≈ −1.03 V: all OFF, so every diode shows its longest label, "V_d = …"
   await assume(page, { D1: 'off', D2: 'off', D3: 'off', D4: 'off' });
   await check(page);
   expect(await state(page)).toMatchObject({ assumption: 'consistent' });
@@ -332,8 +345,8 @@ test('bridge: at the narrowest Display, the schematic\'s labels stay on the canv
     const now = await page.locator('.fw-displays:visible').evaluate((e) => e.getBoundingClientRect().width);
     await page.setViewportSize({ width: Math.round(vp.width - (now - width)), height: vp.height });
     await settle(page);
-    const { boxes, W, H } = await canvasTextBoxes(page, CANVAS);
-    expect(boxes.map((b) => b.text).join(' | ')).toMatch(/vout = 0\.00 V/);
+    const { boxes, W, H } = await labelBoxes(page);
+    expect(boxes.map((b) => b.text).join(' | ')).toMatch(/Vout = 0\.00 V/);
     for (const b of boxes) {
       expect(b.L >= 0 && b.T >= 0 && b.R <= W && b.B <= H, `${b.text} on the canvas at ${width}`).toBe(true);
     }
@@ -450,7 +463,7 @@ test('the plot\'s points clear when the circuit, V_p, R or V_on changes, not the
   const bg = await stripAt(page, 90, 2.3);
   await predict(page, 'on'); // ON at 90°
   expect(await points(page)).toBe(1);
-  await enter(page, 'R (Ω)', 2000); // cleared; the prediction is kept but needs a new Check
+  await enter(page, 'RL (Ω)', 2000); // cleared; the prediction is kept but needs a new Check
   expect(await points(page)).toBe(0);
   expect(near(await stripAt(page, 90, 2.3), bg), 'the 90° point is gone').toBe(true);
   await check(page);

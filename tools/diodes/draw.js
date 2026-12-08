@@ -1,11 +1,18 @@
 // Diodes Tool: canvas drawing shared by the Modes' Displays and their Display plumbing. Drawn in
-// CSS px on a canvas scaled for the device pixel ratio, so text is the plot-theme font size (13 px).
+// CSS px on a canvas scaled for the device pixel ratio, so tick labels are the plot-theme font size
+// (13 px) and axis titles TITLE_PX.
 //
 //   prepCanvas(cv, colors) -> { ctx, W, H, laidOut }  sizes the canvas to its box and clears it
 //   prepOverlay(cv) -> ctx                     the same for a transparent overlay canvas
 //   plotFrame(ctx, rect, xr, yr, { colors, xTitle, yTitle, xStep }) -> frame   grid, ticks, zero axes and
 //       titles for fixed ranges xr, yr (xStep: a fixed x tick spacing, e.g. 90 for θ in degrees); frame = { X(v), Y(v), ix(px), iy(px), rect: { L, R, T, B } }
-//   polyline(ctx, frame, pts, color, { width, dashed })   [{ x, y }] in plot units, clipped to the plot
+//       Titles are subscripted text (see subText), e.g. 'V_d (V)'.
+//   polyline(ctx, frame, pts, color, { width, dashed, dotted })   [{ x, y }] in plot units, clipped to the plot
+//   subText(ctx, str, x, y, { size, family, color, align, baseline }) -> width   one line of text in
+//       which '_word' is a subscript ('V_in = 2 V' draws V with a small 'in'), at 70% size and dropped;
+//       align 'left' | 'center' | 'right', baseline 'middle' | 'top' | 'bottom' (bottom leaves room
+//       for a subscript). Returns its width in px.
+//   plotText(ctx, str, at, colors, { align, baseline })   subText in the plot font at a canvas point
 //   dot(ctx, at, color, r)                     a filled marker at a canvas point, ringed in the background
 //   centredText(ctx, text, at, colors)         a line of plot-font text centred on a canvas point
 //   screenMapper(cv, frames, key) -> toScreen(x, y)   the Display contract's toScreen: the client
@@ -29,6 +36,33 @@ const tickText = (v, step) => {
 };
 
 const fontOf = (colors) => `${colors.font.size}px ${colors.font.family}`;
+const TITLE_PX = 15;
+const SUB = { scale: 0.7, drop: 0.3 }; // a subscript's size and how far it drops, as fractions of the size
+
+/** The runs of one line: [{ str, sub }], where '_word' (letters and digits) is a subscript run. */
+const runsOf = (str) => str.split(/_([A-Za-z0-9]+)/).map((part, i) => ({ str: part, sub: i % 2 === 1 })).filter((r) => r.str);
+
+export function subText(ctx, str, x, y, { size, family, color, align = 'left', baseline = 'middle' }) {
+  const runs = runsOf(String(str));
+  const fontFor = (r) => `${r.sub ? size * SUB.scale : size}px ${family}`;
+  ctx.save();
+  ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  const widths = runs.map((r) => { ctx.font = fontFor(r); return ctx.measureText(r.str).width; });
+  const width = widths.reduce((a, b) => a + b, 0);
+  let px = align === 'center' ? x - width / 2 : align === 'right' ? x - width : x;
+  // Place the alphabetic baseline so the capitals sit as textBaseline would put them.
+  const base = baseline === 'top' ? y + size * 0.8 : baseline === 'bottom' ? y - size * SUB.drop - size * 0.25 : y + size * 0.35;
+  runs.forEach((r, i) => {
+    ctx.font = fontFor(r);
+    ctx.fillText(r.str, px, r.sub ? base + size * SUB.drop : base);
+    px += widths[i];
+  });
+  ctx.restore();
+  return width;
+}
+
+export const plotText = (ctx, str, at, colors, { align = 'center', baseline = 'middle', color = colors.text } = {}) =>
+  subText(ctx, str, at.x, at.y, { size: colors.font.size, family: colors.font.family, color, align, baseline });
 
 export function prepCanvas(cv, colors) {
   const r = cv.getBoundingClientRect();
@@ -86,24 +120,24 @@ export function plotFrame(ctx, rect, [x0, x1], [y0, y1], { colors, xTitle, yTitl
   if (y0 < 0 && y1 > 0) { ctx.beginPath(); ctx.moveTo(L, Y(0)); ctx.lineTo(R, Y(0)); ctx.stroke(); }
   ctx.strokeRect(L, T, R - L, B - T);
 
-  ctx.fillStyle = colors.text;
-  if (xTitle) { ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(xTitle, (L + R) / 2, B + PAD.b - 2); }
+  const title = { size: TITLE_PX, family: colors.font.family, color: colors.text, align: 'center' };
+  if (xTitle) subText(ctx, xTitle, (L + R) / 2, B + PAD.b - 2, { ...title, baseline: 'bottom' });
   if (yTitle) {
     ctx.save();
     ctx.translate(L - PAD.l + 2, (T + B) / 2); ctx.rotate(-Math.PI / 2);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    ctx.fillText(yTitle, 0, 0);
+    subText(ctx, yTitle, 0, 0, { ...title, baseline: 'top' });
     ctx.restore();
   }
   return { X, Y, ix, iy, rect: { L, R, T, B } };
 }
 
-export function polyline(ctx, frame, pts, color, { width = 2.5, dashed = false } = {}) {
+export function polyline(ctx, frame, pts, color, { width = 2.5, dashed = false, dotted = false } = {}) {
   const { L, R, T, B } = frame.rect;
   ctx.save();
   ctx.beginPath(); ctx.rect(L, T, R - L, B - T); ctx.clip();
   ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (dashed) ctx.setLineDash([7, 5]);
+  if (dotted) ctx.setLineDash([1, 6]); // round caps turn each 1 px dash into a dot
   ctx.beginPath();
   pts.forEach((p, i) => (i === 0 ? ctx.moveTo(frame.X(p.x), frame.Y(p.y)) : ctx.lineTo(frame.X(p.x), frame.Y(p.y))));
   ctx.stroke();

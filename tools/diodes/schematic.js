@@ -8,23 +8,28 @@
 //   coils: [{ x, y0, y1, dir }]           (bridge) the transformer's windings: bumps toward dir (±1)
 //   core: [[x, y0, y1], …]                (bridge) the transformer's core lines
 //   load: { a: [x, y], b: [x, y] }        the resistor, from its + end (v_out's +) to its − end
-//   diodes: { [id]: { a, k, tag, value } }  anode and cathode ends (at any angle), where its
-//       name/assumption tag and (optional) its value label go
+//   diodes: { [id]: { a, k, tag, align?, value } }  anode and cathode ends (at any angle), where its
+//       name/assumption tag goes (centred, or with align 'left' / 'right' its end at that point) and
+//       (optional) its value label
 //   wires: [[[x, y], ...], ...]           every wire, as polylines
 //   grounds: [[x, y], ...]                ground symbols, hanging below each point
 //   dots: [[x, y], ...]                   junction dots
-//   tags: { vin?, vout }                  the "Vin" / "Vout" net tags { x, y, w, h }: a tag is a
+//   tags: { vin?, vout }                  the V_in / V_out net tags { x, y, w, h }: a tag is a
 //       voltage measured to ground, outlined in that voltage's colour (its probe)
-//   probe: { plus, minus, name }          (bridge) v_in's floating probe: + and − marks across the
-//       transformer's secondary and its name, in v_in's colour; it has no ground
-//   labels: { vin, R, vout, plus?, minus? }  where the value labels go (left aligned)
+//   probe: { plus, minus, line: [x, y0, y1], name }   (bridge) V_in's floating probe: + and − marks
+//       across the transformer's secondary joined by a line, and V_in's label beside the line's
+//       middle on two lines (the name, then the value), all in V_in's colour; it has no ground
+//   labels: { vin?, R, vout, plus?, minus? }  where the value labels go (left aligned); the bridge
+//       has no vin: its V_in label is the probe's
 //   path: { [key]: [wire index] }         the wires a conducting path takes
 //   flow: { [key]: [[[x, y], ...], ...] } that path for the current dots, as polylines in the
 //       direction of conventional current (a gap between two polylines is current through ground)
 // }   'half': Vin tag → D1 → a node with the Vout tag → R down to ground (key 'fwd').
 //     'bridge': a grounded source drives a 1:1 transformer whose secondary floats; it feeds the
 //     diamond bridge's top (a) and bottom (b) nodes. The left node (the anodes of D3 and D4) is
-//     grounded; the right node (the cathodes of D1 and D2) is v_out, through R to ground. Keys
+//     grounded; the right node (the cathodes of D1 and D2) is V_out, through R to ground. The
+//     secondary has no center tap to ground on purpose: with the left node grounded too, one
+//     would let D4 (or D3) short half the winding. Keys
 //     'pos' (D1, D4 conduct) and 'neg' (D2, D3).
 // MARKS[circuitId] = { [diodeId]: a point inside the diode's triangle, wire: a point on a wire
 //   every conducting path takes (through the load) } — for tests that check colours. The bridge
@@ -34,7 +39,8 @@
 //   drawSchematic(ctx, { W, H }, circuitId, view, colors) -> frame
 //       view = { diodes: { [id]: { look: 'plain'|'on'|'off'|'unset'|'flagged', tag, value } },
 //         path: a key of path (drawn as the current path) or null,
-//         labels: { vin, R, vout }: text for each label, or null to leave it out }
+//         labels: { vin, R, vout }: text for each label, or null to leave it out; '_word' is a
+//           subscript, as in 'V_in = 2.00 V' (draw.js subText) }
 //       colors = the plot theme plus { current, flag, diode, resistor, vin, vout }.
 //       frame = { X(x), Y(y), s (px per unit) }: schematic units to canvas CSS px.
 //   drawFlow(ctx, frame, circuitId, key, offset, colors, { still, dir }) the current dots along
@@ -44,6 +50,7 @@
 //   diodeRect(frame, circuitId, id) -> { left, top, width, height }   the diode's click target
 //       in canvas CSS px
 
+import { subText } from './draw.js';
 import { fixed } from './format.js';
 
 const DIODE = { len: 12, half: 5.5 }; // triangle length and half-width, in units
@@ -52,7 +59,7 @@ const STILL_SPACING = 18;
 
 export const LAYOUTS = Object.freeze({
   half: {
-    size: [150, 76],
+    size: [164, 76],
     load: { a: [100, 30], b: [100, 54] },
     diodes: { D1: { a: [46, 19], k: [70, 19], tag: [58, 9], value: [58, 30] } },
     wires: [
@@ -69,43 +76,44 @@ export const LAYOUTS = Object.freeze({
     path: { fwd: [0, 1, 3, 4] },
     flow: { fwd: [[[26, 19], [100, 19], [100, 62]]] },
   },
-  // Nodes: a the top (125, 20), b the bottom (125, 80), the left (97, 50) grounded, the right
-  // (153, 50) to the output node (180, 50).
+  // Nodes: a the top (139, 20), b the bottom (139, 80), the left (111, 50) grounded, the right
+  // (167, 50) to the output node (194, 50). Between the secondary (x 58) and the left node's
+  // ground (x 100) is room for V_in's probe line and its two-line label.
   bridge: {
-    size: [240, 104],
+    size: [266, 104],
     source: { x: 18, y: 50, r: 9 },
     coils: [{ x: 42, y0: 28, y1: 72, dir: 1 }, { x: 58, y0: 28, y1: 72, dir: -1 }],
     core: [[48, 24, 76], [52, 24, 76]],
-    load: { a: [180, 60], b: [180, 82] },
+    load: { a: [194, 60], b: [194, 82] },
     diodes: {
-      D3: { a: [97, 50], k: [125, 20], tag: [89, 28] },
-      D1: { a: [125, 20], k: [153, 50], tag: [161, 28] },
-      D4: { a: [97, 50], k: [125, 80], tag: [89, 72] },
-      D2: { a: [125, 80], k: [153, 50], tag: [161, 72] },
+      D3: { a: [111, 50], k: [139, 20], tag: [120, 29], align: 'right' },
+      D1: { a: [139, 20], k: [167, 50], tag: [158, 29], align: 'left' },
+      D4: { a: [111, 50], k: [139, 80], tag: [120, 71], align: 'right' },
+      D2: { a: [139, 80], k: [167, 50], tag: [158, 71], align: 'left' },
     },
     wires: [
       [[18, 41], [18, 20], [42, 20], [42, 28]], // 0: the primary, top
       [[18, 59], [18, 80], [42, 80], [42, 72]], // 1: the primary, bottom
-      [[58, 28], [58, 20], [125, 20]], // 2: the secondary to a
-      [[58, 72], [58, 80], [125, 80]], // 3: the secondary to b
-      [[97, 50], [86, 50], [86, 58]], // 4: the left node to ground
-      [[153, 50], [180, 50]], // 5: the right node to the output node
-      [[180, 50], [186, 50]], // 6: the output node to the Vout tag
-      [[180, 50], [180, 60]], // 7: the output node to R
-      [[180, 82], [180, 88]], // 8: R to ground
+      [[58, 28], [58, 20], [139, 20]], // 2: the secondary to a
+      [[58, 72], [58, 80], [139, 80]], // 3: the secondary to b
+      [[111, 50], [100, 50], [100, 58]], // 4: the left node to ground
+      [[167, 50], [194, 50]], // 5: the right node to the output node
+      [[194, 50], [200, 50]], // 6: the output node to the Vout tag
+      [[194, 50], [194, 60]], // 7: the output node to R
+      [[194, 82], [194, 88]], // 8: R to ground
       [[30, 80], [30, 86]], // 9: the primary to ground
     ],
-    grounds: [[30, 86], [86, 58], [180, 88]],
-    dots: [[125, 20], [125, 80], [97, 50], [153, 50], [180, 50], [30, 80]],
-    tags: { vout: { x: 186, y: 45, w: 26, h: 10 } },
-    probe: { plus: [65, 32], minus: [65, 68], name: [62, 50] },
-    labels: { vin: [4, 98], R: [186, 72], vout: [186, 37], plus: [11, 41], minus: [11, 59] },
+    grounds: [[30, 86], [100, 58], [194, 88]],
+    dots: [[139, 20], [139, 80], [111, 50], [167, 50], [194, 50], [30, 80]],
+    tags: { vout: { x: 200, y: 45, w: 26, h: 10 } },
+    probe: { plus: [66, 31], minus: [66, 69], line: [66, 35, 65], name: [70, 45] },
+    labels: { R: [200, 72], vout: [200, 37], plus: [11, 41], minus: [11, 59] },
     path: { pos: [2, 3, 4, 5, 7, 8], neg: [2, 3, 4, 5, 7, 8] },
     flow: {
-      pos: [[[125, 20], [153, 50], [180, 50], [180, 88]],
-        [[86, 58], [86, 50], [97, 50], [125, 80], [58, 80], [58, 20], [125, 20]]],
-      neg: [[[125, 80], [153, 50], [180, 50], [180, 88]],
-        [[86, 58], [86, 50], [97, 50], [125, 20], [58, 20], [58, 80], [125, 80]]],
+      pos: [[[139, 20], [167, 50], [194, 50], [194, 88]],
+        [[100, 58], [100, 50], [111, 50], [139, 80], [58, 80], [58, 20], [139, 20]]],
+      neg: [[[139, 80], [167, 50], [194, 50], [194, 88]],
+        [[100, 58], [100, 50], [111, 50], [139, 20], [58, 20], [58, 80], [139, 80]]],
     },
   },
 });
@@ -113,13 +121,16 @@ export const LAYOUTS = Object.freeze({
 export const MARKS = Object.freeze({
   half: { D1: { x: 54, y: 19 }, wire: { x: 85, y: 19 } },
   bridge: {
-    D1: { x: 137.6, y: 33.5 }, D2: { x: 137.6, y: 66.5 }, D3: { x: 109.6, y: 36.5 }, D4: { x: 109.6, y: 63.5 },
-    wire: { x: 166, y: 50 }, pos: { x: 128.4, y: 23.6 }, neg: { x: 128.4, y: 76.4 },
+    D1: { x: 151.6, y: 33.5 }, D2: { x: 151.6, y: 66.5 }, D3: { x: 123.6, y: 36.5 }, D4: { x: 123.6, y: 63.5 },
+    wire: { x: 180, y: 50 }, pos: { x: 142.4, y: 23.6 }, neg: { x: 142.4, y: 76.4 },
   },
 });
 
 export const ohms = (R) => (R < 1000 ? `${fixed(R, 0)} Ω` : `${fixed(R / 1000, 2)} kΩ`);
-export const diodeValue = (d) => (d.state === 'on' ? `I = ${fixed(d.I * 1e3, 2)} mA` : `Vd = ${fixed(d.Vd, 2)} V`);
+/** A diode's value: its current when on, its voltage when off ('V_d', subscripted, for the canvas;
+ *  'Vd' with sub false, for plain-text read-outs). */
+export const diodeValue = (d, { sub = true } = {}) =>
+  (d.state === 'on' ? `I = ${fixed(d.I * 1e3, 2)} mA` : `${sub ? 'V_d' : 'Vd'} = ${fixed(d.Vd, 2)} V`);
 export const volts = (v) => `${fixed(v, 2)} V`;
 
 /** Units per second for a current I (A): log-scaled, 0 below 1 µA, fastest from 10 mA. */
@@ -146,14 +157,11 @@ function stroke(ctx, f, pts, color, width) {
   ctx.restore();
 }
 
-const fontPx = (f, colors) => Math.round(Math.min(20, Math.max(colors.font.size + 1, f.s * 1.8)));
+/** The schematic's text size in px: 16 to 22, growing with the drawing. */
+const fontPx = (f) => Math.round(Math.min(22, Math.max(16, f.s * 5.5)));
 
 function text(ctx, f, [x, y], str, colors, align = 'center', color = colors.text) {
-  ctx.save();
-  ctx.font = `${fontPx(f, colors)}px ${colors.font.family}`;
-  ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle';
-  ctx.fillText(str, f.X(x), f.Y(y));
-  ctx.restore();
+  subText(ctx, str, f.X(x), f.Y(y), { size: fontPx(f), family: colors.font.family, color, align });
 }
 
 function drawSource(ctx, f, { x, y, r }, colors) {
@@ -262,12 +270,19 @@ export function drawSchematic(ctx, { W, H }, circuitId, view, colors) {
     ctx.beginPath(); ctx.arc(f.X(x), f.Y(y), Math.max(3, f.s * 0.9), 0, 2 * Math.PI); ctx.fill();
     ctx.restore();
   }
-  if (L.tags.vin) drawTag(ctx, f, L.tags.vin, 'Vin', colors.vin, colors);
-  drawTag(ctx, f, L.tags.vout, 'Vout', colors.vout, colors);
-  if (L.probe) { // v_in across the floating secondary: no ground in it
-    text(ctx, f, L.probe.plus, '+', colors, 'center', colors.vin);
-    text(ctx, f, L.probe.minus, '−', colors, 'center', colors.vin);
-    text(ctx, f, L.probe.name, 'vin', colors, 'left', colors.vin);
+  if (L.tags.vin) drawTag(ctx, f, L.tags.vin, 'V_in', colors.vin, colors);
+  drawTag(ctx, f, L.tags.vout, 'V_out', colors.vout, colors);
+  const lb = view.labels ?? {};
+  if (L.probe) { // V_in across the floating secondary: no ground in it
+    const P = L.probe; const [lx, y0, y1] = P.line;
+    text(ctx, f, P.plus, '+', colors, 'center', colors.vin);
+    text(ctx, f, P.minus, '−', colors, 'center', colors.vin);
+    stroke(ctx, f, [[lx, y0], [lx, y1]], colors.vin, 1.5);
+    // 'V_in = 3.00 V' on two lines: 'V_in =' and then the value.
+    const [name, value] = (lb.vin ?? 'V_in').split(/(?<= = )/);
+    const lineH = (fontPx(f) * 1.25) / f.s;
+    text(ctx, f, value ? P.name : [P.name[0], P.name[1] + lineH / 2], name.trim(), colors, 'left', colors.vin);
+    if (value) text(ctx, f, [P.name[0], P.name[1] + lineH], value, colors, 'left', colors.vin);
   }
 
   for (const [id, d] of Object.entries(L.diodes)) {
@@ -275,12 +290,11 @@ export function drawSchematic(ctx, { W, H }, circuitId, view, colors) {
     const look = LOOKS[v.look](colors);
     look.lead = view.path && (v.look === 'on' || v.look === 'plain') ? colors.current : colors.ink;
     drawDiode(ctx, f, d, look, colors);
-    if (v.tag) text(ctx, f, d.tag, v.tag, colors, 'center', v.look === 'flagged' ? colors.flag : colors.text);
+    if (v.tag) text(ctx, f, d.tag, v.tag, colors, d.align ?? 'center', v.look === 'flagged' ? colors.flag : colors.text);
     if (v.value && d.value) text(ctx, f, d.value, v.value, colors);
   }
 
-  const lb = view.labels ?? {};
-  if (lb.vin) text(ctx, f, L.labels.vin, lb.vin, colors, 'left', colors.vin);
+  if (lb.vin && L.labels.vin) text(ctx, f, L.labels.vin, lb.vin, colors, 'left', colors.vin);
   if (lb.R) text(ctx, f, L.labels.R, lb.R, colors, 'left');
   if (lb.vout) text(ctx, f, L.labels.vout, lb.vout, colors, 'left', colors.vout);
   return f;
