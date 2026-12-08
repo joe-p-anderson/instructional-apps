@@ -47,7 +47,7 @@ test('the Standalone page loads both Mode tabs, opening on Load line', async ({ 
   expect(await state(page, 1)).toMatchObject({ mode: 'rectifier' });
 
   const ids = await page.evaluate(() => window.toolHost.instances.map((i) => i.displays.map((d) => d.id)));
-  expect(ids).toEqual([['iv', 'transfer'], ['schematic', 'vout']]);
+  expect(ids).toEqual([['circuit', 'iv', 'transfer'], ['schematic', 'vout']]);
   const shots = await page.evaluate(() => Promise.all(window.toolHost.instances.map((i) => i.displays[0].snapshot())));
   for (const png of shots) expect(png).toMatch(/^data:image\/png;base64,/);
 });
@@ -502,7 +502,7 @@ test('the transfer plot sits beside the I–V plot and its State key counts the 
     const i = window.toolHost.instances[0];
     return { ids: i.displays.map((d) => d.id), info: i.state.describe(), s: i.state.snapshot(), controls: i.controls.ids() };
   });
-  expect(ids).toEqual(['iv', 'transfer']);
+  expect(ids).toEqual(['circuit', 'iv', 'transfer']);
   expect(s.transfer_dots).toBe(0); // the starting V_in is not a visit
   expect(info.transfer_dots.unit).toBe('');
   expect(controls).toEqual(expect.arrayContaining(['fullCurve', 'clearDots']));
@@ -607,4 +607,47 @@ test('the dots survive serialize/restore without a new visit, and the transfer p
   await page.getByRole('checkbox', { name: 'Show load line', exact: true }).check();
   await expect(page.locator('[data-mode="loadline"] [data-display="transfer"]')).toBeVisible();
   expect(await dots(page)).toBe(2);
+});
+
+// ── The circuit Display and the square plots ──
+
+/** How many non-transparent pixels the Load line circuit's current-dot overlay has. */
+const llFlowInk = (page) => page.evaluate(() => {
+  const cv = document.querySelector('[data-mode="loadline"] [data-display="circuit"] canvas.dd-overlay');
+  const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+  let n = 0;
+  for (let k = 3; k < d.length; k += 4) if (d[k] > 0) n++;
+  return n;
+});
+
+test('the circuit sits in a row with the two plots, whose plot areas are square', async ({ page }) => {
+  await open(page);
+  await settle(page);
+  const box = (d) => page.locator(`[data-mode="loadline"] [data-display="${d}"]`).boundingBox();
+  const [ck, iv, tr] = [await box('circuit'), await box('iv'), await box('transfer')];
+  expect(Math.abs(ck.y - iv.y) < 2 && Math.abs(iv.y - tr.y) < 2, 'one row at a laptop width').toBe(true);
+  expect(ck.x + ck.width).toBeLessThanOrEqual(iv.x + 1);
+  for (const d of ['iv', 'transfer']) {
+    const corners = await page.evaluate((d) => {
+      const t = window.toolHost.instances[0].displays.find((x) => x.id === d);
+      return d === 'iv' ? [t.toScreen(-3, -5), t.toScreen(3, 30)] : [t.toScreen(-3, -0.5), t.toScreen(3, 3)];
+    }, d);
+    const w = corners[1].x - corners[0].x; const h = corners[0].y - corners[1].y;
+    expect(Math.abs(w - h), `${d}: plot area ${w} × ${h}`).toBeLessThanOrEqual(2);
+  }
+});
+
+test('the circuit\'s current dots follow I_d, and hide with the operating point; the circuit hides with the load line', async ({ page }) => {
+  await open(page);
+  await settle(page);
+  expect(await llFlowInk(page), 'I_d = 2.6 mA: dots').toBeGreaterThan(50);
+  await page.getByRole('checkbox', { name: 'Show operating point', exact: true }).uncheck();
+  await settle(page);
+  expect(await llFlowInk(page), 'the dots would give I_d away').toBe(0);
+  await page.getByRole('checkbox', { name: 'Show operating point', exact: true }).check();
+  await enter(page, 'Vin (V)', 0.5); // below V_on: no current
+  await settle(page);
+  expect(await llFlowInk(page)).toBe(0);
+  await page.getByRole('checkbox', { name: 'Show load line', exact: true }).uncheck();
+  await expect(page.locator('[data-mode="loadline"] [data-display="circuit"]')).toBeHidden();
 });

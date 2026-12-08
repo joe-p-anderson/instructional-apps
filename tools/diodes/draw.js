@@ -2,6 +2,7 @@
 // CSS px on a canvas scaled for the device pixel ratio, so text is the plot-theme font size (13 px).
 //
 //   prepCanvas(cv, colors) -> { ctx, W, H, laidOut }  sizes the canvas to its box and clears it
+//   prepOverlay(cv) -> ctx                     the same for a transparent overlay canvas
 //   plotFrame(ctx, rect, xr, yr, { colors, xTitle, yTitle, xStep }) -> frame   grid, ticks, zero axes and
 //       titles for fixed ranges xr, yr (xStep: a fixed x tick spacing, e.g. 90 for θ in degrees); frame = { X(v), Y(v), ix(px), iy(px), rect: { L, R, T, B } }
 //   polyline(ctx, frame, pts, color, { width, dashed })   [{ x, y }] in plot units, clipped to the plot
@@ -42,6 +43,19 @@ export function prepCanvas(cv, colors) {
   ctx.fillStyle = colors.background;
   ctx.fillRect(0, 0, W, H);
   return { ctx, W, H, laidOut: r.width > 0 };
+}
+
+/** Sizes an overlay canvas to its box and clears it to transparent, for drawing in CSS px. */
+export function prepOverlay(cv) {
+  const r = cv.getBoundingClientRect();
+  const dpr = globalThis.devicePixelRatio || 1;
+  const w = Math.round((r.width || 480) * dpr); const hgt = Math.round((r.height || 360) * dpr);
+  if (cv.width !== w || cv.height !== hgt) { cv.width = w; cv.height = hgt; }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
 }
 
 export function plotFrame(ctx, rect, [x0, x1], [y0, y1], { colors, xTitle, yTitle, xStep }) {
@@ -129,5 +143,8 @@ export function redrawOnResize(root, draw) {
 }
 
 export function paintSwatches(root, colors) {
-  for (const el of root.querySelectorAll('.dd-swatch')) el.style.background = colors[el.dataset.color];
+  for (const el of root.querySelectorAll('.dd-swatch')) {
+    if (el.classList.contains('dd-dashed')) el.style.borderTopColor = colors[el.dataset.color];
+    else el.style.background = colors[el.dataset.color];
+  }
 }

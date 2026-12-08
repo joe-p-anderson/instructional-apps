@@ -25,7 +25,12 @@
 //     transfer curve on the transfer plot. Hide it in a Task so students build the curve from
 //     their dots first.
 // Transfer plot Controls (beside 'fullCurve'): button 'clearDots' ("Clear dots") removes the dots.
-// Displays: 'iv', the I–V plot: V_d from −3 to +3 V across, I from −5 to +30 mA up, both fixed
+// Displays: 'circuit', the circuit: a Vin tag, the diode, the output node with its Vout tag, and R
+//   down to ground, with V_in and R labelled. While the operating point is shown it adds I_d at
+//   the diode and V_R at the Vout tag, and current dots run along the path at a speed set by I_d
+//   (none below 1 µA; still arrows for reduced motion); hidden, the dots go too, since their speed
+//   would give I_d away. It hides with the load line. toScreen(x, y) in ../schematic.js units.
+//   'iv', the I–V plot (its plot area square, as is the transfer plot's): V_d from −3 to +3 V across, I from −5 to +30 mA up, both fixed
 //   (never autoscaled, so changing R pivots the load line about V_in). It draws the active
 //   model's curve only (a pure switch), the load line I = (V_in − V_d)/R, which takes no model,
 //   and the operating point. toScreen(V_d in V, I in mA).
@@ -50,7 +55,9 @@ import { button, h, handle, metric, section, slider, themeVars, toggle } from '.
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { diodeCurve, loadLine, operatingPoint, transferCurve } from '../engine.js';
 import { DIODE_KEYS, DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
-import { dot, paintSwatches, plotFrame, polyline, prepCanvas, redrawOnResize, screenMapper, snapshotOf } from '../draw.js';
+import { dot, paintSwatches, plotFrame, polyline, prepCanvas, prepOverlay, redrawOnResize, screenMapper, snapshotOf } from '../draw.js';
+import { drawFlow, drawSchematic, flowSpeed, ohms, volts } from '../schematic.js';
+import { createFlow } from '../flow.js';
 import { toolStyles } from '../styles.js';
 import { finite, fixed, legendRow, swatch } from '../format.js';
 import { LAYERS } from '../layers.js';
@@ -94,7 +101,9 @@ export function mount(container, setup = {}) {
 
   const ivCv = h('canvas', { class: 'dd-canvas', role: 'img', 'aria-label': 'I–V plot: the diode curve, the load line and the operating point' });
   const trCv = h('canvas', { class: 'dd-canvas', role: 'img', 'aria-label': 'Transfer plot: V_R against V_in, a dot for each V_in visited' });
-  const frames = { iv: null, transfer: null };
+  const ckCv = h('canvas', { class: 'dd-canvas', role: 'img', 'aria-label': 'Circuit: the source V_in, the diode and the resistor R to ground; V_R is the output' });
+  const ckFlowCv = h('canvas', { class: 'dd-canvas dd-overlay', 'aria-hidden': 'true' });
+  const frames = { iv: null, transfer: null, circuit: null };
   const ivToScreen = screenMapper(ivCv, frames, 'iv');
   const trToScreen = screenMapper(trCv, frames, 'transfer');
 
@@ -217,7 +226,8 @@ export function mount(container, setup = {}) {
     legendRow('point', 'Visited V<sub>in</sub>', 'dd-dot'),
     layers[CURVE_LAYER].el,
     clearBtn.el);
-  const trDisplay = h('div', { class: 'fw-display', 'data-display': 'transfer' }, trCv);
+  const trDisplay = h('div', { class: 'fw-display dd-sq', 'data-display': 'transfer' }, h('div', { class: 'dd-square' }, trCv));
+  const ckDisplay = h('div', { class: 'fw-display', 'data-display': 'circuit' }, ckCv, ckFlowCv);
   const root = h('div', { class: 'fw-tool dd-tool', 'data-tool': 'diodes', 'data-mode': id },
     toolStyles(),
     h('aside', { class: 'fw-controls' },
@@ -230,8 +240,9 @@ export function mount(container, setup = {}) {
         pointToggleRow),
       transferSection),
     h('div', { class: 'fw-displays' },
-      h('div', { class: 'dd-displays' },
-        h('div', { class: 'fw-display', 'data-display': 'iv' }, ivCv, handleLayer),
+      h('div', { class: 'dd-displays dd-three' },
+        ckDisplay,
+        h('div', { class: 'fw-display dd-sq', 'data-display': 'iv' }, h('div', { class: 'dd-square' }, ivCv, handleLayer)),
         trDisplay)));
   container.append(root);
 
@@ -243,6 +254,7 @@ export function mount(container, setup = {}) {
     pointSection.hidden = !pointShown();
     handleLayer.hidden = !loadShown();
     trDisplay.hidden = !loadShown();
+    ckDisplay.hidden = !loadShown(); // the circuit is the load line's: no circuit, no line
     transferSection.hidden = !loadShown();
     syncHandleAccess();
   }
@@ -253,6 +265,9 @@ export function mount(container, setup = {}) {
     const theme = plotTheme(root);
     const { green } = themeVars(root, { green: '--fw-green' });
     colors = { ...theme, diode: theme.traces[0], load: theme.traces[1], point: green, transfer: theme.traces[2] };
+    // The circuit: the diode in its curve's colour, R and V_in in the load line's, V_R in the
+    // operating point's, the current dots in the third trace colour.
+    Object.assign(colors, { current: theme.traces[2], flag: theme.traces[1], resistor: colors.load, vin: colors.load, vout: green });
     paintSwatches(root, colors);
   };
 
@@ -293,10 +308,32 @@ export function mount(container, setup = {}) {
     frames.transfer = laidOut ? f : null;
   }
 
+  // ── The circuit, and its current dots (hidden with the operating point: their speed is I_d) ──
+  const flow = createFlow(() => drawFlowLayer());
+  const current = () => (pointShown() ? op().Id : 0);
+  function drawCircuit() {
+    const { ctx, W, H, laidOut } = prepCanvas(ckCv, colors);
+    const p = op(); const showPoint = pointShown();
+    const f = drawSchematic(ctx, { W, H }, 'half', {
+      diodes: { D1: { look: 'plain', value: showPoint ? `I = ${fixed(p.Id * 1e3, 2)} mA` : null } },
+      path: flowSpeed(current()) !== 0 ? 'fwd' : null,
+      labels: { vin: `Vin = ${volts(ctl.V_in.get())}`, R: `R = ${ohms(ctl.R.get())}`, vout: showPoint ? `VR = ${volts(p.VR)}` : null },
+    }, colors);
+    frames.circuit = laidOut ? f : null;
+    flow.set(flowSpeed(current()));
+    drawFlowLayer();
+  }
+  function drawFlowLayer() {
+    const ctx = prepOverlay(ckFlowCv);
+    if (!frames.circuit || flowSpeed(current()) === 0) return;
+    drawFlow(ctx, frames.circuit, 'half', 'fwd', flow.offset(), colors, { still: flow.still(), dir: flow.dir() });
+  }
+
   function draw() {
     if (!colors) readColors();
     drawIV();
     if (!trDisplay.hidden) drawTransfer(); else frames.transfer = null;
+    if (!ckDisplay.hidden) drawCircuit(); else { frames.circuit = null; flow.set(0); prepOverlay(ckFlowCv); }
     for (const hd of Object.values(handles)) hd.place();
   }
 
@@ -336,6 +373,7 @@ export function mount(container, setup = {}) {
     },
     controls: controlRegistry({ ...ctl, ...diode.controls, ...layers, clearDots: clearBtn }),
     displays: [
+      { id: 'circuit', label: 'Circuit', snapshot: snapshotOf(ckCv, draw), toScreen: screenMapper(ckCv, frames, 'circuit') },
       { id: 'iv', label: 'I–V plot', snapshot: snapshotOf(ivCv, draw), toScreen: ivToScreen },
       { id: 'transfer', label: 'Transfer plot (V_R against V_in)', snapshot: snapshotOf(trCv, draw), toScreen: trToScreen },
     ],
@@ -362,6 +400,7 @@ export function mount(container, setup = {}) {
     resize: () => { readColors(); draw(); },
     destroy() {
       stopResizing();
+      flow.destroy();
       clearTimeout(timer);
       root.removeEventListener('pointerdown', press, true);
       globalThis.removeEventListener('pointerup', release, true);

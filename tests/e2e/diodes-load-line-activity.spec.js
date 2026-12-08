@@ -109,6 +109,7 @@ test('a Run through Part 1 and the reading downloads a Report with the judged re
   expect(reading.state).toMatchObject({ V_in: 2.5, R: 200, model: 'shockley' });
   expect(reading.state.I_d_mA).toBeCloseTo(8.96, 1);
   expect(reading.snapshots).toEqual([
+    { display: 'circuit', png: expect.stringMatching(/^data:image\/png;base64,.{100,}/) },
     { display: 'iv', png: expect.stringMatching(/^data:image\/png;base64,.{100,}/) },
     { display: 'transfer', png: expect.stringMatching(/^data:image\/png;base64,.{100,}/) },
   ]);

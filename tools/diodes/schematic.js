@@ -1,97 +1,134 @@
-// Diodes Tool: the Rectifier Mode's schematic, drawn per circuit from a layout in schematic units
-// (scaled uniformly to fit the canvas and centred). No physics: the Mode passes in what to show.
+// Diodes Tool: the circuits both Modes draw, from a layout in schematic units (scaled uniformly to
+// fit the canvas and centred), and the moving current dots drawn over them. No physics: the Mode
+// says what to show.
 //
 // LAYOUTS[circuitId] = {
 //   size: [w, h]                          the drawing's extent, in schematic units
-//   source: { x, y, r }                   v_in's circle, + at the top (its + and − marks on the left)
+//   source: { x, y, r }                   (bridge) the source's circle on the primary, + at the top
+//   coils: [{ x, y0, y1, dir }]           (bridge) the transformer's windings: bumps toward dir (±1)
+//   core: [[x, y0, y1], …]                (bridge) the transformer's core lines
 //   load: { a: [x, y], b: [x, y] }        the resistor, from its + end (v_out's +) to its − end
-//   diodes: { [id]: { a: [x, y], k: [x, y], tag: [x, y], value: [x, y] } }   anode and cathode
-//       ends (at any angle), where its name/assumption tag and its value label go
+//   diodes: { [id]: { a, k, tag, value } }  anode and cathode ends (at any angle), where its
+//       name/assumption tag and (optional) its value label go
 //   wires: [[[x, y], ...], ...]           every wire, as polylines
-//   path(result) -> [wire index]          the wires carrying current in a consistent result
-//   dots: [[x, y], ...]                   junction dots (optional)
-//   labels: { vin: [x, y], R: [x, y], vout: [x, y], plus: [x, y], minus: [x, y] }
-// }   'half' and 'bridge'. The bridge is drawn as two rows of diodes (D3 → D1 above, D4 → D2
-//   below, all pointing right) with the source upright between their middles, the + rail on the
-//   right to the load's top and the − rail on the left, back under everything to its bottom: no
-//   wire crosses another.
+//   grounds: [[x, y], ...]                ground symbols, hanging below each point
+//   dots: [[x, y], ...]                   junction dots
+//   tags: { vin?, vout }                  the "Vin" / "Vout" net tags { x, y, w, h }: a tag is a
+//       voltage measured to ground, outlined in that voltage's colour (its probe)
+//   probe: { plus, minus, name }          (bridge) v_in's floating probe: + and − marks across the
+//       transformer's secondary and its name, in v_in's colour; it has no ground
+//   labels: { vin, R, vout, plus?, minus? }  where the value labels go (left aligned)
+//   path: { [key]: [wire index] }         the wires a conducting path takes
+//   flow: { [key]: [[[x, y], ...], ...] } that path for the current dots, as polylines in the
+//       direction of conventional current (a gap between two polylines is current through ground)
+// }   'half': Vin tag → D1 → a node with the Vout tag → R down to ground (key 'fwd').
+//     'bridge': a grounded source drives a 1:1 transformer whose secondary floats; it feeds the
+//     diamond bridge's top (a) and bottom (b) nodes. The left node (the anodes of D3 and D4) is
+//     grounded; the right node (the cathodes of D1 and D2) is v_out, through R to ground. Keys
+//     'pos' (D1, D4 conduct) and 'neg' (D2, D3).
 // MARKS[circuitId] = { [diodeId]: a point inside the diode's triangle, wire: a point on a wire
-//   that is on the current path (through the load) } — for tests that check colours. The
-//   bridge adds pos and neg: a point on a wire only the positive (D1, D4) or only the negative
-//   (D2, D3) half-cycle's path takes.
+//   every conducting path takes (through the load) } — for tests that check colours. The bridge
+//   adds pos and neg: a point on a diode lead only the positive (D1) or only the negative (D2)
+//   half-cycle's path takes.
 //
 //   drawSchematic(ctx, { W, H }, circuitId, view, colors) -> frame
-//       view = { vin, R, assumed: { [id]: 'unset'|'on'|'off' }, flagged: [id], result (the
-//       engine's consistent result, or null), showValues }
-//       colors = the plot theme plus { current, flag }.
+//       view = { diodes: { [id]: { look: 'plain'|'on'|'off'|'unset'|'flagged', tag, value } },
+//         path: a key of path (drawn as the current path) or null,
+//         labels: { vin, R, vout }: text for each label, or null to leave it out }
+//       colors = the plot theme plus { current, flag, diode, resistor, vin, vout }.
 //       frame = { X(x), Y(y), s (px per unit) }: schematic units to canvas CSS px.
+//   drawFlow(ctx, frame, circuitId, key, offset, colors, { still, dir }) the current dots along
+//       flow[key], `offset` units along it (still: arrowheads that do not move, for reduced
+//       motion, pointing along the path for dir 1 and against it for dir −1)
+//   flowSpeed(I) -> units per second for a current I in A (0 below 1 µA: no visible current)
 //   diodeRect(frame, circuitId, id) -> { left, top, width, height }   the diode's click target
 //       in canvas CSS px
 
 import { fixed } from './format.js';
 
 const DIODE = { len: 12, half: 5.5 }; // triangle length and half-width, in units
+const SPACING = 12; // units between current dots
+const STILL_SPACING = 18;
 
 export const LAYOUTS = Object.freeze({
   half: {
-    size: [118, 64],
-    source: { x: 14, y: 32, r: 7 },
-    load: { a: [78, 22], b: [78, 42] },
-    diodes: { D1: { a: [38, 10], k: [54, 10], tag: [46, 2.5], value: [46, 18] } },
+    size: [150, 76],
+    load: { a: [100, 30], b: [100, 54] },
+    diodes: { D1: { a: [46, 19], k: [70, 19], tag: [58, 9], value: [58, 30] } },
     wires: [
-      [[14, 25], [14, 10], [38, 10]],
-      [[54, 10], [78, 10], [78, 22]],
-      [[78, 42], [78, 54], [14, 54], [14, 39]],
+      [[26, 19], [46, 19]], // 0: Vin to D1
+      [[70, 19], [100, 19]], // 1: D1 to the output node
+      [[100, 19], [116, 19]], // 2: the node to the Vout tag
+      [[100, 19], [100, 30]], // 3: the node to R
+      [[100, 54], [100, 62]], // 4: R to ground
     ],
-    path: (r) => (r.diodes.D1.state === 'on' ? [0, 1, 2] : []),
-    labels: { vin: [24, 32], R: [84, 27], vout: [84, 37], plus: [73, 18], minus: [73, 46] },
+    grounds: [[100, 62]],
+    dots: [[100, 19]],
+    tags: { vin: { x: 4, y: 14, w: 22, h: 10 }, vout: { x: 116, y: 14, w: 26, h: 10 } },
+    labels: { vin: [4, 42], R: [106, 42], vout: [116, 7] },
+    path: { fwd: [0, 1, 3, 4] },
+    flow: { fwd: [[[26, 19], [100, 19], [100, 62]]] },
   },
-  // Nodes: a (34, 14), 0 (34, 58), p the right rail (x 66), n the left rail (x 4).
+  // Nodes: a the top (125, 20), b the bottom (125, 80), the left (97, 50) grounded, the right
+  // (153, 50) to the output node (180, 50).
   bridge: {
-    size: [116, 76],
-    source: { x: 34, y: 36, r: 7 },
-    load: { a: [84, 26], b: [84, 46] },
+    size: [240, 104],
+    source: { x: 18, y: 50, r: 9 },
+    coils: [{ x: 42, y0: 28, y1: 72, dir: 1 }, { x: 58, y0: 28, y1: 72, dir: -1 }],
+    core: [[48, 24, 76], [52, 24, 76]],
+    load: { a: [180, 60], b: [180, 82] },
     diodes: {
-      D3: { a: [10, 14], k: [26, 14], tag: [18, 6.5], value: [18, 22] },
-      D1: { a: [42, 14], k: [58, 14], tag: [50, 6.5], value: [50, 22] },
-      D4: { a: [10, 58], k: [26, 58], tag: [18, 50.5], value: [18, 66] },
-      D2: { a: [42, 58], k: [58, 58], tag: [50, 50.5], value: [50, 66] },
+      D3: { a: [97, 50], k: [125, 20], tag: [89, 28] },
+      D1: { a: [125, 20], k: [153, 50], tag: [161, 28] },
+      D4: { a: [97, 50], k: [125, 80], tag: [89, 72] },
+      D2: { a: [125, 80], k: [153, 50], tag: [161, 72] },
     },
     wires: [
-      [[34, 14], [34, 29]], // 0: a to the source's +
-      [[34, 43], [34, 58]], // 1: the source's − to 0
-      [[26, 14], [34, 14]], // 2: D3 to a
-      [[34, 14], [42, 14]], // 3: a to D1
-      [[58, 14], [66, 14]], // 4: D1 to p
-      [[66, 14], [84, 14], [84, 26]], // 5: p to the load
-      [[66, 58], [66, 14]], // 6: the p rail, from D2
-      [[58, 58], [66, 58]], // 7: D2 to the p rail
-      [[34, 58], [42, 58]], // 8: 0 to D2
-      [[26, 58], [34, 58]], // 9: D4 to 0
-      [[4, 14], [10, 14]], // 10: the n rail to D3
-      [[4, 58], [10, 58]], // 11: the n rail to D4
-      [[4, 14], [4, 58]], // 12: the n rail, up to D3
-      [[84, 46], [84, 72], [4, 72], [4, 58]], // 13: the load back to the n rail
+      [[18, 41], [18, 20], [42, 20], [42, 28]], // 0: the primary, top
+      [[18, 59], [18, 80], [42, 80], [42, 72]], // 1: the primary, bottom
+      [[58, 28], [58, 20], [125, 20]], // 2: the secondary to a
+      [[58, 72], [58, 80], [125, 80]], // 3: the secondary to b
+      [[97, 50], [86, 50], [86, 58]], // 4: the left node to ground
+      [[153, 50], [180, 50]], // 5: the right node to the output node
+      [[180, 50], [186, 50]], // 6: the output node to the Vout tag
+      [[180, 50], [180, 60]], // 7: the output node to R
+      [[180, 82], [180, 88]], // 8: R to ground
+      [[30, 80], [30, 86]], // 9: the primary to ground
     ],
-    path: (r) => (r.diodes.D1.state === 'on' && r.diodes.D4.state === 'on' ? [0, 3, 4, 5, 13, 11, 9, 1]
-      : r.diodes.D2.state === 'on' && r.diodes.D3.state === 'on' ? [1, 8, 7, 6, 5, 13, 12, 10, 2, 0]
-        : []),
-    dots: [[34, 14], [34, 58], [66, 14], [4, 58]],
-    labels: { vin: [43, 36], R: [90, 31], vout: [90, 41], plus: [79, 22], minus: [79, 50] },
+    grounds: [[30, 86], [86, 58], [180, 88]],
+    dots: [[125, 20], [125, 80], [97, 50], [153, 50], [180, 50], [30, 80]],
+    tags: { vout: { x: 186, y: 45, w: 26, h: 10 } },
+    probe: { plus: [65, 32], minus: [65, 68], name: [62, 50] },
+    labels: { vin: [4, 98], R: [186, 72], vout: [186, 37], plus: [11, 41], minus: [11, 59] },
+    path: { pos: [2, 3, 4, 5, 7, 8], neg: [2, 3, 4, 5, 7, 8] },
+    flow: {
+      pos: [[[125, 20], [153, 50], [180, 50], [180, 88]],
+        [[86, 58], [86, 50], [97, 50], [125, 80], [58, 80], [58, 20], [125, 20]]],
+      neg: [[[125, 80], [153, 50], [180, 50], [180, 88]],
+        [[86, 58], [86, 50], [97, 50], [125, 20], [58, 20], [58, 80], [125, 80]]],
+    },
   },
 });
 
 export const MARKS = Object.freeze({
-  half: { D1: { x: 43, y: 10 }, wire: { x: 47, y: 54 } },
+  half: { D1: { x: 54, y: 19 }, wire: { x: 85, y: 19 } },
   bridge: {
-    D1: { x: 47, y: 14 }, D2: { x: 47, y: 58 }, D3: { x: 15, y: 14 }, D4: { x: 15, y: 58 },
-    wire: { x: 44, y: 72 }, pos: { x: 38, y: 14 }, neg: { x: 4, y: 36 },
+    D1: { x: 137.6, y: 33.5 }, D2: { x: 137.6, y: 66.5 }, D3: { x: 109.6, y: 36.5 }, D4: { x: 109.6, y: 63.5 },
+    wire: { x: 166, y: 50 }, pos: { x: 128.4, y: 23.6 }, neg: { x: 128.4, y: 76.4 },
   },
 });
 
 export const ohms = (R) => (R < 1000 ? `${fixed(R, 0)} Ω` : `${fixed(R / 1000, 2)} kΩ`);
 export const diodeValue = (d) => (d.state === 'on' ? `I = ${fixed(d.I * 1e3, 2)} mA` : `Vd = ${fixed(d.Vd, 2)} V`);
 export const volts = (v) => `${fixed(v, 2)} V`;
+
+/** Units per second for a current I (A): log-scaled, 0 below 1 µA, fastest from 10 mA. */
+export function flowSpeed(I) {
+  const a = Math.abs(I);
+  if (!(a >= 1e-6)) return 0;
+  const t = Math.min(1, Math.max(0.1, (Math.log10(a) + 6) / 4));
+  return Math.sign(I) * t * 40;
+}
 
 function frameFor(layout, W, H) {
   const [w, h] = layout.size;
@@ -109,9 +146,11 @@ function stroke(ctx, f, pts, color, width) {
   ctx.restore();
 }
 
+const fontPx = (f, colors) => Math.round(Math.min(20, Math.max(colors.font.size + 1, f.s * 1.8)));
+
 function text(ctx, f, [x, y], str, colors, align = 'center', color = colors.text) {
   ctx.save();
-  ctx.font = `${Math.round(Math.min(20, Math.max(colors.font.size + 1, f.s * 1.8)))}px ${colors.font.family}`;
+  ctx.font = `${fontPx(f, colors)}px ${colors.font.family}`;
   ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle';
   ctx.fillText(str, f.X(x), f.Y(y));
   ctx.restore();
@@ -130,11 +169,34 @@ function drawSource(ctx, f, { x, y, r }, colors) {
   }
   ctx.lineWidth = 2; ctx.stroke();
   ctx.restore();
-  text(ctx, f, [x - r - 2.5, y - r + 1], '+', colors);
-  text(ctx, f, [x - r - 2.5, y + r - 1], '−', colors);
 }
 
-function drawResistor(ctx, f, { a, b }, colors) {
+function drawCoil(ctx, f, { x, y0, y1, dir }, colors, n = 4) {
+  const r = (y1 - y0) / (2 * n);
+  ctx.save();
+  ctx.strokeStyle = colors.ink; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    ctx.arc(f.X(x), f.Y(y0 + r * (2 * i + 1)), r * f.s, -Math.PI / 2, Math.PI / 2, dir < 0);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawGround(ctx, f, [x, y], colors) {
+  for (const [k, half] of [[0, 6], [1, 4], [2, 2]]) stroke(ctx, f, [[x - half, y + k * 2.5], [x + half, y + k * 2.5]], colors.ink, 2);
+}
+
+function drawTag(ctx, f, { x, y, w, h }, label, color, colors) {
+  ctx.save();
+  const X0 = f.X(x); const Y0 = f.Y(y); const Wd = w * f.s; const Ht = h * f.s;
+  ctx.fillStyle = colors.background; ctx.strokeStyle = color; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.roundRect(X0, Y0, Wd, Ht, Math.min(6, Ht / 3)); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  text(ctx, f, [x + w / 2, y + h / 2], label, colors);
+}
+
+function drawResistor(ctx, f, { a, b }, color) {
   const pts = [a];
   const n = 6;
   for (let i = 0; i < n; i++) {
@@ -142,7 +204,7 @@ function drawResistor(ctx, f, { a, b }, colors) {
     pts.push([a[0] + (i % 2 ? -3 : 3), a[1] + (b[1] - a[1]) * t]);
   }
   pts.push(b);
-  stroke(ctx, f, pts, colors.ink, 2.5);
+  stroke(ctx, f, pts, color, 2.5);
 }
 
 function drawDiode(ctx, f, d, look, colors) {
@@ -172,49 +234,116 @@ function drawDiode(ctx, f, d, look, colors) {
     look.line, 3);
 }
 
+const LOOKS = {
+  plain: (c) => ({ fill: c.diode, line: c.diode }),
+  on: (c) => ({ fill: c.diode, line: c.diode }),
+  off: (c) => ({ fill: c.background, line: c.diode }),
+  unset: (c) => ({ fill: c.background, line: c.muted, dashed: true }),
+  flagged: (c) => ({ fill: c.flag, line: c.flag }),
+};
+
 export function drawSchematic(ctx, { W, H }, circuitId, view, colors) {
   const L = LAYOUTS[circuitId];
   const f = frameFor(L, W, H);
-  for (const w of L.wires) stroke(ctx, f, w, colors.ink, 3);
-  if (view.result) for (const i of L.path(view.result)) stroke(ctx, f, L.wires[i], colors.current, 6);
-  drawSource(ctx, f, L.source, colors);
-  drawResistor(ctx, f, L.load, colors);
-  for (const [x, y] of L.dots ?? []) {
+  const onPath = new Set(view.path ? L.path[view.path] : []);
+  L.wires.forEach((w, i) => stroke(ctx, f, w, onPath.has(i) ? colors.current : colors.ink, onPath.has(i) ? 6 : 3));
+  for (const [x, y0, y1] of L.core ?? []) stroke(ctx, f, [[x, y0], [x, y1]], colors.ink, 2);
+  for (const c of L.coils ?? []) drawCoil(ctx, f, c, colors);
+  if (L.source) {
+    drawSource(ctx, f, L.source, colors);
+    text(ctx, f, L.labels.plus, '+', colors);
+    text(ctx, f, L.labels.minus, '−', colors);
+  }
+  drawResistor(ctx, f, L.load, colors.resistor);
+  for (const g of L.grounds) drawGround(ctx, f, g, colors);
+  for (const [x, y] of L.dots) {
     ctx.save();
     ctx.fillStyle = colors.ink;
     ctx.beginPath(); ctx.arc(f.X(x), f.Y(y), Math.max(3, f.s * 0.9), 0, 2 * Math.PI); ctx.fill();
     ctx.restore();
   }
-
-  for (const [id, d] of Object.entries(L.diodes)) {
-    const st = view.assumed[id];
-    const flagged = view.flagged.includes(id);
-    const look = flagged ? { fill: colors.flag, line: colors.flag }
-      : st === 'on' ? { fill: colors.ink, line: colors.ink }
-        : st === 'off' ? { fill: colors.background, line: colors.ink }
-          : { fill: colors.background, line: colors.muted, dashed: true };
-    // A consistent ON diode carries current (the engine's ON needs I > 0): its leads are on the path.
-    look.lead = view.result && st === 'on' ? colors.current : colors.ink;
-    drawDiode(ctx, f, d, look, colors);
-    const tag = st === 'on' ? 'ON' : st === 'off' ? 'OFF' : '?';
-    text(ctx, f, d.tag, `${id} ${tag}`, colors, 'center', flagged ? colors.flag : colors.text);
-    if (view.showValues && view.result) text(ctx, f, d.value, diodeValue(view.result.diodes[id]), colors);
+  if (L.tags.vin) drawTag(ctx, f, L.tags.vin, 'Vin', colors.vin, colors);
+  drawTag(ctx, f, L.tags.vout, 'Vout', colors.vout, colors);
+  if (L.probe) { // v_in across the floating secondary: no ground in it
+    text(ctx, f, L.probe.plus, '+', colors, 'center', colors.vin);
+    text(ctx, f, L.probe.minus, '−', colors, 'center', colors.vin);
+    text(ctx, f, L.probe.name, 'vin', colors, 'left', colors.vin);
   }
 
-  text(ctx, f, L.labels.vin, `vin = ${volts(view.vin)}`, colors, 'left');
-  text(ctx, f, L.labels.R, `R = ${ohms(view.R)}`, colors, 'left');
-  text(ctx, f, L.labels.plus, '+', colors);
-  text(ctx, f, L.labels.minus, '−', colors);
-  if (view.showValues && view.result) text(ctx, f, L.labels.vout, `vout = ${volts(view.result.v_out)}`, colors, 'left');
+  for (const [id, d] of Object.entries(L.diodes)) {
+    const v = view.diodes?.[id] ?? { look: 'plain' };
+    const look = LOOKS[v.look](colors);
+    look.lead = view.path && (v.look === 'on' || v.look === 'plain') ? colors.current : colors.ink;
+    drawDiode(ctx, f, d, look, colors);
+    if (v.tag) text(ctx, f, d.tag, v.tag, colors, 'center', v.look === 'flagged' ? colors.flag : colors.text);
+    if (v.value && d.value) text(ctx, f, d.value, v.value, colors);
+  }
+
+  const lb = view.labels ?? {};
+  if (lb.vin) text(ctx, f, L.labels.vin, lb.vin, colors, 'left', colors.vin);
+  if (lb.R) text(ctx, f, L.labels.R, lb.R, colors, 'left');
+  if (lb.vout) text(ctx, f, L.labels.vout, lb.vout, colors, 'left', colors.vout);
   return f;
+}
+
+/** The point and unit direction `d` units along a list of polylines (wrapping at the end). */
+function along(polys, total, d) {
+  let rest = ((d % total) + total) % total;
+  for (const pts of polys) {
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0] = pts[i - 1]; const [x1, y1] = pts[i];
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      if (rest <= len) return { x: x0 + ((x1 - x0) * rest) / len, y: y0 + ((y1 - y0) * rest) / len, ux: (x1 - x0) / len, uy: (y1 - y0) / len };
+      rest -= len;
+    }
+  }
+  return null;
+}
+
+const lengthOf = (polys) => polys.reduce((sum, pts) => sum + pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0), 0);
+
+export function drawFlow(ctx, f, circuitId, key, offset, colors, { still = false, dir = 1 } = {}) {
+  const polys = LAYOUTS[circuitId].flow[key];
+  if (!polys) return;
+  const total = lengthOf(polys);
+  const gap = still ? STILL_SPACING : SPACING;
+  const n = Math.floor(total / gap);
+  const step = total / n; // an even spacing that closes up around the loop
+  const r = Math.max(3, f.s * 1.2);
+  ctx.save();
+  ctx.lineWidth = 2; ctx.strokeStyle = colors.current; ctx.fillStyle = colors.background;
+  for (let k = 0; k < n; k++) {
+    const p = along(polys, total, (still ? step / 2 : offset) + k * step);
+    if (!p) continue;
+    const x = f.X(p.x); const y = f.Y(p.y);
+    ctx.beginPath();
+    if (still) { // an arrowhead pointing along the current
+      const ux = p.ux * dir; const uy = p.uy * dir;
+      const a = r * 1.6;
+      ctx.moveTo(x + ux * a, y + uy * a);
+      ctx.lineTo(x - ux * a - uy * a, y - uy * a + ux * a);
+      ctx.lineTo(x - ux * a + uy * a, y - uy * a - ux * a);
+      ctx.closePath();
+    } else {
+      ctx.arc(x, y, r, 0, 2 * Math.PI);
+    }
+    ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
 }
 
 export function diodeRect(f, circuitId, id) {
   const d = LAYOUTS[circuitId].diodes[id];
   const pad = DIODE.half + 1.5;
-  const x0 = Math.min(d.a[0], d.k[0]) - (d.a[1] === d.k[1] ? 0 : pad);
-  const x1 = Math.max(d.a[0], d.k[0]) + (d.a[1] === d.k[1] ? 0 : pad);
-  const y0 = Math.min(d.a[1], d.k[1]) - (d.a[0] === d.k[0] ? 0 : pad);
-  const y1 = Math.max(d.a[1], d.k[1]) + (d.a[0] === d.k[0] ? 0 : pad);
+  let x0; let x1; let y0; let y1;
+  if (d.a[0] === d.k[0] || d.a[1] === d.k[1]) { // along an axis: the whole diode and its leads
+    x0 = Math.min(d.a[0], d.k[0]) - (d.a[1] === d.k[1] ? 0 : pad);
+    x1 = Math.max(d.a[0], d.k[0]) + (d.a[1] === d.k[1] ? 0 : pad);
+    y0 = Math.min(d.a[1], d.k[1]) - (d.a[0] === d.k[0] ? 0 : pad);
+    y1 = Math.max(d.a[1], d.k[1]) + (d.a[0] === d.k[0] ? 0 : pad);
+  } else { // at an angle: a square on the triangle, so neighbours' targets do not overlap
+    const mx = (d.a[0] + d.k[0]) / 2; const my = (d.a[1] + d.k[1]) / 2;
+    x0 = mx - 9; x1 = mx + 9; y0 = my - 9; y1 = my + 9;
+  }
   return { left: f.X(x0), top: f.Y(y0), width: (x1 - x0) * f.s, height: (y1 - y0) * f.s };
 }

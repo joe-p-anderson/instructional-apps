@@ -7,7 +7,20 @@
   flex: 1; min-height: 0; display: grid; gap: 12px;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); grid-auto-rows: minmax(0, 1fr);
 }
-/* The Rectifier's schematic with the v_out strip stacked beneath it. */
+/* The Load line Mode's circuit, I–V and transfer plots: a row of three that wraps. */
+.dd-tool .dd-displays.dd-three { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+/* A square plot: the Display cell is a size container and the canvas box inside it is as large as
+   fits with its plot area square (plotFrame's padding is 72 px across and 56 px down, so the box
+   is 16 px wider than it is tall). */
+.dd-tool .fw-display.dd-sq { container-type: size; display: flex; align-items: center; justify-content: center; }
+.dd-tool .dd-square {
+  position: relative; flex: none;
+  width: round(down, min(100cqw, calc(100cqh + 16px)), 1px); /* whole px: the canvas is not resampled */
+  height: calc(round(down, min(100cqw, calc(100cqh + 16px)), 1px) - 16px);
+}
+/* The current dots, drawn over the circuit on their own canvas. */
+.dd-tool .dd-canvas.dd-overlay { position: absolute; inset: 0; pointer-events: none; }
+/* The Rectifier's schematic with the v_in / v_out plot stacked beneath it. */
 .dd-tool .dd-displays.dd-stacked { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
 .dd-tool .dd-displays .fw-display { position: relative; min-width: 0; min-height: 0; }
 .dd-tool .dd-canvas { display: block; width: 100%; height: 100%; }
@@ -15,6 +28,8 @@
 .dd-tool .dd-formula { font-size: 15px; margin-bottom: 6px; }
 .dd-tool .dd-swatch { height: 3px; }
 .dd-tool .dd-swatch.dd-block { width: 18px; height: 12px; opacity: 0.55; }
+.dd-tool .dd-swatch.dd-dashed { height: 0; background: none; border-top: 3px dashed; }
+.dd-tool .dd-steps { font-size: 13px; color: var(--fw-text-dim); margin-bottom: 6px; }
 .dd-tool .dd-swatch.dd-dot { width: 12px; height: 12px; border-radius: 50%; }
 .dd-tool [hidden] { display: none !important; }
 
