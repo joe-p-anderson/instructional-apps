@@ -100,9 +100,13 @@ _Avoid_: submission, PDF, assignment
 The page for opening Reports: instructors open a class's Reports together to check for duplicates, score and export grades; students open their own Report to read or print it.
 _Avoid_: grader, dashboard
 
-**Model**:
+**Model** (Aether):
 One of the theories of light and the aether whose predictions the Aether Tool draws: Stationary aether (no drag), Total drag, Fresnel partial drag, and Lorentz/Einstein.
 _Avoid_: world, theory (in UI)
+
+**Diode model** (Diode Circuit Behavior):
+The I–V law the Diodes Tool gives its diode, chosen by a switch shared by both Modes: ideal (constant drop: no current below V_on, any current at V_on) or Shockley (I = I₀(e^(V/nV_T) − 1), set by n, I₀ and T). The Rectifier's assume-and-verify always uses the constant drop; the switch shapes only the revealed waveform there.
+_Avoid_: Model (that is the Aether Tool's), approximation, diode type
 
 **Site**:
 Where the Muon Time Dilation Tool's detector sits: Mt. Washington (6265 ft, 60.0 cmHg) or Cambridge (10 ft above sea level, 76.0 cmHg). The 218 g/cm² of air between them is what the muons cross on the way down.
