@@ -12,9 +12,15 @@
 
 See [spec](../spec.md): Synchrotron Mode, The accelerator engine (Synchrotron), State.
 
+**Decisions needed from the instructor:**
+
+Waits on the ticket 07 verdict:
+- **Variant:** which Synchrotron layout, ring exaggeration, ramp-plot style and animation sampling to build.
+- **Pipe half-width:** fixed (±30 mm in the mockup) or a Control. "Hit wall" is measured against it.
+
 **Blocked by:** 01, 07
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 - [ ] Engine unit tests:
   - with both ramps on, r = ρ, B = p/qρ and f = v/2πρ every turn, in both kinematics;

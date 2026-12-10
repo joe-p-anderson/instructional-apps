@@ -6,6 +6,12 @@ Spec: .scratch/accelerators/spec.md (vocabulary from GLOSSARY.md; respects ADRs 
 
 **Questions it should settle:** whether the x–y cross-section sits beside or above the z side view; whether the Gaussian cloud is stepped (quad 1, quad 2) or animated through; how the single / pair lattice and the spacing d are chosen; and how the overall focal point and the 1/f = d/f² comparison are marked.
 
+**Decisions needed from the instructor:**
+
+- **Variant:** A (cross-section beside, stepped), B (stacked, animated with the time Controls) or C (filmstrip, scrubbed; its Controls column scrolls at 768 px).
+- **Lattice choice:** one list (A), Single | Pair plus F | D (B), or four buttons (C)?
+- **Overall focal point:** with an equal-|f| FD or DF pair the x and y foci land at f²/d − f and f²/d + f past quad 2, not at one point. Should "overall focal point" mean their mean (f²/d, which the mockup checks), the two foci reported separately, or a distance from the principal planes?
+
 **Blocked by:** None (can start immediately)
 
 **Status:** ready-for-human

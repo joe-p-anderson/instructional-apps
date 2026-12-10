@@ -6,6 +6,12 @@ Spec: .scratch/accelerators/spec.md (vocabulary from GLOSSARY.md; respects ADRs 
 
 **Questions it should settle:** how much to exaggerate the beam pipe width and the orbit offset in the ring view; how the B(t), f(t) and K(t) ramp plots show the needed value beside the ramped one; how the loss vs gain per turn plot shows the B_max line; and how a 10⁷-turn run is sampled for the animation.
 
+**Decisions needed from the instructor:**
+
+- **Variant:** A (auto exaggeration, 2×2 plots, log speed up to 10⁶ turns/s), B (true scale plus a pipe strip, tabbed plots, real turns only up to 100 turns/s) or C (exaggeration menu, combined normalised ramps, turn scrubber).
+- **Pipe half-width:** fixed at ±30 mm in the mockup, because the spec has no Control for it. Keep it fixed, or add a Control?
+- **Loss vs gain plot:** a dashed B_max line (A), faint curves for the other particles (B), or the region past B_max shaded (C)?
+
 **Blocked by:** None (can start immediately)
 
 **Status:** ready-for-human

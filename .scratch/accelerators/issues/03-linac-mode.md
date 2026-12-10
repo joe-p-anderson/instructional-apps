@@ -11,9 +11,15 @@
 
 See [spec](../spec.md): Linac Mode, The accelerator engine (Linac), State.
 
+**Decisions needed from the instructor:**
+
+Waits on the ticket 02 verdict:
+- **Variant:** which Linac layout to build.
+- **Tube indexing:** whether v_n is the speed after gap n, or tube 1 carries the injection speed so that L₁ → 0 as K_inj → 0. This sets the engine's `build` and its unit tests.
+
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 - [ ] Engine unit tests:
   - L_n = v_n/2f₀, with L₁ → 0 as K_inj → 0;

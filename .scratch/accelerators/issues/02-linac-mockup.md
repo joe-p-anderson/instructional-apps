@@ -6,6 +6,13 @@ Spec: .scratch/accelerators/spec.md (vocabulary from GLOSSARY.md; respects ADRs 
 
 **Questions it should settle:** how the drift-tube diagram shows a long machine (zoom, a compressed scale, or a scrolling window that follows the particle); where the K and φ vs gap plots and the tube table sit; how the Build step and the separate running V and f sliders read (design versus running); and how gap polarity and the particle's arrival at a wrong-polarity gap are shown.
 
+**Decisions needed from the instructor:**
+
+- **Variant:** A (whole machine + zoom), B (follow window + overview, tabbed plots and table) or C (compressed scale, Design/Run steps).
+- **Tube indexing:** the spec says v_n is the speed after gap n, but also that L₁ → 0 as K_inj → 0, and both can't hold. The mockup makes tube 1 carry the injection speed (gap n at the exit of tube n). Which does the spec mean?
+- **Tube table:** it pages (‹ ›) instead of scrolling. Is that acceptable?
+- **Readouts:** they sit in a strip at the top of the Display area, not in the Controls column. Keep that?
+
 **Blocked by:** None (can start immediately)
 
 **Status:** ready-for-human

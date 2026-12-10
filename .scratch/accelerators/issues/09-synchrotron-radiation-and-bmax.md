@@ -12,9 +12,14 @@
 
 See [spec](../spec.md): Synchrotron Mode (Radiation), The accelerator engine (Synchrotron).
 
+**Decisions needed from the instructor:**
+
+Waits on the ticket 07 verdict:
+- **Loss vs gain plot:** how B_max is marked (dashed line, shaded region) and whether the other particles' loss curves are drawn.
+
 **Blocked by:** 08
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 - [ ] Engine unit tests:
   - the Larmor formula;

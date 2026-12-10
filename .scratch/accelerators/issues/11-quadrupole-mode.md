@@ -12,9 +12,15 @@
 
 See [spec](../spec.md): Quadrupole Mode, The accelerator engine (Quadrupole), State.
 
+**Decisions needed from the instructor:**
+
+Waits on the ticket 10 verdict:
+- **Variant:** which Quadrupole layout to build, and whether the cloud is stepped, animated or scrubbed.
+- **Overall focal point:** the mean of the x and y foci, the two foci reported separately, or a distance from the principal planes. This sets the State's focal point, the engine tests and the Playwright check.
+
 **Blocked by:** 01, 10
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 - [ ] Engine unit tests:
   - f = p/(qgℓ);

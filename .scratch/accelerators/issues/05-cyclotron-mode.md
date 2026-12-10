@@ -12,9 +12,16 @@
 
 See [spec](../spec.md): Cyclotron Mode, The accelerator engine (Cyclotron), State.
 
+**Decisions needed from the instructor:**
+
+Waits on the ticket 04 verdict:
+- **Variant:** which Cyclotron layout to build.
+- **f_RF slider:** its range and step.
+- **Stall rule:** when a run counts as stalled (K below half its peak, or at the peak). This sets the engine's outcome and the State.
+
 **Blocked by:** 01, 04
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 - [ ] Engine unit tests:
   - with relativity off, f_orbit = qB/2πm, independent of r and K;
