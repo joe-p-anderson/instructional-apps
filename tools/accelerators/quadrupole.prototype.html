@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE (throwaway): a clickable mockup of the Accelerators Tool's Quadrupole Mode
+  (.scratch/accelerators, ticket 10). Stand-in physics (thin lenses, a fixed Gaussian cloud) and no
+  framework Tool: only the v1 theme CSS is shared. Not linked from any listing.
+
+  Questions it answers (ticket 10): does the x–y cross-section sit beside or above the z side view;
+  is the Gaussian cloud stepped (quad 1, quad 2) or animated through; how are the single / pair
+  lattice and the spacing d chosen; how are the overall focal point and 1/f = d/f² marked?
+
+  Variants (?variant=A|B|C, the bar at the bottom left, or ← →):
+    A  Beside, stepped: cross-section beside the side view; Step buttons move the cloud from stop
+       to stop (entrance, quad 1, quad 2, x focus, y focus); lattice from one list; the focal check
+       in a strip under both Displays.
+    B  Stacked, animated: side view on top, cross-section below; Play / Pause / Reset, speed and
+       Run to end carry the cloud along z (slowing inside each quad); lattice as Single | Pair plus
+       F | D; the focal check drawn on the side view as a bracket.
+    C  Filmstrip, scrubbed: side view on top, a row of cross-sections (entrance, quad 1, quad 2,
+       cursor) below; drag the cursor (or quad 2, to set d) on the side view; lattice as four
+       buttons; the focal check in the Controls column.
+
+  Run: node scripts/static-server.js 4173, then open
+  http://localhost:4173/tools/accelerators/quadrupole.prototype.html
+  Delete once the Quadrupole Mode is built to the approved variant.
+-->
+<html lang="en" class="fw-root">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PROTOTYPE: Particle Accelerators, Quadrupole Mode</title>
+<link rel="stylesheet" href="../../framework/v1/theme.css">
+<style>
+  .qp-proto-badge { align-self: center; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .08em;
+    background: var(--fw-red); color: #fff; padding: 4px 7px; border-radius: 3px; }
+  .fw-tab:disabled { cursor: not-allowed; opacity: .6; }
+  .qp-note { align-self: center; margin-left: auto; font-size: 13px; font-style: italic; color: var(--fw-text-dim); white-space: nowrap; }
+
+  .fw-controls { padding-bottom: 64px; }
+  .qp-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .qp-val { color: var(--fw-blue); font-weight: bold; font-size: 15px; white-space: nowrap; }
+  .qp-metric { font-size: 14px; color: var(--fw-text-dim); line-height: 1.8; display: flex; justify-content: space-between; gap: 6px; }
+  .qp-metric b { color: var(--fw-blue); }
+  .qp-metric b.bad { color: var(--fw-red); }
+  .qp-metric.big { font-size: 15px; }
+  .qp-seg { display: flex; border: 1.5px solid var(--fw-border-dk); border-radius: 3px; overflow: hidden; margin-bottom: 10px; }
+  .qp-seg button { flex: 1; font: inherit; font-size: 14px; padding: 4px 2px; border: none; border-right: 1px solid var(--fw-border);
+    background: var(--fw-bg); color: var(--fw-text-dim); cursor: pointer; }
+  .qp-seg button:last-child { border-right: none; }
+  .qp-seg button[aria-pressed="true"] { background: var(--fw-blue); color: #fff; font-weight: bold; }
+  .qp-seg button:focus-visible { outline: 2px solid var(--fw-blue); outline-offset: -3px; }
+  .qp-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .qp-btns .fw-button { font-size: 14px; padding: 3px 8px; letter-spacing: .02em; }
+  .qp-stops { list-style: none; margin: 0 0 6px; padding: 0; font-size: 14px; }
+  .qp-stops li { padding: 2px 6px; color: var(--fw-text-dim); }
+  .qp-stops li[aria-current="true"] { color: var(--fw-blue); font-weight: bold; box-shadow: inset 3px 0 0 var(--fw-blue); background: var(--fw-bg); }
+  .fw-controls .fw-select select { font-size: 15px; max-width: 100%; }
+  .fw-controls .fw-hint { font-size: 13px; }
+
+  .fw-displays { position: relative; }
+  .qp-grid { flex: 1; min-height: 0; display: grid; gap: 10px; }
+  .qp-grid .fw-display { position: relative; min-width: 0; }
+  .qp-grid canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  body[data-variant="A"] .qp-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: minmax(0, 1fr) auto; }
+  body[data-variant="A"] .qp-strip { grid-column: 1 / span 2; }
+  body[data-variant="B"] .qp-grid { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 0.85fr) minmax(0, 1fr); }
+  body[data-variant="B"] #d-side { grid-column: 1 / span 2; }
+  body[data-variant="C"] .qp-grid { grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .qp-film { display: flex; gap: 0; }
+  .qp-film > div { position: relative; flex: 1; min-width: 0; border-right: 1px solid var(--fw-border); }
+  .qp-film > div:last-child { border-right: none; }
+  .qp-strip, .qp-card { font-size: 15px; padding: 8px 14px; line-height: 1.6; }
+  .qp-strip { display: flex; gap: 26px; align-items: baseline; flex-wrap: wrap; }
+  .qp-strip b, .qp-card b { color: var(--fw-blue); }
+  .qp-card h3 { font-size: 14px; letter-spacing: .12em; text-transform: uppercase; color: var(--fw-text-dim); margin: 2px 0 6px; font-weight: normal; }
+  .qp-x { color: var(--fw-blue); font-weight: bold; }
+  .qp-y { color: var(--fw-red); font-weight: bold; }
+  .qp-ok { color: var(--fw-green); font-weight: bold; }
+  .qp-dim { color: var(--fw-text-dim); font-style: italic; font-size: 14px; }
+
+  .qp-vc { position: absolute; top: 18px; right: 22px; z-index: 3; background: var(--fw-red); color: #fff;
+    font-size: 14px; font-weight: bold; padding: 4px 10px; border-radius: 3px; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+  .qp-vc[hidden] { display: none; }
+
+  .proto-bar { position: fixed; left: 8px; bottom: 8px; z-index: 9999; width: 234px;
+    display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px;
+    background: #111; color: #fff; font: 600 12px/1.2 system-ui, sans-serif; box-shadow: 0 4px 18px rgba(0,0,0,.35); }
+  .proto-bar button { all: unset; cursor: pointer; padding: 7px 10px; border-radius: 999px; }
+  .proto-bar button:hover, .proto-bar button:focus-visible { background: #333; }
+  .proto-bar span { flex: 1; text-align: center; }
+</style>
+</head>
+<body>
+<div class="fw-app fw-layout-side" id="app">
+  <header class="fw-header">
+    <h1 class="fw-title">Particle Accelerators</h1>
+    <span class="fw-course">PHY 2300</span>
+    <span class="qp-proto-badge" title="Throwaway mockup: stand-in physics, nothing is saved">PROTOTYPE</span>
+    <nav class="fw-tabs" role="tablist" aria-label="Modes">
+      <button class="fw-tab" role="tab" aria-selected="false" disabled title="Separate mockup">Linac</button>
+      <button class="fw-tab" role="tab" aria-selected="false" disabled title="Separate mockup">Cyclotron</button>
+      <button class="fw-tab" role="tab" aria-selected="false" disabled title="Separate mockup">Synchrotron</button>
+      <button class="fw-tab" role="tab" aria-selected="true">Quadrupole</button>
+    </nav>
+    <span class="qp-note">Mockup: thin-lens stand-in physics</span>
+  </header>
+  <div class="fw-tabpanel">
+    <div class="fw-tool">
+      <aside class="fw-controls" id="controls" aria-label="Controls"></aside>
+      <main class="fw-displays" id="displays" aria-label="Displays"></main>
+    </div>
+  </div>
+</div>
+<div class="proto-bar" role="toolbar" aria-label="Prototype variant switcher">
+  <button type="button" id="proto-prev" aria-label="Previous variant">←</button>
+  <span id="proto-label"></span>
+  <button type="button" id="proto-next" aria-label="Next variant">→</button>
+</div>
+
+<script type="module">
+/* ───────────────────────── Stand-in physics ───────────────────────── */
+const PARTICLES = {
+  e: { sym: 'e⁻', name: 'electron', Z: -1, m: 0.51099895 },     // m in MeV/c²
+  p: { sym: 'p', name: 'proton', Z: 1, m: 938.27208816 },
+  d: { sym: 'd', name: 'deuteron', Z: 1, m: 1875.61294257 },
+  a: { sym: 'α', name: 'alpha', Z: 2, m: 3727.3794066 },
+};
+const SIGMA = 4;        // mm, initial rms size in x and y
+const SIGMA_P = 0.25;   // mrad, initial rms angle (so a focus has a finite waist)
+const APERTURE = 25;    // mm, pole-tip radius
+const Z1 = 0.5;         // m, position of quad 1
+
+const S = {
+  particle: 'p', rel: false, K: 50, g: 5, l: 0.2, lattice: 'FD', d: 0.5,
+  z: 0, stop: 0, playing: false, speed: 1,
+};
+
+function kin() {
+  const P = PARTICLES[S.particle];
+  const p = S.rel ? Math.sqrt(S.K * S.K + 2 * S.K * P.m) : Math.sqrt(2 * P.m * S.K);   // MeV/c
+  const beta = S.rel ? p / (S.K + P.m) : Math.sqrt(2 * S.K / P.m);
+  const f = (p / 1000) / (0.299792458 * Math.abs(P.Z) * S.g * S.l);                      // m
+  return { P, p, beta, f };
+}
+
+/** The lattice: thin quads with 1/f in x and y. F focuses x (for this particle's charge). */
+function lattice() {
+  const { f } = kin();
+  const types = S.lattice.split('');
+  return types.map((t, i) => ({ type: t, z: Z1 + i * S.d, ix: (t === 'F' ? 1 : -1) / f, iy: (t === 'F' ? -1 : 1) / f, n: i + 1 }));
+}
+
+/** Cosine-like (C) and sine-like (S) rays in one plane at z. */
+function rays(quads, z, key) {
+  let C = 1, Cp = 0, Sn = 0, Sp = 1, zp = 0;
+  for (const q of quads) {
+    if (q.z > z) break;
+    const dz = q.z - zp; C += Cp * dz; Sn += Sp * dz; zp = q.z;
+    Cp -= C * q[key]; Sp -= Sn * q[key];
+  }
+  const dz = z - zp;
+  return { C: C + Cp * dz, S: Sn + Sp * dz, Cp, zp };
+}
+
+/** Distance past the last quad at which a parallel beam crosses the axis in a plane, or null. */
+function focusPast(quads, key) {
+  const last = quads[quads.length - 1];
+  const r = rays(quads, last.z, key);
+  return r.Cp < 0 && r.C > 0 ? r.C / -r.Cp : null;
+}
+
+function model() {
+  const k = kin();
+  const quads = lattice();
+  const last = quads[quads.length - 1];
+  const fx = focusPast(quads, 'ix'), fy = focusPast(quads, 'iy');
+  const far = Math.max(fx ?? 0, fy ?? 0, k.f);
+  const zEnd = last.z + Math.min(Math.max(far * 1.2, 1.5), 12);
+  const ftot = quads.length === 2 ? k.f * k.f / S.d : null;
+  return { ...k, quads, last, fx, fy, zEnd, ftot };
+}
+
+/* A fixed Gaussian cloud (seeded, so it looks the same on every load). */
+const CLOUD = (() => {
+  let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const n = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  return Array.from({ length: 420 }, () => ({ x: n() * SIGMA, y: n() * SIGMA, xp: n() * SIGMA_P, yp: n() * SIGMA_P }));
+})();
+
+/* ───────────────────────── Formatting ───────────────────────── */
+const sig = (v, n = 3) => Number(v.toPrecision(n)).toString();
+function fmtEV(MeV) {
+  const eV = MeV * 1e6;
+  for (const [u, s] of [['TeV', 1e12], ['GeV', 1e9], ['MeV', 1e6], ['keV', 1e3]]) if (eV >= s) return `${sig(eV / s)} ${u}`;
+  return `${sig(eV)} eV`;
+}
+const fmtP = (p) => p >= 1000 ? `${sig(p / 1000)} GeV/c` : p >= 1 ? `${sig(p)} MeV/c` : `${sig(p * 1000)} keV/c`;
+const fmtL = (m) => Math.abs(m) >= 1 ? `${sig(m)} m` : Math.abs(m) >= 0.01 ? `${sig(m * 100)} cm` : `${sig(m * 1000)} mm`;
+
+/* ───────────────────────── Variants ───────────────────────── */
+const VARIANTS = { A: 'Beside, stepped', B: 'Stacked, animated', C: 'Filmstrip, scrubbed' };
+let variant = new URLSearchParams(location.search).get('variant')?.toUpperCase();
+if (!VARIANTS[variant]) variant = 'A';
+
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+let T;   // theme colours, read once the CSS is in
+const readTheme = () => {
+  T = {
+    bg: css('--fw-plot-bg'), grid: css('--fw-plot-grid'), axis: css('--fw-plot-axis'), text: css('--fw-plot-text'),
+    ink: css('--fw-plot-ink'), muted: css('--fw-plot-muted'), x: css('--fw-plot-trace-1'), y: css('--fw-plot-trace-2'),
+    accent: css('--fw-plot-trace-3'), green: css('--fw-green'), font: css('--fw-plot-font'),
+  };
+};
+const font = (px, bold) => `${bold ? 'bold ' : ''}${px}px ${T.font}`;
+
+/* ───────────────────────── Controls ───────────────────────── */
+function slider(id, name, unit, min, max, step, value, shown) {
+  return `<div class="fw-slider"><div class="fw-slider-header"><span class="fw-control-name">${name}</span>
+    <span class="qp-val" id="${id}-v">${shown}</span></div>
+    <div class="fw-slider-row"><input class="fw-range" type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${name}${unit ? ` (${unit})` : ''}"></div></div>`;
+}
+const seg = (id, items, cur, label) => `<div class="qp-seg" role="group" aria-label="${label}" id="${id}">${items
+  .map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${v === cur}">${t}</button>`).join('')}</div>`;
+
+function controlsHTML() {
+  const particle = `<div class="fw-section"><div class="fw-section-label">Beam</div>
+    <div class="fw-select"><label for="c-particle">Particle</label><select id="c-particle">${Object.entries(PARTICLES)
+      .map(([k, p]) => `<option value="${k}" ${k === S.particle ? 'selected' : ''}>${p.sym} (${p.name})</option>`).join('')}</select></div>
+    <label class="fw-toggle"><input type="checkbox" id="c-rel" ${S.rel ? 'checked' : ''}> Relativity</label>
+    ${slider('c-K', 'K', 'kinetic energy', -3, 4, 0.01, Math.log10(S.K), fmtEV(S.K))}
+    <div class="qp-metric">p <b id="r-p"></b></div>
+    <div class="qp-metric">v/c <b id="r-vc"></b></div>
+    <div class="qp-metric">K/mc² <b id="r-kmc"></b></div></div>`;
+  const quad = `<div class="fw-section"><div class="fw-section-label">Quadrupole</div>
+    ${slider('c-g', 'g', 'T/m', 0.5, 40, 0.1, S.g, `${S.g} T/m`)}
+    ${slider('c-l', 'ℓ', 'm', 0.05, 1, 0.01, S.l, `${S.l} m`)}
+    <div class="qp-metric big">f = p/(qgℓ) <b id="r-f"></b></div></div>`;
+  let lat;
+  if (variant === 'A') {
+    lat = `<div class="fw-select"><label for="c-lat">Lattice</label><select id="c-lat">${[['F', 'Single F'], ['D', 'Single D'], ['FD', 'Pair FD'], ['DF', 'Pair DF']]
+      .map(([v, t]) => `<option value="${v}" ${v === S.lattice ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
+  } else if (variant === 'B') {
+    lat = seg('c-n', [['1', 'Single'], ['2', 'Pair']], String(S.lattice.length), 'Number of quads')
+      + `<div class="qp-row" style="margin-bottom:4px"><span class="fw-hint">Quad 1</span></div>`
+      + seg('c-first', [['F', 'F (focus x)'], ['D', 'D (focus y)']], S.lattice[0], 'Quad 1 type');
+  } else {
+    lat = seg('c-lat4', [['F', 'F'], ['D', 'D'], ['FD', 'FD'], ['DF', 'DF']], S.lattice, 'Lattice');
+  }
+  const pair = S.lattice.length === 2;
+  const dSlider = `<div class="fw-control" ${pair ? '' : 'hidden'}>${slider('c-d', 'd', 'quad spacing, m', 0.1, 3, 0.05, S.d, `${S.d} m`)}</div>`;
+  const dHint = variant === 'C' && pair ? '<div class="fw-hint" style="margin-top:-6px">or drag quad 2 in the side view</div>' : '';
+  const latSec = `<div class="fw-section"><div class="fw-section-label">Lattice</div>${lat}${dSlider}${dHint}</div>`;
+
+  let cloud;
+  if (variant === 'A') {
+    cloud = `<div class="fw-section"><div class="fw-section-label">Cloud</div>
+      <ol class="qp-stops" id="r-stops"></ol>
+      <div class="qp-btns"><button class="fw-button" id="c-back" type="button">◀ Back</button>
+      <button class="fw-button" id="c-step" type="button">Step ▶</button>
+      <button class="fw-reset" id="c-reset" type="button" title="Back to the entrance">↺</button></div></div>`;
+  } else if (variant === 'B') {
+    cloud = `<div class="fw-section"><div class="fw-section-label">Cloud</div>
+      <div class="qp-btns"><button class="fw-button" id="c-play" type="button">${S.playing ? 'Pause' : 'Play'}</button>
+      <button class="fw-reset" id="c-reset" type="button" title="Reset">↺</button>
+      <button class="fw-button" id="c-end" type="button">Run to end</button></div>
+      ${slider('c-speed', 'speed', '', 0.25, 4, 0.25, S.speed, `${S.speed}×`)}
+      <div class="fw-hint">Slows inside each quad so the force arrows can be read.</div></div>`;
+  } else {
+    cloud = `<div class="fw-section"><div class="fw-section-label">Cloud</div>
+      ${slider('c-z', 'z', 'm', 0, 1, 0.001, 0, '')}
+      <div class="fw-hint">Or drag the cursor in the side view.</div></div>
+      <div class="fw-section" id="r-focal-c"></div>`;
+  }
+  return particle + quad + latSec + cloud;
+}
+
+function displaysHTML() {
+  const badge = '<div class="qp-vc" id="r-badge" hidden>v &gt; c: Newtonian model invalid</div>';
+  if (variant === 'A') {
+    return `${badge}<div class="qp-grid">
+      <div class="fw-display" id="d-xsec"><canvas id="cv-xsec" aria-label="Cross-section (x–y)"></canvas></div>
+      <div class="fw-display" id="d-side"><canvas id="cv-side" aria-label="Side view along z"></canvas></div>
+      <div class="fw-display qp-strip" id="r-focal"></div></div>`;
+  }
+  if (variant === 'B') {
+    return `${badge}<div class="qp-grid">
+      <div class="fw-display" id="d-side"><canvas id="cv-side" aria-label="Side view along z"></canvas></div>
+      <div class="fw-display" id="d-xsec"><canvas id="cv-xsec" aria-label="Cross-section (x–y)"></canvas></div>
+      <div class="fw-display qp-card" id="r-focal"></div></div>`;
+  }
+  return `${badge}<div class="qp-grid">
+    <div class="fw-display" id="d-side"><canvas id="cv-side" aria-label="Side view along z"></canvas></div>
+    <div class="fw-display qp-film" id="d-film"></div></div>`;
+}
+
+/* ───────────────────────── Stops (variant A) ───────────────────────── */
+function stops(M) {
+  const s = [{ z: 0, label: 'Entrance' }];
+  M.quads.forEach((q) => s.push({ z: q.z, label: `Quad ${q.n} (${q.type})` }));
+  if (M.fx != null && M.last.z + M.fx <= M.zEnd) s.push({ z: M.last.z + M.fx, label: 'x focus' });
+  if (M.fy != null && M.last.z + M.fy <= M.zEnd) s.push({ z: M.last.z + M.fy, label: 'y focus' });
+  s.sort((a, b) => a.z - b.z);
+  if (s.length < M.quads.length + 2) s.push({ z: M.zEnd, label: 'Exit' });
+  return s;
+}
+
+/* ───────────────────────── Drawing ───────────────────────── */
+function fitCanvas(cv) {
+  const r = cv.getBoundingClientRect(); const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+  if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+
+function arrow(ctx, x1, y1, x2, y2, head = 6) {
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  const a = Math.atan2(y2 - y1, x2 - x1);
+  ctx.beginPath(); ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - head * Math.cos(a - 0.45), y2 - head * Math.sin(a - 0.45));
+  ctx.lineTo(x2 - head * Math.cos(a + 0.45), y2 - head * Math.sin(a + 0.45)); ctx.closePath(); ctx.fill();
+}
+
+/** Which quad the cloud is in at z (within a visual half-width), else null. */
+function inQuad(M, z) {
+  const tol = Math.max(S.l / 2, M.zEnd * 0.012);
+  return M.quads.find((q) => Math.abs(z - q.z) <= tol) ?? null;
+}
+
+/** The x–y cross-section at z: pole tips, field lines, cloud, force arrows. */
+function drawXsec(cv, M, z, { title, compact = false } = {}) {
+  const { ctx, w, h } = fitCanvas(cv);
+  const head = compact ? 22 : 26;
+  const side = Math.min(w, h - head) - (compact ? 8 : 16);
+  const cx = w / 2, cy = head + (h - head) / 2;
+  const sc = side / 2 / (APERTURE * 1.45);      // px per mm
+  const q = inQuad(M, z);
+  const near = q ?? M.quads.reduce((a, b) => (Math.abs(b.z - z) < Math.abs(a.z - z) ? b : a));
+  // Pole polarity: F focuses x for this charge, so the poles swap for a negative particle.
+  const sgn = (near.type === 'F' ? 1 : -1) * Math.sign(M.P.Z);
+  const R = APERTURE;
+  const X = (mm) => cx + mm * sc, Y = (mm) => cy - mm * sc;
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(cx - side / 2, cy - side / 2, side, side); ctx.clip();
+  // Pole tips: regions beyond the hyperbolas |xy| = R²/2.
+  const L = APERTURE * 1.5;
+  for (const [sx, sy] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+    ctx.beginPath();
+    const pts = [];
+    for (let i = 0; i <= 40; i++) { const xm = R * R / (2 * L) + (L - R * R / (2 * L)) * i / 40; pts.push([xm, R * R / (2 * xm)]); }
+    pts.forEach(([a, b], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, X(sx * a), Y(sy * b)));
+    ctx.lineTo(X(sx * L), Y(sy * L)); ctx.closePath();
+    const south = sx * sy * sgn > 0;
+    ctx.fillStyle = q ? (south ? '#C9D6E6' : '#EBCACA') : T.grid;
+    ctx.strokeStyle = q ? T.axis : T.muted; ctx.lineWidth = 1.5; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = q ? T.ink : T.text; ctx.font = font(compact ? 13 : 15, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(south ? 'S' : 'N', X(sx * R * 1.08), Y(sy * R * 1.08));
+  }
+  // Field lines (only inside a quad): y² − x² = c, from N to S.
+  if (q) {
+    ctx.strokeStyle = T.axis; ctx.fillStyle = T.axis; ctx.lineWidth = 1; ctx.globalAlpha = 0.55;
+    const rmax = R * 0.95;
+    for (const c of [0.12, 0.35, 0.65].map((k) => k * R * R)) {
+      for (const [flip, br] of [[false, 1], [false, -1], [true, 1], [true, -1]]) {
+        const pts = [];
+        for (let t = -R; t <= R; t += R / 40) {
+          const u = br * Math.sqrt(c + t * t); const [x, y] = flip ? [u, t] : [t, u];
+          if (Math.hypot(x, y) < rmax) pts.push([x, y]);
+        }
+        if (pts.length < 2) continue;
+        ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, X(x), Y(y))); ctx.stroke();
+        const [mx, my] = flip ? [br * Math.sqrt(c), 0] : [0, br * Math.sqrt(c)];
+        const bx = sgn * my, by = sgn * mx; const n = Math.hypot(bx, by);
+        arrow(ctx, X(mx - 2 * bx / n), Y(my - 2 * by / n), X(mx + 2 * bx / n), Y(my + 2 * by / n), 6);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  // Axes.
+  ctx.strokeStyle = T.grid; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(X(-L), cy); ctx.lineTo(X(L), cy); ctx.moveTo(cx, Y(L)); ctx.lineTo(cx, Y(-L)); ctx.stroke();
+  // The cloud.
+  const rx = rays(M.quads, z, 'ix'), ry = rays(M.quads, z, 'iy');
+  ctx.fillStyle = T.ink;
+  const pos = CLOUD.map((p) => [rx.C * p.x + rx.S * p.xp, ry.C * p.y + ry.S * p.yp]);
+  for (const [x, y] of pos) {
+    if (Math.hypot(x, y) > R) { ctx.globalAlpha = 0.35; } else { ctx.globalAlpha = 0.75; }
+    ctx.beginPath(); ctx.arc(X(x), Y(y), compact ? 1.4 : 1.8, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // Force arrows on a subset: F ∝ (−x, +y) in an F quad, the reverse in D.
+  if (q) {
+    const s = q.type === 'F' ? 1 : -1;
+    ctx.strokeStyle = T.accent; ctx.fillStyle = T.accent; ctx.lineWidth = 2;
+    // On particles around the cloud's 2.2σ ellipse, so the pattern reads at a glance.
+    const ax = 2.2 * Math.hypot(rx.C * SIGMA, rx.S * SIGMA_P), ay = 2.2 * Math.hypot(ry.C * SIGMA, ry.S * SIGMA_P);
+    const k = (compact ? 26 : 40) / Math.max(ax, ay);   // px of arrow per mm from the axis (stand-in scale: the largest is 40 px)
+    const n = compact ? 10 : 16;
+    for (let i = 0; i < n; i++) {
+      const a = (2 * Math.PI * (i + 0.5)) / n; const x = ax * Math.cos(a), y = ay * Math.sin(a);
+      ctx.beginPath(); ctx.arc(X(x), Y(y), 3, 0, 7); ctx.fill();
+      arrow(ctx, X(x), Y(y), X(x) - s * k * x, Y(y) - s * k * y, 7);
+    }
+  }
+  ctx.restore();
+  // Frame and labels.
+  ctx.strokeStyle = T.axis; ctx.lineWidth = 1; ctx.strokeRect(cx - side / 2, cy - side / 2, side, side);
+  ctx.font = font(13); ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = T.x; ctx.textAlign = 'right'; ctx.fillText('x', cx + side / 2 - 6, cy - 6);
+  ctx.fillStyle = T.y; ctx.textAlign = 'left'; ctx.fillText('y', cx + 6, cy - side / 2 + 16);
+  if (!compact) {
+    // 10 mm scale bar.
+    ctx.strokeStyle = T.text; ctx.fillStyle = T.text; ctx.lineWidth = 2;
+    const bx = cx - side / 2 + 12, by = cy + side / 2 - 12;
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + 10 * sc, by); ctx.stroke();
+    ctx.textAlign = 'left'; ctx.fillText('10 mm', bx + 10 * sc + 6, by + 4);
+    if (q) {
+      ctx.textAlign = 'right'; ctx.fillStyle = T.text;
+      ctx.fillText(q.type === 'F' ? 'focuses x, defocuses y' : 'focuses y, defocuses x', cx + side / 2 - 8, cy + side / 2 - 10);
+    }
+  }
+  ctx.fillStyle = T.ink; ctx.font = font(compact ? 13 : 14, true); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(title ?? `Cross-section at z = ${sig(z, 3)} m${q ? `: in quad ${q.n} (${q.type})` : ''}`, compact ? 8 : 12, compact ? 16 : 19);
+}
+
+/** The side view along z: quads, x and y envelopes (2σ), foci, the cursor. */
+let sideGeom = null;
+function drawSide(cv, M, { cursor = null, bracket = false } = {}) {
+  const { ctx, w, h } = fitCanvas(cv);
+  const ml = 58, mr = 18, mt = 48, mb = 44;
+  const pw = w - ml - mr, ph = h - mt - mb;
+  const Ymax = APERTURE * 1.5;
+  const X = (z) => ml + (z / M.zEnd) * pw, Y = (mm) => mt + ph / 2 - (mm / Ymax) * (ph / 2);
+  sideGeom = { X, ml, pw, zEnd: M.zEnd, Y };
+  ctx.font = font(13); ctx.fillStyle = T.text; ctx.strokeStyle = T.grid; ctx.lineWidth = 1;
+  // Grid and ticks.
+  const step = [0.1, 0.2, 0.25, 0.5, 1, 2, 5].find((s) => M.zEnd / s <= 10) ?? 5;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let z = 0; z <= M.zEnd + 1e-9; z += step) {
+    ctx.beginPath(); ctx.moveTo(X(z), mt); ctx.lineTo(X(z), mt + ph); ctx.stroke();
+    ctx.fillText(sig(z, 3), X(z), mt + ph + 6);
+  }
+  ctx.fillText('z (m)', ml + pw / 2, mt + ph + 24);
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const mm of [-25, 0, 25]) { ctx.beginPath(); ctx.moveTo(ml, Y(mm)); ctx.lineTo(ml + pw, Y(mm)); ctx.stroke(); ctx.fillText(String(mm), ml - 6, Y(mm)); }
+  ctx.save(); ctx.translate(16, mt + ph / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText('x, y (mm)', 0, 0); ctx.restore();
+  // Beam pipe (the pole-tip radius).
+  ctx.strokeStyle = T.axis; ctx.setLineDash([5, 4]);
+  for (const mm of [APERTURE, -APERTURE]) { ctx.beginPath(); ctx.moveTo(ml, Y(mm)); ctx.lineTo(ml + pw, Y(mm)); ctx.stroke(); }
+  ctx.setLineDash([]);
+  // Quads: pole pieces above and below the pipe, ℓ wide (at least a few px).
+  for (const q of M.quads) {
+    const qw = Math.max(8, (S.l / M.zEnd) * pw);
+    ctx.fillStyle = q.type === 'F' ? '#C9D6E6' : '#EBCACA'; ctx.strokeStyle = T.axis;
+    for (const [a, b] of [[APERTURE, Ymax], [-Ymax, -APERTURE]]) {
+      ctx.fillRect(X(q.z) - qw / 2, Y(b), qw, Y(a) - Y(b)); ctx.strokeRect(X(q.z) - qw / 2, Y(b), qw, Y(a) - Y(b));
+    }
+    ctx.fillStyle = T.ink; ctx.font = font(13, true); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(`Q${q.n} ${q.type}`, X(q.z), mt - 4);
+  }
+  // Envelopes.
+  const N = 500;
+  const env = (key, sgnK) => Array.from({ length: N + 1 }, (_, i) => {
+    const z = (i / N) * M.zEnd; const r = rays(M.quads, z, key);
+    return [z, 2 * Math.hypot(r.C * SIGMA, r.S * SIGMA_P)];
+  });
+  ctx.save(); ctx.beginPath(); ctx.rect(ml, mt, pw, ph); ctx.clip();
+  for (const [key, col, dash] of [['iy', T.y, [7, 4]], ['ix', T.x, []]]) {
+    const e = env(key);
+    ctx.fillStyle = col; ctx.globalAlpha = 0.1; ctx.beginPath();
+    e.forEach(([z, a], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, X(z), Y(a)));
+    for (let i = e.length - 1; i >= 0; i--) ctx.lineTo(X(e[i][0]), Y(-e[i][1]));
+    ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(dash);
+    for (const s of [1, -1]) { ctx.beginPath(); e.forEach(([z, a], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, X(z), Y(s * a))); ctx.stroke(); }
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+  // Foci.
+  ctx.font = font(13, true); ctx.textBaseline = 'top';
+  const foci = [['x', M.fx, T.x], ['y', M.fy, T.y]].filter(([, f]) => f != null);
+  for (const [pl, f, col] of foci) {
+    const z = M.last.z + f;
+    if (z > M.zEnd) {
+      ctx.fillStyle = col; ctx.textAlign = 'right';
+      ctx.fillText(`${pl} focus at ${sig(z, 3)} m →`, ml + pw - 4, pl === 'x' ? mt + 4 : mt + 22);
+      continue;
+    }
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(X(z), mt); ctx.lineTo(X(z), mt + ph); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(X(z), Y(0) - 7); ctx.lineTo(X(z) - 6, Y(0) - 16); ctx.lineTo(X(z) + 6, Y(0) - 16); ctx.closePath(); ctx.fill();
+    ctx.textAlign = 'center'; ctx.fillText(`${pl} focus`, X(z), mt + 4 + (pl === 'y' && foci.length === 2 && Math.abs(M.fx - M.fy) * pw / M.zEnd < 70 ? 18 : 0));
+  }
+  // The pair's overall focal length, f²/d past quad 2 (the mean of the x and y foci).
+  if (M.ftot != null && M.last.z + M.ftot <= M.zEnd) {
+    const z = M.last.z + M.ftot;
+    ctx.strokeStyle = T.green; ctx.fillStyle = T.green; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(X(z), Y(0), 6, 0, 7); ctx.stroke();
+    if (bracket) {
+      const yb = mt + ph - 26;
+      ctx.lineWidth = 1.5;
+      arrow(ctx, X(M.last.z) + 2, yb, X(z) - 2, yb, 7); arrow(ctx, X(z) - 2, yb, X(M.last.z) + 2, yb, 7);
+      ctx.font = font(14, true); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      const meas = M.fx != null && M.fy != null ? `mean of foci ${sig((M.fx + M.fy) / 2)} m` : 'x focus virtual';
+      ctx.fillText(`f²/d = ${sig(M.ftot)} m   ·   ${meas}`, (X(M.last.z) + X(z)) / 2, yb - 4);
+    } else {
+      ctx.font = font(13, true); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText('f²/d', X(z), mt + ph - 20); ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(X(z), Y(0) + 7); ctx.lineTo(X(z), mt + ph - 22); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  // Cursor.
+  if (cursor != null) {
+    ctx.strokeStyle = T.accent; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(X(cursor), mt); ctx.lineTo(X(cursor), mt + ph); ctx.stroke();
+    ctx.fillStyle = T.accent; ctx.beginPath(); ctx.moveTo(X(cursor), mt + ph); ctx.lineTo(X(cursor) - 7, mt + ph + 9); ctx.lineTo(X(cursor) + 7, mt + ph + 9); ctx.closePath(); ctx.fill();
+  }
+  // Legend.
+  ctx.font = font(13); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const lx = ml + 10, ly = Y(-APERTURE) + 14;
+  ctx.strokeStyle = T.x; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 22, ly); ctx.stroke();
+  ctx.fillStyle = T.text; ctx.fillText('x (2σ)', lx + 28, ly);
+  ctx.strokeStyle = T.y; ctx.setLineDash([7, 4]); ctx.beginPath(); ctx.moveTo(lx + 92, ly); ctx.lineTo(lx + 114, ly); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillText('y (2σ)', lx + 120, ly);
+  ctx.fillStyle = T.ink; ctx.font = font(14, true); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText('Side view along z', 10, 19);
+}
+
+/* ───────────────────────── Readouts ───────────────────────── */
+function focalHTML(M, compact) {
+  if (M.quads.length === 1) {
+    const q = M.quads[0];
+    const pl = q.type === 'F' ? 'x' : 'y', other = q.type === 'F' ? 'y' : 'x';
+    return `<span>One quad: <span class="qp-${pl}">${pl}</span> focuses at f = <b>${fmtL(M.f)}</b> past Q1;
+      <span class="qp-${other}">${other}</span> diverges (from a virtual focus f before Q1).</span>
+      <span class="qp-dim">Choose a pair to focus both planes.</span>`;
+  }
+  const x = M.fx != null ? fmtL(M.fx) : 'virtual (d > f)';
+  const y = M.fy != null ? fmtL(M.fy) : 'virtual';
+  const mean = M.fx != null && M.fy != null ? (M.fx + M.fy) / 2 : null;
+  const ok = mean != null && Math.abs(mean - M.ftot) / M.ftot < 0.01;
+  const sep = compact ? '<br>' : '</span><span>';
+  return `<span>Past Q2: <span class="qp-x">x focus</span> <b>${x}</b>, <span class="qp-y">y focus</span> <b>${y}</b>${sep}mean <b>${mean != null ? fmtL(mean) : 'none'}</b>${sep}1/f_total = d/f², so f_total = f²/d = <b>${fmtL(M.ftot)}</b> ${ok ? '<span class="qp-ok">✓</span>' : ''}</span>`;
+}
+
+/* ───────────────────────── Render ───────────────────────── */
+let M;
+function update() {
+  M = model();
+  const vc = M.beta;
+  $('r-p').textContent = fmtP(M.p);
+  $('r-vc').textContent = sig(vc, 3); $('r-vc').classList.toggle('bad', !S.rel && vc > 1);
+  $('r-kmc').textContent = sig(S.K / M.P.m, 3);
+  $('r-f').textContent = fmtL(M.f);
+  $('r-badge').hidden = !(!S.rel && vc > 1);
+  $('c-K-v').textContent = fmtEV(S.K);
+  S.z = Math.min(S.z, M.zEnd);
+
+  if (variant === 'A') {
+    const st = stops(M); S.stop = Math.min(S.stop, st.length - 1); S.z = st[S.stop].z;
+    $('r-stops').innerHTML = st.map((s, i) => `<li ${i === S.stop ? 'aria-current="true"' : ''}>${s.label} <span class="qp-dim">z = ${sig(s.z, 3)} m</span></li>`).join('');
+    $('c-back').disabled = S.stop === 0; $('c-step').disabled = S.stop === st.length - 1;
+    drawSide($('cv-side'), M, { cursor: S.z });
+    drawXsec($('cv-xsec'), M, S.z, { title: `${st[S.stop].label}: z = ${sig(S.z, 3)} m` });
+    $('r-focal').innerHTML = focalHTML(M, false);
+  } else if (variant === 'B') {
+    drawSide($('cv-side'), M, { cursor: S.z, bracket: true });
+    drawXsec($('cv-xsec'), M, S.z);
+    $('r-focal').innerHTML = `<h3>Focal check</h3>${focalHTML(M, true)}${M.quads.length === 2 ? `<p class="qp-dim" style="margin:10px 0 0">The bracket on the side view runs from Q2 to f²/d; the green ring marks it.</p>` : ""}`;
+    $('c-play').textContent = S.playing ? 'Pause' : 'Play';
+  } else {
+    drawSide($('cv-side'), M, { cursor: S.z });
+    const film = $('d-film');
+    const frames = [{ z: 0, t: 'Entrance' }, ...M.quads.map((q) => ({ z: q.z, t: `Quad ${q.n} (${q.type})` })), { z: S.z, t: `Cursor: z = ${sig(S.z, 3)} m` }];
+    if (film.children.length !== frames.length) film.innerHTML = frames.map((_, i) => `<div><canvas id="cv-f${i}" aria-label="Cross-section ${i + 1}"></canvas></div>`).join('');
+    frames.forEach((f, i) => drawXsec($(`cv-f${i}`), M, f.z, { title: f.t, compact: true }));
+    $('c-z').max = M.zEnd; $('c-z').value = S.z; $('c-z-v').textContent = `${sig(S.z, 3)} m`;
+    $('r-focal-c').innerHTML = `<div class="fw-section-label">Focal check</div><div class="fw-hint" style="font-size:14px; color:var(--fw-text)">${focalHTML(M, true)}</div>`;
+  }
+}
+
+function build() {
+  document.body.dataset.variant = variant;
+  $('controls').innerHTML = controlsHTML();
+  $('displays').innerHTML = displaysHTML();
+  bind();
+  update();
+}
+
+function bind() {
+  const on = (id, ev, fn) => $(id)?.addEventListener(ev, fn);
+  on('c-particle', 'change', (e) => { S.particle = e.target.value; update(); });
+  on('c-rel', 'change', (e) => { S.rel = e.target.checked; update(); });
+  on('c-K', 'input', (e) => { S.K = 10 ** Number(e.target.value); update(); });
+  on('c-g', 'input', (e) => { S.g = Number(e.target.value); $('c-g-v').textContent = `${S.g} T/m`; update(); });
+  on('c-l', 'input', (e) => { S.l = Number(e.target.value); $('c-l-v').textContent = `${S.l} m`; update(); });
+  on('c-d', 'input', (e) => { S.d = Number(e.target.value); $('c-d-v').textContent = `${S.d} m`; update(); });
+  const setLattice = (v) => { S.lattice = v; S.stop = 0; build(); };
+  on('c-lat', 'change', (e) => setLattice(e.target.value));
+  $('c-lat4')?.addEventListener('click', (e) => { const v = e.target.closest('button')?.dataset.v; if (v) setLattice(v); });
+  $('c-n')?.addEventListener('click', (e) => {
+    const v = e.target.closest('button')?.dataset.v; if (!v) return;
+    const f = S.lattice[0]; setLattice(v === '1' ? f : f + (f === 'F' ? 'D' : 'F'));
+  });
+  $('c-first')?.addEventListener('click', (e) => {
+    const f = e.target.closest('button')?.dataset.v; if (!f) return;
+    setLattice(S.lattice.length === 1 ? f : f + (f === 'F' ? 'D' : 'F'));
+  });
+  on('c-step', 'click', () => { S.stop++; update(); });
+  on('c-back', 'click', () => { S.stop = Math.max(0, S.stop - 1); update(); });
+  on('c-reset', 'click', () => { S.stop = 0; S.z = 0; S.playing = false; update(); });
+  on('c-play', 'click', () => { if (S.z >= M.zEnd) S.z = 0; S.playing = !S.playing; update(); if (S.playing) loop(); });
+  on('c-end', 'click', () => { S.playing = false; S.z = M.zEnd; update(); });
+  on('c-speed', 'input', (e) => { S.speed = Number(e.target.value); $('c-speed-v').textContent = `${S.speed}×`; });
+  on('c-z', 'input', (e) => { S.z = Number(e.target.value); update(); });
+
+  // Variant C: drag the cursor, or quad 2 (sets d), on the side view.
+  if (variant === 'C') {
+    const cv = $('cv-side'); let drag = null;
+    const zAt = (e) => { const r = cv.getBoundingClientRect(); return ((e.clientX - r.left - sideGeom.ml) / sideGeom.pw) * sideGeom.zEnd; };
+    cv.style.cursor = 'ew-resize';
+    cv.addEventListener('pointerdown', (e) => {
+      const z = zAt(e);
+      const q2 = M.quads[1];
+      drag = q2 && Math.abs(sideGeom.X(z) - sideGeom.X(q2.z)) < 10 ? 'd' : 'z';
+      cv.setPointerCapture(e.pointerId); move(e);
+    });
+    const move = (e) => {
+      if (!drag) return;
+      const z = zAt(e);
+      if (drag === 'd') { S.d = Math.min(3, Math.max(0.1, Math.round((z - Z1) * 20) / 20)); $('c-d').value = S.d; $('c-d-v').textContent = `${S.d} m`; }
+      else S.z = Math.min(M.zEnd, Math.max(0, z));
+      update();
+    };
+    cv.addEventListener('pointermove', move);
+    cv.addEventListener('pointerup', () => { drag = null; });
+  }
+}
+
+// Variant B: the cloud's animation, slowed inside each quad.
+let last = 0;
+function loop(t) {
+  if (!S.playing || variant !== 'B') return;
+  if (t && last) {
+    const dt = Math.min(0.05, (t - last) / 1000);
+    const slow = inQuad(M, S.z) ? 0.15 : 1;
+    S.z += dt * S.speed * slow * (M.zEnd / 5);
+    if (S.z >= M.zEnd) { S.z = M.zEnd; S.playing = false; }
+    update();
+  }
+  last = t ?? 0;
+  if (S.playing) requestAnimationFrame(loop); else last = 0;
+}
+
+new ResizeObserver(() => M && update()).observe($('displays'));
+
+/* ───────────────────────── Prototype variant switcher ───────────────────────── */
+const keys = Object.keys(VARIANTS);
+function setVariant(v) {
+  variant = v; S.playing = false;
+  const u = new URL(location.href); u.searchParams.set('variant', v); history.replaceState(null, '', u);
+  $('proto-label').textContent = `${v} · ${VARIANTS[v]}`;
+  build();
+}
+const step = (d) => setVariant(keys[(keys.indexOf(variant) + d + keys.length) % keys.length]);
+$('proto-prev').onclick = () => step(-1); $('proto-next').onclick = () => step(1);
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest('input:not([type=checkbox]), select, textarea')) return;
+  if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1);
+});
+await document.fonts.ready;
+readTheme();
+setVariant(variant);
+</script>
+</body>
+</html>
