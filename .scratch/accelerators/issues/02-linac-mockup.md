@@ -24,6 +24,25 @@ Spec: .scratch/accelerators/spec.md (vocabulary from GLOSSARY.md; respects ADRs 
 - [ ] The instructor has reviewed and approved it; the verdict is recorded under `## Answer` here, and any changes are written back into the spec
 - [ ] After approval, the prototype moves to the throwaway branch `prototype/accelerators-linac` and is deleted from `accelerators`
 
+## Answer
+
+**First review (2026-12-10): not yet approved.** The instructor settled the points below and asked for the mockup to be revised to show them, for a second look before approval.
+
+- **Variant A**, whole machine + zoom. The readouts stay in the strip at the top of the Display area.
+- **Step ▶ and ◀ Back** join the time Controls. Step runs on to the next gap crossing and pauses there, Back returns to the previous crossing, and Play, Run to end and Reset are unchanged.
+- **Tube indexing:** tube 1 carries the injection speed. L_n = v_n/(2f₀), where v_n is the speed inside tube n (the speed after gap n − 1, with v₁ = v_inj), so L₁ → 0 as K_inj → 0. The spec is corrected to match.
+- **Tube table:**
+  - v is given in **m/µs**, with a **β = v/c** toggle. With f in MHz, L_n = v_n/(2f) then comes out directly in metres.
+  - The table keeps paging (‹ ›) instead of scrolling.
+  - It can be hidden, so students can compute it by hand first. Hiding it also hides the total-length readout, while the to-scale drift-tube diagram and its scale bar stay.
+  - In the free Tool, a "Show tube table" switch is on by default. An Activity Task can start the table hidden and lock it until the student submits their own table.
+- **Gap-voltage Display** (new). It shares a tabbed cell with φ vs gap, and the gap-voltage tab shows first.
+  - The x-axis is one RF period (0–360°, with ns underneath), and a cursor sweeps across it as time runs.
+  - It plots V_gap(t) for the odd and even gaps as two curves in two new colours, kept apart from the +/− tube tints. Each gap on the drift-tube diagram is outlined in its colour.
+  - Each arrival leaves a dot on its gap's curve: on the crest when tuned, drifting when detuned. This is what φ vs gap sums up.
+  - The half of the cycle that accelerates the chosen particle is shaded (it flips for an electron), and the crest is marked.
+  - The reason: φ vs gap alone won't be clear to students unless they see the gap field oscillate and where the particle meets it relative to the peak.
+
 ## Comments
 
 **Mockup ready for the instructor's review** (branch `prototype/accelerators-linac`, file `tools/accelerators/linac.prototype.html`, not linked from any listing). Open it with `node scripts/static-server.js 4173`, then http://localhost:4173/tools/accelerators/linac.prototype.html. Switch variants with `?variant=A|B|C`, the header switcher, or ← → (when no field has focus). `?tasks=1` (or the header checkbox) adds a stand-in 330 px Tasks column, to see the fit an Activity in the `side` layout would leave.
@@ -42,3 +61,24 @@ Points for the review beyond the variant choice:
 - The readouts sit in a strip at the top of the Display area rather than in the Controls column.
 
 Checked with Playwright at 1366×768, every variant, with and without the Tasks column (a Display area of 1116 and 786 px), playing, detuned to the end, and a 40-gap electron run: no Display scrolls and no drawn text is under 13 px. The mockup gets no tests (spec, Testing Decisions).
+
+**Mockup revised after the first review (2026-12-10)**, same file, for the second look. It is now variant A only: the B and C variants and the switcher are gone. Additions:
+- **◀ Back** and **Step ▶** in the time Controls.
+- A **Gap voltage** tab, shown first, sharing the middle cell with φ vs gap.
+- **Teal and purple gap colours**: teal for odd gaps and purple for even, on the drift-tube diagram and on the φ dots.
+- A **m/µs | β** switch on the tube table.
+- A **Show** switch for the table. Hiding it also hides the length readout and the length in the Build note.
+- In the stand-in Tasks column (header checkbox or `?tasks=1`), Task 1 hides and locks the table (🔒) until its stand-in Submit is pressed.
+
+Checked in the browser at 1366×768, with and without the Tasks column: default, stepped forward and back, detuned +3 % and +10 % (wrong-polarity arrivals ringed red in the unshaded half), an electron (the shading flips below the axis), and hiding / locking / submitting the table. No Display or the Controls column scrolls, no drawn text is under 13 px, and there are no console errors. A crash when a detuned rerun stopped before the gap being flashed is fixed.
+
+**Added after the second round of feedback (2026-12-10): an "Inject particles" toggle** at the top of the Time Controls, on by default.
+- **Off:** there is no particle, and only the RF runs. The tubes flip polarity, black arrows show the E field in each gap (from the + tube to the − tube) growing and reversing, and the Gap voltage cursor sweeps.
+  - Play loops for ever, and the speed reads in RF cycles/s.
+  - Step, Back and Run to end are disabled, and Reset goes back to phase 0.
+  - The readout strip shows f, the period and the gap V in place of K.
+- **On:** returns to injection, with one particle per run as before.
+
+Checked at 1366×768: the Controls column fits without scrolling, the loop wraps, turning injection back on resets and Step works, and there are no console errors.
+
+**Layout change (2026-12-10):** the tube table now sits in a tab behind **K vs gap** (left cell, K vs gap shown first), so the bottom row has two cells: K vs gap | Tube table on the left, and Gap voltage | φ vs gap on the right. The m/µs | β switch and the Show switch appear in the tab bar when the table tab is open. While a Task locks the table, its tab shows 🔒. At 1366×768 the table has room for all 12 rows on one page, and no Display scrolls.

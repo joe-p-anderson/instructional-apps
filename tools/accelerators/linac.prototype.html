@@ -3,23 +3,20 @@
   PROTOTYPE (throwaway): a clickable mockup of the Accelerators Tool's Linac Mode
   (.scratch/accelerators, ticket 02). Self-contained except for the v1 theme CSS: no Tool, no
   engine, no State. The physics is rough but honest (Newtonian or relativistic kinematics,
-  L_n = v_n/2f₀, ΔK = qV sin φ). Not linked from any listing.
+  L_n = v_n/2f₀ with v_n the speed inside tube n, ΔK = qV sin φ). Not linked from any listing.
 
-  Questions it answers: how the drift-tube diagram shows a long machine; where the K and φ vs gap
-  plots and the tube table sit; how the Build step reads beside the running V and f sliders; and
-  how gap polarity and a wrong-polarity arrival are shown.
-
-  Variants (?variant=A|B|C, the switcher in the header, or ← → when no field has focus):
-    A  Whole machine to scale, with Fit / ×4 / ×16 zoom; plots and table in a row below.
-    B  A true-scale window that follows the particle, with an overview strip of the whole
-       machine above it; the plots and the table share a tabbed area below.
-    C  Compressed scale (equal slot per tube, true length in a to-scale strip under it); table
-       under the diagram, plots stacked on the right; Controls split into ① Design / ② Run steps.
-  ?tasks=1 (or the header checkbox) adds a stand-in 330 px Tasks column, as an Activity would.
+  Second round: the instructor chose variant A (whole machine to scale, Fit / ×4 / ×16 zoom;
+  plots and table in a row below; readouts in a strip on top) and asked for:
+    - Step ▶ / ◀ Back between gap crossings;
+    - the tube table in m/µs with a β toggle, hideable (with the total length) so students can
+      compute it first: a "Show" switch in the Tool, and an Activity Task that hides and locks it
+      until the student submits (try the Tasks column);
+    - a Gap voltage tab, shown first and shared with φ vs gap: V_gap(t) over one RF period for the
+      odd and even gaps in their own colours, a sweeping cursor, and a dot for each arrival.
 
   Run: node scripts/static-server.js 4173, then open
-  http://localhost:4173/tools/accelerators/linac.prototype.html
-  Delete once the Linac Mode is built to the approved variant.
+  http://localhost:4173/tools/accelerators/linac.prototype.html  (?tasks=1 adds the Tasks column)
+  Delete once the Linac Mode is built.
 -->
 <html lang="en" class="fw-root">
 <head>
@@ -32,13 +29,13 @@
   .pr-bar { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
   .pr-badge { font: 700 11px/1 system-ui, sans-serif; letter-spacing: .08em; background: var(--fw-red); color: #fff;
     padding: 4px 7px; border-radius: 3px; }
-  .pr-bar select { font-family: var(--fw-font); font-size: 14px; background: var(--fw-bg); border: 1px solid var(--fw-border); }
   .pr-bar label { font-size: 13px; color: var(--fw-text-dim); display: flex; gap: 4px; align-items: center; }
-  .pr-bar .fw-button { font-size: 14px; padding: 1px 7px; letter-spacing: 0; }
   .fw-tab:disabled { cursor: not-allowed; opacity: .55; }
   .pr-tasks { padding: 12px; font-size: 14px; color: var(--fw-text-dim); }
   .pr-tasks[hidden] { display: none; }
-  .pr-tasks .card { border: 1px dashed var(--fw-border-dk); padding: 10px; margin-bottom: 10px; background: var(--fw-bg); }
+  .pr-tasks .card { border: 1px dashed var(--fw-border-dk); padding: 10px; margin-bottom: 10px; background: var(--fw-bg); line-height: 1.45; }
+  .pr-tasks .card .fw-button { margin-top: 8px; font-size: 14px; padding: 3px 10px; }
+  .pr-tasks .done { color: var(--fw-green); }
 
   /* Controls */
   .la-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
@@ -51,46 +48,42 @@
   .la-design-mark { position: relative; height: 16px; margin: -2px 38px 4px 0; }
   .la-design-mark em { position: absolute; right: -40px; top: 0; font-size: 13px; font-style: normal; color: var(--fw-text-dim); white-space: nowrap; }
   .la-design-mark em.off { color: var(--fw-yellow); }
-  .la-design-mark i { position: absolute; left: 0; top: 0; font-size: 13px; color: var(--fw-text-dim); }
+  .la-design-mark span { position: absolute; top: 0; transform: translateX(-50%); width: 0; height: 0;
+    border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 7px solid var(--fw-text-dim); }
   .la-speed { display: flex; align-items: center; gap: 8px; font-size: 15px; }
   .la-speed input { flex: 1; min-width: 0; }
   .la-speed output { font-size: 14px; color: var(--fw-blue); white-space: nowrap; }
-  .la-design-mark span { position: absolute; top: 0; transform: translateX(-50%); width: 0; height: 0;
-    border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 7px solid var(--fw-text-dim); }
-  .la-detune { font-size: 13px; color: var(--fw-text-dim); margin: -2px 0 8px; }
-  .la-detune.off { color: var(--fw-yellow); }
   .fw-slider { margin-bottom: 8px; }
-  .la-steps { display: flex; border-bottom: 2px solid var(--fw-border-dk); margin: 0 -12px 10px; padding: 0 6px; }
-  .la-steps .fw-tab { font-size: 14px; padding: 6px 10px 4px; }
-  .la-summary { font-size: 14px; line-height: 1.55; background: var(--fw-bg); border: 1px solid var(--fw-border);
-    padding: 6px 8px; margin-bottom: 10px; }
-  .la-summary b { color: var(--fw-blue); font-weight: normal; }
 
   /* Displays */
-  .la-grid { flex: 1; min-height: 0; display: grid; gap: 10px; }
+  .la-grid { flex: 1; min-height: 0; display: grid; gap: 10px;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    grid-template-rows: auto 220px minmax(0, 1fr); grid-template-areas: "read read" "diag diag" "left mid"; }
+  .la-ptabs .la-tools { margin-left: auto; display: flex; align-items: center; gap: 6px; padding: 2px 2px 3px; }
+  .la-ptabs .la-tools .la-seg { margin-left: 0; }
   .la-panel { position: relative; min-height: 0; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
   .la-panel > h2 { margin: 0; font-size: 13px; font-weight: normal; letter-spacing: .12em; text-transform: uppercase;
     color: var(--fw-text-dim); padding: 5px 9px 0; display: flex; gap: 10px; align-items: center; flex-shrink: 0; }
   .la-panel > h2 .sub { text-transform: none; letter-spacing: 0; font-style: italic; }
   .la-fill { flex: 1; min-height: 0; position: relative; }
   .la-fill > svg { position: absolute; inset: 0; display: block; }
-  .la-zoom { margin-left: auto; display: flex; gap: 0; }
-  .la-zoom button { font-family: var(--fw-font); font-size: 13px; background: var(--fw-bg); border: 1px solid var(--fw-border-dk);
+  .la-seg { margin-left: auto; display: flex; gap: 0; }
+  .la-seg button { font-family: var(--fw-font); font-size: 13px; background: var(--fw-bg); border: 1px solid var(--fw-border-dk);
     color: var(--fw-text-dim); padding: 1px 8px; cursor: pointer; margin-left: -1px; letter-spacing: 0; text-transform: none; }
-  .la-zoom button[aria-pressed="true"] { background: var(--fw-blue); color: #fff; border-color: var(--fw-blue); }
+  .la-seg button[aria-pressed="true"] { background: var(--fw-blue); color: #fff; border-color: var(--fw-blue); }
+  .la-seg button:disabled { opacity: .45; cursor: not-allowed; }
+  .la-show { margin-left: 6px; font-size: 13px; text-transform: none; letter-spacing: 0; display: flex; gap: 4px; align-items: center; }
 
   .la-readouts { flex: none; display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; padding: 5px 10px;
     font-size: 14px; color: var(--fw-text-dim); }
   .la-readouts b { color: var(--fw-blue); }
   .la-readouts b.red, .la-table td.red { color: var(--fw-red); }
+  .la-readouts i { font-style: italic; }
   .la-vc-badge { background: var(--fw-red); color: #fff; font-size: 13px; padding: 2px 8px; border-radius: 3px; }
   .la-vc-badge[hidden] { display: none; }
 
   .la-ptabs { display: flex; padding: 0 6px; border-bottom: 1.5px solid var(--fw-border-dk); flex-shrink: 0; }
   .la-ptabs .fw-tab { font-size: 13px; padding: 5px 10px 3px; }
-  .la-two { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; }
-  .la-two > div { position: relative; min-width: 0; }
-  .la-two > div > svg { position: absolute; inset: 0; }
 
   .la-tablewrap { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 8px 6px; }
   .la-blocks { flex: 1; min-height: 0; display: flex; gap: 14px; }
@@ -108,16 +101,10 @@
   .la-tfoot button { font-family: var(--fw-font); font-size: 13px; background: none; border: 1px solid var(--fw-border-dk);
     color: var(--fw-text-dim); padding: 0 7px; cursor: pointer; }
   .la-tfoot button:disabled { opacity: .35; cursor: default; }
-
-  /* Variant grids */
-  .va-A { grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(250px, 300px);
-    grid-template-rows: auto 220px minmax(0, 1fr); grid-template-areas: "read read read" "diag diag diag" "k phi table"; }
-  .va-B { grid-template-columns: minmax(0,1fr); grid-template-rows: auto 260px minmax(0,1fr);
-    grid-template-areas: "read" "diag" "lower"; }
-  .va-C { grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); grid-template-rows: auto 240px minmax(0,1fr);
-    grid-template-areas: "read read" "diag plots" "table plots"; }
-  .la-col { grid-area: plots; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-  .la-col > .la-panel { flex: 1; }
+  .la-hidden { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    text-align: center; padding: 12px 18px; font-size: 14px; color: var(--fw-text-dim); line-height: 1.45;
+    background: repeating-linear-gradient(135deg, transparent 0 10px, #0000000A 10px 20px); }
+  .la-hidden .fw-button { font-size: 14px; padding: 3px 10px; }
 </style>
 </head>
 <body>
@@ -132,14 +119,7 @@
     </div>
     <div class="pr-bar">
       <span class="pr-badge">PROTOTYPE</span>
-      <button type="button" class="fw-button" id="prev" aria-label="Previous variant">←</button>
-      <select id="variant" aria-label="Layout variant">
-        <option value="A">A · Whole machine + zoom</option>
-        <option value="B">B · Follow window + overview</option>
-        <option value="C">C · Compressed scale, steps</option>
-      </select>
-      <button type="button" class="fw-button" id="next" aria-label="Next variant">→</button>
-      <label><input type="checkbox" id="tasks"> Tasks column</label>
+      <label><input type="checkbox" id="tasks"> Tasks column (Activity)</label>
     </div>
   </header>
   <div style="flex:1;min-height:0;display:flex;flex-direction:column">
@@ -148,11 +128,7 @@
         <aside class="fw-controls" id="controls"></aside>
         <div class="fw-displays" id="displays"></div>
       </div>
-      <aside class="fw-part-tasks pr-tasks" id="tasksCol" hidden>
-        <div class="card"><b>Stand-in Tasks column</b> (330 px), as an Activity in the <i>side</i> layout would show it.</div>
-        <div class="card">Task 1. Build a proton linac with V₀ = 100 kV and f₀ = 10 MHz. Check L₃ against your hand design.</div>
-        <div class="card">Task 2. Predict, then raise f by 3 %. At which gap does the proton first arrive at a wrong-polarity gap?</div>
-      </aside>
+      <aside class="fw-part-tasks pr-tasks" id="tasksCol" hidden></aside>
     </section>
   </div>
 </div>
@@ -170,7 +146,7 @@ const PARTICLES = {
 /** v/c for kinetic energy K (eV): Newtonian (may pass 1) or relativistic. */
 const betaOf = (K, mc2, rel) => K <= 0 ? 0 : rel ? Math.sqrt(1 - 1 / (1 + K / mc2) ** 2) : Math.sqrt(2 * K / mc2);
 
-/** Tubes laid out as L_n = v_n / 2f₀; tube 1 holds the injection speed, so L₁ → 0 as K_inj → 0. */
+/** Tubes laid out as L_n = v_n / 2f₀, v_n the speed inside tube n: tube 1 holds the injection speed, so L₁ → 0 as K_inj → 0. */
 function build(d) {
   const P = PARTICLES[d.particle];
   const qV = Math.abs(P.q) * d.V0;
@@ -213,6 +189,7 @@ function run(b, particle, V, f, rel) {
 
 /** Where the particle is at time t: x (m), the gaps it has crossed, and its K and v/c now. */
 function where(r, b, t) {
+  if (!S.inject) return { x: NaN, crossed: 0, K: NaN, beta: NaN, none: true };
   let crossed = 0;
   while (crossed < r.gaps.length && r.gaps[crossed].t <= t) crossed++;
   if (crossed === 0) {
@@ -227,6 +204,12 @@ function where(r, b, t) {
   else x = Math.min(g.x + g.beta * C * (t - g.t), b.total + b.exitLen);
   return { x, crossed, K: g.K, beta: g.beta };
 }
+
+/** RF phase θ (degrees, 0–360) at time t. Odd gaps accelerate the particle as sin θ, even gaps as −sin θ,
+ *  so a gap n arrival sits at θ_n = φ_n + 180°(n − 1). */
+const thetaAt = (t) => (((360 * R.f * t + 90) % 360) + 360) % 360;
+/** Gap voltage for gap parity (1 odd, 0 even) at θ: positive pushes a positive charge downstream. */
+const vGap = (odd, th) => Math.sign(PARTICLES[S.particle].q) * R.V * (odd ? 1 : -1) * Math.sin(th * Math.PI / 180);
 
 // ───────────────────────── Formatting ─────────────────────────
 const SUP = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
@@ -250,17 +233,23 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 // ───────────────────────── State ─────────────────────────
 const params = new URLSearchParams(location.search);
-const VARIANTS = ['A', 'B', 'C'];
 const S = {
-  variant: VARIANTS.includes(params.get('variant')) ? params.get('variant') : 'A',
   particle: 'p', rel: false,
   design: { V0: 100e3, f0: 10e6, N: 12, Kinj: 50e3 },
   V: 100e3, f: 10e6,
   speed: 2, playing: false, t: 0,
-  zoom: 1, lowerTab: 'plots', step: 'design', page: null,
+  inject: true,                // off: no particle, the RF just runs (Play loops forever, Step / Back / Run to end disabled)
+  zoom: 1, page: null,
+  midTab: 'gapv',              // 'gapv' | 'phi'
+  leftTab: 'k',                // 'k' | 'table'
+  vUnit: 'v',                  // 'v' (m/µs) | 'beta'
+  tableShown: true,            // the Tool's "Show" switch
+  tableLocked: false,          // an Activity Task holds the table hidden until the student submits
+  submitted: false,
 };
 let B = null, R = null;
 let lastCrossed = 0, flash = null;
+const tableVisible = () => S.tableShown && !S.tableLocked;
 
 function doBuild() {
   B = build({ particle: S.particle, rel: S.rel, ...S.design });
@@ -269,14 +258,35 @@ function doBuild() {
 }
 function rerun(reset, controls = true) {
   R = run(B, S.particle, S.V, S.f, S.rel);
-  if (reset || S.t < R.tEntry) { S.t = R.tEntry; S.playing = false; }
-  S.t = Math.min(S.t, R.tEnd);
+  if (!S.inject) {
+    if (reset) { S.t = 0; S.playing = false; }
+    S.t %= 1 / R.f;
+  } else {
+    if (reset || S.t < R.tEntry) { S.t = R.tEntry; S.playing = false; }
+    S.t = Math.min(S.t, R.tEnd);
+  }
   lastCrossed = where(R, B, S.t).crossed;
   if (controls) renderControls();
   draw(true);
 }
 const stale = () => B && (B.particle !== S.particle || B.rel !== S.rel ||
   Object.keys(S.design).some((k) => S.design[k] !== B[k]));
+
+/** Step ▶: on to the next gap crossing and pause. ◀ Back: to the last crossing before now (or injection). */
+function stepGap(dir) {
+  S.playing = false; S.page = null;
+  const eps = 1e-6 / R.f;
+  if (dir > 0) {
+    const next = R.gaps.find((g) => g.t > S.t + eps);
+    S.t = next ? next.t : R.tEnd;
+  } else {
+    const prev = R.gaps.filter((g) => g.t < S.t - eps).pop();
+    S.t = prev ? prev.t : R.tEntry;
+    lastCrossed = where(R, B, S.t).crossed;   // no arrival flash when going back
+    flash = null;
+  }
+  renderControls(); draw(true);
+}
 
 // ───────────────────────── Controls column ─────────────────────────
 const $c = document.getElementById('controls');
@@ -308,7 +318,6 @@ function renderControls() {
   const wires = [];
   const add = (s) => { parts.push(s.html); wires.push(s.wire); };
 
-  // Shared: particle, relativity
   parts.push(`<div class="fw-section"><div class="fw-section-label">Particle</div>
     <label class="fw-select fw-control" data-control-id="particle"><select aria-label="Particle" id="c-particle">
       ${Object.entries(PARTICLES).map(([k, p]) => `<option value="${k}" ${k === S.particle ? 'selected' : ''}>${p.label}</option>`).join('')}
@@ -317,69 +326,53 @@ function renderControls() {
     <div class="la-note">${S.rel ? 'γ, K = (γ−1)mc²' : 'Newtonian: K = ½mv²'}</div></div>`);
 
   const d = S.design;
-  const designSliders = () => {
-    add(slider({ id: 'V0', name: 'V₀', unit: 'kV', min: 10, max: 500, step: 10e3, scale: 1e3, value: d.V0, set: (x, c) => setDesign('V0', x, c) }));
-    add(slider({ id: 'f0', name: 'f₀', unit: 'MHz', min: 1, max: 200, step: 1e6, scale: 1e6, value: d.f0, set: (x, c) => setDesign('f0', x, c) }));
-    add(slider({ id: 'N', name: 'N gaps', unit: '', min: 2, max: 40, step: 1, value: d.N, set: (x, c) => setDesign('N', Math.round(x), c) }));
-    add(slider({ id: 'Kinj', name: 'K<sub>inj</sub>', unit: 'keV', min: 1, max: 500, step: 1e3, scale: 1e3, value: d.Kinj, set: (x, c) => setDesign('Kinj', x, c) }));
-  };
   const isStale = stale();
-  const buildBtn = `<div class="la-row"><button type="button" class="fw-button ${isStale ? 'stale' : ''}" id="c-build">Build${isStale ? ' ●' : ''}</button>
-    <span class="la-note">${isStale ? 'Design changed: tubes not rebuilt' : `Built: ${B.N} tubes, ${len(B.total)}`}</span></div>
-    ${isStale && (B.particle !== S.particle || B.rel !== S.rel) ? `<div class="la-note warn">Tubes were built for ${PARTICLES[B.particle].sym}, ${B.rel ? 'relativistic' : 'Newtonian'}.</div>` : ''}`;
-  const runningSliders = () => {
-    add(slider({ id: 'V', name: 'V', unit: 'kV', min: 0, max: 2 * B.V0 / 1e3, step: B.V0 / 100, scale: 1e3, value: S.V, design: B.V0,
-      set: (x, c) => { S.V = x; rerun(false, c); }, note: detune(S.V, B.V0) }));
-    add(slider({ id: 'f', name: 'f', unit: 'MHz', min: 0.8 * B.f0 / 1e6, max: 1.2 * B.f0 / 1e6, step: B.f0 / 1000, scale: 1e6, value: S.f, design: B.f0,
-      set: (x, c) => { S.f = x; rerun(false, c); }, note: detune(S.f, B.f0) }));
-  };
-  const time = () => {
-    parts.push(`<div class="la-row" data-control-id="time">
-      <button type="button" class="fw-button primary" id="c-play">${S.playing ? '❚❚ Pause' : '▶ Play'}</button>
-      <button type="button" class="fw-button" id="c-reset" title="Back to injection">↺ Reset</button>
-      <button type="button" class="fw-button" id="c-end">Run to end ⏭</button></div>`);
-    parts.push(`<label class="la-speed fw-control" data-control-id="speed"><span class="fw-control-name">Speed</span>
-      <input type="range" class="fw-range" min="0.5" max="10" step="0.5" value="${S.speed}" aria-label="Speed (gaps per second)"><output>${S.speed} gaps/s</output></label>`);
-    wires.push((root) => { const r = root.querySelector('[data-control-id="speed"] input'); if (!r) return;
-      r.addEventListener('input', () => { S.speed = +r.value; r.nextElementSibling.textContent = `${S.speed} gaps/s`; }); });
-  };
+  parts.push(`<div class="fw-section"><div class="fw-section-label">Design</div>`);
+  add(slider({ id: 'V0', name: 'V₀', unit: 'kV', min: 10, max: 500, step: 10e3, scale: 1e3, value: d.V0, set: (x, c) => setDesign('V0', x, c) }));
+  add(slider({ id: 'f0', name: 'f₀', unit: 'MHz', min: 1, max: 200, step: 1e6, scale: 1e6, value: d.f0, set: (x, c) => setDesign('f0', x, c) }));
+  add(slider({ id: 'N', name: 'N gaps', unit: '', min: 2, max: 40, step: 1, value: d.N, set: (x, c) => setDesign('N', Math.round(x), c) }));
+  add(slider({ id: 'Kinj', name: 'K<sub>inj</sub>', unit: 'keV', min: 1, max: 500, step: 1e3, scale: 1e3, value: d.Kinj, set: (x, c) => setDesign('Kinj', x, c) }));
+  parts.push(`<div class="la-row"><button type="button" class="fw-button ${isStale ? 'stale' : ''}" id="c-build">Build${isStale ? ' ●' : ''}</button>
+    <span class="la-note">${isStale ? 'Design changed: tubes not rebuilt' : `Built: ${B.N} tubes${tableVisible() ? `, ${len(B.total)}` : ''}`}</span></div>
+    ${isStale && (B.particle !== S.particle || B.rel !== S.rel) ? `<div class="la-note warn">Tubes were built for ${PARTICLES[B.particle].sym}, ${B.rel ? 'relativistic' : 'Newtonian'}.</div>` : ''}</div>`);
 
-  if (S.variant === 'C') {
-    parts.push(`<div class="fw-section"><div class="la-steps" role="tablist">
-      <button type="button" class="fw-tab" role="tab" data-step="design" aria-selected="${S.step === 'design'}">① Design${isStale ? ' ●' : ''}</button>
-      <button type="button" class="fw-tab" role="tab" data-step="run" aria-selected="${S.step === 'run'}">② Run</button></div>`);
-    if (S.step === 'design') {
-      parts.push(`<div class="la-note" style="margin-bottom:8px">Set the design, then Build lays out L<sub>n</sub> = v<sub>n</sub>/2f₀.</div>`);
-      designSliders(); parts.push(buildBtn);
-    } else {
-      parts.push(`<div class="la-summary">Built for <b>${PARTICLES[B.particle].sym}</b>, ${B.rel ? 'relativistic' : 'Newtonian'}<br>
-        V₀ <b>${si(B.V0, 'V')}</b> · f₀ <b>${si(B.f0, 'Hz')}</b><br>N <b>${B.N}</b> · K<sub>inj</sub> <b>${si(B.Kinj, 'eV')}</b>
-        ${isStale ? '<br><span class="la-note warn">Design changed: go back to ① and Build.</span>' : ''}</div>`);
-      parts.push(`<div class="fw-section-label">Running (detune)</div>`);
-      runningSliders();
-      parts.push(`<div class="fw-section-label" style="margin-top:6px">Time</div>`);
-      time();
-    }
-    parts.push(`</div>`);
-  } else {
-    parts.push(`<div class="fw-section"><div class="fw-section-label">Design</div>`);
-    designSliders(); parts.push(buildBtn, `</div>`);
-    parts.push(`<div class="fw-section"><div class="fw-section-label">Running</div>`);
-    runningSliders(); parts.push(`</div>`);
-    parts.push(`<div class="fw-section"><div class="fw-section-label">Time</div>`);
-    time(); parts.push(`</div>`);
-  }
+  parts.push(`<div class="fw-section"><div class="fw-section-label">Running</div>`);
+  add(slider({ id: 'V', name: 'V', unit: 'kV', min: 0, max: 2 * B.V0 / 1e3, step: B.V0 / 100, scale: 1e3, value: S.V, design: B.V0,
+    set: (x, c) => { S.V = x; rerun(false, c); }, note: detune(S.V, B.V0) }));
+  add(slider({ id: 'f', name: 'f', unit: 'MHz', min: 0.8 * B.f0 / 1e6, max: 1.2 * B.f0 / 1e6, step: B.f0 / 1000, scale: 1e6, value: S.f, design: B.f0,
+    set: (x, c) => { S.f = x; rerun(false, c); }, note: detune(S.f, B.f0) }));
+  parts.push(`</div>`);
+
+  const off = !S.inject;
+  const atStart = off || S.t <= R.tEntry, atEnd = off || S.t >= R.tEnd;
+  const speedOut = () => off ? `${S.speed / 2} RF cycles/s` : `${S.speed} gaps/s`;
+  parts.push(`<div class="fw-section"><div class="fw-section-label">Time</div>
+    <label class="fw-toggle fw-control" data-control-id="inject" style="margin-bottom:6px" title="Off: no particle, the RF runs on its own and Play loops"><input type="checkbox" id="c-inject" ${S.inject ? 'checked' : ''}> Inject particles</label>
+    <div class="la-row" data-control-id="time">
+      <button type="button" class="fw-button primary" id="c-play">${S.playing ? '❚❚ Pause' : '▶ Play'}</button>
+      <button type="button" class="fw-button" id="c-back" title="${off ? 'Needs an injected particle' : 'Back to the previous gap crossing'}" ${atStart ? 'disabled' : ''}>◀ Back</button>
+      <button type="button" class="fw-button" id="c-step" title="${off ? 'Needs an injected particle' : 'On to the next gap crossing, then pause'}" ${atEnd ? 'disabled' : ''}>Step ▶</button></div>
+    <div class="la-row">
+      <button type="button" class="fw-button" id="c-reset" title="${off ? 'Back to phase 0' : 'Back to injection'}">↺ Reset</button>
+      <button type="button" class="fw-button" id="c-end" ${off ? 'disabled title="Needs an injected particle"' : ''}>Run to end ⏭</button></div>
+    <label class="la-speed fw-control" data-control-id="speed"><span class="fw-control-name">Speed</span>
+      <input type="range" class="fw-range" min="0.5" max="10" step="0.5" value="${S.speed}" aria-label="Speed"><output>${speedOut()}</output></label></div>`);
+  wires.push((root) => { const r = root.querySelector('[data-control-id="speed"] input');
+    r.addEventListener('input', () => { S.speed = +r.value; r.nextElementSibling.textContent = speedOut(); }); });
+
   const scroll = $c.scrollTop;
   $c.innerHTML = parts.join('');
   $c.scrollTop = scroll;
   wires.forEach((w) => w($c));
   $c.querySelector('#c-particle').addEventListener('change', (e) => { S.particle = e.target.value; rerun(true); });
   $c.querySelector('#c-rel').addEventListener('change', (e) => { S.rel = e.target.checked; rerun(true); });
-  $c.querySelector('#c-build')?.addEventListener('click', () => { doBuild(); if (S.variant === 'C') { S.step = 'run'; renderControls(); } });
-  $c.querySelector('#c-play')?.addEventListener('click', togglePlay);
-  $c.querySelector('#c-reset')?.addEventListener('click', () => { S.t = R.tEntry; S.playing = false; S.page = null; lastCrossed = 0; renderControls(); draw(true); });
-  $c.querySelector('#c-end')?.addEventListener('click', () => { S.t = R.tEnd; S.playing = false; S.page = null; lastCrossed = R.gaps.length; renderControls(); draw(true); });
-  $c.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => { S.step = b.dataset.step; renderControls(); }));
+  $c.querySelector('#c-build').addEventListener('click', doBuild);
+  $c.querySelector('#c-inject').addEventListener('change', (e) => { S.inject = e.target.checked; S.page = null; flash = null; rerun(true); });
+  $c.querySelector('#c-play').addEventListener('click', togglePlay);
+  $c.querySelector('#c-back').addEventListener('click', () => stepGap(-1));
+  $c.querySelector('#c-step').addEventListener('click', () => stepGap(1));
+  $c.querySelector('#c-reset').addEventListener('click', () => { S.t = S.inject ? R.tEntry : 0; S.playing = false; S.page = null; lastCrossed = 0; flash = null; renderControls(); draw(true); });
+  $c.querySelector('#c-end').addEventListener('click', () => { S.t = R.tEnd; S.playing = false; S.page = null; lastCrossed = R.gaps.length; renderControls(); draw(true); });
   if (focusId) $c.querySelector(`[data-control-id="${focusId}"] ${focusRange ? '.fw-range' : 'input, select, button'}`)?.focus();
 }
 function detune(x, x0) {
@@ -393,38 +386,41 @@ function setDesign(k, x, commit) {
   else { const b = $c.querySelector('#c-build'); if (b && stale()) { b.classList.add('stale'); b.textContent = 'Build ●'; } }
 }
 function togglePlay() {
-  if (S.t >= R.tEnd) { S.t = R.tEntry; lastCrossed = 0; }
+  if (S.inject && S.t >= R.tEnd) { S.t = R.tEntry; lastCrossed = 0; }
   S.playing = !S.playing; S.page = null; renderControls();
 }
 
 // ───────────────────────── Displays ─────────────────────────
 const $d = document.getElementById('displays');
-const COL = { K: 'var(--fw-blue)', phi: 'var(--fw-orange)', plus: '#E2B3A6', minus: '#AFC2D6', push: 'var(--fw-green)', brake: 'var(--fw-red)' };
+const COL = { K: 'var(--fw-blue)', phi: 'var(--fw-orange)', plus: '#E2B3A6', minus: '#AFC2D6', push: 'var(--fw-green)', brake: 'var(--fw-red)',
+  odd: '#0E7C86', even: '#7A3E9D' };
+const gapCol = (n) => n % 2 ? COL.odd : COL.even;
 
 function layoutDisplays() {
-  const v = S.variant;
   const read = `<div class="fw-display la-panel" style="grid-area:read"><div class="la-readouts" id="readouts"></div></div>`;
-  const diagTitle = { A: 'Drift tubes <span class="sub">to scale</span>', B: 'Drift tubes <span class="sub">true scale, following the particle</span>',
-    C: 'Drift tubes <span class="sub">one slot per tube (not to scale)</span>' }[v];
-  const zoom = v === 'A' ? `<span class="la-zoom" role="group" aria-label="Zoom">${[1, 4, 16].map((z) =>
-    `<button type="button" data-zoom="${z}" aria-pressed="${S.zoom === z}">${z === 1 ? 'Fit' : `×${z}`}</button>`).join('')}</span>` : '';
-  const diag = `<div class="fw-display la-panel" style="grid-area:diag"><h2>${diagTitle}${zoom}</h2><div class="la-fill" id="diag"></div></div>`;
-  const k = `<div class="fw-display la-panel la-k" style="grid-area:k"><h2>K vs gap</h2><div class="la-fill" id="plotK"></div></div>`;
-  const phi = `<div class="fw-display la-panel la-phi" style="grid-area:phi"><h2>φ vs gap</h2><div class="la-fill" id="plotPhi"></div></div>`;
-  const table = `<div class="fw-display la-panel" style="grid-area:table"><h2>Tube table</h2><div class="la-tablewrap" id="table"></div></div>`;
-  if (v === 'B') {
-    $d.innerHTML = `<div class="la-grid va-B">${read}${diag}
-      <div class="fw-display la-panel" style="grid-area:lower"><div class="la-ptabs" role="tablist">
-        <button type="button" class="fw-tab" role="tab" data-lower="plots" aria-selected="${S.lowerTab === 'plots'}">K and φ vs gap</button>
-        <button type="button" class="fw-tab" role="tab" data-lower="table" aria-selected="${S.lowerTab === 'table'}">Tube table</button></div>
-        ${S.lowerTab === 'plots' ? `<div class="la-two"><div id="plotK"></div><div id="plotPhi"></div></div>` : `<div class="la-tablewrap" id="table"></div>`}
-      </div></div>`;
-    $d.querySelectorAll('[data-lower]').forEach((b) => b.addEventListener('click', () => { S.lowerTab = b.dataset.lower; layoutDisplays(); }));
-  } else {
-    $d.innerHTML = v === 'C' ? `<div class="la-grid va-C">${read}${diag}<div class="la-col">${k}${phi}</div>${table}</div>`
-      : `<div class="la-grid va-${v}">${read}${diag}${k}${phi}${table}</div>`;
-  }
+  const zoom = `<span class="la-seg" role="group" aria-label="Zoom">${[1, 4, 16].map((z) =>
+    `<button type="button" data-zoom="${z}" aria-pressed="${S.zoom === z}">${z === 1 ? 'Fit' : `×${z}`}</button>`).join('')}</span>`;
+  const diag = `<div class="fw-display la-panel" style="grid-area:diag"><h2>Drift tubes <span class="sub">to scale</span>${zoom}</h2><div class="la-fill" id="diag"></div></div>`;
+  const mid = `<div class="fw-display la-panel" style="grid-area:mid"><div class="la-ptabs" role="tablist">
+      <button type="button" class="fw-tab" role="tab" data-mid="gapv" aria-selected="${S.midTab === 'gapv'}">Gap voltage</button>
+      <button type="button" class="fw-tab" role="tab" data-mid="phi" aria-selected="${S.midTab === 'phi'}">φ vs gap</button></div>
+    <div class="la-fill" id="${S.midTab === 'gapv' ? 'plotGapV' : 'plotPhi'}"></div></div>`;
+  const vis = tableVisible();
+  const unitSeg = `<span class="la-seg" role="group" aria-label="Speed column">
+      <button type="button" data-vunit="v" aria-pressed="${S.vUnit === 'v'}" ${vis ? '' : 'disabled'}>m/µs</button>
+      <button type="button" data-vunit="beta" aria-pressed="${S.vUnit === 'beta'}" ${vis ? '' : 'disabled'}>β</button></span>`;
+  const show = `<label class="la-show" title="${S.tableLocked ? 'Hidden by the Activity until you submit' : 'Show or hide the tube table'}"><input type="checkbox" id="c-show" ${S.tableShown && !S.tableLocked ? 'checked' : ''} ${S.tableLocked ? 'disabled' : ''}> Show${S.tableLocked ? ' 🔒' : ''}</label>`;
+  const left = `<div class="fw-display la-panel" style="grid-area:left"><div class="la-ptabs" role="tablist">
+      <button type="button" class="fw-tab" role="tab" data-left="k" aria-selected="${S.leftTab === 'k'}">K vs gap</button>
+      <button type="button" class="fw-tab" role="tab" data-left="table" aria-selected="${S.leftTab === 'table'}">Tube table${S.tableLocked ? ' 🔒' : ''}</button>
+      ${S.leftTab === 'table' ? `<span class="la-tools">${unitSeg}${show}</span>` : ''}</div>
+    ${S.leftTab === 'k' ? '<div class="la-fill" id="plotK"></div>' : '<div class="la-tablewrap" id="table"></div>'}</div>`;
+  $d.innerHTML = `<div class="la-grid">${read}${diag}${left}${mid}</div>`;
+  $d.querySelectorAll('[data-left]').forEach((b) => b.addEventListener('click', () => { S.leftTab = b.dataset.left; layoutDisplays(); }));
   $d.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => { S.zoom = +b.dataset.zoom; layoutDisplays(); }));
+  $d.querySelectorAll('[data-mid]').forEach((b) => b.addEventListener('click', () => { S.midTab = b.dataset.mid; layoutDisplays(); }));
+  $d.querySelectorAll('[data-vunit]').forEach((b) => b.addEventListener('click', () => { S.vUnit = b.dataset.vunit; layoutDisplays(); }));
+  $d.querySelector('#c-show')?.addEventListener('change', (e) => { S.tableShown = e.target.checked; layoutDisplays(); renderControls(); });
   cache = {};
   draw(true);
 }
@@ -443,12 +439,20 @@ function draw(force) {
   drawReadouts(pos);
   drawDiagram(pos);
   drawPlots(pos, force);
+  drawGapV(pos);
   drawTable(pos, force);
 }
 
 function drawReadouts(pos) {
   const el = document.getElementById('readouts'); if (!el) return;
   const P = PARTICLES[S.particle];
+  if (pos.none) {
+    const html = `<span><i>No particle injected</i></span>
+      <span>f <b>${si(R.f, 'Hz')}</b> (period <b>${si(1 / R.f, 's')}</b>)</span><span>gap V <b>${si(R.V, 'V')}</b></span>
+      <span>Length ${tableVisible() ? `<b>${len(B.total)}</b>` : '<i>hidden with the table</i>'}</span>`;
+    if (el.innerHTML !== html) el.innerHTML = html;
+    return;
+  }
   const over = pos.beta > 1;
   const anyOver = !S.rel && (pos.beta > 1 || B.tubes.some((t) => t.beta > 1) || R.gaps.some((g) => g.beta > 1));
   const done = S.t >= R.tEnd;
@@ -457,7 +461,7 @@ function drawReadouts(pos) {
     <span>K/mc² <b>${sci(pos.K / P.mc2)}</b></span>
     <span>v/c <b class="${over ? 'red' : ''}">${sci(pos.beta)}</b></span>
     <span>Total K/q <b>${done ? si((Kfin - B.Kinj) / Math.abs(P.q), 'V') : '…'}</b> vs V₀ <b>${si(B.V0, 'V')}</b></span>
-    <span>Length <b>${len(B.total)}</b></span>
+    <span>Length ${tableVisible() ? `<b>${len(B.total)}</b>` : '<i>hidden with the table</i>'}</span>
     ${R.stopped && done ? `<span class="la-vc-badge" style="background:var(--fw-text-dim)">Stopped at gap ${R.stopped}</span>` : ''}
     <span class="la-vc-badge" ${anyOver ? '' : 'hidden'}>v &gt; c: Newtonian model invalid</span>`;
   if (el.innerHTML !== html) el.innerHTML = html;
@@ -474,52 +478,27 @@ function drawDiagram(pos) {
   const accel = (n) => Math.sin(phase + Math.PI / 2 + Math.PI * (n - 1));
   const tubeU = (n) => sgnQ * ((n % 2) ? 1 : -1) * Math.cos(phase);   // actual tube potential sign
   const o = [];
-  const v = S.variant;
-  const left = 64, right = 56;
-  const top = v === 'B' ? 56 : 30;
+  const left = 64, right = 56, top = 30;
   const axisY = top + (H - top - 44) / 2;
   const th = Math.min(48, (H - top - 50) * 0.75);
 
-  // World → screen mapping
   const worldEnd = B.total + B.exitLen;
-  let sx, viewL, viewR;
-  if (v === 'C') {
-    const slot = (W - left - right) / B.N;
-    sx = (x) => {   // piecewise: each tube gets one slot
-      if (x <= 0) return left + x / (B.tubes[0].L || 1) * slot;
-      for (const t of B.tubes) if (x <= t.x1) return left + (t.n - 1 + (x - t.x0) / (t.L || 1)) * slot;
-      return W - right + (x - B.total) / B.exitLen * (right - 8);
-    };
-  } else {
-    const fitScale = (W - left - right) / B.total;
-    const zoom = v === 'B' ? 5 : S.zoom;
-    const scale = fitScale * zoom;
-    const span = (W - left - right) / scale;
-    viewL = zoom === 1 ? 0 : Math.min(Math.max(pos.x - span / 2, 0), Math.max(0, worldEnd - span));
-    viewR = viewL + span;
-    sx = (x) => left + (x - viewL) * scale;
-  }
+  const fitScale = (W - left - right) / B.total;
+  const scale = fitScale * S.zoom;
+  const span = (W - left - right) / scale;
+  const viewL = S.zoom === 1 || pos.none ? 0 : Math.min(Math.max(pos.x - span / 2, 0), Math.max(0, worldEnd - span));
+  const sx = (x) => left + (x - viewL) * scale;
   o.push(`<defs><clipPath id="clipBeam"><rect x="${left - 6}" y="0" width="${W - left - right + 12}" height="${H}"/></clipPath>
     <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>`);
 
-  // Overview strip (B): whole machine, window rectangle
-  if (v === 'B') {
-    const os = (x) => left + x / worldEnd * (W - left - right);
-    o.push(`<text x="8" y="22" font-size="13" fill="var(--fw-text-dim)">Whole</text>`);
-    for (const t of B.tubes) o.push(`<rect x="${os(t.x0) + 0.5}" y="10" width="${Math.max(0.8, os(t.x1) - os(t.x0) - 1.5)}" height="16" fill="${tubeU(t.n) > 0 ? COL.plus : COL.minus}" stroke="var(--fw-border-dk)" stroke-width="0.5"/>`);
-    o.push(`<rect x="${os(viewL)}" y="6" width="${Math.max(3, os(viewR) - os(viewL))}" height="24" fill="none" stroke="var(--fw-blue)" stroke-width="2"/>`);
-    o.push(`<circle cx="${os(pos.x)}" cy="18" r="4" fill="var(--fw-text)"/>`);
-    o.push(`<line x1="${left}" x2="${W - right}" y1="40" y2="40" stroke="var(--fw-border)"/>`);
-  }
-
-  // Source (electrostatic stage) and beam-out
+  // Source (electrostatic stage) and beam line
   o.push(`<rect x="6" y="${axisY - th / 2}" width="${left - 22}" height="${th}" fill="var(--fw-bg)" stroke="var(--fw-border-dk)"/>`);
   o.push(`<text x="${(left - 16) / 2 + 3}" y="${axisY + 5}" font-size="13" text-anchor="middle" fill="var(--fw-text-dim)">K<tspan font-size="13" dy="3">inj</tspan></text>`);
   o.push(`<line x1="${left - 16}" x2="${W - 8}" y1="${axisY}" y2="${axisY}" stroke="var(--fw-border-dk)" stroke-dasharray="3 4"/>`);
 
   // Tubes
   o.push(`<g clip-path="url(#clipBeam)">`);
-  const gapPx = 7;
+  const gapPx = 8;
   for (const t of B.tubes) {
     const a = sx(t.x0), b = sx(t.x1);
     if (b < left - 10 || a > W - right + 10) continue;
@@ -528,15 +507,23 @@ function drawDiagram(pos) {
     const fill = U > 0 ? COL.plus : COL.minus;
     o.push(`<rect x="${a + gapPx / 2}" y="${axisY - th / 2}" width="${wpx}" height="${th}" rx="3" fill="${fill}" fill-opacity="${0.35 + 0.65 * Math.abs(U)}" stroke="var(--fw-border-dk)"/>`);
     if (wpx >= 16) o.push(`<text x="${(a + b) / 2}" y="${axisY + 6}" font-size="17" text-anchor="middle" fill="var(--fw-text)">${U > 0 ? '+' : '−'}</text>`);
-    const label = v === 'C' && wpx >= 60 ? `${t.n}: ${len(t.L)}` : String(t.n);
+    const label = String(t.n);
     if (wpx >= label.length * 8 + 4) o.push(`<text x="${(a + b) / 2}" y="${axisY - th / 2 - 6}" font-size="13" text-anchor="middle" fill="var(--fw-text-dim)">${label}</text>`);
   }
-  // Gaps: force arrow now, and how the particle arrived
+  // Gaps: coloured by parity (odd / even), force arrow now, and how the particle arrived
   for (let n = 1; n <= B.N; n++) {
     const gx = sx(B.tubes[n - 1].x1);
     if (gx < left - 10 || gx > W - right + 10) continue;
+    o.push(`<rect x="${gx - gapPx / 2 + 1}" y="${axisY - th / 2 - 3}" width="${gapPx - 2}" height="${th + 6}" fill="${gapCol(n)}" opacity="0.85"/>`);
     const a = accel(n);
-    if (Math.abs(a) > 0.15 && (v === 'C' || n === pos.crossed || n === pos.crossed + 1 || (sx(B.tubes[n - 1].x1) - sx(B.tubes[n - 1].x0)) > 30)) {
+    if (pos.none) {
+      // No particle: the gap field E, pointing from the + tube to the − tube, growing and reversing with the RF
+      const e = tubeU(n);
+      if (Math.abs(e) > 0.08) {
+        const dir = e > 0 ? 1 : -1; const len2 = 4 + 11 * Math.abs(e);
+        o.push(`<line x1="${gx - dir * len2}" x2="${gx + dir * len2}" y1="${axisY - th / 2 - 22}" y2="${axisY - th / 2 - 22}" stroke="var(--fw-text)" stroke-width="2.5" marker-end="url(#ah)"/>`);
+      }
+    } else if (Math.abs(a) > 0.15 && (n === pos.crossed || n === pos.crossed + 1 || (sx(B.tubes[n - 1].x1) - sx(B.tubes[n - 1].x0)) > 30)) {
       const dir = a > 0 ? 1 : -1; const len2 = 5 + 9 * Math.abs(a);
       o.push(`<line x1="${gx - dir * len2}" x2="${gx + dir * len2}" y1="${axisY - th / 2 - 22}" y2="${axisY - th / 2 - 22}" stroke="${a > 0 ? COL.push : COL.brake}" stroke-width="2.5" marker-end="url(#ah)"/>`);
     }
@@ -547,54 +534,44 @@ function drawDiagram(pos) {
       if (s < 0) o.push(`<path d="M${gx - 5},${y - 5} L${gx + 5},${y + 5} M${gx + 5},${y - 5} L${gx - 5},${y + 5}" stroke="${COL.brake}" stroke-width="2.5"/>`);
       else o.push(`<circle cx="${gx}" cy="${y}" r="5" fill="${s > 0.7 ? COL.push : 'var(--fw-orange)'}"/>`);
     }
-    if (flash && flash.n === n && performance.now() < flash.until) {
-      const s = Math.sin(R.gaps[n - 1].phi * Math.PI / 180);
+    if (flash && flash.n === n && g && performance.now() < flash.until) {
+      const s = Math.sin(g.phi * Math.PI / 180);
       const k = (flash.until - performance.now()) / 600;
       o.push(`<circle cx="${gx}" cy="${axisY}" r="${th / 2 + 8 * (1 - k)}" fill="none" stroke="${s < 0 ? COL.brake : COL.push}" stroke-width="3" opacity="${k}"/>`);
     }
   }
-  // Particle
   const px = sx(pos.x);
-  o.push(`<circle cx="${px}" cy="${axisY}" r="6" fill="${pos.beta > 1 && !S.rel ? 'var(--fw-red)' : 'var(--fw-text)'}" stroke="#fff" stroke-width="1.5"/>`);
+  if (!pos.none) o.push(`<circle cx="${px}" cy="${axisY}" r="6" fill="${pos.beta > 1 && !S.rel ? 'var(--fw-red)' : 'var(--fw-text)'}" stroke="#fff" stroke-width="1.5"/>`);
   o.push(`</g>`);
   o.push(`<text x="${W - right + 6}" y="${axisY - 8}" font-size="13" fill="var(--fw-text-dim)">out →</text>`);
 
   // Caption: the last arrival
   const last = R.gaps[pos.crossed - 1];
-  const capY = v === 'B' ? 54 : 20;
-  if (last) {
+  if (pos.none) {
+    o.push(`<text x="8" y="20" font-size="14" fill="var(--fw-text-dim)">No particle injected: the tubes swap polarity every ${si(1 / (2 * R.f), 's')}, and the field in every gap reverses with them</text>`);
+  } else if (last) {
     const s = Math.sin(last.phi * Math.PI / 180);
     const what = s < 0 ? 'wrong polarity, decelerated' : s > 0.98 ? 'on crest' : 'off crest';
-    o.push(`<text x="8" y="${capY}" font-size="14" fill="${s < 0 ? 'var(--fw-red)' : 'var(--fw-text-dim)'}">Gap ${last.n}: arrived at φ = ${Math.round(last.phi)}°, ${what}, ΔK = ${last.dK >= 0 ? '+' : ''}${si(last.dK, 'eV')}</text>`);
+    o.push(`<text x="8" y="20" font-size="14" fill="${s < 0 ? 'var(--fw-red)' : 'var(--fw-text-dim)'}">Gap ${last.n} (${last.n % 2 ? 'odd' : 'even'}): arrived at φ = ${Math.round(last.phi)}°, ${what}, ΔK = ${last.dK >= 0 ? '+' : ''}${si(last.dK, 'eV')}</text>`);
   } else {
-    o.push(`<text x="8" y="${capY}" font-size="14" fill="var(--fw-text-dim)">Injected at ${si(B.Kinj, 'eV')}${S.t <= R.tEntry ? ': press Play' : ''}</text>`);
+    o.push(`<text x="8" y="20" font-size="14" fill="var(--fw-text-dim)">Injected at ${si(B.Kinj, 'eV')}${S.t <= R.tEntry ? ': press Play or Step ▶' : ''}</text>`);
   }
-  // Legend and scale
+  // Legend and scale bar
   const ly = H - 10;
   o.push(`<rect x="8" y="${ly - 11}" width="14" height="12" fill="${COL.plus}" stroke="var(--fw-border-dk)"/><text x="26" y="${ly}" font-size="13" fill="var(--fw-text-dim)">+</text>`);
   o.push(`<rect x="40" y="${ly - 11}" width="14" height="12" fill="${COL.minus}" stroke="var(--fw-border-dk)"/><text x="58" y="${ly}" font-size="13" fill="var(--fw-text-dim)">− tube</text>`);
-  o.push(`<line x1="118" x2="138" y1="${ly - 5}" y2="${ly - 5}" stroke="${COL.push}" stroke-width="2.5" marker-end="url(#ah)"/><text x="144" y="${ly}" font-size="13" fill="var(--fw-text-dim)">force on ${P.sym}</text>`);
-  o.push(`<circle cx="245" cy="${ly - 5}" r="5" fill="${COL.push}"/><text x="254" y="${ly}" font-size="13" fill="var(--fw-text-dim)">/</text><path d="M266,${ly - 10} L276,${ly} M276,${ly - 10} L266,${ly}" stroke="${COL.brake}" stroke-width="2.5"/><text x="282" y="${ly}" font-size="13" fill="var(--fw-text-dim)">arrival</text>`);
-  if (v === 'C') {
-    // To-scale strip under the slots
-    const y = H - 36, x0 = W * 0.42, x1 = W - right;
-    o.push(`<text x="${x0 - 6}" y="${y + 5}" font-size="13" text-anchor="end" fill="var(--fw-text-dim)">to scale, ${len(B.total)}</text>`);
-    for (const t of B.tubes) {
-      const a = x0 + t.x0 / B.total * (x1 - x0), b = x0 + t.x1 / B.total * (x1 - x0);
-      o.push(`<rect x="${a}" y="${y - 4}" width="${Math.max(0.6, b - a - 0.8)}" height="9" fill="${t.n === Math.min(pos.crossed + 1, B.N) ? 'var(--fw-blue)' : 'var(--fw-border)'}"/>`);
-    }
-    o.push(`<circle cx="${x0 + Math.min(pos.x, B.total) / B.total * (x1 - x0)}" cy="${y}" r="4" fill="var(--fw-text)"/>`);
-  } else {
-    // Scale bar
-    const scale = sx(1) - sx(0);
-    const target = 110 / scale;
-    const nice = [1e-3, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((x) => x >= target * 0.5) || 1000;
-    const bw = nice * scale;
-    const x1 = W - 12;
-    o.push(`<line x1="${x1 - bw}" x2="${x1}" y1="${ly - 4}" y2="${ly - 4}" stroke="var(--fw-text-dim)" stroke-width="2"/>
-      <line x1="${x1 - bw}" x2="${x1 - bw}" y1="${ly - 9}" y2="${ly + 1}" stroke="var(--fw-text-dim)"/><line x1="${x1}" x2="${x1}" y1="${ly - 9}" y2="${ly + 1}" stroke="var(--fw-text-dim)"/>
-      <text x="${x1 - bw - 6}" y="${ly}" font-size="13" text-anchor="end" fill="var(--fw-text-dim)">${len(nice)}</text>`);
-  }
+  o.push(`<rect x="114" y="${ly - 13}" width="6" height="16" fill="${COL.odd}"/><text x="124" y="${ly}" font-size="13" fill="var(--fw-text-dim)">odd</text>`);
+  o.push(`<rect x="156" y="${ly - 13}" width="6" height="16" fill="${COL.even}"/><text x="166" y="${ly}" font-size="13" fill="var(--fw-text-dim)">even gap</text>`);
+  if (pos.none) o.push(`<line x1="232" x2="252" y1="${ly - 5}" y2="${ly - 5}" stroke="var(--fw-text)" stroke-width="2.5" marker-end="url(#ah)"/><text x="258" y="${ly}" font-size="13" fill="var(--fw-text-dim)">E in gap</text>`);
+  else o.push(`<line x1="232" x2="252" y1="${ly - 5}" y2="${ly - 5}" stroke="${COL.push}" stroke-width="2.5" marker-end="url(#ah)"/><text x="258" y="${ly}" font-size="13" fill="var(--fw-text-dim)">force on ${P.sym}</text>`);
+  if (!pos.none) o.push(`<circle cx="360" cy="${ly - 5}" r="5" fill="${COL.push}"/><text x="369" y="${ly}" font-size="13" fill="var(--fw-text-dim)">/</text><path d="M381,${ly - 10} L391,${ly} M391,${ly - 10} L381,${ly}" stroke="${COL.brake}" stroke-width="2.5"/><text x="397" y="${ly}" font-size="13" fill="var(--fw-text-dim)">arrival</text>`);
+  const target = 110 / scale;
+  const nice = [1e-3, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((x) => x >= target * 0.5) || 1000;
+  const bw = nice * scale;
+  const x1 = W - 12;
+  o.push(`<line x1="${x1 - bw}" x2="${x1}" y1="${ly - 4}" y2="${ly - 4}" stroke="var(--fw-text-dim)" stroke-width="2"/>
+    <line x1="${x1 - bw}" x2="${x1 - bw}" y1="${ly - 9}" y2="${ly + 1}" stroke="var(--fw-text-dim)"/><line x1="${x1}" x2="${x1}" y1="${ly - 9}" y2="${ly + 1}" stroke="var(--fw-text-dim)"/>
+    <text x="${x1 - bw - 6}" y="${ly}" font-size="13" text-anchor="end" fill="var(--fw-text-dim)">${len(nice)}</text>`);
   host.innerHTML = `<svg width="${W}" height="${H}" font-family="var(--fw-font)">${o.join('')}</svg>`;
 }
 
@@ -624,7 +601,7 @@ function plot(host, { xMax, yLo, yHi, yTicks, yLabel, xLabel, series, hlines = [
     if (!s.pts.length) continue;
     const d = s.pts.map(([x, y], i) => `${i ? 'L' : 'M'}${X(x).toFixed(1)},${Y(Math.max(yLo, Math.min(yHi, y))).toFixed(1)}`).join('');
     o.push(`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ''}/>`);
-    if (s.dots) for (const [x, y] of s.pts) o.push(`<circle cx="${X(x)}" cy="${Y(Math.max(yLo, Math.min(yHi, y)))}" r="3.2" fill="${s.color}"/>`);
+    if (s.dots) s.pts.forEach(([x, y], i) => o.push(`<circle cx="${X(x)}" cy="${Y(Math.max(yLo, Math.min(yHi, y)))}" r="3.6" fill="${s.dotColor ? s.dotColor(x, i) : s.color}"/>`));
     if (s.label) { const [x, y] = s.pts[s.pts.length - 1]; o.push(`<text x="${X(x) - 6}" y="${Y(y) - 8}" font-size="13" text-anchor="end" fill="var(--fw-text-dim)">${s.label}</text>`); }
   }
   if (mark) o.push(`<circle cx="${X(mark[0])}" cy="${Y(Math.max(yLo, Math.min(yHi, mark[1])))}" r="6" fill="none" stroke="var(--fw-text)" stroke-width="2"/>`);
@@ -635,57 +612,141 @@ function plot(host, { xMax, yLo, yHi, yTicks, yLabel, xLabel, series, hlines = [
 
 function drawPlots(pos, force) {
   const hk = document.getElementById('plotK'), hp = document.getElementById('plotPhi');
-  if (!hk || !hp) return;
-  const key = `${R.gaps.length}|${R.V}|${R.f}|${R.particle}|${R.rel}|${pos.crossed}|${box(hk).w}x${box(hk).h}|${box(hp).w}x${box(hp).h}`;
+  const key = `${R.gaps.length}|${R.V}|${R.f}|${R.particle}|${R.rel}|${pos.crossed}|${hk ? box(hk).w + 'x' + box(hk).h : ''}|${hp ? box(hp).w + 'x' + box(hp).h : ''}`;
   if (!force && cache.plots === key) return;
   cache.plots = key;
-  const P = PARTICLES[S.particle];
   const shown = R.gaps.slice(0, pos.crossed);
-  // K vs gap, in the prefix of the design's final K
-  const Kmax = Math.max(B.Kexit, ...R.gaps.map((g) => g.K));
-  const [pf, ps] = PREFIX.find(([p]) => Kmax >= p) || [1, ''];
-  const yTicksK = niceTicks(0, Kmax / pf * 1.05);
-  const design = [[0, B.Kinj / pf], ...B.tubes.map((t) => [t.n, (t.K + Math.abs(PARTICLES[B.particle].q) * B.V0) / pf])];
-  const actual = [[0, R.Kinj / pf], ...shown.map((g) => [g.n, g.K / pf])];
-  plot(hk, { xMax: B.N, yLo: 0, yHi: yTicksK[yTicksK.length - 1], yTicks: yTicksK, xLabel: 'gap n', yLabel: `K (${ps}eV)`,
-    series: [{ pts: design, color: 'var(--fw-border-dk)', dash: '5 4', width: 1.5, label: 'design' }, { pts: actual, color: COL.K, dots: true }],
-    mark: actual.length > 1 ? actual[actual.length - 1] : null });
-  // φ vs gap: crest at 90°, decelerating band beyond 180° (and below 0°)
-  // The axis grows with the gaps shown so far (no spoiler before Play), clamped to −360°…720°.
-  const phis = shown.map((g) => g.phi);
-  const lo = Math.max(-360, Math.min(0, ...phis)), hi = Math.min(720, Math.max(180, ...phis));
-  const yTicksP = niceTicks(lo - 10, hi + 10, 5);
-  const bands = [{ y0: 180, y1: 1e9, fill: '#B81C1C1A' }, { y0: -1e9, y1: 0, fill: '#B81C1C1A' }];
-  for (let k = 1; k * 360 + 180 < hi + 10; k++) bands.push({ y0: k * 360, y1: k * 360 + 180, fill: 'var(--fw-surface)' });
-  plot(hp, { xMax: B.N, yLo: yTicksP[0], yHi: yTicksP[yTicksP.length - 1], yTicks: yTicksP, xLabel: 'gap n', yLabel: 'φ at arrival (°)',
-    bands, hlines: [{ y: 90, color: 'var(--fw-border-dk)', label: 'crest 90°' }, { y: 180, color: COL.brake, label: 'decelerating past 180°' }],
-    series: [{ pts: shown.map((g) => [g.n, g.phi]), color: COL.phi, dots: true }],
-    mark: shown.length ? [shown[shown.length - 1].n, shown[shown.length - 1].phi] : null });
+  if (hk) {
+    const Kmax = Math.max(B.Kexit, ...R.gaps.map((g) => g.K));
+    const [pf, ps] = PREFIX.find(([p]) => Kmax >= p) || [1, ''];
+    const yTicksK = niceTicks(0, Kmax / pf * 1.05);
+    const design = [[0, B.Kinj / pf], ...B.tubes.map((t) => [t.n, (t.K + Math.abs(PARTICLES[B.particle].q) * B.V0) / pf])];
+    const actual = [[0, R.Kinj / pf], ...shown.map((g) => [g.n, g.K / pf])];
+    plot(hk, { xMax: B.N, yLo: 0, yHi: yTicksK[yTicksK.length - 1], yTicks: yTicksK, xLabel: 'gap n', yLabel: `K (${ps}eV)`,
+      series: [{ pts: design, color: 'var(--fw-border-dk)', dash: '5 4', width: 1.5, label: 'design' }, { pts: actual, color: COL.K, dots: true }],
+      mark: actual.length > 1 ? actual[actual.length - 1] : null });
+  }
+  if (hp) {
+    // φ vs gap: crest at 90°, decelerating band beyond 180° (and below 0°). The axis grows with the gaps shown.
+    const phis = shown.map((g) => g.phi);
+    const lo = Math.max(-360, Math.min(0, ...phis)), hi = Math.min(720, Math.max(180, ...phis));
+    const yTicksP = niceTicks(lo - 10, hi + 10, 5);
+    const bands = [{ y0: 180, y1: 1e9, fill: '#B81C1C1A' }, { y0: -1e9, y1: 0, fill: '#B81C1C1A' }];
+    for (let k = 1; k * 360 + 180 < hi + 10; k++) bands.push({ y0: k * 360, y1: k * 360 + 180, fill: 'var(--fw-surface)' });
+    plot(hp, { xMax: B.N, yLo: yTicksP[0], yHi: yTicksP[yTicksP.length - 1], yTicks: yTicksP, xLabel: 'gap n', yLabel: 'φ at arrival (°)',
+      bands, hlines: [{ y: 90, color: 'var(--fw-border-dk)', label: 'crest 90°' }, { y: 180, color: COL.brake, label: 'decelerating past 180°' }],
+      series: [{ pts: shown.map((g) => [g.n, g.phi]), color: COL.phi, dots: true, dotColor: (n) => gapCol(n) }],
+      mark: shown.length ? [shown[shown.length - 1].n, shown[shown.length - 1].phi] : null });
+  }
+}
+
+/** Gap voltage over one RF period: odd and even gaps, the accelerating half of each shaded, a sweeping
+ *  cursor for now, and a dot where each arrival met its gap. Redrawn every frame (the cursor moves). */
+function drawGapV(pos) {
+  const host = document.getElementById('plotGapV'); if (!host) return;
+  const { w: W, h: H } = box(host);
+  if (W < 80 || H < 80) return;
+  const P = PARTICLES[S.particle];
+  const sgnQ = Math.sign(P.q);
+  const L = 58, Rm = 26, T = 46, Bm = 58;
+  const Vref = Math.max(R.V, B.V0) || 1;
+  const yt = niceTicks(-Vref * 1.12 / 1e3, Vref * 1.12 / 1e3, 4);
+  const yLo = yt[0], yHi = yt[yt.length - 1];
+  const X = (th) => L + th / 360 * (W - L - Rm);
+  const Y = (v) => T + (yHi - v / 1e3) / (yHi - yLo) * (H - T - Bm);
+  const o = [];
+  // accelerating lobes: odd gaps for 0–180°, even for 180–360° (sin θ > 0 and −sin θ > 0 times the particle's sign)
+  for (const odd of [1, 0]) {
+    const a0 = odd ? 0 : 180;
+    let d = `M${X(a0)},${Y(0)}`;
+    for (let th = a0; th <= a0 + 180; th += 4) d += ` L${X(th).toFixed(1)},${Y(vGap(odd, th)).toFixed(1)}`;
+    d += ` L${X(a0 + 180)},${Y(0)} Z`;
+    o.push(`<path d="${d}" fill="${odd ? COL.odd : COL.even}" opacity="0.16"/>`);
+  }
+  // grid and ticks: RF phase (°) with time in the period (ns) under it
+  const T_ns = 1e9 / R.f;
+  for (const th of [0, 90, 180, 270, 360]) {
+    o.push(`<line x1="${X(th)}" x2="${X(th)}" y1="${T}" y2="${H - Bm}" stroke="var(--fw-grid)"/>`);
+    o.push(`<text x="${X(th)}" y="${H - Bm + 16}" font-size="13" text-anchor="middle" fill="var(--fw-text-dim)">${th}°</text>`);
+    if (W >= 340 || th % 360 === 0) o.push(`<text x="${X(th)}" y="${H - Bm + 31}" font-size="13" text-anchor="${th === 0 && W < 340 ? 'start' : th === 360 && W < 340 ? 'end' : 'middle'}" fill="var(--fw-text-dim)">${+(th / 360 * T_ns).toPrecision(3)} ns</text>`);
+  }
+  for (const y of yt) o.push(`<line x1="${L}" x2="${W - Rm}" y1="${Y(y * 1e3)}" y2="${Y(y * 1e3)}" stroke="var(--fw-grid)"/><text x="${L - 6}" y="${Y(y * 1e3) + 4}" font-size="13" text-anchor="end" fill="var(--fw-text-dim)">${minus(+y.toPrecision(4))}</text>`);
+  o.push(`<line x1="${L}" x2="${W - Rm}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--fw-border-dk)"/>`);
+  o.push(`<rect x="${L}" y="${T}" width="${W - L - Rm}" height="${H - T - Bm}" fill="none" stroke="var(--fw-border-dk)"/>`);
+  // crest marks for each parity
+  for (const [odd, th] of [[1, 90], [0, 270]]) {
+    const yc = Y(vGap(odd, th));
+    o.push(`<line x1="${X(th)}" x2="${X(th)}" y1="${Y(0)}" y2="${yc}" stroke="${odd ? COL.odd : COL.even}" stroke-dasharray="3 3"/>`);
+    o.push(`<text x="${X(th)}" y="${sgnQ > 0 ? yc - 7 : yc + 16}" font-size="13" text-anchor="middle" fill="${odd ? COL.odd : COL.even}">crest</text>`);
+  }
+  // the two curves
+  for (const odd of [1, 0]) {
+    let d = '';
+    for (let th = 0; th <= 360; th += 3) d += `${th ? 'L' : 'M'}${X(th).toFixed(1)},${Y(vGap(odd, th)).toFixed(1)}`;
+    o.push(`<path d="${d}" fill="none" stroke="${odd ? COL.odd : COL.even}" stroke-width="2.2"/>`);
+  }
+  // arrivals: each gap's dot on its own curve
+  const shown = R.gaps.slice(0, pos.crossed);
+  shown.forEach((g, i) => {
+    const odd = g.n % 2;
+    const th = (((g.phi + 180 * (g.n - 1)) % 360) + 360) % 360;
+    const latest = i === shown.length - 1;
+    const decel = Math.sin(g.phi * Math.PI / 180) < 0;
+    o.push(`<circle cx="${X(th)}" cy="${Y(vGap(odd, th))}" r="${latest ? 6 : 4.5}" fill="${odd ? COL.odd : COL.even}" stroke="${decel ? COL.brake : '#fff'}" stroke-width="${decel ? 2.5 : 1.2}"/>`);
+    if (latest) {
+      const yy = Y(vGap(odd, th));
+      o.push(`<circle cx="${X(th)}" cy="${yy}" r="10" fill="none" stroke="var(--fw-text)" stroke-width="1.6"/>`);
+      o.push(`<text x="${X(th) + (th > 300 ? -14 : 14)}" y="${yy + (yy < Y(0) ? 24 : -14)}" font-size="13" text-anchor="${th > 300 ? 'end' : 'start'}" fill="var(--fw-text)">gap ${g.n}</text>`);
+    }
+  });
+  // cursor: the RF phase now
+  const thNow = thetaAt(S.t);
+  o.push(`<line x1="${X(thNow)}" x2="${X(thNow)}" y1="${T}" y2="${H - Bm}" stroke="var(--fw-text)" stroke-width="1.5"/>`);
+  for (const odd of [1, 0]) o.push(`<circle cx="${X(thNow)}" cy="${Y(vGap(odd, thNow))}" r="3" fill="var(--fw-text)"/>`);
+  // legend and labels
+  o.push(`<rect x="${L}" y="9" width="14" height="4" fill="${COL.odd}"/><text x="${L + 19}" y="15" font-size="13" fill="var(--fw-text-dim)">odd gaps</text>`);
+  o.push(`<rect x="${L + 90}" y="9" width="14" height="4" fill="${COL.even}"/><text x="${L + 109}" y="15" font-size="13" fill="var(--fw-text-dim)">even gaps</text>`);
+  o.push(`<text x="${L}" y="32" font-size="13" fill="var(--fw-text-dim)">shaded: accelerates ${P.sym}</text>`);
+  o.push(`<text x="${(L + W - Rm) / 2}" y="${H - 6}" font-size="13" text-anchor="middle" fill="var(--fw-text-dim)">RF phase (period T = ${+T_ns.toPrecision(3)} ns)</text>`);
+  o.push(`<text transform="translate(14 ${(T + H - Bm) / 2}) rotate(-90)" font-size="13" text-anchor="middle" fill="var(--fw-text-dim)">V_gap (kV)</text>`);
+  host.innerHTML = `<svg width="${W}" height="${H}" font-family="var(--fw-font)">${o.join('')}</svg>`;
 }
 
 function drawTable(pos, force) {
   const host = document.getElementById('table'); if (!host) return;
+  if (!tableVisible()) {
+    const key = `hidden|${S.tableLocked}|${S.tableShown}`;
+    if (!force && cache.table === key) return;
+    cache.table = key;
+    host.innerHTML = S.tableLocked
+      ? `<div class="la-hidden"><b>Tube table hidden by Task 1</b><div>Compute L<sub>n</sub>, v<sub>n</sub> and K<sub>n</sub> for each tube yourself. The table and the total length appear when you submit.</div></div>`
+      : `<div class="la-hidden"><b>Tube table hidden</b><div>Work out L<sub>n</sub> = v<sub>n</sub>/2f for each tube, then check.</div><button type="button" class="fw-button" id="c-reveal">Show tube table</button></div>`;
+    host.querySelector('#c-reveal')?.addEventListener('click', () => { S.tableShown = true; layoutDisplays(); renderControls(); });
+    return;
+  }
   const { w, h } = box(host);
   const rowsFit = Math.max(3, Math.floor((h - 10 - 26 - 28) / 21));
-  const blockW = 250;
+  const blockW = 260;
   const blocks = Math.max(1, Math.min(4, Math.floor((w + 14) / (blockW + 14))));
   const perPage = rowsFit * blocks;
   const pages = Math.ceil(B.N / perPage);
   const curTube = Math.min(B.N, pos.crossed + 1);
   if (S.page == null || S.playing) S.page = Math.floor((curTube - 1) / perPage);
   S.page = Math.min(S.page, pages - 1);
-  const key = `${B.N}|${B.f0}|${B.V0}|${B.Kinj}|${B.particle}|${B.rel}|${curTube}|${S.page}|${w}x${h}|${pos.crossed}`;
+  const key = `${B.N}|${B.f0}|${B.V0}|${B.Kinj}|${B.particle}|${B.rel}|${curTube}|${S.page}|${w}x${h}|${pos.crossed}|${S.vUnit}`;
   if (!force && cache.table === key) return;
   cache.table = key;
   const start = S.page * perPage;
+  const vHead = S.vUnit === 'v' ? 'v<sub>n</sub> (m/µs)' : 'β<sub>n</sub>';
+  const vCell = (t) => S.vUnit === 'v' ? +(t.beta * C / 1e6).toPrecision(3) : t.beta.toPrecision(3);
   const blocksHtml = [];
   for (let b = 0; b < blocks; b++) {
     const rows = B.tubes.slice(start + b * rowsFit, start + (b + 1) * rowsFit);
     if (!rows.length) break;
-    blocksHtml.push(`<table class="la-table"><thead><tr><th>n</th><th>L<sub>n</sub></th><th>v<sub>n</sub>/c</th><th>K<sub>n</sub></th></tr></thead><tbody>${rows.map((t) => {
+    blocksHtml.push(`<table class="la-table"><thead><tr><th>n</th><th>L<sub>n</sub></th><th>${vHead}</th><th>K<sub>n</sub></th></tr></thead><tbody>${rows.map((t) => {
       const g = R.gaps[t.n - 1];
       const wrong = g && t.n <= pos.crossed && Math.sin(g.phi * Math.PI / 180) < 0;
-      return `<tr class="${t.n === curTube && S.t > R.tEntry && S.t < R.tEnd ? 'cur' : ''} ${wrong ? 'wrong' : ''}"><td>${t.n}${wrong ? ' ✕' : ''}</td><td>${len(t.L)}</td><td class="${t.beta > 1 ? 'red' : ''}">${t.beta.toPrecision(3)}</td><td>${si(t.K, 'eV')}</td></tr>`;
+      return `<tr class="${t.n === curTube && S.inject && S.t > R.tEntry && S.t < R.tEnd ? 'cur' : ''} ${wrong ? 'wrong' : ''}"><td>${t.n}${wrong ? ' ✕' : ''}</td><td>${len(t.L)}</td><td class="${t.beta > 1 ? 'red' : ''}">${vCell(t)}</td><td>${si(t.K, 'eV')}</td></tr>`;
     }).join('')}</tbody></table>`);
   }
   host.innerHTML = `<div class="la-blocks">${blocksHtml.join('')}</div>
@@ -704,47 +765,42 @@ function frame(now) {
   if (S.playing && R) {
     // speed gaps/s: one design gap spacing is half an RF period
     S.t += dt * S.speed / (2 * R.f);
-    if (S.t >= R.tEnd) { S.t = R.tEnd; S.playing = false; renderControls(); }
+    if (!S.inject) S.t %= 1 / R.f;          // fields only: loop for ever
+    else if (S.t >= R.tEnd) { S.t = R.tEnd; S.playing = false; renderControls(); }
   }
   if (R) draw(false);
   requestAnimationFrame(frame);
 }
 
-// ───────────────────────── Variant switching, Tasks column ─────────────────────────
-const $variant = document.getElementById('variant');
+// ───────────────────────── Stand-in Tasks column (an Activity) ─────────────────────────
 const $tasks = document.getElementById('tasks');
-function setVariant(v) {
-  S.variant = v; $variant.value = v;
-  const p = new URLSearchParams(location.search); p.set('variant', v);
-  history.replaceState(null, '', `?${p}`);
-  renderControls(); layoutDisplays();
+const $tasksCol = document.getElementById('tasksCol');
+function renderTasks() {
+  $tasksCol.innerHTML = `
+    <div class="card"><b>Stand-in Tasks column</b> (330 px), as an Activity in the <i>side</i> layout would show it.</div>
+    <div class="card">Task 1. A proton is injected at 50 keV into a linac with V₀ = 100 kV and f₀ = 10 MHz. Compute v<sub>n</sub> (m/µs) and L<sub>n</sub> for the first 4 tubes.
+      ${S.submitted ? '<div class="done">✓ Submitted: the tube table is now shown.</div>'
+        : '<br><button type="button" class="fw-button primary" id="t-submit">Submit (stand-in)</button>'}</div>
+    <div class="card">Task 2. Predict, then raise f by 3 %. Step ▶ gap by gap: on the Gap voltage tab, at which gap does the dot first leave the shaded half?</div>`;
+  $tasksCol.querySelector('#t-submit')?.addEventListener('click', () => {
+    S.submitted = true; S.tableLocked = false; S.tableShown = true; renderTasks(); renderControls(); layoutDisplays();
+  });
 }
 function setTasks(on) {
   $tasks.checked = on;
-  document.getElementById('tasksCol').hidden = !on;
+  $tasksCol.hidden = !on;
+  S.tableLocked = on && !S.submitted;
   const p = new URLSearchParams(location.search); if (on) p.set('tasks', '1'); else p.delete('tasks');
   history.replaceState(null, '', `?${p}`);
-  cache = {}; requestAnimationFrame(() => draw(true));
+  renderTasks(); renderControls(); layoutDisplays();
 }
-$variant.addEventListener('change', () => setVariant($variant.value));
-const step = (d) => setVariant(VARIANTS[(VARIANTS.indexOf(S.variant) + d + VARIANTS.length) % VARIANTS.length]);
-document.getElementById('prev').addEventListener('click', () => step(-1));
-document.getElementById('next').addEventListener('click', () => step(1));
 $tasks.addEventListener('change', () => setTasks($tasks.checked));
-document.addEventListener('keydown', (e) => {
-  if (e.target.closest('input, select, textarea') || e.altKey || e.ctrlKey || e.metaKey) return;
-  if (e.key === 'ArrowLeft') step(-1);
-  if (e.key === 'ArrowRight') step(1);
-});
 new ResizeObserver(() => { cache = {}; draw(true); }).observe($d);
 
-$variant.value = S.variant;
 B = build({ particle: S.particle, rel: S.rel, ...S.design });
 S.V = B.V0; S.f = B.f0;
 R = run(B, S.particle, S.V, S.f, S.rel);
 S.t = R.tEntry;
-renderControls();
-layoutDisplays();
 setTasks(params.get('tasks') === '1');
 requestAnimationFrame(frame);
 </script>

@@ -42,7 +42,7 @@ A drift-tube (Wideröe-style) linac. Gaps are thin, and adjacent gaps see opposi
 
 - **Build, then detune:**
   - The student sets the particle, the design gap voltage V₀, the design frequency f₀, the number of gaps N, and the injection energy K_inj. Then they press **Build**.
-  - Build lays out the tubes as L_n = v_n/(2f₀), where v_n is the design speed after gap n (each gap gives qV₀ on crest), under the kinematics of the current relativity setting.
+  - Build lays out the tubes as L_n = v_n/(2f₀), where v_n is the design speed inside tube n: the injection speed for tube 1, and the speed after gap n − 1 for later tubes (each gap gives qV₀ on crest). Gap n sits at the exit of tube n, under the kinematics of the current relativity setting.
   - The running gap voltage V and the running frequency f are separate sliders. They start at the design values and can be detuned without rebuilding.
 - **Gap kick:** ΔK = qV sin φ, where φ is the RF phase when the particle reaches the gap. The design puts every arrival on crest (φ = 90°). When detuned, φ drifts from gap to gap. K grows more slowly and then turns over, and past φ = 180° the particle is decelerated. There is no synchronous-phase or phase-stability physics.
 - **Injection energy K_inj:** stands in for the electrostatic first stage. As K_inj → 0, L₁ → 0, which is the reason an electrostatic stage is needed.
