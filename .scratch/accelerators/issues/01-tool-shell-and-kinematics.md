@@ -15,14 +15,18 @@ See [spec](../spec.md): Shared across Modes, The accelerator engine (Kinematics)
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The Tool follows the framework v1 Tool contract with the four Modes. Each Mode can be mounted several times on one page (ADR 0002).
-- [ ] node:test unit tests cover:
+- [x] The Tool follows the framework v1 Tool contract with the four Modes. Each Mode can be mounted several times on one page (ADR 0002).
+- [x] node:test unit tests cover:
   - K ↔ v ↔ p round trips in both kinematics;
   - Newtonian v > c flagged exactly when K > ½mc²;
   - relativistic v < c for every K;
   - the particle constants.
-- [ ] The State publishes the Mode, the particle and the relativity setting.
-- [ ] The Displays never scroll, and drawn text is at least 13 px. The Controls are keyboard-operable.
-- [ ] A Playwright Standalone spec covers the four Mode tabs and the shared Controls in each. The Tool is added to the display-fit spec's list.
+- [x] The State publishes the Mode, the particle and the relativity setting.
+- [x] The Displays never scroll, and drawn text is at least 13 px. The Controls are keyboard-operable.
+- [x] A Playwright Standalone spec covers the four Mode tabs and the shared Controls in each. The Tool is added to the display-fit spec's list.
+
+## Comments
+
+- Built on `acc-01-shell`. The engine is `tools/accelerators/engine.js`, which re-exports `kinematics.js` (particles and K ↔ v ↔ p ↔ γ); each machine's engine module goes beside it behind the same interface. Every Mode is a placeholder (`modes/placeholder.js`) with the shared Controls (`particle`, `relativity`, and `play`, `reset`, `speed`, `runToEnd` in the timed Modes) and a stand-in `K` slider (MeV) that drives the beam readouts and the v > c badge; each Mode's own ticket replaces its module in `modes/` and drops the stand-in. Added to `framework/v1/tool-list.js`, which the display-fit and setup-keys specs and the Activity editor's Tool list read.
