@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE (throwaway): a clickable mockup of the Accelerators Tool's Synchrotron Mode
+  (.scratch/accelerators, ticket 07). Rough stand-in physics written into this page (Newtonian or
+  relativistic kinematics, Larmor or Liénard loss, a coarse turn step for long runs); no engine,
+  no framework Tool, no State. Not linked from any listing. Only the v1 theme CSS is shared.
+
+  Questions it answers (spec, Synchrotron Mode and "Mockups first"):
+    1. How much to exaggerate the beam-pipe width and the orbit offset in the ring view.
+    2. How the B(t), f_RF(t) and K(t) ramp plots show the needed value beside the ramped one.
+    3. How the loss vs gain per turn plot shows the B_max line.
+    4. How a 10^7-turn run is sampled for the animation.
+
+  Variants (?variant=A|B|C, the header switcher, or ← →), each a full answer to all four:
+    A  Ring + 2×2 plots: auto radial exaggeration; needed dashed with the gap shaded;
+       log-log loss/gain; log speed slider up to 10^6 turns/s with a strobed dot.
+    B  Ring + tabbed plots: true-scale ring with a true-scale pipe strip; needed as a wide pale
+       band with the gap called out in %; other particles' loss curves as ghosts; real turns
+       only (≤ 100 turns/s), Run to end for long runs.
+    C  Ring + combined ramps: exaggeration chosen in the Display (×1 … ×1000); one plot of
+       B, f_RF and K as fractions of their end values; region past B_max shaded; log speed
+       plus a turn scrubber over the sampled run.
+
+  Run: node scripts/static-server.js 4173, then open
+  http://localhost:4173/tools/accelerators/synchrotron.prototype.html
+  Delete once the Synchrotron Mode is built to the approved variant.
+-->
+<html lang="en" class="fw-root">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PROTOTYPE: Accelerators, Synchrotron Mode</title>
+<link rel="stylesheet" href="../../framework/v1/theme.css">
+<style>
+  .sy-proto-badge { align-self: center; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .08em;
+    background: var(--fw-red); color: #fff; padding: 4px 7px; border-radius: 3px; }
+  .fw-tab:disabled { cursor: not-allowed; opacity: .6; }
+  .sy-variant { margin-left: auto; align-self: center; display: flex; align-items: center; gap: 2px;
+    background: #111; color: #fff; border-radius: 999px; padding: 3px; font: 600 13px/1 system-ui, sans-serif; }
+  .sy-variant button { all: unset; cursor: pointer; padding: 6px 10px; border-radius: 999px; }
+  .sy-variant button:hover, .sy-variant button:focus-visible { background: #333; }
+  .sy-variant span { padding: 0 6px; min-width: 15em; text-align: center; white-space: nowrap; }
+
+  .sy-time-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .sy-time-row .fw-button { font-size: 14px; letter-spacing: .02em; padding: 3px 8px; }
+  .sy-time-row .fw-button.on { background: var(--fw-blue); color: #fff; }
+  .sy-val { font-size: 15px; font-weight: bold; color: var(--fw-blue); white-space: nowrap; }
+  .sy-note { font-size: 13px; color: var(--fw-text-dim); font-style: italic; line-height: 1.35; margin: -4px 0 6px; }
+  .fw-controls .fw-section { padding: 8px 12px; }
+  .fw-controls .fw-slider { margin-bottom: 8px; }
+  .fw-controls .fw-toggle, .fw-controls .fw-select { margin-bottom: 6px; font-size: 15px; }
+
+  /* Display area */
+  .fw-displays { gap: 8px; }
+  .sy-readouts { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline;
+    font-size: 14px; color: var(--fw-text-dim); padding: 2px 2px 0; }
+  .sy-readouts b { color: var(--fw-blue); }
+  .sy-readouts sub { font-size: 13px; }
+  .sy-readouts b.bad { color: var(--fw-red); }
+  .sy-badge { font: 700 13px/1.2 system-ui, sans-serif; background: var(--fw-red); color: #fff; padding: 3px 7px; border-radius: 3px; }
+  .sy-badge[hidden] { display: none; }
+  .sy-outcome { font-weight: bold; }
+  .sy-outcome.ok { color: var(--fw-green); }
+  .sy-outcome.bad { color: var(--fw-red); }
+  .sy-outcome.run { color: var(--fw-text-dim); font-weight: normal; font-style: italic; }
+
+  .sy-grid { flex: 1; min-height: 0; display: grid; gap: 8px; }
+  .sy-cell { position: relative; min-height: 0; min-width: 0; border: 1.5px solid var(--fw-border-dk);
+    background: var(--fw-surface); overflow: hidden; display: flex; flex-direction: column; }
+  .sy-canvas-box { position: relative; flex: 1; min-height: 0; }
+  .sy-canvas-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .sy-cell-bar { flex: 0 0 auto; display: flex; gap: 8px; align-items: center; padding: 4px 8px;
+    border-top: 1px solid var(--fw-border); font-size: 13px; color: var(--fw-text-dim); }
+  .sy-cell-bar input[type=range] { flex: 1; accent-color: var(--fw-blue); }
+  .sy-cell-bar select { font-family: var(--fw-font); font-size: 13px; background: var(--fw-bg); border: 1px solid var(--fw-border); }
+  .sy-cell-tabs { flex: 0 0 auto; display: flex; border-bottom: 1px solid var(--fw-border-dk); }
+  .sy-cell-tabs .fw-tab { bottom: 0; font-size: 14px; padding: 5px 12px 4px; }
+
+  /* A: ring | 2×2 plots */
+  body[data-variant="A"] .sy-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  body[data-variant="A"] #cell-ring { grid-row: 1 / span 2; }
+  /* B: ring (with pipe strip) | tabbed plot area */
+  body[data-variant="B"] .sy-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+  /* C: ring | combined ramps over loss/gain */
+  body[data-variant="C"] .sy-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  body[data-variant="C"] #cell-ring { grid-row: 1 / span 2; }
+</style>
+</head>
+<body>
+<div class="fw-app" id="app">
+  <header class="fw-header">
+    <h1 class="fw-title">Particle Accelerators</h1>
+    <span class="sy-proto-badge" title="Throwaway mockup: rough stand-in physics, nothing is saved">PROTOTYPE</span>
+    <span class="fw-course">PHY 2300</span>
+    <div class="fw-tabs" role="tablist" aria-label="Modes">
+      <button class="fw-tab" role="tab" aria-selected="false" disabled title="Not in this mockup">Linac</button>
+      <button class="fw-tab" role="tab" aria-selected="false" disabled title="Not in this mockup">Cyclotron</button>
+      <button class="fw-tab" role="tab" aria-selected="true">Synchrotron</button>
+      <button class="fw-tab" role="tab" aria-selected="false" disabled title="Not in this mockup">Quadrupole</button>
+    </div>
+    <div class="sy-variant" role="toolbar" aria-label="Prototype variant switcher">
+      <button type="button" id="proto-prev" aria-label="Previous variant">←</button>
+      <span id="proto-label"></span>
+      <button type="button" id="proto-next" aria-label="Next variant">→</button>
+    </div>
+  </header>
+  <div class="fw-tabpanel">
+    <div class="fw-tool">
+      <aside class="fw-controls" aria-label="Controls">
+        <div class="fw-section">
+          <div class="fw-section-label">Particle</div>
+          <label class="fw-select fw-control">Particle
+            <select id="particle">
+              <option value="e">electron (e⁻)</option>
+              <option value="p" selected>proton (p)</option>
+              <option value="d">deuteron (d)</option>
+              <option value="a">alpha (α)</option>
+            </select>
+          </label>
+          <label class="fw-toggle fw-control"><input type="checkbox" id="relativity"> Relativity</label>
+        </div>
+        <div class="fw-section">
+          <div class="fw-section-label">Ring</div>
+          <div id="sliders"></div>
+          <label class="fw-toggle fw-control"><input type="checkbox" id="rampB" checked> Ramp B</label>
+          <label class="fw-toggle fw-control"><input type="checkbox" id="rampF" checked> Ramp f<sub>RF</sub></label>
+        </div>
+        <div class="fw-section">
+          <div class="fw-section-label">Time</div>
+          <div class="sy-time-row">
+            <button type="button" class="fw-button" id="play">▶ Play</button>
+            <button type="button" class="fw-button" id="reset">Reset</button>
+            <button type="button" class="fw-button" id="runEnd">Run to end</button>
+          </div>
+          <div id="speedSlot"></div>
+          <p class="sy-note" id="speedNote"></p>
+        </div>
+      </aside>
+      <main class="fw-displays" id="displays">
+        <div class="sy-readouts" id="readouts" aria-live="off"></div>
+        <div class="sy-grid" id="grid"></div>
+      </main>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+/* ───────────────────────── Variants ── */
+const VARIANTS = {
+  A: 'Ring + 2×2 plots, auto exaggeration',
+  B: 'Ring + tabbed plots, true scale',
+  C: 'Ring + combined ramps, scrubber',
+};
+let variant = new URLSearchParams(location.search).get('variant')?.toUpperCase();
+if (!VARIANTS[variant]) variant = 'A';
+
+/* ───────────────────────── Stand-in physics (rough) ── */
+const C = 299792458;
+const A_PIPE = 0.03;                                   // pipe half-width, m (fixed in the mockup)
+const UCOEF = 1.602176634e-19 / (3 * 8.8541878128e-12); // U[eV] = Z² UCOEF β³ (γ⁴) / ρ
+const PARTICLES = {
+  e: { sym: 'e⁻', name: 'electron', m: 0.51099895e6, Z: 1 },
+  p: { sym: 'p', name: 'proton', m: 938.27208816e6, Z: 1 },
+  d: { sym: 'd', name: 'deuteron', m: 1875.61294257e6, Z: 1 },
+  a: { sym: 'α', name: 'alpha', m: 3727.3794066e6, Z: 2 },
+};
+
+function kin(K, m, rel) {
+  if (rel) { const pc = Math.sqrt(K * K + 2 * K * m); return { pc, beta: pc / (K + m), gamma: 1 + K / m }; }
+  return { pc: Math.sqrt(2 * m * K), beta: Math.sqrt(2 * K / m), gamma: null };
+}
+const lossOf = (K, part, rel, rho) => {
+  const k = kin(K, part.m, rel);
+  return part.Z * part.Z * UCOEF * k.beta ** 3 * (rel ? k.gamma ** 4 : 1) / rho;
+};
+const kFromPc = (pc, m, rel) => (rel ? Math.sqrt(pc * pc + m * m) - m : pc * pc / (2 * m));
+
+/** One run, turn by turn, or in coarse steps of many turns when there are very many. */
+function simulate(P) {
+  const { part, rel, rho, Kinj, V, Bmax, rampB, rampF } = P;
+  const { m, Z } = part;
+  const gainMax = Z * V;
+  const Breq = (K) => kin(K, m, rel).pc / (Z * C * rho);
+  const B0 = Breq(Kinj);
+  const f0 = kin(Kinj, m, rel).beta * C / (2 * Math.PI * rho);
+  const KBmax = kFromPc(Bmax * Z * C * rho, m, rel);
+  const span = Math.max(KBmax - Kinj, gainMax);
+  const samples = [];
+  let K = Kinj, phi = Math.PI / 2, t = 0, n = 0, outcome = null, steps = 0;
+  if (B0 > Bmax) outcome = { kind: 'bad', text: 'B max is below the injection field: the beam can’t be stored' };
+  const radius = (K) => { const Bn = rampB ? Math.min(Breq(K), Bmax) : B0; return rho * Breq(K) / Bn; };
+  const slipAt = (K) => {   // phase slip per turn at energy K
+    const beta = kin(K, m, rel).beta; const fOrb = beta * C / (2 * Math.PI * radius(K));
+    return 2 * Math.PI * ((rampF ? beta * C / (2 * Math.PI * rho) : f0) / fOrb - 1);
+  };
+  for (;;) {
+    const k0 = kin(K, m, rel);
+    const Bneed = Breq(K);
+    const B = rampB ? Math.min(Bneed, Bmax) : B0;
+    const r = rho * Bneed / B;
+    const fOrb = k0.beta * C / (2 * Math.PI * r);
+    const fNeed = k0.beta * C / (2 * Math.PI * rho);
+    const fRF = rampF ? fNeed : f0;
+    const gain = gainMax * Math.sin(phi);
+    const U = lossOf(K, part, rel, rho);
+    const dphi = 2 * Math.PI * (fRF / fOrb - 1);
+    samples.push({ n, t, K, Kideal: Kinj + n * gainMax, B, Bneed, fRF, fNeed, r, phi, gain, U,
+      beta: k0.beta, gamma: k0.gamma });
+    if (outcome) break;
+    if (rampB && Bneed >= Bmax) outcome = { kind: 'ok', text: `B max reached: extracted at K = ${si(K, 'eV')}` };
+    else if (r - rho > A_PIPE) outcome = { kind: 'bad', text: 'Beam lost: the orbit hit the outer wall' };
+    else if (Math.sin(phi) < 0 || K <= 0) outcome = { kind: 'bad', text: 'Lost phase: the bunch slid off the RF' };
+    else if (U >= 0.98 * gainMax) outcome = { kind: 'bad', text: `Radiation ceiling: loss = gain at K = ${si(K, 'eV')}` };
+    else if (n > 2e10 || steps > 40000) outcome = { kind: 'bad', text: 'Stopped at the mockup’s turn limit' };
+    if (outcome) break;
+    // Coarse step: as many turns as keep K, φ and r changing smoothly between samples.
+    const net = Math.max(gain - U, 0.02 * gainMax);
+    let k = Math.max(1, Math.floor(span / (net * 2500)));
+    if (Math.abs(dphi) > 0) k = Math.min(k, Math.max(1, Math.floor(0.03 / Math.abs(dphi))));
+    while (k > 1 && k * Math.abs(slipAt(K + k * net)) > 0.03) k = Math.floor(k / 2);
+    const drPerTurn = Math.abs(radius(K + gainMax) - r);
+    if (drPerTurn > 0 && !(rampB && Bneed < Bmax)) k = Math.min(k, Math.max(1, Math.floor(0.01 * A_PIPE / drPerTurn)));
+    K += k * (gain - U); phi += k * dphi; t += k / fOrb; n += k; steps++;
+  }
+  return { samples, outcome, B0, f0, KBmax, gainMax, nEnd: samples.at(-1).n, tEnd: samples.at(-1).t };
+}
+
+/* ───────────────────────── Formatting ── */
+const PREFIX = { '-15': 'f', '-12': 'p', '-9': 'n', '-6': 'µ', '-3': 'm', 0: '', 3: 'k', 6: 'M', 9: 'G', 12: 'T', 15: 'P', 18: 'E' };
+function si(v, unit, digits = 3) {
+  if (!isFinite(v)) return '—';
+  if (v === 0) return `0 ${unit}`;
+  let e = Math.floor(Math.log10(Math.abs(v)) / 3) * 3;
+  e = Math.max(-15, Math.min(18, e));
+  const s = v / 10 ** e;
+  return `${+s.toPrecision(digits)} ${PREFIX[e]}${unit}`;
+}
+const sci = (v, d = 3) => {
+  if (!isFinite(v)) return '—';
+  if (v !== 0 && (Math.abs(v) >= 1e4 || Math.abs(v) < 1e-3)) {
+    const e = Math.floor(Math.log10(Math.abs(v))); const s = v / 10 ** e;
+    return `${+s.toPrecision(d)}×10${sup(e)}`;
+  }
+  return `${+v.toPrecision(d)}`;
+};
+const SUP = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+const sup = (e) => String(e).split('').map((c) => SUP[c]).join('');
+const intFmt = (n) => Math.round(n).toLocaleString('en-US').replace(/,/g, ' ');
+
+/* ───────────────────────── Controls ── */
+const $ = (id) => document.getElementById(id);
+const h = (tag, attrs = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('on')) el[k] = v; else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  el.append(...kids.flat().filter((x) => x != null));
+  return el;
+};
+
+/** A log slider: 0…1000 maps to [lo, hi] logarithmically; the value shows as SI text. */
+function logSlider(id, name, unit, lo, hi, value, fmt) {
+  const toV = (s) => lo * (hi / lo) ** (s / 1000);
+  const toS = (v) => 1000 * Math.log(v / lo) / Math.log(hi / lo);
+  const val = h('span', { class: 'sy-val' });
+  const input = h('input', { type: 'range', class: 'fw-range', id, min: 0, max: 1000, step: 1, 'aria-label': name });
+  input.value = toS(value);
+  const el = h('div', { class: 'fw-control fw-slider' },
+    h('div', { class: 'fw-slider-header' }, h('span', { class: 'fw-control-name' }, name), val),
+    h('div', { class: 'fw-slider-row' }, input));
+  const show = () => { val.textContent = fmt ? fmt(toV(+input.value)) : si(toV(+input.value), unit); };
+  input.addEventListener('input', show); show();
+  return { el, input, get: () => toV(+input.value), set: (v) => { input.value = toS(v); show(); } };
+}
+
+const S = {
+  rho: logSlider('rho', 'ρ', 'm', 1, 5000, 10, (v) => `${+v.toPrecision(3)} m`),
+  Kinj: logSlider('Kinj', 'K_inj', 'eV', 1e3, 1e12, 50e6),
+  V: logSlider('V', 'ΔK per turn (cavity V)', 'V', 100, 1e7, 1e4, (v) => si(v, 'V')),
+  Bmax: logSlider('Bmax', 'B_max', 'T', 0.01, 10, 1.5, (v) => `${+v.toPrecision(3)} T`),
+};
+S.Kinj.el.querySelector('.fw-control-name').innerHTML = 'K<sub>inj</sub>';
+S.Bmax.el.querySelector('.fw-control-name').innerHTML = 'B<sub>max</sub>';
+S.V.el.querySelector('.fw-control-name').innerHTML = 'Cavity <i>V</i>';
+$('sliders').append(...Object.values(S).map((s) => s.el));
+
+const SPEED = { A: [1, 1e6, 30], B: [0.5, 100, 10], C: [1, 1e6, 30] };
+let speedSlider;
+function buildSpeed() {
+  const [lo, hi, def] = SPEED[variant];
+  const prev = speedSlider ? Math.min(hi, Math.max(lo, speedSlider.get())) : def;
+  speedSlider = logSlider('speed', 'Speed', '', lo, hi, prev, (v) => `${sci(v, 2)} turns/s`);
+  $('speedSlot').replaceChildren(speedSlider.el);
+  speedSlider.input.addEventListener('input', updateSpeedNote);
+}
+
+function params() {
+  return {
+    part: PARTICLES[$('particle').value], rel: $('relativity').checked,
+    rho: S.rho.get(), Kinj: S.Kinj.get(), V: S.V.get(), Bmax: S.Bmax.get(),
+    rampB: $('rampB').checked, rampF: $('rampF').checked,
+  };
+}
+
+/* ───────────────────────── Run and play head ── */
+let P = params(), run = simulate(P);
+let head = 0;          // the play head, in turns (continuous)
+let playing = false;
+let spin = 0;          // extra turns shown after the end, so the last orbit keeps moving
+let lastFrame = 0;
+
+function recompute() {
+  P = params(); run = simulate(P);
+  head = Math.min(head, run.nEnd);
+  updateSpeedNote(); render();
+}
+
+/** The run at turn `n`, interpolated between the stored samples. */
+function stateAt(n) {
+  const s = run.samples;
+  let lo = 0, hi = s.length - 1;
+  if (n >= s[hi].n) return { ...s[hi], n };
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (s[mid].n <= n) lo = mid; else hi = mid; }
+  const a = s[lo], b = s[hi]; const f = b.n > a.n ? (n - a.n) / (b.n - a.n) : 0;
+  const o = {};
+  for (const k of Object.keys(a)) o[k] = typeof a[k] === 'number' ? a[k] + (b[k] - a[k]) * f : a[k];
+  o.n = n;
+  return o;
+}
+/** Samples up to the play head, ending at the interpolated current state. */
+function shown() {
+  const out = run.samples.filter((s) => s.n <= head);
+  const cur = stateAt(head);
+  if (!out.length || out.at(-1).n < head) out.push(cur);
+  return out;
+}
+
+function updateSpeedNote() {
+  const sp = speedSlider.get();
+  const secs = run.nEnd / sp;
+  const dur = secs < 120 ? `${+secs.toPrecision(2)} s` : secs < 7200 ? `${+(secs / 60).toPrecision(2)} min`
+    : secs < 172800 ? `${+(secs / 3600).toPrecision(2)} h` : `${sci(secs / 86400, 2)} days`;
+  const note = variant === 'B'
+    ? `This run: ${intFmt(run.nEnd)} turns, ${dur} at this speed. Every turn is drawn; use Run to end for long runs.`
+    : `This run: ${intFmt(run.nEnd)} turns (${run.samples.length} samples), ${dur} at this speed.${sp > 20 ? ' The dot is strobed: one frame jumps many turns.' : ''}`;
+  $('speedNote').textContent = note;
+}
+
+/* ───────────────────────── Displays (built per variant) ── */
+const canvases = {};
+let plotTab = 'ramps', exag = 'auto';
+function cell(id, ...extra) {
+  const cv = h('canvas', { id: `cv-${id}` });
+  canvases[id] = cv;
+  return h('section', { class: 'sy-cell', id: `cell-${id}` }, h('div', { class: 'sy-canvas-box' }, cv), ...extra);
+}
+function buildDisplays() {
+  for (const k of Object.keys(canvases)) delete canvases[k];
+  const grid = $('grid');
+  if (variant === 'A') {
+    grid.replaceChildren(cell('ring'), cell('B'), cell('f'), cell('K'), cell('loss'));
+  } else if (variant === 'B') {
+    const ring = cell('ring');
+    ring.append(h('div', { class: 'sy-canvas-box', style: 'flex: 0 0 92px; border-top: 1px solid var(--fw-border)' }, (canvases.strip = h('canvas', { id: 'cv-strip' }))));
+    const tabs = h('div', { class: 'sy-cell-tabs', role: 'tablist' },
+      ...[['ramps', 'Ramps: B, f, K'], ['loss', 'Loss vs gain per turn']].map(([k, label]) =>
+        h('button', { class: 'fw-tab', role: 'tab', 'aria-selected': String(plotTab === k), onclick: () => { plotTab = k; buildDisplays(); render(); } }, label)));
+    const plots = h('section', { class: 'sy-cell', id: 'cell-plots' }, tabs);
+    if (plotTab === 'ramps') {
+      const col = h('div', { style: 'flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr));' });
+      for (const k of ['B', 'f', 'K']) {
+        canvases[k] = h('canvas', { id: `cv-${k}` });
+        col.append(h('div', { class: 'sy-canvas-box' }, canvases[k]));
+      }
+      plots.append(col);
+    } else {
+      plots.append(h('div', { class: 'sy-canvas-box' }, (canvases.loss = h('canvas', { id: 'cv-loss' }))));
+    }
+    grid.replaceChildren(ring, plots);
+  } else {
+    const sel = h('select', { 'aria-label': 'Radial exaggeration', onchange: (e) => { exag = e.target.value; render(); } },
+      ...['auto', '1', '10', '100', '1000'].map((v) => { const o = h('option', { value: v }, v === 'auto' ? 'auto (wall at band edge)' : `×${v}`); if (v === exag) o.selected = true; return o; }));
+    const scrub = h('input', { type: 'range', min: 0, max: 1000, step: 1, id: 'scrub', 'aria-label': 'Turn scrubber (log scale)' });
+    scrub.addEventListener('input', () => {
+      playing = false; syncPlay();
+      const f = +scrub.value / 1000;
+      head = f === 0 ? 0 : Math.min(run.nEnd, Math.expm1(f * Math.log1p(run.nEnd)));
+      spin = 0; render();
+    });
+    const ring = cell('ring',
+      h('div', { class: 'sy-cell-bar' }, h('span', {}, 'Radial scale'), sel),
+      h('div', { class: 'sy-cell-bar' }, h('span', {}, 'Turn'), scrub, h('span', { id: 'scrubLabel', style: 'min-width: 9em; text-align: right' })));
+    grid.replaceChildren(ring, cell('ramps'), cell('loss'));
+  }
+  sizeAll();
+}
+
+/* ───────────────────────── Canvas helpers ── */
+const theme = () => {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (n) => cs.getPropertyValue(n).trim();
+  return {
+    bg: v('--fw-plot-bg'), grid: v('--fw-plot-grid'), axis: v('--fw-plot-axis'), text: v('--fw-plot-text'),
+    ink: v('--fw-plot-ink'), muted: v('--fw-plot-muted'), font: v('--fw-plot-font'), size: parseFloat(v('--fw-plot-font-size')) || 13,
+    // One colour per quantity, across every Display.
+    ok: v('--fw-green'), K: v('--fw-blue'), B: v('--fw-red'), f: v('--fw-orange'), U: v('--fw-green'), phi: '#6B3FA0',
+  };
+};
+let T = theme();
+function sizeAll() {
+  const dpr = window.devicePixelRatio || 1;
+  for (const cv of Object.values(canvases)) {
+    const r = cv.getBoundingClientRect();
+    cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cv._w = r.width; cv._h = r.height;
+  }
+}
+const ro = new ResizeObserver(() => { sizeAll(); render(); });
+ro.observe($('grid'));
+
+const font = (px = T.size, w = '') => `${w} ${px}px ${T.font}`.trim();
+function text(ctx, s, x, y, { color = T.text, px = T.size, align = 'left', base = 'alphabetic', weight = '' } = {}) {
+  ctx.font = font(px, weight); ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = base; ctx.fillText(s, x, y);
+}
+
+function niceTicks(lo, hi, count = 5) {
+  const span = hi - lo || 1;
+  const step0 = span / count; const mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= step0);
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toPrecision(12));
+  return out;
+}
+/** An axis: linear with an SI prefix chosen from its maximum, or log by decades. */
+function axis(min, max, { log = false, unit = '', label = '' } = {}) {
+  if (log) {
+    const lo = Math.log10(min), hi = Math.log10(max);
+    return { log, lo, hi, map: (v) => (Math.log10(v) - lo) / (hi - lo), label: `${label} (${unit})`,
+      ticks: () => { const out = []; for (let e = Math.ceil(lo); e <= Math.floor(hi); e++) out.push(e); return out; }, unit };
+  }
+  const big = Math.max(Math.abs(min), Math.abs(max)) || 1;
+  let e = Math.floor(Math.log10(big) / 3) * 3; e = Math.max(-15, Math.min(18, e));
+  const sc = 10 ** -e;
+  return { log, lo: min, hi: max, sc, map: (v) => (v - min) / (max - min || 1),
+    label: unit ? `${label} (${PREFIX[e]}${unit})` : label, ticks: () => niceTicks(min * sc, max * sc).map((v) => v / sc), unit };
+}
+
+/** A plot: frame, grid, ticks, axis titles, then whatever `draw(ctx, X, Y)` adds inside the clip. */
+function plotFrame(cv, { title, x, y, legend = [], draw }) {
+  const ctx = cv.getContext('2d'); const W = cv._w, H = cv._h;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H);
+  const xt = x.ticks(), yt = y.ticks();
+  const dec = (ts, sc) => {
+    if (ts.length < 2) return 0;
+    const st = Math.abs(ts[1] - ts[0]) * sc; let d = Math.max(0, -Math.floor(Math.log10(st) + 1e-9));
+    while (d < 6 && Math.abs(st * 10 ** d - Math.round(st * 10 ** d)) > 1e-6) d++;
+    return d;
+  };
+  const yDec = y.log ? 0 : dec(yt, y.sc), xDec = x.log ? 0 : dec(xt, x.sc);
+  const yLabel = (t) => (y.log ? si(10 ** t, y.unit, 2) : (t * y.sc).toFixed(yDec));
+  ctx.font = font(13);
+  const L = 26 + Math.max(20, ...yt.map((t) => ctx.measureText(yLabel(t)).width)), R = 12, B = 38;
+  ctx.font = font(14, 'bold'); const titleW = ctx.measureText(title).width; ctx.font = font(13);
+  const legendW = legend.reduce((a, it) => a + ctx.measureText(it.label).width + 38, 0);
+  const twoLines = titleW + 16 + legendW > W - L - R;
+  const Tp = twoLines ? 42 : 24;
+  const pw = W - L - R, ph = H - Tp - B;
+  if (pw < 40 || ph < 30) return;
+  const X = (v) => L + x.map(v) * pw, Y = (v) => Tp + (1 - y.map(v)) * ph;
+  // grid and ticks
+  ctx.lineWidth = 1;
+  const step = (arr, maxN) => Math.max(1, Math.ceil(arr.length / maxN));
+  const xs = step(xt, Math.max(2, Math.floor(pw / 70))), ys = step(yt, Math.max(2, Math.floor(ph / 22)));
+  xt.forEach((t, i) => {
+    const v = x.log ? 10 ** t : t; const px = X(v);
+    ctx.strokeStyle = T.grid; ctx.beginPath(); ctx.moveTo(px, Tp); ctx.lineTo(px, Tp + ph); ctx.stroke();
+    if (i % xs === 0) text(ctx, x.log ? si(10 ** t, x.unit, 2) : (t * x.sc).toFixed(xDec), px, Tp + ph + 15, { align: 'center' });
+  });
+  yt.forEach((t, i) => {
+    const v = y.log ? 10 ** t : t; const py = Y(v);
+    ctx.strokeStyle = T.grid; ctx.beginPath(); ctx.moveTo(L, py); ctx.lineTo(L + pw, py); ctx.stroke();
+    if (i % ys === 0) text(ctx, yLabel(t), L - 5, py + 4, { align: 'right' });
+  });
+  ctx.strokeStyle = T.axis; ctx.strokeRect(L, Tp, pw, ph);
+  text(ctx, x.label, L + pw / 2, H - 5, { align: 'center' });
+  if (!y.log || y.label) { ctx.save(); ctx.translate(13, Tp + ph / 2); ctx.rotate(-Math.PI / 2); text(ctx, y.label, 0, 0, { align: 'center', base: 'middle' }); ctx.restore(); }
+  text(ctx, title, L, 16, { color: T.ink, px: 14, weight: 'bold' });
+  // legend, right of the title
+  let lx = L + pw; const ly = twoLines ? 34 : 16;
+  ctx.textAlign = 'right';
+  for (const it of [...legend].reverse()) {
+    ctx.font = font(13); const w = ctx.measureText(it.label).width;
+    text(ctx, it.label, lx, ly, { align: 'right' });
+    lx -= w + 6;
+    ctx.save(); ctx.strokeStyle = it.color; ctx.lineWidth = it.width || 2; ctx.globalAlpha = it.alpha ?? 1; ctx.setLineDash(it.dash || []);
+    ctx.beginPath(); ctx.moveTo(lx - 20, ly - 5); ctx.lineTo(lx, ly - 5); ctx.stroke(); ctx.restore();
+    lx -= 32;
+  }
+  ctx.save(); ctx.beginPath(); ctx.rect(L, Tp, pw, ph); ctx.clip();
+  draw(ctx, X, Y, { L, Tp, pw, ph });
+  ctx.restore();
+}
+function line(ctx, pts, X, Y, { color, width = 2, dash = [], alpha = 1 }) {
+  if (pts.length < 1) return;
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.globalAlpha = alpha; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.beginPath(); pts.forEach(([a, b], i) => (i ? ctx.lineTo(X(a), Y(b)) : ctx.moveTo(X(a), Y(b)))); ctx.stroke(); ctx.restore();
+}
+function gapFill(ctx, upper, lower, X, Y, color) {
+  if (upper.length < 2) return;
+  ctx.save(); ctx.fillStyle = color; ctx.globalAlpha = 0.16; ctx.beginPath();
+  upper.forEach(([a, b], i) => (i ? ctx.lineTo(X(a), Y(b)) : ctx.moveTo(X(a), Y(b))));
+  [...lower].reverse().forEach(([a, b]) => ctx.lineTo(X(a), Y(b)));
+  ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function dot(ctx, x, y, color, r = 4.5) {
+  ctx.save(); ctx.fillStyle = color; ctx.strokeStyle = T.ink; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); ctx.restore();
+}
+
+/* ───────────────────────── Ring view ── */
+function drawRing(cur) {
+  const cv = canvases.ring; if (!cv) return;
+  const ctx = cv.getContext('2d'); const W = cv._w, H = cv._h;
+  ctx.clearRect(0, 0, W, H); ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H);
+  text(ctx, 'Ring (top view)', 10, 18, { color: T.ink, px: 14, weight: 'bold' });
+  const cx = W / 2, cy = H / 2 + 8;
+  const R = Math.max(20, Math.min(W, H - 16) / 2 - 46);
+  // Radial scale: how many px one metre of radial offset takes, relative to the true ρ scale.
+  const trueFactor = R / P.rho;
+  let factor;
+  if (variant === 'A' || (variant === 'C' && exag === 'auto')) factor = (0.09 * R) / A_PIPE / trueFactor;
+  else if (variant === 'B') factor = 1;
+  else factor = +exag;
+  const radPx = (dr) => dr * trueFactor * factor;
+  const aPx = Math.min(0.45 * R, radPx(A_PIPE));
+  // pipe band and walls
+  ctx.save();
+  ctx.fillStyle = T.muted; ctx.globalAlpha = 0.45;
+  ctx.beginPath(); ctx.arc(cx, cy, R + aPx, 0, 2 * Math.PI); ctx.arc(cx, cy, Math.max(0, R - aPx), 0, 2 * Math.PI, true); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = T.axis; ctx.lineWidth = 1.5;
+  for (const rr of aPx >= 1 ? [R + aPx, R - aPx] : [R]) { ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 2 * Math.PI); ctx.stroke(); }
+  // design orbit
+  ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = T.text; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 2 * Math.PI); ctx.stroke(); ctx.restore();
+  // RF cavity at angle 0
+  const cavW = Math.max(14, aPx * 2 + 12), cavH = 22;
+  const accel = Math.sin(cur.phi) > 0;
+  ctx.save(); ctx.fillStyle = accel ? T.f : T.surface || '#fff'; ctx.globalAlpha = accel ? 0.55 : 1;
+  ctx.fillRect(cx + R - cavW / 2, cy - cavH / 2, cavW, cavH); ctx.restore();
+  ctx.strokeStyle = accel ? T.ink : T.B; ctx.lineWidth = 1.5; ctx.strokeRect(cx + R - cavW / 2, cy - cavH / 2, cavW, cavH);
+  text(ctx, 'RF cavity', cx + R, cy - cavH / 2 - 6, { color: T.ink, align: 'center' });
+  // beam orbit, offset exaggerated
+  const off = Math.min(radPx(cur.r - P.rho), aPx + 6);
+  const ro = R + off;
+  ctx.save(); ctx.strokeStyle = T.K; ctx.lineWidth = 2; ctx.globalAlpha = 0.85;
+  ctx.beginPath(); ctx.arc(cx, cy, ro, 0, 2 * Math.PI); ctx.stroke(); ctx.restore();
+  // the particle
+  const lost = run.outcome && /wall/.test(run.outcome.text) && head >= run.nEnd;
+  const turns = head + spin;
+  const sp = speedSlider.get();
+  const th = -2 * Math.PI * (turns % 1);
+  if (playing && sp > 20 && variant !== 'B' && !lost) {
+    // strobe: a short faint smear behind the strobed position
+    ctx.save(); ctx.strokeStyle = T.K; ctx.globalAlpha = 0.25; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(cx, cy, ro, th, th + 0.9); ctx.stroke(); ctx.restore();
+  }
+  const px = cx + ro * Math.cos(th), py = cy + ro * Math.sin(th);
+  if (lost) {
+    ctx.strokeStyle = T.B; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(px - 7, py - 7); ctx.lineTo(px + 7, py + 7); ctx.moveTo(px + 7, py - 7); ctx.lineTo(px - 7, py + 7); ctx.stroke();
+  } else dot(ctx, px, py, T.K, 6);
+  // centre and scale labels
+  text(ctx, `Turn ${intFmt(head)}`, cx, cy - 10, { align: 'center', color: T.ink, px: 15, weight: 'bold' });
+  text(ctx, `K = ${si(cur.K, 'eV')}`, cx, cy + 12, { align: 'center', color: T.K, px: 15 });
+  text(ctx, `r − ρ = ${si(cur.r - P.rho, 'm')}`, cx, cy + 32, { align: 'center', color: T.text });
+  const scaleNote = variant === 'B' ? 'True scale: pipe ±30 mm on ρ = ' + `${+P.rho.toPrecision(3)} m`
+    : `ρ = ${+P.rho.toPrecision(3)} m, pipe ±30 mm; radial ×${sci(factor, 2)}`;
+  text(ctx, scaleNote, 10, H - 8, { color: T.text });
+  if (run.outcome && head >= run.nEnd) {
+    text(ctx, run.outcome.text, W / 2, 40, { align: 'center', color: run.outcome.kind === 'ok' ? T.ok : T.B, px: 14, weight: 'bold' });
+  }
+}
+
+/** Variant B: the beam's place in the pipe at true scale, with a trail of recent samples. */
+function drawStrip() {
+  const cv = canvases.strip; if (!cv) return;
+  const ctx = cv.getContext('2d'); const W = cv._w, H = cv._h;
+  ctx.clearRect(0, 0, W, H); ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H);
+  text(ctx, 'Beam in the pipe, true scale (r − ρ)', 10, 16, { color: T.ink, px: 14, weight: 'bold' });
+  const L = 40, Rr = W - 40, y0 = 46;
+  const X = (mm) => L + (mm + 30) / 60 * (Rr - L);
+  ctx.fillStyle = T.muted; ctx.globalAlpha = 0.45; ctx.fillRect(L, y0 - 12, Rr - L, 24); ctx.globalAlpha = 1;
+  ctx.strokeStyle = T.axis; ctx.lineWidth = 3;
+  for (const mm of [-30, 30]) { ctx.beginPath(); ctx.moveTo(X(mm), y0 - 16); ctx.lineTo(X(mm), y0 + 16); ctx.stroke(); }
+  ctx.save(); ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.strokeStyle = T.text;
+  ctx.beginPath(); ctx.moveTo(X(0), y0 - 14); ctx.lineTo(X(0), y0 + 14); ctx.stroke(); ctx.restore();
+  for (const mm of [-30, -15, 0, 15, 30]) text(ctx, `${mm}`, X(mm), y0 + 32, { align: 'center' });
+  text(ctx, 'mm', Rr + 8, y0 + 32);
+  text(ctx, 'inner wall', L, y0 - 18 + 0, { align: 'left' });
+  text(ctx, 'outer wall', Rr, y0 - 18, { align: 'right' });
+  const trail = shown().slice(-40);
+  trail.forEach((s, i) => {
+    const mm = Math.max(-34, Math.min(34, (s.r - P.rho) * 1000));
+    ctx.save(); ctx.globalAlpha = 0.15 + 0.6 * i / trail.length; dot(ctx, X(mm), y0, T.K, i === trail.length - 1 ? 6 : 3); ctx.restore();
+  });
+}
+
+/* ───────────────────────── Ramp plots ── */
+function rampPlot(key, data, cur) {
+  const cv = canvases[key]; if (!cv) return;
+  const tEnd = Math.max(run.tEnd, 1e-12);
+  const spec = {
+    B: { title: 'B(t)', unit: 'T', label: 'B', color: T.B, val: (s) => s.B, need: (s) => s.Bneed, ln: 'B', nn: 'B needed = p/qρ' },
+    f: { title: 'RF frequency f(t)', unit: 'Hz', label: 'f', color: T.f, val: (s) => s.fRF, need: (s) => s.fNeed, ln: 'f', nn: 'needed = v/2πρ' },
+    K: { title: 'K(t)', unit: 'eV', label: 'K', color: T.K, val: (s) => s.K, need: (s) => s.Kideal, ln: 'K', nn: 'every turn on crest' },
+  }[key];
+  const all = run.samples;
+  let lo = Infinity, hi = -Infinity;
+  for (const s of all) { for (const v of [spec.val(s), spec.need(s)]) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+  if (hi - lo < Math.abs(hi) * 1e-9) { hi += Math.abs(hi) * 0.01 || 1; lo -= Math.abs(lo) * 0.01; }
+  const pad = (hi - lo) * 0.08; hi += pad; lo -= pad;
+  const x = axis(0, tEnd, { unit: 's', label: 't' });
+  const y = axis(lo, hi, { unit: spec.unit, label: spec.label });
+  const valPts = data.map((s) => [s.t, spec.val(s)]), needPts = data.map((s) => [s.t, spec.need(s)]);
+  const styleB = variant === 'B';
+  plotFrame(cv, {
+    title: spec.title, x, y,
+    legend: styleB
+      ? [{ label: spec.ln, color: spec.color }, { label: spec.nn, color: spec.color, width: 8, alpha: 0.3 }]
+      : [{ label: spec.ln, color: spec.color }, { label: spec.nn, color: spec.color, dash: [6, 4] }],
+    draw(ctx, X, Y, box) {
+      if (styleB) line(ctx, needPts, X, Y, { color: spec.color, width: 9, alpha: 0.28 });
+      else { gapFill(ctx, needPts, valPts, X, Y, spec.color); line(ctx, needPts, X, Y, { color: spec.color, dash: [6, 4], width: 1.8 }); }
+      line(ctx, valPts, X, Y, { color: spec.color, width: 2.2 });
+      const v = spec.val(cur), nd = spec.need(cur);
+      dot(ctx, X(cur.t), Y(v), spec.color);
+      if (styleB && nd !== 0) {
+        const pct = (v / nd - 1) * 100;
+        if (Math.abs(pct) >= 1) {
+          const xx = X(cur.t), y1 = Y(v), y2 = Y(nd);
+          ctx.strokeStyle = T.ink; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(xx, y1); ctx.lineTo(xx, y2); ctx.stroke();
+          const s = `${pct > 0 ? '+' : '−'}${Math.abs(pct).toPrecision(2)}% vs needed`;
+          const right = xx > box.L + box.pw * 0.6;
+          text(ctx, s, xx + (right ? -6 : 6), (y1 + y2) / 2 + 4, { align: right ? 'right' : 'left', color: T.ink, weight: 'bold' });
+        }
+      }
+    },
+  });
+}
+
+/** Variant C: B, f_RF and K on one plot, each as a fraction of its needed value at the end. */
+function combinedRamps(data, cur) {
+  const cv = canvases.ramps; if (!cv) return;
+  const end = run.samples.at(-1);
+  const q = [
+    ['B', T.B, (s) => s.B, (s) => s.Bneed, end.Bneed],
+    ['f', T.f, (s) => s.fRF, (s) => s.fNeed, end.fNeed],
+    ['K', T.K, (s) => s.K, (s) => s.Kideal, end.Kideal],
+  ];
+  let hi = -Infinity, lo = Infinity;
+  for (const s of run.samples) for (const [, , v, nd, e] of q) { for (const r of [v(s) / e, nd(s) / e]) { hi = Math.max(hi, r); lo = Math.min(lo, r); } }
+  const pad = Math.max(hi - lo, 1e-4) * 0.08;
+  plotFrame(cv, {
+    title: 'Ramps: B, f, K (÷ needed value at the end)',
+    x: axis(0, Math.max(run.tEnd, 1e-12), { unit: 's', label: 't' }),
+    y: axis(lo - pad, hi + pad, { label: 'fraction of end value' }),
+    legend: [...q.map(([n, c]) => ({ label: n, color: c })), { label: 'needed', color: T.text, dash: [6, 4] }],
+    draw(ctx, X, Y) {
+      for (const [, c, v, nd, e] of q) {
+        line(ctx, data.map((s) => [s.t, nd(s) / e]), X, Y, { color: c, dash: [6, 4], width: 1.6 });
+        line(ctx, data.map((s) => [s.t, v(s) / e]), X, Y, { color: c, width: 2.2 });
+        dot(ctx, X(cur.t), Y(v(cur) / e), c);
+      }
+    },
+  });
+}
+
+/* ───────────────────────── Loss vs gain per turn ── */
+function lossPlot(cur) {
+  const cv = canvases.loss; if (!cv) return;
+  const { part, rel, rho } = P;
+  const Kmin = P.Kinj / 3;
+  const Kend = run.samples.at(-1).K;
+  const Kmax = Math.max(run.KBmax, Kend, P.Kinj * 10) * 4;
+  const N = 160;
+  const curve = (pt) => Array.from({ length: N + 1 }, (_, i) => { const K = Kmin * (Kmax / Kmin) ** (i / N); return [K, lossOf(K, pt, rel, rho)]; });
+  const main = curve(part);
+  const g = run.gainMax;
+  const ghosts = variant === 'B' ? Object.entries(PARTICLES).filter(([, pt]) => pt !== part).map(([, pt]) => ({ pt, pts: curve(pt) })) : [];
+  let ylo = Math.min(g, ...main.map((p) => p[1]), ...ghosts.flatMap((gh) => gh.pts.map((p) => p[1])));
+  ylo = Math.max(ylo, g * 1e-14);
+  const yhi = Math.max(g * 30, main.at(-1)[1] * 2);
+  // where loss = gain: the radiation ceiling
+  let Kceil = null;
+  for (let i = 1; i < main.length; i++) if (main[i - 1][1] < g && main[i][1] >= g) { Kceil = main[i][0]; break; }
+  plotFrame(cv, {
+    title: 'Energy per turn vs K',
+    x: axis(Kmin, Kmax, { log: true, unit: 'eV', label: 'K' }),
+    y: axis(ylo, yhi, { log: true, unit: 'eV', label: 'per turn' }),
+    legend: [{ label: 'RF gain qV', color: T.K }, { label: 'radiation loss U', color: T.U }, { label: 'B max', color: T.B, dash: [7, 4] }],
+    draw(ctx, X, Y, box) {
+      if (variant === 'C') {
+        ctx.save(); ctx.fillStyle = T.B; ctx.globalAlpha = 0.09;
+        ctx.fillRect(X(run.KBmax), box.Tp, box.L + box.pw - X(run.KBmax), box.ph); ctx.restore();
+        const roomy = box.L + box.pw - X(run.KBmax) > 100;
+        text(ctx, roomy ? 'beyond B max' : 'beyond B max →', X(run.KBmax) + (roomy ? 6 : -6), box.Tp + box.ph - 8, { color: T.B, align: roomy ? 'left' : 'right' });
+      }
+      for (const gh of ghosts) {
+        line(ctx, gh.pts.map(([K, U]) => [K, Math.max(U, ylo / 10)]), X, Y, { color: T.U, width: 1.5, alpha: 0.35 });
+        const lastIn = gh.pts.filter(([, U]) => U <= yhi && U >= ylo).at(-1);
+        if (lastIn) text(ctx, gh.pt.sym, Math.min(X(lastIn[0]) - 4, box.L + box.pw - 6), Y(lastIn[1]) - 5, { align: 'right', color: T.text });
+      }
+      line(ctx, [[Kmin, g], [Kmax, g]], X, Y, { color: T.K, width: 2 });
+      line(ctx, main.map(([K, U]) => [K, Math.max(U, ylo / 10)]), X, Y, { color: T.U, width: 2.4 });
+      // B_max line
+      line(ctx, [[run.KBmax, ylo], [run.KBmax, yhi]], X, Y, { color: T.B, width: 2, dash: [7, 4] });
+      text(ctx, `B max: K = ${si(run.KBmax, 'eV')}`, X(run.KBmax) + (X(run.KBmax) > box.L + box.pw * 0.65 ? -6 : 6), box.Tp + 16,
+        { color: T.B, align: X(run.KBmax) > box.L + box.pw * 0.65 ? 'right' : 'left' });
+      if (Kceil) {
+        dot(ctx, X(Kceil), Y(g), '#fff', 6);
+        text(ctx, `ceiling ${si(Kceil, 'eV')}`, X(Kceil) - 8, Y(g) - 10, { align: 'right', color: T.ink, weight: 'bold' });
+      }
+      // the beam now: its gain and its loss at the current K
+      dot(ctx, X(Math.max(cur.K, Kmin)), Y(Math.max(cur.gain, ylo)), T.K);
+      dot(ctx, X(Math.max(cur.K, Kmin)), Y(Math.max(cur.U, ylo)), T.U);
+    },
+  });
+}
+
+/* ───────────────────────── Readouts ── */
+function renderReadouts(cur) {
+  const mc2 = P.part.m;
+  const vbad = !P.rel && cur.beta > 1;
+  const r = $('readouts');
+  const oc = run.outcome && head >= run.nEnd ? run.outcome : null;
+  r.replaceChildren(...[
+    h('span', {}, 'Turn ', h('b', {}, intFmt(head)), ` of ${intFmt(run.nEnd)}`),
+    h('span', {}, 'K ', h('b', {}, si(cur.K, 'eV')), ' = ', h('b', {}, `${sci(cur.K / mc2)} mc²`)),
+    h('span', {}, 'v/c ', h('b', { class: vbad ? 'bad' : '' }, cur.beta > 0.99 && cur.beta < 1 ? cur.beta.toFixed(Math.min(9, 2 - Math.floor(Math.log10(1 - cur.beta)))) : sci(cur.beta))),
+    P.rel ? h('span', {}, 'γ ', h('b', {}, sci(cur.gamma))) : null,
+    h('span', {}, 'B ', h('b', {}, si(cur.B, 'T')), ` (needs ${si(cur.Bneed, 'T')})`),
+    h('span', {}, 'f', h('sub', {}, 'RF'), ' ', h('b', {}, si(cur.fRF, 'Hz')), ` (needs ${si(cur.fNeed, 'Hz')})`),
+    h('span', {}, 'φ ', h('b', {}, `${(cur.phi * 180 / Math.PI).toFixed(0)}°`)),
+    h('span', {}, 'gain ', h('b', {}, si(cur.gain, 'eV')), ' − U ', h('b', {}, si(cur.U, 'eV')), ' per turn'),
+    h('span', { class: `sy-outcome ${oc ? oc.kind : 'run'}` }, oc ? oc.text : (head > 0 ? 'running…' : 'ready')),
+    h('span', { class: 'sy-badge', hidden: !vbad }, 'v > c: Newtonian model invalid'),
+  ].filter(Boolean));
+}
+
+/* ───────────────────────── Render loop ── */
+function render() {
+  T = theme(); T.surface = getComputedStyle(document.documentElement).getPropertyValue('--fw-surface').trim();
+  const cur = stateAt(head);
+  const data = shown();
+  drawRing(cur);
+  drawStrip();
+  if (variant === 'C') combinedRamps(data, cur); else for (const k of ['B', 'f', 'K']) rampPlot(k, data, cur);
+  lossPlot(cur);
+  renderReadouts(cur);
+  const scrub = $('scrub');
+  if (scrub && document.activeElement !== scrub) scrub.value = head <= 0 ? 0 : 1000 * Math.log1p(head) / Math.log1p(run.nEnd);
+  if ($('scrubLabel')) $('scrubLabel').textContent = `${intFmt(head)} / ${intFmt(run.nEnd)}`;
+}
+function frame(ts) {
+  const dt = lastFrame ? Math.min(0.1, (ts - lastFrame) / 1000) : 0; lastFrame = ts;
+  if (playing) {
+    const sp = speedSlider.get();
+    if (head < run.nEnd) { head = Math.min(run.nEnd, head + sp * dt); }
+    else spin += Math.min(sp, 1) * dt;    // after the end, the last orbit keeps turning, slowly
+    render();
+  }
+  requestAnimationFrame(frame);
+}
+function syncPlay() { $('play').textContent = playing ? '❚❚ Pause' : '▶ Play'; $('play').classList.toggle('on', playing); }
+$('play').onclick = () => { playing = !playing; syncPlay(); };
+$('reset').onclick = () => { playing = false; head = 0; spin = 0; syncPlay(); render(); };
+$('runEnd').onclick = () => { head = run.nEnd; spin = 0; playing = true; syncPlay(); render(); };
+for (const id of ['particle', 'relativity', 'rampB', 'rampF']) $(id).addEventListener('change', recompute);
+for (const s of Object.values(S)) s.input.addEventListener('input', recompute);
+
+/* ───────────────────────── Variant switcher ── */
+const keys = Object.keys(VARIANTS);
+function setVariant(v) {
+  variant = v; document.body.dataset.variant = v;
+  const u = new URL(location.href); u.searchParams.set('variant', v); history.replaceState(null, '', u);
+  $('proto-label').textContent = `${v}: ${VARIANTS[v]}`;
+  buildSpeed(); buildDisplays(); updateSpeedNote(); render();
+}
+const step = (d) => setVariant(keys[(keys.indexOf(variant) + d + keys.length) % keys.length]);
+$('proto-prev').onclick = () => step(-1); $('proto-next').onclick = () => step(1);
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1);
+});
+setVariant(variant);
+requestAnimationFrame(frame);
+window.__proto = { get run() { return run; }, get head() { return head; } };
+</script>
+</body>
+</html>

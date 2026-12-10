@@ -8,11 +8,38 @@ Spec: .scratch/accelerators/spec.md (vocabulary from GLOSSARY.md; respects ADRs 
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
-- [ ] The mockup shows the shared particle picker, the Relativity toggle (off by default), the v > c badge and, where relevant, the time Controls (Play / Pause / Reset, speed, Run to end) in the `side` layout
-- [ ] Every Display listed for the Synchrotron Mode in the spec appears, with stand-in data that moves when the Controls change
-- [ ] The Displays don't scroll at 1366×768, and drawn text is at least 13 px
-- [ ] The mockup is marked as a prototype and is not linked from any listing
+- [x] The mockup shows the shared particle picker, the Relativity toggle (off by default), the v > c badge and, where relevant, the time Controls (Play / Pause / Reset, speed, Run to end) in the `side` layout
+- [x] Every Display listed for the Synchrotron Mode in the spec appears, with stand-in data that moves when the Controls change
+- [x] The Displays don't scroll at 1366×768, and drawn text is at least 13 px
+- [x] The mockup is marked as a prototype and is not linked from any listing
 - [ ] The instructor has reviewed and approved it; the verdict is recorded under `## Answer` here, and any changes are written back into the spec
 - [ ] After approval, the prototype moves to the throwaway branch `prototype/accelerators-synchrotron` and is deleted from `accelerators`
+
+## Comments
+
+**Mockup built (awaiting review).** File `tools/accelerators/synchrotron.prototype.html` on branch `prototype/accelerators-synchrotron`. It uses only the v1 theme CSS, is marked PROTOTYPE in the header and is not linked from any listing. Open it with `node scripts/static-server.js 4173`, then <http://localhost:4173/tools/accelerators/synchrotron.prototype.html?variant=A> (or `B`, `C`). Switch variants with the dark switcher in the header or with ← →.
+
+All variants share the `side` layout: particle picker, Relativity (off), ρ, K_inj, cavity V, B_max, Ramp B, Ramp f_RF, then Play / Pause, Reset, Run to end and a speed slider. A readout line above the Displays shows turn, K (eV and K/mc²), v/c (red past c), γ (relativity on), B and f_RF beside the needed values, φ, gain and U per turn, the outcome, and the "v > c: Newtonian model invalid" badge. The stand-in physics is rough but has all four outcomes: B max reached (extracted), hit the outer wall (Ramp B off), lost phase (Ramp f_RF off), and the radiation ceiling (relativistic electron). Long runs take coarse steps of many turns and keep about 2 500 samples, so an LHC-like run (ρ ≈ 2.8 km, 450 GeV → 7 TeV, 0.5 MV) finishes 1.3 × 10⁷ turns in about 0.3 s. The pipe half-width is fixed at ±30 mm. Colours: K blue, B red, f_RF orange, U green, in every Display.
+
+What each variant tries, for the four open questions:
+
+- **A: Ring + 2×2 plots, auto exaggeration.** The ring is on the left, with B(t), f(t), K(t) and the loss/gain plot in a 2×2 grid.
+  - Ring: one automatic radial exaggeration (labelled, for example "radial ×30") for both the pipe and the offset, so the wall is the band's edge.
+  - Ramps: the needed value is dashed and the gap is shaded.
+  - Loss/gain: log-log, with B_max as a dashed vertical line and the ceiling dot labelled.
+  - Sampling: a log speed slider from 1 to 10⁶ turns/s. Above 20 turns/s the dot is strobed with a smear, and a note gives the run's turns, samples and duration.
+- **B: Ring + tabbed plots, true scale.** The ring is on the left; the right side holds one plot area with tabs: "Ramps" (B, f, K stacked) and "Loss vs gain".
+  - Ring: drawn at true scale (pipe and offset invisible on a 10 m ring). Below it, a true-scale strip of the pipe (−30 … +30 mm) shows the beam and its recent trail.
+  - Ramps: the needed value is a wide pale band, and the gap at the play head is called out in % ("−47% vs needed").
+  - Loss/gain: as A, plus faint loss curves of the other particles (e⁻ vs p shows the ~10⁵ ratio).
+  - Sampling: real turns only, up to 100 turns/s. The note says how long the run would take, and Run to end does long runs.
+- **C: Ring + combined ramps, scrubber.** The ring is on the left; on the right, one combined ramp plot sits over the loss/gain plot.
+  - Ring: a radial-scale menu in the Display (auto, ×1, ×10, ×100, ×1000).
+  - Ramps: B, f and K on one plot, each divided by its needed value at the end, with the needed values dashed.
+  - Loss/gain: the region past B_max is shaded.
+  - Sampling: a log speed slider as in A, plus a log-scale turn scrubber under the ring to revisit any sampled turn.
+
+Checked with Playwright at 1366×768 (a throwaway script, not committed). In every variant, at default, frozen-B, frozen-f, Newtonian-electron, relativistic-electron and playing states (and B's loss tab), no Display or cell scrolls, all Display text (DOM and canvas) is ≥ 13 px, there are no console errors, and ← → cycles the variants.
+
