@@ -8,11 +8,26 @@ Spec: .scratch/accelerators/spec.md (vocabulary from GLOSSARY.md; respects ADRs 
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
-- [ ] The mockup shows the shared particle picker, the Relativity toggle (off by default), the v > c badge and, where relevant, the time Controls (Play / Pause / Reset, speed, Run to end) in the `side` layout
-- [ ] Every Display listed for the Quadrupole Mode in the spec appears, with stand-in data that moves when the Controls change
-- [ ] The Displays don't scroll at 1366×768, and drawn text is at least 13 px
-- [ ] The mockup is marked as a prototype and is not linked from any listing
+- [x] The mockup shows the shared particle picker, the Relativity toggle (off by default), the v > c badge and, where relevant, the time Controls (Play / Pause / Reset, speed, Run to end) in the `side` layout
+- [x] Every Display listed for the Quadrupole Mode in the spec appears, with stand-in data that moves when the Controls change
+- [x] The Displays don't scroll at 1366×768, and drawn text is at least 13 px
+- [x] The mockup is marked as a prototype and is not linked from any listing
 - [ ] The instructor has reviewed and approved it; the verdict is recorded under `## Answer` here, and any changes are written back into the spec
 - [ ] After approval, the prototype moves to the throwaway branch `prototype/accelerators-quadrupole` and is deleted from `accelerators`
+
+## Comments
+
+**Mockup built (awaiting review).** File `tools/accelerators/quadrupole.prototype.html` on branch `prototype/accelerators-quadrupole` (self-contained apart from the v1 theme CSS; not linked from any listing; marked PROTOTYPE in the header). Open it with `node scripts/static-server.js 4173` and `http://localhost:4173/tools/accelerators/quadrupole.prototype.html?variant=A` (or `B`, `C`), or switch with the bar at the bottom left or ← →.
+
+All variants share the Controls column (particle picker, Relativity toggle off by default, K with p, v/c and K/mc² readouts, g, ℓ and the f = p/(qgℓ) readout, the lattice and d), the v > c badge over the Displays (try e⁻ at 50 MeV, Relativity off), the x–y cross-section (pole tips with N/S that swap for a negative particle, field lines, the Gaussian cloud, force arrows inside a quad) and the side view along z (pole pieces, 2σ x and y envelopes, beam pipe, x and y foci, the f²/d point as a green ring). Stand-in physics: thin lenses, a 4 mm, 0.25 mrad Gaussian cloud.
+
+- **A, Beside, stepped:** cross-section beside the side view. The cloud is stepped with Back / Step / Reset through a list of stops (entrance, quad 1, quad 2, x focus, y focus). Lattice from one list (Single F, Single D, Pair FD, Pair DF). The focal check sits in a strip under both Displays.
+- **B, Stacked, animated:** side view on top, cross-section below. Play / Pause / Reset, speed and Run to end move the cloud along z, slowing inside each quad so the arrows can be read; a cursor tracks it on the side view. Lattice as Single | Pair plus quad 1 F | D. The focal check is drawn on the side view as a bracket from Q2 to f²/d, with a card beside the cross-section.
+- **C, Filmstrip, scrubbed:** side view on top, a row of small cross-sections (entrance, quad 1, quad 2, cursor) below. No time Controls: a z slider, or drag the cursor on the side view; dragging quad 2 sets d. Lattice as four buttons F | D | FD | DF. The focal check is in the Controls column (which then scrolls at 768 px high).
+
+**Physics point for the review:** for a parallel beam through an FD (or DF) pair with equal |f|, the x and y foci are not at the same place: they land f²/d − f and f²/d + f past quad 2, so their mean is f²/d. The mockup marks both foci and checks their mean against 1/f_total = d/f². The spec's "overall focal point" needs a choice: this mean, the two separate foci, or the distance from the principal planes.
+
+Checked with Playwright at 1366×768 in every variant (default, after stepping / playing / scrubbing, single quad, electron): no Display scrolls, all Display text is at least 13 px, the v > c badge shows and clears with Relativity, ← → switch variants, no page errors. Mockups get no tests, so no test was committed.
+
