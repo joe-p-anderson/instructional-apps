@@ -1,0 +1,22 @@
+/* Particle Accelerators Tool: styles on top of the v1 theme, linked inside each Mode's root
+   (draw.js); every rule is scoped to .acc-tool. */
+
+.acc-tool .acc-canvas { display: block; width: 100%; height: 100%; }
+.acc-tool .fw-displays > .fw-display { flex: 1; min-height: 0; position: relative; }
+
+/* The shared Controls (../controls.js). */
+.acc-tool .fw-controls .fw-select { display: flex; align-items: center; gap: 8px; }
+.acc-tool .fw-controls .fw-select select { flex: 1; min-width: 0; }
+.acc-tool .acc-time-buttons { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.acc-tool .acc-play { min-width: 6.5em; }
+.acc-tool .acc-beam .fw-metric { line-height: 1.7; }
+.acc-tool .acc-beam .fw-metric-value { font-variant-numeric: tabular-nums; }
+
+/* The v > c flag: every v/c readout turns red, and the badge shows. */
+.acc-tool [data-ftl="true"] { color: var(--fw-red); }
+.acc-tool .acc-ftl-badge {
+  margin-top: 4px; padding: 3px 8px; border: 1px solid var(--fw-red); border-radius: 4px;
+  background: color-mix(in srgb, var(--fw-red) 10%, var(--fw-paper)); color: var(--fw-red);
+  font-size: 14px; font-weight: 700;
+}
+.acc-tool .acc-ftl-badge[hidden] { display: none; }
