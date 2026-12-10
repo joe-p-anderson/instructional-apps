@@ -407,7 +407,7 @@ test('journey: a new Activity is made from the Open screen, both its files are w
   await openScreen(page).getByRole('button', { name: 'New Activity…' }).click();
   const form = newForm(page);
   const tool = form.getByRole('combobox', { name: 'Tool' });
-  await expect(tool.getByRole('option')).toHaveText(['Choose a Tool…', 'Æther', 'Bench Oscilloscope', 'Diode Circuit Behavior', 'Electrostatics', 'Fourier Series',
+  await expect(tool.getByRole('option')).toHaveText(['Choose a Tool…', 'Particle Accelerators', 'Æther', 'Bench Oscilloscope', 'Diode Circuit Behavior', 'Electrostatics', 'Fourier Series',
     'Least Squares Fitting', 'Muon Time Dilation', 'Oscilloscope', 'Phasors and Impedance', 'Bands and Junctions', 'Spacetime Diagrams',
     'Vernier Caliper']);
   await tool.selectOption({ label: 'Spacetime Diagrams' });

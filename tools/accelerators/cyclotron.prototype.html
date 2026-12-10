@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE (throwaway): a clickable mockup of the Accelerators Tool's Cyclotron Mode
+  (.scratch/accelerators, ticket 04). Self-contained except for the v1 theme CSS: no Tool shell,
+  no engine, no State. Rough physics only (a gap-crossing map: ΔK = qV sin φ per gap, a half turn
+  at qB/2πγm between gaps). Not linked from any listing; never merged into `accelerators`.
+
+  Questions it answers: how dense the spiral can get before it needs zoom or decimation (hundreds
+  of turns); where the K and φ vs turn plots, the f_orbit vs f_RF readout, the turn counter and
+  the K_max readout sit; and how the f_RF slider, Match f_c and Track f_RF read together.
+
+  Variants (?variant=A|B|C, the ◀ ▶ buttons in the header, or ← →):
+    A  Dees left, plots right. Spiral decimated (every k-th turn, last turns in full).
+       f_RF: slider with Match f_c in its header; Track f_RF is a checkbox that locks the slider.
+    B  Readout strip on top. Spiral at true scale with a magnifier following the particle.
+       f_RF: "Set by slider / Track f_orbit" choice above the slider; Match f_c under it.
+    C  Plots underneath, f/f_c vs turn plot. Spiral with zoom (Fit, ×4, ×16, ×64, follows the
+       particle) and older turns faded. f_RF: slider with an f_c tick on the track; tracking
+       moves the thumb live. Turn counter and K_max drawn on the dees.
+
+  Run: node scripts/static-server.js 4173, then open
+  http://localhost:4173/tools/accelerators/cyclotron.prototype.html?variant=A
+-->
+<html lang="en" class="fw-root">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PROTOTYPE: Particle Accelerators, Cyclotron</title>
+<link rel="stylesheet" href="../../framework/v1/theme.css">
+<style>
+  .cy-proto-badge { align-self: center; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .08em;
+    background: var(--fw-red); color: #fff; padding: 4px 7px; border-radius: 3px; }
+  .cy-variant { align-self: center; display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--fw-text-dim); }
+  .cy-variant button { font: inherit; font-size: 14px; padding: 1px 8px; border: 1px solid var(--fw-border-dk);
+    background: var(--fw-bg); color: var(--fw-text); cursor: pointer; }
+  .cy-variant button:hover { color: var(--fw-blue); border-color: var(--fw-blue); }
+  .cy-variant b { color: var(--fw-text); font-weight: bold; min-width: 15em; }
+  .fw-tab:disabled { cursor: default; opacity: .6; }
+
+  /* Controls column */
+  .fw-controls { display: flex; flex-direction: column; }
+  .cy-seg { display: flex; margin-bottom: 10px; }
+  .cy-seg button { flex: 1; font-family: var(--fw-font); font-size: 16px; padding: 3px 0; background: var(--fw-bg);
+    border: 1px solid var(--fw-border-dk); margin-left: -1px; color: var(--fw-text-dim); cursor: pointer; }
+  .cy-seg button[aria-pressed="true"] { background: var(--fw-blue); color: #fff; border-color: var(--fw-blue); font-weight: bold; }
+  .cy-seg button:focus-visible { outline: 2px solid var(--fw-blue); outline-offset: 1px; z-index: 1; }
+  .cy-pname { font-size: 13px; color: var(--fw-text-dim); font-style: italic; margin: -4px 0 8px; }
+  .fw-number { width: 64px; }
+  .fw-slider { margin-bottom: 9px; }
+  .cy-time { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .cy-time .fw-button { font-size: 14px; padding: 3px 8px; letter-spacing: .03em; }
+  .cy-rf { display: flex; flex-direction: column; }
+  .cy-rf .fw-slider { margin-bottom: 6px; }
+  .cy-rf-track { position: relative; flex: 1; display: flex; align-items: center; }
+  .cy-rf-track .fw-range { width: 100%; }
+  .cy-fc-tick { position: absolute; top: -9px; width: 0; height: 22px; border-left: 2px solid var(--fw-text); pointer-events: none; }
+  .cy-fc-tick span { position: absolute; top: 20px; left: -9px; font-size: 13px; font-style: italic; color: var(--fw-text-dim); }
+  .cy-match { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; color: var(--fw-text-dim); white-space: nowrap; }
+  .cy-match .fw-button { font-size: 14px; padding: 2px 8px; letter-spacing: .02em; }
+  .cy-rfmode { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; font-size: 15px; }
+  .cy-rfmode label { display: flex; gap: 6px; align-items: center; }
+  .cy-rfmode input { accent-color: var(--fw-blue); }
+  .cy-rf .fw-toggle { margin-bottom: 4px; }
+  .cy-locked .fw-range, .cy-locked .fw-number { opacity: .5; cursor: not-allowed; }
+  .cy-inline-match { font-size: 13px !important; padding: 1px 6px !important; letter-spacing: 0 !important; }
+  /* Per-variant arrangement of the f_RF group */
+  .cy-rf > * { order: 5; }
+  body[data-variant="A"] .cy-rfmode, body[data-variant="A"] .cy-fc-tick, body[data-variant="A"] .cy-match { display: none; }
+  body[data-variant="B"] .cy-rfmode { order: 1; }
+  body[data-variant="B"] .cy-track, body[data-variant="B"] .cy-fc-tick, body[data-variant="B"] .cy-inline-match { display: none; }
+  body[data-variant="C"] .cy-rfmode, body[data-variant="C"] .cy-inline-match { display: none; }
+  body[data-variant="C"] .cy-rf .fw-slider { margin-bottom: 22px; }
+  /* Time Controls: bottom of the column in A and C, top in B */
+  body[data-variant="B"] #sec-time { order: -1; }
+  #sec-time { margin-top: auto; }
+  body[data-variant="B"] #sec-time { margin-top: 0; }
+
+  /* Displays */
+  .fw-displays { padding: 10px 12px; }
+  .cy-grid { flex: 1; min-height: 0; display: grid; gap: 10px; }
+  .cy-grid > .fw-display { position: relative; min-width: 0; }
+  .cy-grid canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .cy-cap { position: absolute; left: 10px; top: 6px; font-size: 13px; color: var(--fw-text-dim); font-style: italic; pointer-events: none; }
+
+  body[data-variant="A"] .cy-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas: "dees k" "dees phi" "dees ro"; }
+  body[data-variant="B"] .cy-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "ro ro" "dees k" "dees phi"; row-gap: 10px; }
+  body[data-variant="B"] #d-k { border-bottom: none; margin-bottom: -10px; }
+  body[data-variant="C"] .cy-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 0.62fr) minmax(0, 0.62fr);
+    grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-areas: "dees f ro" "dees k phi"; }
+  #d-dees { grid-area: dees; } #d-k { grid-area: k; } #d-phi { grid-area: phi; } #d-ro { grid-area: ro; } #d-f { grid-area: f; }
+  body:not([data-variant="C"]) #d-f { display: none; }
+
+  /* Readouts */
+  .cy-ro { padding: 8px 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 14px; align-content: start; }
+  .ro { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+  .ro-l { font-size: 13px; color: var(--fw-text-dim); font-style: italic; white-space: nowrap; }
+  .ro-v { font-size: 16px; font-weight: bold; color: var(--fw-text); white-space: nowrap; }
+  .ro-s { font-size: 13px; color: var(--fw-text-dim); white-space: nowrap; }
+  .ro-v.k { color: var(--fw-blue); }
+  .ro-v.bad, .ro-s.bad { color: var(--fw-red); }
+  .ro-v.good { color: var(--fw-green); }
+  .ro-f { grid-column: 1 / -1; }
+  .ro-frow { display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+  .sw { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 5px; }
+  .dev { position: relative; height: 16px; margin-top: 4px; background: var(--fw-bg); border: 1px solid var(--fw-border); }
+  .dev .mid { position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 2px solid var(--fw-orange); }
+  .dev .mk { position: absolute; top: 1px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--fw-green); border: 1px solid var(--fw-text); }
+  .dev-scale { display: flex; justify-content: space-between; font-size: 13px; color: var(--fw-text-dim); }
+  #vc-badge { grid-column: 1 / -1; justify-self: start; font-size: 14px; font-weight: bold; color: #fff; background: var(--fw-red);
+    padding: 3px 9px; border-radius: 3px; }
+  #vc-badge[hidden] { display: none; }
+  body[data-variant="B"] .cy-ro { grid-template-columns: repeat(6, auto) minmax(220px, 1fr); align-items: start; }
+  body[data-variant="B"] .ro-f { grid-column: auto; grid-row: 1 / span 2; }
+  body[data-variant="B"] #vc-badge { grid-column: 1 / span 6; }
+  body[data-variant="C"] .cy-ro { grid-template-columns: 1fr; gap: 3px; }
+  body[data-variant="C"] .ro-c-hide { display: none; }
+  body[data-variant="C"] .ro-f .dev, body[data-variant="C"] .ro-f .dev-scale { display: none; }
+  body[data-variant="C"] .ro-frow { flex-direction: column; gap: 0; }
+  body[data-variant="C"] #vc-badge { position: absolute; bottom: 42px; right: 8px; }
+
+  /* Zoom buttons on the dees (variant C) */
+  .cy-zoom { position: absolute; right: 8px; bottom: 8px; display: none; gap: 4px; }
+  body[data-variant="C"] .cy-zoom { display: flex; }
+  .cy-zoom button { font-family: var(--fw-font); font-size: 13px; padding: 2px 7px; background: var(--fw-surface);
+    border: 1px solid var(--fw-border-dk); cursor: pointer; color: var(--fw-text); }
+  .cy-zoom button[aria-pressed="true"] { background: var(--fw-blue); color: #fff; border-color: var(--fw-blue); }
+</style>
+</head>
+<body>
+<div class="fw-app">
+  <header class="fw-header">
+    <h1 class="fw-title">Particle Accelerators</h1>
+    <span class="cy-proto-badge">PROTOTYPE</span>
+    <div class="fw-tabs" role="tablist">
+      <button class="fw-tab" role="tab" disabled title="Not in this mockup">Linac</button>
+      <button class="fw-tab" role="tab" aria-selected="true">Cyclotron</button>
+      <button class="fw-tab" role="tab" disabled title="Not in this mockup">Synchrotron</button>
+      <button class="fw-tab" role="tab" disabled title="Not in this mockup">Quadrupole</button>
+    </div>
+    <div class="cy-variant">
+      <button id="v-prev" aria-label="Previous variant">◀</button>
+      <b id="v-name"></b>
+      <button id="v-next" aria-label="Next variant">▶</button>
+    </div>
+  </header>
+
+  <div class="fw-tool">
+    <aside class="fw-controls">
+      <div class="fw-section">
+        <div class="fw-section-label">Particle</div>
+        <div class="cy-seg" id="particle" role="group" aria-label="Particle"></div>
+        <div class="cy-pname" id="pname"></div>
+        <label class="fw-toggle"><input type="checkbox" id="rel"> Relativity</label>
+      </div>
+      <div class="fw-section" id="sec-mag">
+        <div class="fw-section-label">Magnet and dees</div>
+        <div id="s-B"></div><div id="s-R"></div><div id="s-V"></div>
+      </div>
+      <div class="fw-section">
+        <div class="fw-section-label">RF</div>
+        <div class="cy-rf">
+          <div class="cy-rfmode" role="radiogroup" aria-label="f_RF source">
+            <label><input type="radio" name="rfmode" value="slider" checked> Set by slider</label>
+            <label><input type="radio" name="rfmode" value="track"> Track f_orbit</label>
+          </div>
+          <div id="s-f"></div>
+          <div class="cy-match"><button class="fw-button" id="match">Match f_c</button><span id="fc-note"></span></div>
+          <label class="fw-toggle cy-track"><input type="checkbox" id="track"> Track f_RF</label>
+        </div>
+      </div>
+      <div class="fw-section" id="sec-time">
+        <div class="fw-section-label">Time</div>
+        <div class="cy-time">
+          <button class="fw-button" id="play">Play</button>
+          <button class="fw-button" id="reset">Reset</button>
+          <button class="fw-button" id="runend">Run to end</button>
+        </div>
+        <div id="s-speed"></div>
+      </div>
+    </aside>
+
+    <main class="fw-displays">
+      <div class="cy-grid">
+        <div class="fw-display" id="d-dees">
+          <canvas id="c-dees"></canvas>
+          <div class="cy-zoom" id="zoom"></div>
+        </div>
+        <div class="fw-display" id="d-k"><canvas id="c-k"></canvas></div>
+        <div class="fw-display" id="d-phi"><canvas id="c-phi"></canvas></div>
+        <div class="fw-display" id="d-f"><canvas id="c-f"></canvas></div>
+        <div class="fw-display cy-ro" id="d-ro">
+          <div class="ro ro-c-hide"><span class="ro-l">Turn</span><span class="ro-v" id="ro-turn"></span></div>
+          <div class="ro"><span class="ro-l">K</span><span class="ro-v k" id="ro-k"></span><span class="ro-s" id="ro-kmc"></span></div>
+          <div class="ro"><span class="ro-l">v/c</span><span class="ro-v" id="ro-v"></span><span class="ro-s" id="ro-g"></span></div>
+          <div class="ro"><span class="ro-l">Peak K</span><span class="ro-v k" id="ro-pk"></span><span class="ro-s" id="ro-pkmc"></span></div>
+          <div class="ro ro-c-hide"><span class="ro-l">K_max = q²B²R²/2m</span><span class="ro-v" id="ro-kmax"></span><span class="ro-s" id="ro-reach"></span></div>
+          <div class="ro"><span class="ro-l">Outcome</span><span class="ro-v" id="ro-out"></span></div>
+          <div class="ro ro-f">
+            <div class="ro-frow">
+              <span><span class="ro-l"><i class="sw" style="background:var(--fw-orange)"></i>f_RF </span><span class="ro-v" id="ro-frf"></span></span>
+              <span><span class="ro-l"><i class="sw" style="background:var(--fw-green)"></i>f_orbit </span><span class="ro-v" id="ro-forb"></span></span>
+              <span><span class="ro-l">Δ </span><span class="ro-v" id="ro-df"></span></span>
+            </div>
+            <div class="dev"><div class="mid"></div><div class="mk" id="dev-mk"></div></div>
+            <div class="dev-scale"><span id="dev-lo"></span><span>f_orbit − f_RF</span><span id="dev-hi"></span></div>
+          </div>
+          <div id="vc-badge" hidden>v &gt; c: Newtonian model invalid</div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+'use strict';
+// ── Constants and particles ──
+const C = 299792458, QE = 1.602176634e-19;
+const PARTICLES = {
+  e: { label: 'e⁻', name: 'electron', q: -QE, m: 9.1093837015e-31 },
+  p: { label: 'p', name: 'proton', q: QE, m: 1.67262192369e-27 },
+  d: { label: 'd', name: 'deuteron', q: QE, m: 3.3435837724e-27 },
+  a: { label: 'α', name: 'alpha', q: 2 * QE, m: 6.6446573357e-27 },
+};
+const VARIANTS = {
+  A: 'A: Dees left, plots right · decimated spiral',
+  B: 'B: Readout strip on top · magnifier',
+  C: 'C: Plots underneath · zoom and fade',
+};
+
+const st = { particle: 'p', rel: false, B: 1.0, R: 0.5, V: 20e3, fRF: 0, track: false, speed: 20, zoom: 1 };
+const fcOf = () => Math.abs(PARTICLES[st.particle].q) * st.B / (2 * Math.PI * PARTICLES[st.particle].m);
+st.fRF = fcOf();
+
+// ── Formatting ──
+const PREF = [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ']];
+function si(x, unit, digits = 3) {
+  if (!isFinite(x)) return '—';
+  if (x === 0) return `0 ${unit}`;
+  const a = Math.abs(x);
+  const [f, p] = PREF.find(([f]) => a >= f * 0.9995) || PREF[PREF.length - 1];
+  return `${(x / f).toPrecision(digits)} ${p}${unit}`;
+}
+const sig = (x, d = 3) => (Math.abs(x) >= 1e-3 || x === 0 ? Number(x.toPrecision(d)).toString() : x.toExponential(d - 1));
+
+// ── Rough engine: one entry per gap crossing ──
+const CAP = 1_000_000;
+const K = new Float64Array(CAP), FRF = new Float64Array(CAP);
+const PHI = new Float32Array(CAP), RR = new Float32Array(CAP), YC = new Float32Array(CAP);
+const run = { n: 0, outcome: '', peak: 0, peakIdx: 0, kmax: 0, mc2: 0 };
+
+function compute() {
+  const P = PARTICLES[st.particle], q = Math.abs(P.q), m = P.m, mc2 = m * C * C;
+  const { B, R, V, rel, track } = st;
+  let k = 0, phi = Math.PI / 2, y = 0, peak = 0, peakIdx = 0, i = 0, outcome = 'cap';
+  for (; i < CAP; i++) {
+    k += q * V * Math.sin(phi);
+    if (k <= 0) { k = 0; }
+    const g = rel ? 1 + k / mc2 : 1;
+    const p = rel ? Math.sqrt(k * k + 2 * k * mc2) / C : Math.sqrt(2 * m * k);
+    const r = p / (q * B);
+    const fo = q * B / (2 * Math.PI * g * m);
+    const f = track ? fo : st.fRF;
+    K[i] = k; PHI[i] = phi; RR[i] = r; YC[i] = y; FRF[i] = f;
+    if (k > peak) { peak = k; peakIdx = i; }
+    if (r >= R) { outcome = 'extracted'; i++; break; }
+    if (k <= 0 || (i > 4 && k < 0.5 * peak)) { outcome = 'stalled'; i++; break; }
+    const T = 1 / (2 * fo);                       // half an orbit
+    phi += 2 * Math.PI * f * T - Math.PI;          // next gap has the opposite polarity
+    phi = Math.atan2(Math.sin(phi), Math.cos(phi));
+    y -= 2 * r * (i % 2 === 0 ? 1 : -1);
+  }
+  Object.assign(run, { n: i, outcome, peak, peakIdx, mc2, kmax: q * q * B * B * R * R / (2 * m) });
+  anim.pos = Math.min(anim.pos, run.n - 1);
+}
+const peakUpTo = (i) => (i <= run.peakIdx ? K[i] : run.peak);
+const fOrbit = (i) => {
+  const P = PARTICLES[st.particle];
+  const g = st.rel ? 1 + K[i] / run.mc2 : 1;
+  return Math.abs(P.q) * st.B / (2 * Math.PI * g * P.m);
+};
+const vOverC = (i) => (st.rel ? Math.sqrt(1 - 1 / (1 + K[i] / run.mc2) ** 2) : Math.sqrt(2 * K[i] / PARTICLES[st.particle].m) / C);
+
+// ── Controls ──
+function slider(host, { label, min, max, log, get, set, fmt, step }) {
+  host.innerHTML = `<div class="fw-slider"><div class="fw-slider-header"><span class="fw-control-name">${label}</span>
+    <span><input class="fw-number" type="text"> <span class="fw-unit"></span></span></div>
+    <div class="fw-slider-row"><div class="cy-rf-track"><input class="fw-range" type="range" min="0" max="1000" step="1"></div></div></div>`;
+  const rng = host.querySelector('.fw-range'), num = host.querySelector('.fw-number'), unit = host.querySelector('.fw-unit');
+  const lo = () => (typeof min === 'function' ? min() : min), hi = () => (typeof max === 'function' ? max() : max);
+  const toPos = (v) => 1000 * (log ? Math.log(v / lo()) / Math.log(hi() / lo()) : (v - lo()) / (hi() - lo()));
+  const fromPos = (p) => (log ? lo() * (hi() / lo()) ** (p / 1000) : lo() + (hi() - lo()) * p / 1000);
+  let scale = 1;
+  const sync = () => {
+    const v = get();
+    rng.value = toPos(v);
+    const [text, u, f] = fmt(v); num.value = text; unit.textContent = u; scale = f;
+  };
+  rng.addEventListener('input', () => { set(fromPos(+rng.value)); changed(); });
+  num.addEventListener('change', () => {
+    const v = parseFloat(num.value) * scale;
+    if (isFinite(v)) set(Math.min(hi(), Math.max(lo(), v)));
+    changed();
+  });
+  return { sync, rng, num, host };
+}
+const fmtPref = (v, unit, d = 3) => {
+  const a = Math.abs(v);
+  const [f, p] = PREF.find(([f]) => a >= f * 0.9995) || PREF[PREF.length - 1];
+  return [String(Number((v / f).toPrecision(d))), p + unit, f];
+};
+
+const sliders = [
+  slider(document.getElementById('s-B'), { label: 'B', min: 1e-3, max: 2, log: true, get: () => st.B, set: (v) => { st.B = v; clampF(); }, fmt: (v) => fmtPref(v, 'T') }),
+  slider(document.getElementById('s-R'), { label: 'R', min: 0.01, max: 1, log: true, get: () => st.R, set: (v) => { st.R = v; }, fmt: (v) => (v < 1 ? [String(Number((v * 100).toPrecision(3))), 'cm', 0.01] : ['1', 'm', 1]) }),
+  slider(document.getElementById('s-V'), { label: 'V', min: 10, max: 200e3, log: true, get: () => st.V, set: (v) => { st.V = v; }, fmt: (v) => fmtPref(v, 'V') }),
+  slider(document.getElementById('s-f'), { label: 'f_RF', min: () => 0.5 * fcOf(), max: () => 1.5 * fcOf(), log: false,
+    get: () => (st.track ? FRF[Math.floor(anim.pos)] || fcOf() : st.fRF), set: (v) => { st.fRF = v; }, fmt: (v) => fmtPref(v, 'Hz', 5) }),
+  slider(document.getElementById('s-speed'), { label: 'Speed', min: 1, max: 1000, log: true, get: () => st.speed, set: (v) => { st.speed = v; }, fmt: (v) => [String(Math.round(v)), 'turns/s', 1] }),
+];
+const fSlider = sliders[3];
+function clampF() { st.fRF = Math.min(1.5 * fcOf(), Math.max(0.5 * fcOf(), st.fRF)); }
+
+// The f_c tick on the f_RF track (variant C) and the inline Match button (variant A).
+const tick = document.createElement('div');
+tick.className = 'cy-fc-tick'; tick.style.left = 'calc(50% - 1px)'; tick.innerHTML = '<span>f_c</span>';
+fSlider.host.querySelector('.cy-rf-track').appendChild(tick);
+const inlineMatch = document.createElement('button');
+inlineMatch.className = 'fw-button cy-inline-match'; inlineMatch.textContent = 'Match f_c';
+fSlider.host.querySelector('.fw-slider-row').appendChild(inlineMatch);
+
+const particleSeg = document.getElementById('particle');
+for (const [id, p] of Object.entries(PARTICLES)) {
+  const b = document.createElement('button');
+  b.textContent = p.label; b.dataset.id = id; b.title = p.name;
+  b.addEventListener('click', () => { st.particle = id; clampF(); changed(); });
+  particleSeg.appendChild(b);
+}
+document.getElementById('rel').addEventListener('change', (e) => { st.rel = e.target.checked; changed(); });
+const match = () => { st.fRF = fcOf(); changed(); };
+document.getElementById('match').addEventListener('click', match);
+inlineMatch.addEventListener('click', match);
+const setTrack = (on) => { st.track = on; changed(); };
+document.getElementById('track').addEventListener('change', (e) => setTrack(e.target.checked));
+for (const r of document.querySelectorAll('input[name="rfmode"]')) r.addEventListener('change', () => setTrack(r.value === 'track'));
+
+const playBtn = document.getElementById('play');
+playBtn.addEventListener('click', () => { if (anim.pos >= run.n - 1) anim.pos = 0; anim.playing = !anim.playing; refresh(); });
+document.getElementById('reset').addEventListener('click', () => { anim.pos = 0; anim.playing = false; refresh(); });
+document.getElementById('runend').addEventListener('click', () => { anim.pos = run.n - 1; anim.playing = false; refresh(); });
+
+const zoomBox = document.getElementById('zoom');
+for (const z of [1, 4, 16, 64]) {
+  const b = document.createElement('button');
+  b.textContent = z === 1 ? 'Fit' : `×${z}`; b.dataset.z = z;
+  b.addEventListener('click', () => { st.zoom = z; refresh(); });
+  zoomBox.appendChild(b);
+}
+
+function syncControls() {
+  for (const b of particleSeg.children) b.setAttribute('aria-pressed', String(b.dataset.id === st.particle));
+  document.getElementById('pname').textContent = PARTICLES[st.particle].name;
+  document.getElementById('rel').checked = st.rel;
+  document.getElementById('track').checked = st.track;
+  for (const r of document.querySelectorAll('input[name="rfmode"]')) r.checked = (r.value === 'track') === st.track;
+  for (const s of sliders) s.sync();
+  const locked = st.track && variant !== 'C';
+  fSlider.host.classList.toggle('cy-locked', locked);
+  fSlider.rng.disabled = st.track; fSlider.num.disabled = st.track;
+  document.getElementById('match').disabled = st.track; inlineMatch.disabled = st.track;
+  document.getElementById('fc-note').textContent = `f_c = ${si(fcOf(), 'Hz', 5)}`;
+  playBtn.textContent = anim.playing ? 'Pause' : 'Play';
+  for (const b of zoomBox.children) b.setAttribute('aria-pressed', String(+b.dataset.z === st.zoom));
+}
+
+// ── Variants ──
+let variant = (new URLSearchParams(location.search).get('variant') || 'A').toUpperCase();
+if (!VARIANTS[variant]) variant = 'A';
+function setVariant(v) {
+  variant = v;
+  document.body.dataset.variant = v;
+  document.getElementById('v-name').textContent = VARIANTS[v];
+  const u = new URL(location.href); u.searchParams.set('variant', v); history.replaceState(null, '', u);
+  const badge = document.getElementById('vc-badge');
+  (v === 'C' ? document.getElementById('d-dees') : document.getElementById('d-ro')).appendChild(badge);
+  requestAnimationFrame(() => { resize(); refresh(); });
+}
+const step = (d) => { const ks = Object.keys(VARIANTS); setVariant(ks[(ks.indexOf(variant) + d + ks.length) % ks.length]); };
+document.getElementById('v-prev').addEventListener('click', () => step(-1));
+document.getElementById('v-next').addEventListener('click', () => step(1));
+addEventListener('keydown', (e) => {
+  if (e.target.closest('input, select, textarea')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+
+// ── Drawing ──
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const COL = {};
+const FONT = (px, w = '') => `${w} ${px}px 'Libre Baskerville', Georgia, serif`;
+function prep(cv) {
+  const dpr = devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+  if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+function niceStep(span, n) {
+  const raw = span / n, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+}
+function plot(cv, o) {
+  if (!cv.checkVisibility()) return;
+  const { ctx, w, h } = prep(cv);
+  const L = 62, Rm = 14, Bm = o.showX === false ? 10 : 40;
+  ctx.font = FONT(14, 'bold'); const tw = ctx.measureText(o.title).width;
+  ctx.font = FONT(13); const nw = o.note ? ctx.measureText(o.note).width : 0;
+  const twoRows = tw + nw + 16 > w - L - Rm, T = twoRows ? 44 : 26;
+  const pw = w - L - Rm, ph = h - T - Bm;
+  if (pw < 20 || ph < 20) return;
+  const X = (x) => L + pw * x / o.xMax, Y = (y) => T + ph * (1 - (y - o.yMin) / (o.yMax - o.yMin));
+  ctx.fillStyle = COL.surface; ctx.fillRect(L, T, pw, ph);
+  if (o.band) { ctx.fillStyle = o.band.color; ctx.fillRect(L, Y(o.band.y1), pw, Y(o.band.y0) - Y(o.band.y1)); }
+  ctx.font = FONT(13); ctx.lineWidth = 1;
+  const ys = o.yTicks || (() => { const s = niceStep(o.yMax - o.yMin, 4), out = []; for (let v = Math.ceil(o.yMin / s) * s; v <= o.yMax + 1e-9 * s; v += s) out.push(v); return out; })();
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const v of ys) {
+    ctx.strokeStyle = COL.grid; ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke();
+    ctx.fillStyle = COL.dim; ctx.fillText(o.yFmt(v), L - 6, Y(v));
+  }
+  const xs = niceStep(o.xMax, Math.max(2, Math.floor(pw / 90)));
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let v = 0; v <= o.xMax + 1e-9; v += xs) {
+    ctx.strokeStyle = COL.grid; ctx.beginPath(); ctx.moveTo(X(v), T); ctx.lineTo(X(v), T + ph); ctx.stroke();
+    if (o.showX !== false) { ctx.fillStyle = COL.dim; ctx.fillText(v >= 1e4 ? v.toExponential(0) : String(+v.toPrecision(6)), X(v), T + ph + 4); }
+  }
+  if (o.showX !== false) { ctx.textAlign = 'right'; ctx.fillText('turn', L + pw, T + ph + 21); }
+  for (const hl of o.hlines || []) {
+    if (hl.y < o.yMin || hl.y > o.yMax) continue;
+    ctx.strokeStyle = hl.color; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(L, Y(hl.y)); ctx.lineTo(L + pw, Y(hl.y)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = COL.dim; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText(hl.label, L + pw - 4, Y(hl.y) - 2);
+  }
+  ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
+  for (const s of o.series) {
+    ctx.strokeStyle = ctx.fillStyle = s.color; ctx.lineWidth = s.lw || 2;
+    if (s.dots) { for (let j = 0; j < s.x.length; j++) { ctx.beginPath(); ctx.arc(X(s.x[j]), Y(s.y[j]), 1.8, 0, 7); ctx.fill(); } }
+    else { ctx.beginPath(); for (let j = 0; j < s.x.length; j++) ctx[j ? 'lineTo' : 'moveTo'](X(s.x[j]), Y(s.y[j])); ctx.stroke(); }
+  }
+  ctx.restore();
+  ctx.strokeStyle = COL.axis; ctx.lineWidth = 1; ctx.strokeRect(L + 0.5, T + 0.5, pw, ph);
+  ctx.fillStyle = COL.ink; ctx.font = FONT(14, 'bold'); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(o.title, twoRows ? 10 : L, twoRows ? 20 : T - 8);
+  if (o.note) { ctx.font = FONT(13); ctx.fillStyle = COL.dim; ctx.textAlign = 'right'; ctx.fillText(o.note, L + pw, T - 8); }
+}
+function samples(cur, fn) {
+  const stride = Math.max(1, Math.ceil((cur + 1) / 1200)), x = [], y = [];
+  for (let i = 0; i <= cur; i += stride) { x.push(i / 2); y.push(fn(i)); }
+  if ((cur % stride) !== 0) { x.push(cur / 2); y.push(fn(cur)); }
+  return { x, y };
+}
+const xMaxFor = (cur) => { const t = Math.max(cur / 2, 1); const s = niceStep(t, 4); return Math.max(5, Math.ceil(t / s) * s); };
+
+function drawK(cur) {
+  const top = Math.max(run.kmax, peakUpTo(cur)) * 1.08 / QE;
+  const [, p, f] = fmtPref(top / 1.08, 'eV');
+  const { x, y } = samples(cur, (i) => K[i] / QE / f);
+  plot(document.getElementById('c-k'), {
+    title: `K (${p})`, note: `peak ${si(peakUpTo(cur) / QE, 'eV')} = ${sig(peakUpTo(cur) / run.mc2)} mc²`,
+    xMax: xMaxFor(cur), yMin: 0, yMax: top / f, yFmt: (v) => String(+v.toPrecision(4)),
+    series: [{ x, y, color: COL.K }], hlines: [{ y: run.kmax / QE / f, color: COL.ink, label: 'K_max = q²B²R²/2m' }],
+    showX: variant !== 'B',
+  });
+}
+function drawPhi(cur) {
+  const { x, y } = samples(cur, (i) => PHI[i] * 180 / Math.PI);
+  plot(document.getElementById('c-phi'), {
+    title: 'φ at gap (°)', note: 'shaded: accelerating', xMax: xMaxFor(cur), yMin: -180, yMax: 180, yTicks: [-180, -90, 0, 90, 180],
+    yFmt: (v) => String(v), band: { y0: 0, y1: 180, color: 'rgba(42,110,42,0.08)' },
+    series: [{ x, y, color: COL.phi, dots: true }], hlines: [{ y: 90, color: COL.dim, label: 'crest' }],
+  });
+}
+function drawF(cur) {
+  const fc = fcOf();
+  const a = samples(cur, (i) => FRF[i] / fc), b = samples(cur, (i) => fOrbit(i) / fc);
+  let lo = Math.min(...a.y, ...b.y), hi = Math.max(...a.y, ...b.y);
+  const pad = Math.max((hi - lo) * 0.15, 0.002); lo -= pad; hi += pad;
+  plot(document.getElementById('c-f'), {
+    title: 'f / f_c', note: 'orange f_RF · green f_orbit', xMax: xMaxFor(cur), yMin: lo, yMax: hi, yFmt: (v) => v.toFixed(3),
+    series: [{ ...a, color: COL.fRF, lw: 5 }, { ...b, color: COL.fOrb }],
+  });
+}
+
+// The dees and the spiral. Semicircle i runs from crossing i to crossing i+1, radius RR[i],
+// centred on the gap line at YC[i] ∓ RR[i]; even ones in the right dee (mirrored for e⁻).
+function arc(ctx, i, v) {
+  const r = RR[i], s = i % 2 === 0 ? 1 : -1, cy = YC[i] - s * r;
+  const X = v.cx - v.sx * v.ox * v.k, Y = v.cy - (cy - v.oy) * v.k;
+  const right = (i % 2 === 0) === (v.sx > 0);
+  ctx.moveTo(X, Y + (s > 0 ? -1 : 1) * r * v.k);
+  if (s > 0) ctx.arc(X, Y, r * v.k, -Math.PI / 2, Math.PI / 2, !right);
+  else ctx.arc(X, Y, r * v.k, Math.PI / 2, 3 * Math.PI / 2, right);
+}
+function particleAt(pos, v) {
+  const i = Math.floor(pos), f = pos - i, r = RR[i], s = i % 2 === 0 ? 1 : -1, cy = YC[i] - s * r;
+  const right = (i % 2 === 0) === (v.sx > 0);
+  const a0 = s > 0 ? -Math.PI / 2 : Math.PI / 2;
+  const a = a0 + (right === (s > 0) ? 1 : -1) * Math.PI * f;
+  return [v.cx - v.sx * v.ox * v.k + r * v.k * Math.cos(a), v.cy - (cy - v.oy) * v.k + r * v.k * Math.sin(a)];
+}
+function drawDees(pos) {
+  const cv = document.getElementById('c-dees');
+  const { ctx, w, h } = prep(cv);
+  const cur = Math.floor(pos), frac = pos - cur, R = st.R;
+  const sx = PARTICLES[st.particle].q > 0 ? 1 : -1;
+  const rad = Math.min(w, h) / 2 - 22;
+  const fit = { cx: w / 2, cy: h / 2 + 6, k: rad / R, sx, ox: 0, oy: 0 };
+  let v = fit;
+  if (variant === 'C' && st.zoom > 1) {
+    // Follow the particle: put its current physics position at the centre.
+    const [px, py] = particleAt(pos, fit);
+    v = { ...fit, k: fit.k * st.zoom, ox: sx * (px - fit.cx) / fit.k, oy: -(py - fit.cy) / fit.k };
+  }
+  const gapPx = Math.max(6, Math.min(14, rad * 0.04));
+  const C0x = v.cx - v.sx * v.ox * v.k, C0y = v.cy + v.oy * v.k, Rp = R * v.k;
+
+  // Dees
+  ctx.fillStyle = '#E9E2CF'; ctx.strokeStyle = COL.axis; ctx.lineWidth = 1.5;
+  for (const side of [1, -1]) {
+    ctx.beginPath();
+    ctx.arc(C0x + side * gapPx / 2, C0y, Rp, side > 0 ? -Math.PI / 2 : Math.PI / 2, side > 0 ? Math.PI / 2 : 3 * Math.PI / 2);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  // Gap field arrows: absolute RF phase between crossings
+  const i0 = Math.min(cur, run.n - 1);
+  const fo = fOrbit(i0), dPhi = 2 * Math.PI * FRF[i0] / (2 * fo);
+  const Phi = PHI[i0] + i0 * Math.PI + frac * dPhi;
+  const E = Math.sin(Phi);
+  ctx.strokeStyle = ctx.fillStyle = COL.fRF; ctx.lineWidth = 2;
+  for (const yy of [-0.6, -0.2, 0.2, 0.6]) {
+    const ay = C0y + yy * Rp, half = Math.abs(E) * gapPx * 1.4 + 1, dir = Math.sign(E) || 1;
+    if (ay < 4 || ay > h - 4) continue;
+    ctx.beginPath(); ctx.moveTo(C0x - dir * half, ay); ctx.lineTo(C0x + dir * half, ay); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(C0x + dir * (half + 4), ay); ctx.lineTo(C0x + dir * (half - 3), ay - 4); ctx.lineTo(C0x + dir * (half - 3), ay + 4); ctx.fill();
+  }
+  if (run.n < 2) return;
+
+  // Spiral
+  const last = Math.min(cur, run.n - 2);
+  const jj = Math.min(last, run.peakIdx);
+  const spacing = jj >= 2 ? Math.max(RR[jj] - RR[jj - 2], 1e-12) * v.k : 99;
+  ctx.lineWidth = 1;
+  let caption = '';
+  const fullFrom = Math.max(0, last - 5);
+  if (variant === 'A') {
+    let stride = Math.max(1, Math.ceil(3 / Math.max(spacing, 1e-6)));
+    stride = Math.max(stride, Math.ceil(last / 2 / 1500));
+    ctx.strokeStyle = COL.ink; ctx.globalAlpha = 0.55; ctx.beginPath();
+    for (let i = 0; i < fullFrom; i++) if (Math.floor(i / 2) % stride === 0) arc(ctx, i, v);
+    ctx.stroke(); ctx.globalAlpha = 1;
+    caption = stride > 1 ? `every ${stride}th turn drawn` : 'every turn drawn';
+  } else if (variant === 'B') {
+    const stride = Math.max(1, Math.ceil(last / 3000));
+    ctx.strokeStyle = COL.ink; ctx.globalAlpha = 0.45; ctx.beginPath();
+    for (let i = 0; i < fullFrom; i += stride) arc(ctx, i, v);
+    ctx.stroke(); ctx.globalAlpha = 1;
+    caption = stride > 1 ? `true scale (every ${stride}th semicircle)` : 'true scale';
+  } else {
+    const stride = Math.max(1, Math.ceil(last / 1500));
+    const fadeFrom = Math.max(0, last - 16);
+    ctx.strokeStyle = COL.ink; ctx.globalAlpha = 0.2; ctx.beginPath();
+    for (let i = 0; i < fadeFrom; i += stride) arc(ctx, i, v);
+    ctx.stroke(); ctx.globalAlpha = 0.7; ctx.beginPath();
+    for (let i = fadeFrom; i < fullFrom; i++) arc(ctx, i, v);
+    ctx.stroke(); ctx.globalAlpha = 1;
+    caption = st.zoom > 1 ? `×${st.zoom}, following the particle` : 'last 8 turns dark, older faded';
+  }
+  ctx.strokeStyle = COL.K; ctx.lineWidth = 2; ctx.beginPath();
+  for (let i = fullFrom; i < last; i++) arc(ctx, i, v);
+  ctx.stroke();
+  // Current semicircle, up to the particle
+  const [px, py] = particleAt(Math.min(pos, run.n - 1.0001), v);
+  ctx.beginPath(); arc(ctx, Math.min(cur, run.n - 2), v); ctx.globalAlpha = 0.25; ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.fillStyle = COL.ink; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(px, py, 5, 0, 7); ctx.fill(); ctx.stroke();
+
+  // Variant B: magnifier on the particle
+  if (variant === 'B' && spacing < 8 && last > 4) {
+    const z = Math.min(400, Math.max(2, Math.round(10 / Math.max(spacing, 1e-6))));
+    const lr = Math.min(85, rad * 0.32), lx = w - lr - 12, ly = h - lr - 12;
+    const lv = { ...v, k: v.k * z, cx: lx, cy: ly, ox: sx * (px - v.cx) / v.k + v.ox, oy: -(py - v.cy) / v.k + v.oy };
+    ctx.strokeStyle = COL.dim; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px, py, lr / z + 3, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(lx, ly); ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.save(); ctx.beginPath(); ctx.arc(lx, ly, lr, 0, 7); ctx.fillStyle = COL.surface; ctx.fill(); ctx.clip();
+    const wPhys = lr / lv.k * 1.5;
+    ctx.strokeStyle = COL.ink; ctx.lineWidth = 1; ctx.globalAlpha = 0.6; ctx.beginPath();
+    for (let i = last; i >= 0 && i > last - 20000 && RR[i] > RR[last] - 2 * wPhys; i--) arc(ctx, i, lv);
+    ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = COL.K; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = fullFrom; i < last; i++) arc(ctx, i, lv);
+    ctx.stroke();
+    ctx.fillStyle = COL.ink; ctx.beginPath(); ctx.arc(lx, ly, 5, 0, 7); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = COL.axis; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(lx, ly, lr, 0, 7); ctx.stroke();
+    ctx.font = FONT(13, 'bold'); ctx.fillStyle = COL.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(`×${z}`, lx, ly - lr - 3);
+  }
+
+  // Captions
+  ctx.font = FONT(14, 'bold'); ctx.fillStyle = COL.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText('Top-down: dees and spiral', 10, 8);
+  ctx.font = FONT(13); ctx.fillStyle = COL.dim;
+  ctx.fillText(caption, 10, 28);
+  ctx.textAlign = 'right'; ctx.fillText(`R = ${+(st.R * 100).toPrecision(3)} cm`, w - 10, 8);
+  ctx.fillStyle = COL.fRF; ctx.fillText('E across gap', w - 10, 26);
+  if (variant === 'C') {
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = COL.ink;
+    ctx.font = FONT(18, 'bold'); ctx.fillText(`Turn ${Math.floor((cur + 1) / 2)}`, 10, h - 52);
+    ctx.font = FONT(13); ctx.fillStyle = COL.dim;
+    ctx.fillText(`K_max = q²B²R²/2m = ${si(run.kmax / QE, 'eV')}`, 10, h - 32);
+    ctx.fillStyle = COL.K; ctx.fillText(`K reached ${si(peakUpTo(cur) / QE, 'eV')}`, 10, h - 13);
+  }
+}
+
+function drawReadouts(cur) {
+  const $ = (id) => document.getElementById(id);
+  const k = K[cur], vc = vOverC(cur), fast = !st.rel && vc > 1;
+  $('ro-turn').textContent = Math.floor((cur + 1) / 2);
+  $('ro-k').textContent = si(k / QE, 'eV');
+  $('ro-kmc').textContent = `${sig(k / run.mc2)} mc²`;
+  $('ro-v').textContent = sig(vc); $('ro-v').classList.toggle('bad', fast);
+  $('ro-g').textContent = st.rel ? `γ = ${sig(1 + k / run.mc2, 5)}` : 'Newtonian';
+  $('ro-pk').textContent = si(peakUpTo(cur) / QE, 'eV');
+  $('ro-pkmc').textContent = `${sig(peakUpTo(cur) / run.mc2)} mc²`;
+  $('ro-kmax').textContent = si(run.kmax / QE, 'eV');
+  $('ro-reach').textContent = `reached ${(100 * peakUpTo(cur) / run.kmax).toFixed(1)} %`;
+  const done = cur >= run.n - 1;
+  const out = !done ? 'running' : run.outcome === 'extracted' ? 'extracted at R' : run.outcome === 'stalled' ? 'stalled' : 'mockup turn limit';
+  $('ro-out').textContent = out;
+  $('ro-out').className = 'ro-v ' + (done ? (run.outcome === 'extracted' ? 'good' : 'bad') : '');
+  const fr = FRF[cur], fo = fOrbit(cur), d = (fo - fr) / fr;
+  $('ro-frf').textContent = si(fr, 'Hz', 5);
+  $('ro-forb').textContent = si(fo, 'Hz', 5);
+  $('ro-df').textContent = `${d >= 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(Math.abs(d) < 0.01 ? 3 : 2)} %`;
+  $('ro-df').classList.toggle('bad', Math.abs(d) > 1e-3);
+  const span = 0.02;
+  $('dev-mk').style.left = `${50 + 50 * Math.max(-1, Math.min(1, d / span))}%`;
+  $('dev-lo').textContent = '−2 %'; $('dev-hi').textContent = '+2 %';
+  $('vc-badge').hidden = !fast;
+}
+
+// ── Loop ──
+const anim = { pos: 0, playing: true, t: 0 };
+let dirty = true;
+function changed() { compute(); refresh(); }
+function refresh() { dirty = true; syncControls(); }
+function render() {
+  const cur = Math.min(Math.floor(anim.pos), run.n - 1);
+  drawDees(anim.pos);
+  drawK(cur); drawPhi(cur); if (variant === 'C') drawF(cur);
+  drawReadouts(cur);
+  if (st.track) fSlider.sync();
+}
+function frame(t) {
+  const dt = Math.min(0.1, (t - (anim.t || t)) / 1000); anim.t = t;
+  if (anim.playing) {
+    anim.pos += dt * st.speed * 2;
+    if (anim.pos >= run.n - 1) { anim.pos = run.n - 1; anim.playing = false; syncControls(); }
+    dirty = true;
+  }
+  if (dirty) { dirty = false; render(); }
+  requestAnimationFrame(frame);
+}
+function resize() { dirty = true; }
+new ResizeObserver(resize).observe(document.querySelector('.cy-grid'));
+
+Object.assign(COL, {
+  surface: css('--fw-surface'), grid: css('--fw-grid'), axis: css('--fw-border-dk'), dim: css('--fw-text-dim'), ink: css('--fw-text'),
+  K: css('--fw-blue'), phi: css('--fw-red'), fRF: css('--fw-orange'), fOrb: css('--fw-green'),
+});
+compute();
+setVariant(variant);
+syncControls();
+requestAnimationFrame(frame);
+window.__cy = { st, run, anim, changed, refresh, setVariant };
+</script>
+</body>
+</html>
