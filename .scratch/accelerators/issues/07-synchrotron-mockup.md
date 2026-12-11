@@ -49,3 +49,13 @@ What each variant tries, for the four open questions:
 
 Checked with Playwright at 1366×768 (a throwaway script, not committed). In every variant, at default, frozen-B, frozen-f, Newtonian-electron, relativistic-electron and playing states (and B's loss tab), no Display or cell scrolls, all Display text (DOM and canvas) is ≥ 13 px, there are no console errors, and ← → cycles the variants.
 
+**Review in progress (2026-12-11).** The instructor leans to variant B. One change already made to B: on the K(t) plot, the reference K_inj + n·qV (every turn on crest, no radiation) is an upper bound, not a value the beam needs, so it is now a dotted line labelled "no losses" instead of the pale "needed" band, with no % gap callout. B(t) and f(t) keep their "needed" bands and their "% vs needed" callouts.
+
+Ring view redrawn in every variant, at the instructor's request: 8 bending-magnet arcs joined by field-free straights, with the RF cavity in the right-hand straight and the beam going counterclockwise (no undulator, wiggler or beam lines). The magnets are filled red by B/B_max, and the cavity is filled orange by cavity V (log scale over the slider's 100 V – 10 MV range), with a dashed red outline on a decelerating phase. A key in the bottom-left corner gives B (and % of B_max) and V. The drawing is schematic: the stand-in physics still treats the ring as a circle of radius ρ.
+
+Settled after the redraw (written into the spec):
+
+- **ρ is the bending radius.** The stand-in physics now uses C = 2πρ + 8 × 0.7ρ for the revolution frequency (f = v/C) and keeps B = p/qρ. The slider reads "Bending radius ρ", and the ring's note gives ρ and C.
+- **r − ρ is shown as "beam position x"**, measured from the pipe's centreline (centre of the ring and the pipe strip's title).
+- **Playback, in every variant:** the play head moves through the run's real time so the run plays in a set time ("Plays in", 3–120 s, default 20 s). The dot laps at β laps per second, so its speed is proportional to v and tops out near c with relativity on (a Newtonian run past c laps faster, matching the v > c badge). One animated lap is a fixed number of real turns for the run, never fewer than one. The old turns-per-second sliders, A's strobe and B's real-turns-only rule are gone.
+

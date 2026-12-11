@@ -32,7 +32,7 @@ There is **no Activity for now**. The instructor will design the Activity (one A
 - **v > c flag:** with relativity off, speeds above c are allowed and the physics stays Newtonian. Every v/c readout turns red and a badge reads "v > c: Newtonian model invalid". This links back to the pre-lab, where students found the energies for c/2 and 3c/4, and gives students a reason to try the toggle.
 - **Time Controls**, in Linac, Cyclotron and Synchrotron:
   - Play / Pause / Reset.
-  - A speed slider that sets the gaps or turns per second.
+  - A speed slider that sets the gaps or turns per second. In the Synchrotron it sets how long the whole run takes to play instead (see Synchrotron Mode, Playback).
   - **Run to end**, which computes the whole run at once, fills every plot and readout, and leaves the animation on the last few turns or gaps. This keeps realistic settings (hundreds of turns, or 10⁷ for an LHC-like ring) usable.
 - **Energy readouts** in eV with SI prefixes, and as K/mc².
 - **Phase φ** is shown from −180° to +180° everywhere: the φ plots, the Gap voltage tab's x-axis, the tables and the State. The design crest is at +90°, and a phase wrapping past 180° never jumps across a 0/360° seam on a plot.
@@ -118,10 +118,12 @@ A drift-tube (Wideröe-style) linac. Gaps are thin, and adjacent gaps see opposi
 
 ### Synchrotron Mode
 
-- **Ring:** design radius ρ, with one RF cavity giving ΔK per turn = qV sin φ (harmonic number 1).
+- **Ring:** bending magnets of bending radius ρ, joined by field-free straight sections, with one RF cavity in a straight giving ΔK per turn = qV sin φ (harmonic number 1).
+  - The circumference is C = 2πρ + the total straight length. The straights have no Control: their length is a fixed multiple of ρ (8 arcs, each straight 0.7ρ in the mockup).
+  - B = p/qρ uses the bending radius, and the revolution frequency is v/C.
 - **Controls:**
   - ρ, K_inj, ΔK per turn (via cavity V), and B_max (the magnet limit).
-  - **Ramp B** and **Ramp f_RF** toggles. When on, B tracks p/(qρ) and f_RF tracks v/(2πρ) turn by turn.
+  - **Ramp B** and **Ramp f_RF** toggles. When on, B tracks p/(qρ) and f_RF tracks v/C turn by turn.
   - Both ramps are required in Newtonian kinematics too, because v grows.
 - **Failures:**
   - **B frozen:** the orbit radius p/(qB) grows until it hits the outer beam-pipe wall and the beam is lost.
@@ -132,7 +134,10 @@ A drift-tube (Wideröe-style) linac. Gaps are thin, and adjacent gaps see opposi
   - Relativity on: Liénard, U = q²β³γ⁴/(3ε₀ρ).
   - The loss is subtracted from each turn's gain. Newtonian electrons lose about 10⁵ times more than protons at the same K, but never hit a ceiling. With relativity on, the γ⁴ ceiling appears for electrons.
 - **Displays:**
-  - **Ring view:** top-down ring at ρ, with the beam pipe drawn as a band (width exaggerated), the RF cavity, and the beam's orbit offset (exaggerated) drifting outward when B is frozen.
+  - **Ring view:** top-down ring of bending-magnet arcs and straights, beam circulating counterclockwise, with the beam pipe drawn as a band (width exaggerated), the RF cavity, and the beam's orbit offset (exaggerated) drifting outward when B is frozen. No undulators, wigglers or beam lines.
+    - The magnets are filled by B/B_max and the RF cavity by cavity V, with a key.
+    - The orbit offset is shown as the **beam position x**, measured from the pipe's centreline.
+  - **Playback:** the play head moves through the run's real time at a steady rate, so the whole run plays in a set time (the speed slider, "Plays in … s"). The dot's speed around the ring is proportional to v (1 lap per second is c), so it speeds up as the beam gains energy and levels off near c with relativity on. On a long run one animated lap stands for many real turns; it never stands for fewer than one.
   - **Ramp plots:** B(t), f_RF(t) and K(t), each with the value the beam would need, so a frozen ramp shows as a growing gap.
   - **Loss vs gain per turn against K:** radiation loss per turn against RF gain per turn, with the B_max limit marked as a vertical line. Their crossing is the radiation ceiling.
 
@@ -311,7 +316,7 @@ Good tests check behaviour through a public seam, not internals. There are two s
      - Track f_RF removes the slip.
      - A deuteron at R_ext = 0.39 m and B ≈ 1.5 T extracts near 8 MeV.
    - **Synchrotron:**
-     - With both ramps on, the orbit radius stays at ρ, and B = p/qρ and f = v/2πρ every turn.
+     - With both ramps on, the orbit radius stays at ρ, and B = p/qρ and f = v/C every turn.
      - With B frozen, the radius grows and the outcome is "hit wall".
      - With f frozen, the phase slips and the outcome is "lost phase".
      - Larmor U = q²v³/(3ε₀c³ρ). The electron/proton loss ratio at equal K matches (m_p/m_e)^{3/2}.
@@ -359,7 +364,7 @@ Good tests check behaviour through a public seam, not internals. There are two s
 - **Mockup scope (requested with the spec):** each Mode gets a UI mockup as its first stage. The mockup should settle Display arrangement in the `side` layout, how the time Controls look, and the Mode's particular open questions:
   - **Linac:** the compressed scale for long machines; table placement. Settled at review (ticket 02): variant A, the whole machine to scale with zoom.
   - **Cyclotron:** how dense the spiral can get before it needs zoom or decimation. Settled at review (ticket 04): variant A, a decimated spiral.
-  - **Synchrotron:** how exaggerated the orbit offset and pipe are; turn sampling for very long runs.
+  - **Synchrotron:** how exaggerated the orbit offset and pipe are; turn sampling for very long runs. Sampling settled in review (ticket 07): time-compressed playback with the dot's speed proportional to v (see Playback).
   - **Quadrupole:** cross-section beside or above the side view; stepping vs animating the cloud.
 - **Physics notes for the worksheet** (not built into the Tool):
   - Lawrence's 37-inch: p = √(2mK) ≈ 173 MeV/c for 8 MeV deuterons, so B = p/(0.3R) ≈ 1.5 T at R = 0.39 m.

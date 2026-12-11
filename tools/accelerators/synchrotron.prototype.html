@@ -10,16 +10,18 @@
     2. How the B(t), f_RF(t) and K(t) ramp plots show the needed value beside the ramped one.
     3. How the loss vs gain per turn plot shows the B_max line.
     4. How a 10^7-turn run is sampled for the animation.
+       Settled in review for every variant: the play head moves through the run's real time at a
+       steady rate ("Plays in … s"), and the dot's lap speed is proportional to v (1 lap/s = c),
+       so one animated lap is many real turns on a long run.
 
   Variants (?variant=A|B|C, the header switcher, or ← →), each a full answer to all four:
     A  Ring + 2×2 plots: auto radial exaggeration; needed dashed with the gap shaded;
-       log-log loss/gain; log speed slider up to 10^6 turns/s with a strobed dot.
+       log-log loss/gain.
     B  Ring + tabbed plots: true-scale ring with a true-scale pipe strip; needed as a wide pale
-       band with the gap called out in %; other particles' loss curves as ghosts; real turns
-       only (≤ 100 turns/s), Run to end for long runs.
+       band with the gap called out in %; other particles' loss curves as ghosts.
     C  Ring + combined ramps: exaggeration chosen in the Display (×1 … ×1000); one plot of
-       B, f_RF and K as fractions of their end values; region past B_max shaded; log speed
-       plus a turn scrubber over the sampled run.
+       B, f_RF and K as fractions of their end values; region past B_max shaded; a turn scrubber
+       over the sampled run.
 
   Run: node scripts/static-server.js 4173, then open
   http://localhost:4173/tools/accelerators/synchrotron.prototype.html
@@ -159,6 +161,10 @@ if (!VARIANTS[variant]) variant = 'A';
 /* ───────────────────────── Stand-in physics (rough) ── */
 const C = 299792458;
 const A_PIPE = 0.03;                                   // pipe half-width, m (fixed in the mockup)
+// Ring layout: ρ is the bending radius in the magnets; N_MAG arcs are joined by field-free straights,
+// each LS_PER·ρ long. The path length per turn at bending radius r is 2πr + the straights.
+const N_MAG = 8, LS_PER = 0.7;
+const circ = (r, rho) => 2 * Math.PI * r + N_MAG * LS_PER * rho;
 const UCOEF = 1.602176634e-19 / (3 * 8.8541878128e-12); // U[eV] = Z² UCOEF β³ (γ⁴) / ρ
 const PARTICLES = {
   e: { sym: 'e⁻', name: 'electron', m: 0.51099895e6, Z: 1 },
@@ -184,7 +190,7 @@ function simulate(P) {
   const gainMax = Z * V;
   const Breq = (K) => kin(K, m, rel).pc / (Z * C * rho);
   const B0 = Breq(Kinj);
-  const f0 = kin(Kinj, m, rel).beta * C / (2 * Math.PI * rho);
+  const f0 = kin(Kinj, m, rel).beta * C / circ(rho, rho);
   const KBmax = kFromPc(Bmax * Z * C * rho, m, rel);
   const span = Math.max(KBmax - Kinj, gainMax);
   const samples = [];
@@ -192,21 +198,21 @@ function simulate(P) {
   if (B0 > Bmax) outcome = { kind: 'bad', text: 'B max is below the injection field: the beam can’t be stored' };
   const radius = (K) => { const Bn = rampB ? Math.min(Breq(K), Bmax) : B0; return rho * Breq(K) / Bn; };
   const slipAt = (K) => {   // phase slip per turn at energy K
-    const beta = kin(K, m, rel).beta; const fOrb = beta * C / (2 * Math.PI * radius(K));
-    return 2 * Math.PI * ((rampF ? beta * C / (2 * Math.PI * rho) : f0) / fOrb - 1);
+    const beta = kin(K, m, rel).beta; const fOrb = beta * C / circ(radius(K), rho);
+    return 2 * Math.PI * ((rampF ? beta * C / circ(rho, rho) : f0) / fOrb - 1);
   };
   for (;;) {
     const k0 = kin(K, m, rel);
     const Bneed = Breq(K);
     const B = rampB ? Math.min(Bneed, Bmax) : B0;
     const r = rho * Bneed / B;
-    const fOrb = k0.beta * C / (2 * Math.PI * r);
-    const fNeed = k0.beta * C / (2 * Math.PI * rho);
+    const fOrb = k0.beta * C / circ(r, rho);
+    const fNeed = k0.beta * C / circ(rho, rho);
     const fRF = rampF ? fNeed : f0;
     const gain = gainMax * Math.sin(phi);
     const U = lossOf(K, part, rel, rho);
     const dphi = 2 * Math.PI * (fRF / fOrb - 1);
-    samples.push({ n, t, K, Kideal: Kinj + n * gainMax, B, Bneed, fRF, fNeed, r, phi, gain, U,
+    samples.push({ n, t, K, Kideal: Kinj + n * gainMax, B, Bneed, fRF, fNeed, fOrb, r, phi, gain, U,
       beta: k0.beta, gamma: k0.gamma });
     if (outcome) break;
     if (rampB && Bneed >= Bmax) outcome = { kind: 'ok', text: `B max reached: extracted at K = ${si(K, 'eV')}` };
@@ -276,7 +282,7 @@ function logSlider(id, name, unit, lo, hi, value, fmt) {
 }
 
 const S = {
-  rho: logSlider('rho', 'ρ', 'm', 1, 5000, 10, (v) => `${+v.toPrecision(3)} m`),
+  rho: logSlider('rho', 'Bending radius ρ', 'm', 1, 5000, 10, (v) => `${+v.toPrecision(3)} m`),
   Kinj: logSlider('Kinj', 'K_inj', 'eV', 1e3, 1e12, 50e6),
   V: logSlider('V', 'ΔK per turn (cavity V)', 'V', 100, 1e7, 1e4, (v) => si(v, 'V')),
   Bmax: logSlider('Bmax', 'B_max', 'T', 0.01, 10, 1.5, (v) => `${+v.toPrecision(3)} T`),
@@ -286,12 +292,12 @@ S.Bmax.el.querySelector('.fw-control-name').innerHTML = 'B<sub>max</sub>';
 S.V.el.querySelector('.fw-control-name').innerHTML = 'Cavity <i>V</i>';
 $('sliders').append(...Object.values(S).map((s) => s.el));
 
-const SPEED = { A: [1, 1e6, 30], B: [0.5, 100, 10], C: [1, 1e6, 30] };
+// Playback: the whole run plays in D seconds of wall time; the dot laps at LAPS_AT_C·β laps per second.
+const LAPS_AT_C = 1;
 let speedSlider;
 function buildSpeed() {
-  const [lo, hi, def] = SPEED[variant];
-  const prev = speedSlider ? Math.min(hi, Math.max(lo, speedSlider.get())) : def;
-  speedSlider = logSlider('speed', 'Speed', '', lo, hi, prev, (v) => `${sci(v, 2)} turns/s`);
+  const prev = speedSlider ? speedSlider.get() : 20;
+  speedSlider = logSlider('speed', 'Plays in', 's', 3, 120, prev, (v) => `${+v.toPrecision(2)} s`);
   $('speedSlot').replaceChildren(speedSlider.el);
   speedSlider.input.addEventListener('input', updateSpeedNote);
 }
@@ -306,14 +312,32 @@ function params() {
 
 /* ───────────────────────── Run and play head ── */
 let P = params(), run = simulate(P);
-let head = 0;          // the play head, in turns (continuous)
+let tHead = 0;         // the play head, in the run's real time (s)
+let head = 0;          // the same play head, in turns (continuous), derived from tHead
 let playing = false;
-let spin = 0;          // extra turns shown after the end, so the last orbit keeps moving
+let spin = 0;          // extra animated laps after the end, so the last orbit keeps moving
 let lastFrame = 0;
+
+/** Interpolate key `to` at value v of key `from` (both rise through the samples). */
+function lookup(from, to, v) {
+  const s = run.samples; let lo = 0, hi = s.length - 1;
+  if (v <= s[0][from]) return s[0][to];
+  if (v >= s[hi][from]) return s[hi][to];
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (s[mid][from] <= v) lo = mid; else hi = mid; }
+  const a = s[lo], b = s[hi]; const f = b[from] > a[from] ? (v - a[from]) / (b[from] - a[from]) : 0;
+  return a[to] + (b[to] - a[to]) * f;
+}
+const setT = (t) => { tHead = Math.max(0, Math.min(run.tEnd, t)); head = lookup('t', 'n', tHead); };
+const setN = (n) => { head = Math.max(0, Math.min(run.nEnd, n)); tHead = lookup('n', 't', head); };
+/** Real turns per animated lap: fixed for a run, so the dot laps at LAPS_AT_C·β. At least 1, so a short
+ *  run never shows more laps than it has turns (it then plays faster than "Plays in"). */
+const turnsPerLap = () => Math.max(1, C * run.tEnd / (speedSlider.get() * LAPS_AT_C * circ(P.rho, P.rho)));
+/** Wall seconds the run takes to play. */
+const playSecs = () => C * run.tEnd / (turnsPerLap() * LAPS_AT_C * circ(P.rho, P.rho));
 
 function recompute() {
   P = params(); run = simulate(P);
-  head = Math.min(head, run.nEnd);
+  setT(tHead);
   updateSpeedNote(); render();
 }
 
@@ -338,14 +362,10 @@ function shown() {
 }
 
 function updateSpeedNote() {
-  const sp = speedSlider.get();
-  const secs = run.nEnd / sp;
-  const dur = secs < 120 ? `${+secs.toPrecision(2)} s` : secs < 7200 ? `${+(secs / 60).toPrecision(2)} min`
-    : secs < 172800 ? `${+(secs / 3600).toPrecision(2)} h` : `${sci(secs / 86400, 2)} days`;
-  const note = variant === 'B'
-    ? `This run: ${intFmt(run.nEnd)} turns, ${dur} at this speed. Every turn is drawn; use Run to end for long runs.`
-    : `This run: ${intFmt(run.nEnd)} turns (${run.samples.length} samples), ${dur} at this speed.${sp > 20 ? ' The dot is strobed: one frame jumps many turns.' : ''}`;
-  $('speedNote').textContent = note;
+  const M = turnsPerLap();
+  const lap = M <= 1.05 ? 'each animated lap is one turn' : `one animated lap ≈ ${sci(M, 2)} turns`;
+  $('speedNote').textContent = `This run: ${intFmt(run.nEnd)} turns in ${si(run.tEnd, 's')}. `
+    + `It plays in ${+playSecs().toPrecision(2)} s; ${lap}. The dot’s speed is proportional to v: 1 lap/s is c.`;
 }
 
 /* ───────────────────────── Displays (built per variant) ── */
@@ -386,7 +406,7 @@ function buildDisplays() {
     scrub.addEventListener('input', () => {
       playing = false; syncPlay();
       const f = +scrub.value / 1000;
-      head = f === 0 ? 0 : Math.min(run.nEnd, Math.expm1(f * Math.log1p(run.nEnd)));
+      setN(f === 0 ? 0 : Math.expm1(f * Math.log1p(run.nEnd)));
       spin = 0; render();
     });
     const ring = cell('ring',
@@ -522,13 +542,33 @@ function dot(ctx, x, y, color, r = 4.5) {
 }
 
 /* ───────────────────────── Ring view ── */
+/** Schematic ring in unit arc radius: 8 bending arcs and 8 straights, traced counterclockwise on screen
+ *  from the middle of the right-hand straight (the RF cavity). Each point: x, y (canvas sense), heading a, path length s. */
+const RING = (() => {
+  const N = N_MAG, LS = LS_PER; // straight length, in arc radii
+  const pts = [], mags = [];
+  let x = 0, y = 0, a = Math.PI / 2, s = 0;
+  const push = () => pts.push({ x, y, a, s });
+  const straight = (len) => { for (let i = 0; i < 8; i++) { const d = len / 8; x += d * Math.cos(a); y -= d * Math.sin(a); s += d; push(); } };
+  const arc = () => {
+    const i0 = pts.length - 1, d = 2 * Math.PI / N / 24;
+    for (let i = 0; i < 24; i++) { a += d / 2; x += d * Math.cos(a); y -= d * Math.sin(a); a += d / 2; s += d; push(); }
+    mags.push([i0, pts.length - 1]);
+  };
+  push(); straight(LS / 2);
+  for (let k = 0; k < N; k++) { arc(); straight(k === N - 1 ? LS / 2 : LS); }
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const half = Math.max(Math.max(...xs) - mx, Math.max(...ys) - my);
+  return { pts, mags, len: s, mx, my, half };
+})();
 function drawRing(cur) {
   const cv = canvases.ring; if (!cv) return;
   const ctx = cv.getContext('2d'); const W = cv._w, H = cv._h;
   ctx.clearRect(0, 0, W, H); ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H);
   text(ctx, 'Ring (top view)', 10, 18, { color: T.ink, px: 14, weight: 'bold' });
-  const cx = W / 2, cy = H / 2 + 8;
-  const R = Math.max(20, Math.min(W, H - 16) / 2 - 46);
+  const cx = W / 2, cy = H / 2 - 4;
+  const R = Math.max(20, Math.min(W, H - 40) / 2 - 46);
   // Radial scale: how many px one metre of radial offset takes, relative to the true ρ scale.
   const trueFactor = R / P.rho;
   let factor;
@@ -537,39 +577,60 @@ function drawRing(cur) {
   else factor = +exag;
   const radPx = (dr) => dr * trueFactor * factor;
   const aPx = Math.min(0.45 * R, radPx(A_PIPE));
+  // Ring layout: bending-magnet arcs joined by field-free straights, scaled to fit radius R.
+  const g = RING;
+  const sc = R / g.half;
+  const at = (i, off = 0) => { const p = g.pts[i]; return [cx + (p.x - g.mx) * sc + off * Math.sin(p.a), cy + (p.y - g.my) * sc + off * Math.cos(p.a)]; };
+  const trace = (i0, i1, off) => { for (let i = i0; i <= i1; i++) { const [x, y] = at(i, off); i === i0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } };
+  const loop = (off, style) => {
+    ctx.save(); Object.assign(ctx, style); if (style.dash) ctx.setLineDash(style.dash);
+    ctx.beginPath(); trace(0, g.pts.length - 1, off); ctx.closePath(); ctx.stroke(); ctx.restore();
+  };
+  // bending magnets, filled by B / B_max (field only in the arcs)
+  const fB = Math.max(0, Math.min(1, cur.B / P.Bmax));
+  const mw = Math.max(18, aPx * 2 + 12);
+  for (const [i0, i1] of g.mags) {
+    ctx.beginPath(); trace(i0, i1, mw / 2);
+    for (let i = i1; i >= i0; i--) { const [x, y] = at(i, -mw / 2); ctx.lineTo(x, y); }
+    ctx.closePath();
+    ctx.save(); ctx.fillStyle = T.surface || '#fff'; ctx.fill(); ctx.globalAlpha = 0.08 + 0.92 * fB; ctx.fillStyle = T.B; ctx.fill(); ctx.restore();
+    ctx.strokeStyle = T.ink; ctx.lineWidth = 1.2; ctx.stroke();
+  }
   // pipe band and walls
-  ctx.save();
-  ctx.fillStyle = T.muted; ctx.globalAlpha = 0.45;
-  ctx.beginPath(); ctx.arc(cx, cy, R + aPx, 0, 2 * Math.PI); ctx.arc(cx, cy, Math.max(0, R - aPx), 0, 2 * Math.PI, true); ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = T.axis; ctx.lineWidth = 1.5;
-  for (const rr of aPx >= 1 ? [R + aPx, R - aPx] : [R]) { ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 2 * Math.PI); ctx.stroke(); }
-  // design orbit
-  ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = T.text; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 2 * Math.PI); ctx.stroke(); ctx.restore();
-  // RF cavity at angle 0
-  const cavW = Math.max(14, aPx * 2 + 12), cavH = 22;
+  if (aPx >= 1) {
+    loop(0, { strokeStyle: T.muted, globalAlpha: 0.45, lineWidth: aPx * 2, lineJoin: 'round' });
+    for (const o of [aPx, -aPx]) loop(o, { strokeStyle: T.axis, lineWidth: 1.5 });
+    loop(0, { strokeStyle: T.text, lineWidth: 1, dash: [5, 5] }); // design orbit
+  } else loop(0, { strokeStyle: T.axis, lineWidth: 1.5 });
+  // RF cavity in the right-hand straight, filled by cavity V (log scale of the slider's range)
+  const fV = Math.max(0, Math.min(1, Math.log(P.V / 100) / Math.log(1e7 / 100)));
+  const cavW = Math.max(16, aPx * 2 + 14), cavH = 26;
+  const [kx, ky] = at(0);
   const accel = Math.sin(cur.phi) > 0;
-  ctx.save(); ctx.fillStyle = accel ? T.f : T.surface || '#fff'; ctx.globalAlpha = accel ? 0.55 : 1;
-  ctx.fillRect(cx + R - cavW / 2, cy - cavH / 2, cavW, cavH); ctx.restore();
-  ctx.strokeStyle = accel ? T.ink : T.B; ctx.lineWidth = 1.5; ctx.strokeRect(cx + R - cavW / 2, cy - cavH / 2, cavW, cavH);
-  text(ctx, 'RF cavity', cx + R, cy - cavH / 2 - 6, { color: T.ink, align: 'center' });
+  ctx.save(); ctx.fillStyle = T.surface || '#fff'; ctx.fillRect(kx - cavW / 2, ky - cavH / 2, cavW, cavH);
+  ctx.globalAlpha = 0.08 + 0.92 * fV; ctx.fillStyle = T.f; ctx.fillRect(kx - cavW / 2, ky - cavH / 2, cavW, cavH); ctx.restore();
+  ctx.save(); ctx.strokeStyle = accel ? T.ink : T.B; ctx.lineWidth = 1.5; if (!accel) ctx.setLineDash([4, 3]);
+  ctx.strokeRect(kx - cavW / 2, ky - cavH / 2, cavW, cavH); ctx.restore();
+  ctx.font = font(); const labW = ctx.measureText('RF cavity').width;
+  if (kx + cavW / 2 + 6 + labW <= W - 4) text(ctx, 'RF cavity', kx + cavW / 2 + 6, ky + 5, { color: T.ink });
+  else {
+    const ly = ky - cavH / 2 - 8;
+    ctx.fillStyle = T.bg; ctx.fillRect(kx - labW / 2 - 3, ly - 12, labW + 6, 16);
+    text(ctx, 'RF cavity', kx, ly, { color: T.ink, align: 'center' });
+  }
   // beam orbit, offset exaggerated
   const off = Math.min(radPx(cur.r - P.rho), aPx + 6);
-  const ro = R + off;
-  ctx.save(); ctx.strokeStyle = T.K; ctx.lineWidth = 2; ctx.globalAlpha = 0.85;
-  ctx.beginPath(); ctx.arc(cx, cy, ro, 0, 2 * Math.PI); ctx.stroke(); ctx.restore();
-  // the particle
+  loop(off, { strokeStyle: T.K, lineWidth: 2, globalAlpha: 0.85, lineJoin: 'round' });
+  // the particle: counterclockwise from the cavity, at constant speed along the path
   const lost = run.outcome && /wall/.test(run.outcome.text) && head >= run.nEnd;
-  const turns = head + spin;
-  const sp = speedSlider.get();
-  const th = -2 * Math.PI * (turns % 1);
-  if (playing && sp > 20 && variant !== 'B' && !lost) {
-    // strobe: a short faint smear behind the strobed position
-    ctx.save(); ctx.strokeStyle = T.K; ctx.globalAlpha = 0.25; ctx.lineWidth = 6; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(cx, cy, ro, th, th + 0.9); ctx.stroke(); ctx.restore();
-  }
-  const px = cx + ro * Math.cos(th), py = cy + ro * Math.sin(th);
+  const turns = head / turnsPerLap() + spin;   // in animated laps
+  const posAt = (u) => {
+    const s = (((u % 1) + 1) % 1) * g.len;
+    let i = 0; while (i < g.pts.length - 2 && g.pts[i + 1].s <= s) i++;
+    const a = at(i, off), b = at(i + 1, off), t = (s - g.pts[i].s) / ((g.pts[i + 1].s - g.pts[i].s) || 1);
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  };
+  const [px, py] = posAt(turns);
   if (lost) {
     ctx.strokeStyle = T.B; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(px - 7, py - 7); ctx.lineTo(px + 7, py + 7); ctx.moveTo(px + 7, py - 7); ctx.lineTo(px - 7, py + 7); ctx.stroke();
@@ -577,10 +638,21 @@ function drawRing(cur) {
   // centre and scale labels
   text(ctx, `Turn ${intFmt(head)}`, cx, cy - 10, { align: 'center', color: T.ink, px: 15, weight: 'bold' });
   text(ctx, `K = ${si(cur.K, 'eV')}`, cx, cy + 12, { align: 'center', color: T.K, px: 15 });
-  text(ctx, `r − ρ = ${si(cur.r - P.rho, 'm')}`, cx, cy + 32, { align: 'center', color: T.text });
-  const scaleNote = variant === 'B' ? 'True scale: pipe ±30 mm on ρ = ' + `${+P.rho.toPrecision(3)} m`
-    : `ρ = ${+P.rho.toPrecision(3)} m, pipe ±30 mm; radial ×${sci(factor, 2)}`;
+  text(ctx, `beam position x = ${si(cur.r - P.rho, 'm')}`, cx, cy + 32, { align: 'center', color: T.text });
+  const ringNote = `ρ = ${+P.rho.toPrecision(3)} m, C = ${+circ(P.rho, P.rho).toPrecision(3)} m`;
+  const scaleNote = variant === 'B' ? `${ringNote}; true scale, pipe ±30 mm`
+    : `${ringNote}; pipe ±30 mm; radial ×${sci(factor, 2)}`;
   text(ctx, scaleNote, 10, H - 8, { color: T.text });
+  // colour key: magnets by B / B_max, cavity by V
+  const swatch = (y, color, frac) => {
+    ctx.save(); ctx.fillStyle = T.surface || '#fff'; ctx.fillRect(10, y - 11, 14, 14);
+    ctx.globalAlpha = 0.08 + 0.92 * frac; ctx.fillStyle = color; ctx.fillRect(10, y - 11, 14, 14); ctx.restore();
+    ctx.strokeStyle = T.ink; ctx.lineWidth = 1; ctx.strokeRect(10, y - 11, 14, 14);
+  };
+  swatch(H - 50, T.B, fB);
+  text(ctx, `Magnets: B = ${si(cur.B, 'T')} (${Math.round(100 * fB)}% of B_max)`, 30, H - 38 - 12, { color: T.ink });
+  swatch(H - 30, T.f, fV);
+  text(ctx, `RF cavity: V = ${si(P.V, 'V')}${accel ? '' : ', decelerating phase'}`, 30, H - 30, { color: T.ink });
   if (run.outcome && head >= run.nEnd) {
     text(ctx, run.outcome.text, W / 2, 40, { align: 'center', color: run.outcome.kind === 'ok' ? T.ok : T.B, px: 14, weight: 'bold' });
   }
@@ -591,7 +663,7 @@ function drawStrip() {
   const cv = canvases.strip; if (!cv) return;
   const ctx = cv.getContext('2d'); const W = cv._w, H = cv._h;
   ctx.clearRect(0, 0, W, H); ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H);
-  text(ctx, 'Beam in the pipe, true scale (r − ρ)', 10, 16, { color: T.ink, px: 14, weight: 'bold' });
+  text(ctx, 'Beam position x from the centreline, true scale', 10, 16, { color: T.ink, px: 14, weight: 'bold' });
   const L = 40, Rr = W - 40, y0 = 46;
   const X = (mm) => L + (mm + 30) / 60 * (Rr - L);
   ctx.fillStyle = T.muted; ctx.globalAlpha = 0.45; ctx.fillRect(L, y0 - 12, Rr - L, 24); ctx.globalAlpha = 1;
@@ -616,7 +688,7 @@ function rampPlot(key, data, cur) {
   const tEnd = Math.max(run.tEnd, 1e-12);
   const spec = {
     B: { title: 'B(t)', unit: 'T', label: 'B', color: T.B, val: (s) => s.B, need: (s) => s.Bneed, ln: 'B', nn: 'B needed = p/qρ' },
-    f: { title: 'RF frequency f(t)', unit: 'Hz', label: 'f', color: T.f, val: (s) => s.fRF, need: (s) => s.fNeed, ln: 'f', nn: 'needed = v/2πρ' },
+    f: { title: 'RF frequency f(t)', unit: 'Hz', label: 'f', color: T.f, val: (s) => s.fRF, need: (s) => s.fNeed, ln: 'f', nn: 'needed = v/C' },
     K: { title: 'K(t)', unit: 'eV', label: 'K', color: T.K, val: (s) => s.K, need: (s) => s.Kideal, ln: 'K', nn: 'every turn on crest' },
   }[key];
   const all = run.samples;
@@ -628,18 +700,23 @@ function rampPlot(key, data, cur) {
   const y = axis(lo, hi, { unit: spec.unit, label: spec.label });
   const valPts = data.map((s) => [s.t, spec.val(s)]), needPts = data.map((s) => [s.t, spec.need(s)]);
   const styleB = variant === 'B';
+  // In B, K's reference is an upper bound (no losses), not a value the beam needs: draw it dotted, not as a band.
+  const kDotted = styleB && key === 'K';
   plotFrame(cv, {
     title: spec.title, x, y,
-    legend: styleB
+    legend: kDotted
+      ? [{ label: spec.ln, color: spec.color }, { label: 'no losses', color: spec.color, dash: [2, 4], width: 2 }]
+      : styleB
       ? [{ label: spec.ln, color: spec.color }, { label: spec.nn, color: spec.color, width: 8, alpha: 0.3 }]
       : [{ label: spec.ln, color: spec.color }, { label: spec.nn, color: spec.color, dash: [6, 4] }],
     draw(ctx, X, Y, box) {
-      if (styleB) line(ctx, needPts, X, Y, { color: spec.color, width: 9, alpha: 0.28 });
+      if (kDotted) line(ctx, needPts, X, Y, { color: spec.color, dash: [2, 4], width: 2 });
+      else if (styleB) line(ctx, needPts, X, Y, { color: spec.color, width: 9, alpha: 0.28 });
       else { gapFill(ctx, needPts, valPts, X, Y, spec.color); line(ctx, needPts, X, Y, { color: spec.color, dash: [6, 4], width: 1.8 }); }
       line(ctx, valPts, X, Y, { color: spec.color, width: 2.2 });
       const v = spec.val(cur), nd = spec.need(cur);
       dot(ctx, X(cur.t), Y(v), spec.color);
-      if (styleB && nd !== 0) {
+      if (styleB && !kDotted && nd !== 0) {
         const pct = (v / nd - 1) * 100;
         if (Math.abs(pct) >= 1) {
           const xx = X(cur.t), y1 = Y(v), y2 = Y(nd);
@@ -769,17 +846,16 @@ function render() {
 function frame(ts) {
   const dt = lastFrame ? Math.min(0.1, (ts - lastFrame) / 1000) : 0; lastFrame = ts;
   if (playing) {
-    const sp = speedSlider.get();
-    if (head < run.nEnd) { head = Math.min(run.nEnd, head + sp * dt); }
-    else spin += Math.min(sp, 1) * dt;    // after the end, the last orbit keeps turning, slowly
+    if (tHead < run.tEnd) setT(tHead + dt * run.tEnd / playSecs());
+    else if (!/wall/.test(run.outcome?.text || '')) spin += LAPS_AT_C * run.samples.at(-1).beta * dt; // the last orbit keeps turning at v
     render();
   }
   requestAnimationFrame(frame);
 }
 function syncPlay() { $('play').textContent = playing ? '❚❚ Pause' : '▶ Play'; $('play').classList.toggle('on', playing); }
 $('play').onclick = () => { playing = !playing; syncPlay(); };
-$('reset').onclick = () => { playing = false; head = 0; spin = 0; syncPlay(); render(); };
-$('runEnd').onclick = () => { head = run.nEnd; spin = 0; playing = true; syncPlay(); render(); };
+$('reset').onclick = () => { playing = false; setT(0); spin = 0; syncPlay(); render(); };
+$('runEnd').onclick = () => { setT(run.tEnd); spin = 0; playing = true; syncPlay(); render(); };
 for (const id of ['particle', 'relativity', 'rampB', 'rampF']) $(id).addEventListener('change', recompute);
 for (const s of Object.values(S)) s.input.addEventListener('input', recompute);
 
