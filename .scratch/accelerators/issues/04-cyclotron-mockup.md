@@ -14,16 +14,18 @@ Spec: .scratch/accelerators/spec.md (vocabulary from GLOSSARY.md; respects ADRs 
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] The mockup shows the shared particle picker, the Relativity toggle (off by default), the v > c badge and, where relevant, the time Controls (Play / Pause / Reset, speed, Run to end) in the `side` layout
 - [x] Every Display listed for the Cyclotron Mode in the spec appears, with stand-in data that moves when the Controls change
 - [x] The Displays don't scroll at 1366×768, and drawn text is at least 13 px
 - [x] The mockup is marked as a prototype and is not linked from any listing
-- [ ] The instructor has reviewed and approved it; the verdict is recorded under `## Answer` here, and any changes are written back into the spec
-- [ ] After approval, the prototype moves to the throwaway branch `prototype/accelerators-cyclotron` and is deleted from `accelerators`
+- [x] The instructor has reviewed and approved it; the verdict is recorded under `## Answer` here, and any changes are written back into the spec
+- [x] After approval, the prototype moves to the throwaway branch `prototype/accelerators-cyclotron` and is deleted from `accelerators`
 
 ## Answer
+
+**Approved (2026-12-11)** after the second look, with the decisions below. They are written back into the spec (Cyclotron Mode, the engine, State and tests). One change was made while writing them back: the instructor chose to make the radius Control the **extraction radius R_ext**, with the dees drawn at R_ext/0.8, so that Lawrence's R = 0.39 m (his orbit radius at extraction) goes straight in. The mockup still sets R with R_ext = 0.8 R.
 
 **First review (2026-12-11): not yet approved.** The instructor settled the points below and the mockup was revised to show them, for a second look before approval.
 
@@ -44,7 +46,6 @@ Settled in a follow-up grilling (2026-12-11):
 - **Stall rule kept:** a run that is not extracted ends as stalled once K falls below half its peak.
 - **Fast cutoff kept:** above 2 RF cycles/s the shading, the gap arrows and the particle are hidden. That includes the default 20 turns/s, where the growing spiral and the plots carry the motion.
 
-Nothing is left open except the instructor's final approval of the mockup.
 
 ## Comments
 
@@ -80,3 +81,5 @@ Checked in the browser at 1400×850, with the particle on and off: matched, detu
 - 15.2 MHz (typed): −0.2964 %.
 - 16 (typed): clamped to +2 %.
 - Track on and then off: the slider is disabled, and the setting is kept.
+
+**Approved and archived (2026-12-11).** The spec carries the decisions. The prototype stays on the throwaway branch `prototype/accelerators-cyclotron` (at commit 52745f3), and is deleted from `accelerators`.

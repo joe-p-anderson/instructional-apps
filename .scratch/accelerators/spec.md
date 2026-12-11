@@ -57,21 +57,38 @@ A drift-tube (Wideröe-style) linac. Gaps are thin, and adjacent gaps see opposi
 
 - **Controls:**
   - B, from mT (e/m tube scale) up to about 2 T.
-  - Magnet / extraction radius R.
+  - **Extraction radius R_ext**, where the beam is extracted. The dees (the magnet) are drawn at R = R_ext/0.8, so the extraction circle sits inside them. The Control sets R_ext rather than R, so Lawrence's 0.39 m (his orbit radius at extraction) goes straight in. The mockup still has an R slider with R_ext = 0.8 R; that is the one point where the Mode differs from it.
   - Dee voltage V.
-  - **f_RF slider** with a **Match f_c** button, which sets f_RF = qB/2πm for the current particle and B using the rest mass.
-  - **Track f_RF** (synchrocyclotron): f_RF follows the particle's actual orbital frequency. Under Newtonian kinematics f_c does not change, so this only matters with relativity on.
+  - **f_RF slider:** it sets the detuning Δf/f_c, from −2 % to +2 % of f_c in 0.01 % steps, centred on f_c.
+    - The detuning is the stored setting, so changing B or the particle keeps it.
+    - The slider reads as the raw f_RF, with the detuning under it ("+0.20 % from f_c").
+    - Typing takes either a frequency (15.2 or 15.2 MHz) or a detuning (+0.2 %). Values are clamped to ±2 %, and a typed value can be finer than a step.
+    - The tolerance for staying on crest is about 1/(4N) for N turns, so at low V no slider step is fine enough. Match f_c or typing is expected there.
+  - **Match f_c**, an inline button beside the slider, sets the detuning to 0, so f_RF = qB/2πm for the current particle and B, using the rest mass.
+  - **Track f_RF** (synchrocyclotron), a checkbox: f_RF follows the particle's actual orbital frequency. Under Newtonian kinematics f_c does not change, so this only matters with relativity on.
+    - It disables the slider and Match f_c. The slider keeps the student's setting and goes back to it when Track is turned off.
+    - The followed frequency shows on the Frequency plot and in the readouts.
+  - **Inject particles**, at the top of the time Controls, on by default, as in the Linac. Off: there is no particle, and the RF runs on its own (Play loops for ever, Run to end is disabled, and Speed reads in RF cycles/s). The dees swap polarity, and E in the gap reverses with them.
+  - **Changing any parameter resets time** to injection, and with it the plots' turn axis. Speed is not a parameter.
 - **Physics:**
   - Two thin gap crossings per turn, each ΔK = qV sin φ.
   - Between gaps, a semicircle of radius r = p/(qB) at the particle's orbital frequency.
-  - The beam is extracted when r reaches R. If it never gets there, it is marked as stalled when K peaks.
-- **Displays:**
-  - **Top-down dees and spiral:** two D's inside radius R, the gap field arrow flipping at f_RF, and the particle tracing its spiral.
-  - **K vs turn and φ vs turn**, with a **peak K** readout in MeV and in units of mc².
-  - **Live f_orbit vs f_RF:** the particle's qB/(2πγm) beside f_RF, so a mismatch shows as a growing difference.
-  - **Turn counter** and **K_max readout:** predicted K_max = q²B²R²/2m beside the K actually reached.
+  - The beam is extracted when r reaches R_ext. If it never gets there, the run ends as **stalled** once K falls below half its peak.
+  - **Injection point:** the particle starts on the gap, displaced along it so that the spiral's outer turns are centred on the extraction circle. Without this, a high V (few, widely spaced turns) leaves the spiral visibly off-centre.
+- **Displays** (mockup variant A: the dees on the left at full height, plots and readouts on the right):
+  - **Top-down dees and spiral:** two D's inside radius R, with a dashed extraction circle at R_ext and a ◆ at the injection point.
+    - The dees are tinted + / − and flip at f_RF.
+    - Gap arrows: with no particle they show E across the gap. With one, they show the force on it: green speeds it up across the gap, red slows it.
+    - The particle traces its spiral. The spiral is decimated: every k-th turn is drawn so lines stay at least 3 px apart (k from the mean spacing between turns), and the last turns are drawn in full. A caption says which turns are drawn.
+  - **K vs turn**, with a dashed **"all on crest"** line: K after n crossings at the full qV, up to K_max. Even slight dephasing then shows as lost energy.
+  - A tabbed cell under it: **Gap voltage | φ at gap | Frequency**.
+    - **Gap voltage** (shown first, as in the Linac): V_gap vs RF phase over one period. There is one curve for odd crossings and one for even ones, since the particle crosses the single gap both ways. A cursor sweeps the RF phase now, and dots mark the last 40 arrivals, older ones fading. The latest dot is ringed and labelled, and a crossing that slowed the particle has a red rim.
+    - **φ at gap:** φ vs turn.
+    - **Frequency:** f_RF and f_orbit (raw, in prefixed Hz) vs turn, with f_c dashed. The scale is at least ±0.2 % of f_c, so an in-step run reads as flat lines. With relativity on, it shows f_orbit falling as 1/γ. This replaces a live f_orbit vs f_RF readout.
+  - **Readouts:** the turn counter; K and v/c; the **peak K** in MeV and in units of mc²; **K_max** = q²B²R_ext²/2m, with the share of it reached; the outcome (running / extracted at R_ext / stalled); f_RF and f_orbit. With no particle, they show only f_RF and its period.
+  - **Reduced motion:** while playing faster than 2 RF cycles/s (which includes the default 20 turns/s), or whenever the OS asks for reduced motion, the parts that flip every half RF cycle are hidden: the dees' tint, the gap arrows, the particle and its current half-turn, and the Gap voltage cursor. The growing spiral and the plots carry the motion, and a caption on the dees says what is hidden.
 - **Reframed failure outcome:** with relativity on and f_RF matched to the rest-mass f_c, the phase slips by about π·K/mc² per gap. Accumulated over n ≈ K/qV gaps, this gives a failure energy of roughly **K_fail/mc² ≈ √(qV/mc²)**. Students measure K_fail at several dee voltages and find it rises with V: fewer turns means less accumulated slip. "A few percent of mc²" is quoted as typical of real dee voltages, not as a fixed 2%.
-- **Lawrence check:** the B range, R range and deuteron let students confirm their hand-calculated B ≈ 1.5 T (R = 0.39 m, 8 MeV deuterons).
+- **Lawrence check:** the B range, R_ext range and deuteron let students confirm their hand-calculated B ≈ 1.5 T (R_ext = 0.39 m, 8 MeV deuterons).
 
 ### Synchrotron Mode
 
@@ -158,7 +175,7 @@ A drift-tube (Wideröe-style) linac. Gaps are thin, and adjacent gaps see opposi
 34. As a student, I want a turn counter, so that I can relate the number of turns to the dee voltage.
 35. As a student, I want to turn on relativity and see φ walk off and K peak, so that I see the cyclotron fail.
 36. As a student, I want the peak K in units of mc², so that I can record K_fail at several dee voltages and see it rise with V.
-37. As a student, I want to set a deuteron, R = 0.39 m and my calculated B, so that I can check my Lawrence calculation.
+37. As a student, I want to set a deuteron, R_ext = 0.39 m and my calculated B, so that I can check my Lawrence calculation.
 38. As a student, I want to set the e/m tube's B and the electron, so that I can see the f_c I calculated for the bench.
 
 ### Student: Synchrotron
@@ -203,7 +220,7 @@ A pure module (or a small family of pure modules behind one interface) with no D
   - `build(particle, V₀, f₀, N, K_inj, relativistic)` → tube lengths L_n, design v_n and K_n, and the total length.
   - `run(built linac, V, f)` → for each gap, the arrival time, phase φ_n, ΔK_n and K_n, plus the end state.
   - The particle drifts at constant speed inside each tube, and its arrival time at each gap sets the phase.
-- **Cyclotron:** `run(particle, B, R, V, f_RF mode/value, relativistic)` → for each gap crossing, the phase, K, r and f_orbit; the turn count; extracted-at-R or stalled; and the peak K.
+- **Cyclotron:** `run(particle, B, R_ext, V, f_RF mode/value, relativistic)` → for each gap crossing, the phase, K, r, the orbit centre and f_orbit; the turn count; extracted-at-R_ext or stalled (K below half its peak); and the peak K.
   - The motion is a semicircle at the actual γ between thin gaps.
   - Track f_RF sets f_RF equal to the current f_orbit.
 - **Synchrotron:** `run(particle, ρ, K_inj, cavity V, ramp B on/off, ramp f on/off, B_max, relativistic)` → for each turn (or a sample of turns when there are very many), the K, B, f_RF, required B and f, orbit radius, phase and radiation loss U; and the outcome (reached target, hit wall, lost phase, or reached the radiation ceiling or B_max).
@@ -233,7 +250,7 @@ A pure module (or a small family of pure modules behind one interface) with no D
 - **Every Control value.**
 - **Shared derived values:** K, K/mc², v/c, γ and the v > c flag.
 - **Linac:** built (yes/no), each L_n and the total length, K at each gap and the final K, φ at each gap, total K/q.
-- **Cyclotron:** f_c (rest), f_orbit, turns, the outcome (extracted / stalled), K_peak and K_peak/mc², and the predicted K_max.
+- **Cyclotron:** f_c (rest), f_RF and its detuning, f_orbit, turns, the outcome (extracted / stalled), K_peak and K_peak/mc², and the predicted K_max (at R_ext).
 - **Synchrotron:** B, f_RF, the required B and f, turns, the outcome, the loss per turn U and the gain per turn.
 - **Quadrupole:** f for each quad, the lattice, and the overall focal length and focal point.
 
@@ -260,10 +277,11 @@ Good tests check behaviour through a public seam, not internals. There are two s
      - A V above V₀ (with relativity off) also makes the phase drift.
    - **Cyclotron:**
      - f_orbit = qB/2πm, independent of r and K, with relativity off.
-     - At Match f_c with relativity off, φ stays on crest and extraction happens at K = q²B²R²/2m.
+     - At Match f_c with relativity off, φ stays on crest and extraction happens at K = q²B²R_ext²/2m.
+     - A run that does not extract is stalled once K falls below half its peak.
      - With relativity on, K_peak/mc² grows with V roughly as √V, within a stated band of √(qV/mc²).
      - Track f_RF removes the slip.
-     - A deuteron at R = 0.39 m and B ≈ 1.5 T extracts near 8 MeV.
+     - A deuteron at R_ext = 0.39 m and B ≈ 1.5 T extracts near 8 MeV.
    - **Synchrotron:**
      - With both ramps on, the orbit radius stays at ρ, and B = p/qρ and f = v/2πρ every turn.
      - With B frozen, the radius grows and the outcome is "hit wall".
@@ -312,7 +330,7 @@ Good tests check behaviour through a public seam, not internals. There are two s
   - Play / speed / Run to end.
 - **Mockup scope (requested with the spec):** each Mode gets a UI mockup as its first stage. The mockup should settle Display arrangement in the `side` layout, how the time Controls look, and the Mode's particular open questions:
   - **Linac:** the compressed scale for long machines; table placement.
-  - **Cyclotron:** how dense the spiral can get before it needs zoom or decimation.
+  - **Cyclotron:** how dense the spiral can get before it needs zoom or decimation. Settled at review (ticket 04): variant A, a decimated spiral.
   - **Synchrotron:** how exaggerated the orbit offset and pipe are; turn sampling for very long runs.
   - **Quadrupole:** cross-section beside or above the side view; stepping vs animating the cloud.
 - **Physics notes for the worksheet** (not built into the Tool):
