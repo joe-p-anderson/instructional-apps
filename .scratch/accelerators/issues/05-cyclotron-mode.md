@@ -40,3 +40,4 @@ Settled by the ticket 04 verdict (2026-12-11), and written into the spec:
 - **f_RF slider:** it sets the detuning, ±2 % of f_c in 0.01 % steps. It reads as the raw f_RF with the detuning under it, and typing takes either a frequency or a %.
 - **Stall rule:** a run is stalled once K falls below half its peak.
 - **Radius Control:** it sets the extraction radius R_ext, and the dees are drawn at R_ext/0.8.
+- **φ range** (from the ticket 02 verdict): φ is shown from −180° to +180°, on φ vs turn, on the Gap voltage x-axis and in the State, not 0–360° as in the mockup.

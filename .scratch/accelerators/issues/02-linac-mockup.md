@@ -15,16 +15,28 @@ Spec: .scratch/accelerators/spec.md (vocabulary from GLOSSARY.md; respects ADRs 
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] The mockup shows the shared particle picker, the Relativity toggle (off by default), the v > c badge and, where relevant, the time Controls (Play / Pause / Reset, speed, Run to end) in the `side` layout
 - [x] Every Display listed for the Linac Mode in the spec appears, with stand-in data that moves when the Controls change
 - [x] The Displays don't scroll at 1366×768, and drawn text is at least 13 px
 - [x] The mockup is marked as a prototype and is not linked from any listing
-- [ ] The instructor has reviewed and approved it; the verdict is recorded under `## Answer` here, and any changes are written back into the spec
-- [ ] After approval, the prototype moves to the throwaway branch `prototype/accelerators-linac` and is deleted from `accelerators`
+- [x] The instructor has reviewed and approved it; the verdict is recorded under `## Answer` here, and any changes are written back into the spec
+- [x] After approval, the prototype moves to the throwaway branch `prototype/accelerators-linac` and is deleted from `accelerators`
 
 ## Answer
+
+**Approved (2026-12-11)** after the second look, with the mockup as it stands. Its later additions (Inject particles, and the tube table in a tab behind K vs gap) are kept. The decisions below, from a follow-up grilling, are written into the spec (Linac Mode, the engine, State and tests) but not into the mockup:
+
+- **Changing any parameter resets time** to injection and empties the plots, as in the Cyclotron: V, f, the particle and relativity. Speed is not a parameter. (The mockup reruns in place and keeps the time.)
+- **Running f slider:** ±10 % of f₀ in 0.1 % steps (the mockup has ±20 %). The running V slider keeps 0–2 V₀ in 1 % steps.
+- **Build resets the running V and f** to V₀ and f₀, so a new machine's first run is on crest.
+- **Speed** is capped at 4 gaps/s (2 RF cycles/s) rather than hiding anything at fast play. The mockup goes to 10.
+- **OS reduce motion:** the tube tints, the gap arrows and the Gap voltage cursor are hidden while it plays, and shown when paused or stepping.
+- **K ≤ 0:** the run stops at that gap with the "Stopped at gap n" badge, as in the mockup. The particle does not turn back.
+- **K vs gap** draws the design line K_inj + n·qV₀, not an on-crest line at the running V.
+- **φ is shown from −180° to +180° everywhere, in both the Linac and the Cyclotron:** the φ plots, the Gap voltage x-axis, the tables and the State. This also changes the approved Cyclotron mockup's 0–360° axes.
+- **The gap axes** of K vs gap and φ vs gap run from 1 to N from Build, instead of growing as gaps are reached.
 
 **First review (2026-12-10): not yet approved.** The instructor settled the points below and asked for the mockup to be revised to show them, for a second look before approval.
 

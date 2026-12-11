@@ -35,6 +35,7 @@ There is **no Activity for now**. The instructor will design the Activity (one A
   - A speed slider that sets the gaps or turns per second.
   - **Run to end**, which computes the whole run at once, fills every plot and readout, and leaves the animation on the last few turns or gaps. This keeps realistic settings (hundreds of turns, or 10⁷ for an LHC-like ring) usable.
 - **Energy readouts** in eV with SI prefixes, and as K/mc².
+- **Phase φ** is shown from −180° to +180° everywhere: the φ plots, the Gap voltage tab's x-axis, the tables and the State. The design crest is at +90°, and a phase wrapping past 180° never jumps across a 0/360° seam on a plot.
 
 ### Linac Mode
 
@@ -43,14 +44,39 @@ A drift-tube (Wideröe-style) linac. Gaps are thin, and adjacent gaps see opposi
 - **Build, then detune:**
   - The student sets the particle, the design gap voltage V₀, the design frequency f₀, the number of gaps N, and the injection energy K_inj. Then they press **Build**.
   - Build lays out the tubes as L_n = v_n/(2f₀), where v_n is the design speed inside tube n: the injection speed for tube 1, and the speed after gap n − 1 for later tubes (each gap gives qV₀ on crest). Gap n sits at the exit of tube n, under the kinematics of the current relativity setting.
-  - The running gap voltage V and the running frequency f are separate sliders. They start at the design values and can be detuned without rebuilding.
-- **Gap kick:** ΔK = qV sin φ, where φ is the RF phase when the particle reaches the gap. The design puts every arrival on crest (φ = 90°). When detuned, φ drifts from gap to gap. K grows more slowly and then turns over, and past φ = 180° the particle is decelerated. There is no synchronous-phase or phase-stability physics.
+  - Changing a design Control (or the particle or relativity) leaves the built tubes in place and lights **Build ●**, so a student can run the old tubes with the new setting.
+  - **Build sets the running V and f back to V₀ and f₀**, so the first run on every new machine is on crest.
+- **Running sliders:** the running gap voltage V and the running frequency f are separate sliders. They start at the design values and can be detuned without rebuilding.
+  - **V:** 0 to 2 V₀ in 1 % steps.
+  - **f:** ±10 % of f₀ in 0.1 % steps. The phase slip grows as about 180° · n · Δf/f, so a 12-gap machine loses crest near ±4 % and a 40-gap one near ±1 %.
+  - Each reads as its raw value, with "design" or the detuning (e.g. "+3.0 %") under it, and a ▲ marks the design value on the track.
+- **Changing any parameter resets time** to injection and empties the plots, as in the Cyclotron. This covers V, f, the particle and relativity. Speed is not a parameter.
+- **Gap kick:** ΔK = qV sin φ, where φ is the RF phase when the particle reaches the gap. The design puts every arrival on crest (φ = 90°). When detuned, φ drifts from gap to gap. K grows more slowly and then turns over, and once φ passes 180° (shown wrapped, as negative φ) the particle is decelerated. There is no synchronous-phase or phase-stability physics.
+  - If a gap leaves K ≤ 0, the run ends there, with a grey "Stopped at gap n" badge. The particle does not turn back.
 - **Injection energy K_inj:** stands in for the electrostatic first stage. As K_inj → 0, L₁ → 0, which is the reason an electrostatic stage is needed.
-- **Displays:**
-  - **Drift-tube diagram:** tubes to scale along the beam line (with zoom or a compressed scale, so long machines fit), the particle animated, and each gap's polarity coloured + or − and flipping at f. When phase is lost, the particle can be seen arriving at a wrong-polarity gap.
-  - **K vs gap** with the design line for reference, and **φ vs gap**.
-  - **Tube table:** n, L_n, v_n/c and K_n for each tube, plus the total length. Students check a hand design against it number by number, and see L_n level off at c/2f for electrons when relativity is on.
-- **Readouts:** total K, total K/q (the single potential difference that would do the same job, compared with V₀), and total length.
+- **Time Controls:** the shared ones, plus:
+  - **◀ Back** and **Step ▶.** Step runs on to the next gap crossing and pauses there, and Back returns to the previous crossing. Play, Run to end and Reset are unchanged.
+  - **Speed** in gaps/s, from 0.5 to 4 (2 RF cycles/s, since each gap is half an RF period), default 2. The cap keeps the polarity flips from flashing fast.
+  - **Inject particles**, at the top of the time Controls, on by default. Off: there is no particle and only the RF runs. The tubes flip polarity, black arrows show E in each gap (from the + tube to the − tube) growing and reversing, and the Gap voltage cursor sweeps. Play loops for ever and Speed reads in RF cycles/s. Step, Back and Run to end are disabled, and Reset goes back to phase 0. The readouts show f, the period and the gap V in place of K.
+- **Displays** (mockup variant A: the whole machine to scale across the top, two tabbed cells underneath):
+  - **Drift-tube diagram:** the tubes to scale across the full width, with **Fit / ×4 / ×16** zoom (zoomed views follow the particle) and a scale bar.
+    - The tubes are tinted + / − and flip at f.
+    - Each gap is outlined in its colour: teal for odd gaps and purple for even, kept apart from the + / − tints.
+    - An arrow over each gap shows the force on the particle now: green forward, red backward.
+    - Each arrival flashes a ring and leaves a mark under its gap: a green dot on crest, orange off crest, and a red ✕ for a wrong-polarity, decelerating arrival. A caption describes the last arrival.
+  - **Left cell, tabs K vs gap | Tube table** (K vs gap shown first):
+    - **K vs gap**, with the dashed **design line** K_inj + n·qV₀. It stays put while the student detunes, so the gap between it and the run is the effect of detuning.
+    - **Tube table:** n, L_n, v_n and K_n for each tube, plus the total length. Students check a hand design against it number by number, and see L_n level off at c/2f for electrons when relativity is on.
+      - v is given in **m/µs**, with a **m/µs | β** switch (β = v/c). With f in MHz, L_n = v_n/(2f) then comes out directly in metres.
+      - It pages (‹ ›) instead of scrolling, and follows the current tube while playing. Wrong-polarity arrivals are marked ✕ in their rows.
+      - A **Show** switch hides it, so students can compute it by hand first. Hiding it also hides the total-length readout (and the length in the Build note), while the to-scale diagram and its scale bar stay. In the free Tool it is on by default. An Activity Task can start the table hidden and locked (🔒 on its tab) until the student submits their own table.
+      - The m/µs | β and Show switches sit in the tab bar while the table tab is open.
+  - **Right cell, tabs Gap voltage | φ vs gap** (Gap voltage shown first):
+    - **Gap voltage:** V_gap against RF phase over one period, from −180° to +180° (with ns underneath). It has one curve for odd gaps and one for even, in the teal and purple gap colours, and a cursor sweeps across it as time runs. Each arrival leaves a dot on its gap's curve: on the crest when tuned, drifting when detuned. The half of the cycle that accelerates the chosen particle is shaded (it flips for an electron), and the crest is marked. This is what φ vs gap sums up: φ vs gap alone isn't clear to students unless they see the gap field oscillate and where the particle meets it relative to the peak.
+    - **φ vs gap.**
+  - **Both gap axes** (K vs gap and φ vs gap) run from 1 to N from Build, filling in as gaps are reached, so the points never jump as the axis rescales and the empty axis gives nothing away.
+- **Readouts,** in a strip at the top of the Display area: K, K/mc², v/c, total K/q (the single potential difference that would do the same job, compared with V₀), total length, and the v > c badge.
+- **Reduced motion:** with the OS set to reduce motion, the parts that flip every half RF cycle are hidden while it plays: the tube tints, the gap arrows and the Gap voltage cursor. They show again when paused or stepping.
 - **Electrons:** with relativity off, electron tubes keep growing as √n and v passes c (flagged). With it on, they approach equal lengths c/2f.
 
 ### Cyclotron Mode
@@ -82,8 +108,8 @@ A drift-tube (Wideröe-style) linac. Gaps are thin, and adjacent gaps see opposi
     - The particle traces its spiral. The spiral is decimated: every k-th turn is drawn so lines stay at least 3 px apart (k from the mean spacing between turns), and the last turns are drawn in full. A caption says which turns are drawn.
   - **K vs turn**, with a dashed **"all on crest"** line: K after n crossings at the full qV, up to K_max. Even slight dephasing then shows as lost energy.
   - A tabbed cell under it: **Gap voltage | φ at gap | Frequency**.
-    - **Gap voltage** (shown first, as in the Linac): V_gap vs RF phase over one period. There is one curve for odd crossings and one for even ones, since the particle crosses the single gap both ways. A cursor sweeps the RF phase now, and dots mark the last 40 arrivals, older ones fading. The latest dot is ringed and labelled, and a crossing that slowed the particle has a red rim.
-    - **φ at gap:** φ vs turn.
+    - **Gap voltage** (shown first, as in the Linac): V_gap vs RF phase over one period, from −180° to +180°. There is one curve for odd crossings and one for even ones, since the particle crosses the single gap both ways. A cursor sweeps the RF phase now, and dots mark the last 40 arrivals, older ones fading. The latest dot is ringed and labelled, and a crossing that slowed the particle has a red rim.
+    - **φ at gap:** φ vs turn, from −180° to +180°.
     - **Frequency:** f_RF and f_orbit (raw, in prefixed Hz) vs turn, with f_c dashed. The scale is at least ±0.2 % of f_c, so an in-step run reads as flat lines. With relativity on, it shows f_orbit falling as 1/γ. This replaces a live f_orbit vs f_RF readout.
   - **Readouts:** the turn counter; K and v/c; the **peak K** in MeV and in units of mc²; **K_max** = q²B²R_ext²/2m, with the share of it reached; the outcome (running / extracted at R_ext / stalled); f_RF and f_orbit. With no particle, they show only f_RF and its period.
   - **Reduced motion:** while playing faster than 2 RF cycles/s (which includes the default 20 turns/s), or whenever the OS asks for reduced motion, the parts that flip every half RF cycle are hidden: the dees' tint, the gap arrows, the particle and its current half-turn, and the Gap voltage cursor. The growing spiral and the plots carry the motion, and a caption on the dees says what is hidden.
@@ -218,7 +244,7 @@ A pure module (or a small family of pure modules behind one interface) with no D
 - **Particles:** e⁻, p, d, α with CODATA charges and masses (in MeV/c²).
 - **Linac:**
   - `build(particle, V₀, f₀, N, K_inj, relativistic)` → tube lengths L_n, design v_n and K_n, and the total length.
-  - `run(built linac, V, f)` → for each gap, the arrival time, phase φ_n, ΔK_n and K_n, plus the end state.
+  - `run(built linac, V, f)` → for each gap, the arrival time, phase φ_n (−180° to +180°), ΔK_n and K_n, plus the end state: through the last gap, or stopped at the gap where K ≤ 0.
   - The particle drifts at constant speed inside each tube, and its arrival time at each gap sets the phase.
 - **Cyclotron:** `run(particle, B, R_ext, V, f_RF mode/value, relativistic)` → for each gap crossing, the phase, K, r, the orbit centre and f_orbit; the turn count; extracted-at-R_ext or stalled (K below half its peak); and the peak K.
   - The motion is a semicircle at the actual γ between thin gaps.
@@ -249,7 +275,7 @@ A pure module (or a small family of pure modules behind one interface) with no D
 
 - **Every Control value.**
 - **Shared derived values:** K, K/mc², v/c, γ and the v > c flag.
-- **Linac:** built (yes/no), each L_n and the total length, K at each gap and the final K, φ at each gap, total K/q.
+- **Linac:** built (yes/no), each L_n and the total length, K at each gap and the final K, φ at each gap (−180° to +180°), total K/q, and the gap the run stopped at if K reached 0.
 - **Cyclotron:** f_c (rest), f_RF and its detuning, f_orbit, turns, the outcome (extracted / stalled), K_peak and K_peak/mc², and the predicted K_max (at R_ext).
 - **Synchrotron:** B, f_RF, the required B and f, turns, the outcome, the loss per turn U and the gain per turn.
 - **Quadrupole:** f for each quad, the lattice, and the overall focal length and focal point.
@@ -275,6 +301,8 @@ Good tests check behaviour through a public seam, not internals. There are two s
      - At the design V and f, every φ_n = 90° and K_n = K_inj + n·qV₀.
      - A detuned f makes φ drift steadily, and K turns over.
      - A V above V₀ (with relativity off) also makes the phase drift.
+     - A run decelerated to K ≤ 0 stops at that gap.
+     - φ_n is reported in −180°…+180°.
    - **Cyclotron:**
      - f_orbit = qB/2πm, independent of r and K, with relativity off.
      - At Match f_c with relativity off, φ stays on crest and extraction happens at K = q²B²R_ext²/2m.
@@ -329,7 +357,7 @@ Good tests check behaviour through a public seam, not internals. There are two s
   - v > c allowed but flagged;
   - Play / speed / Run to end.
 - **Mockup scope (requested with the spec):** each Mode gets a UI mockup as its first stage. The mockup should settle Display arrangement in the `side` layout, how the time Controls look, and the Mode's particular open questions:
-  - **Linac:** the compressed scale for long machines; table placement.
+  - **Linac:** the compressed scale for long machines; table placement. Settled at review (ticket 02): variant A, the whole machine to scale with zoom.
   - **Cyclotron:** how dense the spiral can get before it needs zoom or decimation. Settled at review (ticket 04): variant A, a decimated spiral.
   - **Synchrotron:** how exaggerated the orbit offset and pipe are; turn sampling for very long runs.
   - **Quadrupole:** cross-section beside or above the side view; stepping vs animating the cloud.
