@@ -37,7 +37,14 @@ Spec: .scratch/accelerators/spec.md (vocabulary from GLOSSARY.md; respects ADRs 
 - **Reduce motion:** while it plays fast, the parts that flip every half RF cycle are hidden. These are the dees' polarity shading, the gap arrows, the particle and its current half-turn, and the Gap voltage cursor. Pausing or slowing down shows them again.
 - **Changing any parameter resets time** to injection, and with it the plots' turn axis. Speed is not a parameter.
 
-Still open: the f_RF slider's range and step, and the stall rule (both under **Decisions needed** above). The cut-off for "fast" (see Comments) also wants a look.
+Settled in a follow-up grilling (2026-12-11):
+
+- **f_RF slider sets the detuning** Δf/f_c, from −2 % to +2 % of f_c in 0.01 % steps, centred on f_c. A wide sweep is rarely useful, because a few % off stalls within the first turns. The detuning is the stored setting, so changing B or the particle keeps it. The slider reads as the raw f_RF (e.g. 15.2757 MHz), with the detuning under it (+0.20 % from f_c). Typing takes either a frequency (15.2 or 15.2 MHz) or a detuning (+0.2 %). Values are clamped to ±2 %, and typed values can be finer than the step. Match f_c stays beside it. The tolerance for reaching the peak is about 1/(4N) for N turns, so no slider step is fine enough at low V: Match f_c or typing is expected there.
+- **Track f_RF on disables the slider.** It keeps the student's setting and returns to it when Track is turned off. The followed frequency shows on the Frequency plot and in the readouts, not on the slider.
+- **Stall rule kept:** a run that is not extracted ends as stalled once K falls below half its peak.
+- **Fast cutoff kept:** above 2 RF cycles/s the shading, the gap arrows and the particle are hidden. That includes the default 20 turns/s, where the growing spiral and the plots carry the motion.
+
+Nothing is left open except the instructor's final approval of the mockup.
 
 ## Comments
 
@@ -65,3 +72,11 @@ Open points for the review: the f_RF slider spans 0.5–1.5 f_c and re-centres o
 - **Fixed:** the spiral's decimation measured the gap between turns at the peak, which is about zero when a run stalls, so it drew "every 1126th turn" out of 209. It now uses the mean gap between turns.
 
 Checked in the browser at 1400×850, with the particle on and off: matched, detuned 0.2 % (stalls at 3.2 MeV), 200 kV, relativistic with a fixed and a tracking f_RF (f_orbit falls from 15.245 to 15.12 MHz), and playing vs paused. There are no console errors.
+
+**f_RF slider revised after the follow-up grilling (2026-12-11).** The slider is now the ±2 % detuning described under `## Answer`. It has 400 steps, reads as raw f_RF with the detuning on a line under it, parses typed frequencies and percentages, and is disabled while Track is on. Checked in the browser at 1366×768, with no console errors and no scrolling:
+- Matched: extracted at 7.68 MeV.
+- +0.20 % (slider): stalled at 3.19 MeV.
+- +0.03 % (typed): extracted.
+- 15.2 MHz (typed): −0.2964 %.
+- 16 (typed): clamped to +2 %.
+- Track on and then off: the slider is disabled, and the setting is kept.

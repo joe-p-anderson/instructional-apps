@@ -10,8 +10,9 @@
   the K_max readout sit; and how the f_RF slider, Match f_c and Track f_RF read together.
 
   Variant A was chosen at review: dees left, plots right, the spiral decimated (every k-th turn,
-  the last turns in full); f_RF is a slider with Match f_c beside it, and Track f_RF is a checkbox
-  that locks the slider. (Variants B, magnifier, and C, zoom and fade, are gone.)
+  the last turns in full); f_RF is a detuning slider (±2 % of f_c in 0.01 % steps, read as the raw
+  f_RF plus the detuning; typing takes either) with Match f_c beside it, and Track f_RF is a
+  checkbox that disables the slider. (Variants B, magnifier, and C, zoom and fade, are gone.)
 
   As in the Linac mockup: an Inject particles toggle (off: no particle, the dees
   swap polarity and E in the gap reverses, Play loops for ever); the dees are shaded + / − by
@@ -54,6 +55,8 @@
   .cy-rf .fw-slider { margin-bottom: 6px; }
   .cy-rf-track { position: relative; flex: 1; display: flex; align-items: center; }
   .cy-rf-track .fw-range { width: 100%; }
+  #s-f .fw-number { width: 5.5em; }
+  .cy-note { text-align: right; font-size: 13px; color: var(--fw-text-dim); margin-top: -2px; }
   .cy-rf .fw-toggle { margin-bottom: 4px; }
   .cy-locked .fw-range, .cy-locked .fw-number { opacity: .5; cursor: not-allowed; }
   #sec-time { margin-top: auto; }
@@ -183,7 +186,7 @@ const PARTICLES = {
 };
 
 // inject off: no particle, the RF just runs (Play loops for ever, Run to end disabled)
-const st = { phiTab: 'gapv', particle: 'p', rel: false, B: 1.0, R: 0.5, V: 20e3, fRF: 0, track: false, speed: 20, inject: true };
+const st = { phiTab: 'gapv', particle: 'p', rel: false, B: 1.0, R: 0.5, V: 20e3, det: 0, track: false, speed: 20, inject: true };
 const EXTRACT = 0.8;                      // the extraction radius is 80 % of the magnet (dee) radius R
 const rExt = () => EXTRACT * st.R;
 const RF_PER_SPEED = 20;                  // inject off: Speed / 20 RF cycles per second
@@ -196,7 +199,9 @@ const FAST_RF = 2;
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)');
 const calm = () => anim.playing && (REDUCE.matches || (st.inject ? st.speed : st.speed / RF_PER_SPEED) > FAST_RF);
 const fcOf =() => Math.abs(PARTICLES[st.particle].q) * st.B / (2 * Math.PI * PARTICLES[st.particle].m);
-st.fRF = fcOf();
+// f_RF is set as a detuning from f_c, so it stays put when B or the particle changes.
+const DET_MAX = 0.02, DET_STEP = 1e-4;
+Object.defineProperty(st, 'fRF', { get: () => fcOf() * (1 + st.det), enumerable: true });
 
 // ── Formatting ──
 const PREF = [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n']];
@@ -256,23 +261,24 @@ const fOrbit = (i) => {
 const vOverC = (i) => (st.rel ? Math.sqrt(1 - 1 / (1 + K[i] / run.mc2) ** 2) : Math.sqrt(2 * K[i] / PARTICLES[st.particle].m) / C);
 
 // ── Controls ──
-function slider(host, { label, min, max, log, get, set, fmt, step, onChange }) {
+function slider(host, { label, min, max, log, get, set, fmt, note, parse, steps = 1000, onChange }) {
   host.innerHTML = `<div class="fw-slider"><div class="fw-slider-header"><span class="fw-control-name">${label}</span>
-    <span><input class="fw-number" type="text"> <span class="fw-unit"></span></span></div>
-    <div class="fw-slider-row"><div class="cy-rf-track"><input class="fw-range" type="range" min="0" max="1000" step="1"></div></div></div>`;
+    <span><input class="fw-number" type="text"> <span class="fw-unit"></span></span></div>${note ? '<div class="cy-note"></div>' : ''}
+    <div class="fw-slider-row"><div class="cy-rf-track"><input class="fw-range" type="range" min="0" max="${steps}" step="1"></div></div></div>`;
   const rng = host.querySelector('.fw-range'), num = host.querySelector('.fw-number'), unit = host.querySelector('.fw-unit');
   const lo = () => (typeof min === 'function' ? min() : min), hi = () => (typeof max === 'function' ? max() : max);
-  const toPos = (v) => 1000 * (log ? Math.log(v / lo()) / Math.log(hi() / lo()) : (v - lo()) / (hi() - lo()));
-  const fromPos = (p) => (log ? lo() * (hi() / lo()) ** (p / 1000) : lo() + (hi() - lo()) * p / 1000);
+  const toPos = (v) => steps * (log ? Math.log(v / lo()) / Math.log(hi() / lo()) : (v - lo()) / (hi() - lo()));
+  const fromPos = (p) => (log ? lo() * (hi() / lo()) ** (p / steps) : lo() + (hi() - lo()) * p / steps);
   let scale = 1;
   const sync = () => {
     const v = get();
     rng.value = toPos(v);
     const [text, u, f] = fmt(v); num.value = text; unit.textContent = u; scale = f;
+    if (note) host.querySelector('.cy-note').textContent = note(v);
   };
   rng.addEventListener('input', () => { set(fromPos(+rng.value)); (onChange || changed)(); });
   num.addEventListener('change', () => {
-    const v = parseFloat(num.value) * scale;
+    const v = parse ? parse(num.value, scale) : parseFloat(num.value) * scale;
     if (isFinite(v)) set(Math.min(hi(), Math.max(lo(), v)));
     (onChange || changed)();
   });
@@ -285,17 +291,29 @@ const fmtPref = (v, unit, d = 3) => {
 };
 
 const sliders = [
-  slider(document.getElementById('s-B'), { label: 'B', min: 1e-3, max: 2, log: true, get: () => st.B, set: (v) => { st.B = v; clampF(); }, fmt: (v) => fmtPref(v, 'T') }),
+  slider(document.getElementById('s-B'), { label: 'B', min: 1e-3, max: 2, log: true, get: () => st.B, set: (v) => { st.B = v; }, fmt: (v) => fmtPref(v, 'T') }),
   slider(document.getElementById('s-R'), { label: 'R', min: 0.01, max: 1, log: true, get: () => st.R, set: (v) => { st.R = v; }, fmt: (v) => (v < 1 ? [String(Number((v * 100).toPrecision(3))), 'cm', 0.01] : ['1', 'm', 1]) }),
   slider(document.getElementById('s-V'), { label: 'V', min: 10, max: 200e3, log: true, get: () => st.V, set: (v) => { st.V = v; }, fmt: (v) => fmtPref(v, 'V') }),
-  slider(document.getElementById('s-f'), { label: 'f_RF', min: () => 0.5 * fcOf(), max: () => 1.5 * fcOf(), log: false,
-    get: () => (st.track ? FRF[Math.floor(anim.pos)] || fcOf() : st.fRF), set: (v) => { st.fRF = v; }, fmt: (v) => fmtPref(v, 'Hz', 5) }),
+  // f_RF: the slider sets the detuning Δf/f_c (±2 % in 0.01 % steps) and reads as the raw f_RF plus the detuning.
+  // Typing takes a frequency (15.3, 15.3 MHz) or a detuning (+0.2%). Disabled while Track f_RF is on.
+  slider(document.getElementById('s-f'), { label: 'f_RF', min: -DET_MAX, max: DET_MAX, log: false, steps: Math.round(2 * DET_MAX / DET_STEP),
+    get: () => st.det, set: (d) => { st.det = Math.abs(d / DET_STEP - Math.round(d / DET_STEP)) < 1e-6 ? Math.round(d / DET_STEP) * DET_STEP : d; },
+    fmt: (d) => fmtPref(fcOf() * (1 + d), 'Hz', 6), note: (d) => `${fmtDet(d)} from f_c`,
+    parse: (text, scale) => {
+      const x = parseFloat(text);
+      if (/%/.test(text)) return x / 100;
+      const m = text.match(/([kMG]?)Hz/), f = x * (m ? { '': 1, k: 1e3, M: 1e6, G: 1e9 }[m[1]] : scale);
+      return f / fcOf() - 1;
+    } }),
   // With no particle the same slider sets RF cycles/s, at 1/20 the rate so the default reads as a slow swap.
   slider(document.getElementById('s-speed'), { label: 'Speed', min: 1, max: 1000, log: true, get: () => st.speed, set: (v) => { st.speed = v; }, onChange: () => refresh(),
     fmt: (v) => (st.inject ? [String(Math.round(v)), 'turns/s', 1] : [sig(v / RF_PER_SPEED), 'RF cycles/s', RF_PER_SPEED]) }),
 ];
 const fSlider = sliders[3];
-function clampF() { st.fRF = Math.min(1.5 * fcOf(), Math.max(0.5 * fcOf(), st.fRF)); }
+function fmtDet(d) {
+  const pc = d * 100, on = Math.abs(d / DET_STEP - Math.round(d / DET_STEP)) < 1e-6;
+  return `${pc >= 0 ? '+' : '−'}${Math.abs(pc).toFixed(on ? 2 : 4).replace(/(\.\d\d\d*?)0+$/, '$1')}%`;
+}
 
 // Match f_c, beside the f_RF slider.
 const inlineMatch = document.createElement('button');
@@ -306,11 +324,11 @@ const particleSeg = document.getElementById('particle');
 for (const [id, p] of Object.entries(PARTICLES)) {
   const b = document.createElement('button');
   b.textContent = p.label; b.dataset.id = id; b.title = p.name;
-  b.addEventListener('click', () => { st.particle = id; clampF(); changed(); });
+  b.addEventListener('click', () => { st.particle = id; changed(); });
   particleSeg.appendChild(b);
 }
 document.getElementById('rel').addEventListener('change', (e) => { st.rel = e.target.checked; changed(); });
-const match = () => { st.fRF = fcOf(); changed(); };
+const match = () => { st.det = 0; changed(); };
 inlineMatch.addEventListener('click', match);
 const setTrack = (on) => { st.track = on; changed(); };
 document.getElementById('track').addEventListener('change', (e) => setTrack(e.target.checked));
@@ -721,7 +739,6 @@ function render() {
   drawDees(anim.pos);
   drawK(cur); ({ gapv: drawGapV, phi: drawPhi, ferr: drawFreq })[st.phiTab](cur);
   drawReadouts(cur);
-  if (st.track) fSlider.sync();
 }
 function frame(t) {
   const dt = Math.min(0.1, (t - (anim.t || t)) / 1000); anim.t = t;
