@@ -14,14 +14,27 @@ Spec: .scratch/accelerators/spec.md (vocabulary from GLOSSARY.md; respects ADRs 
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] The mockup shows the shared particle picker, the Relativity toggle (off by default), the v > c badge and, where relevant, the time Controls (Play / Pause / Reset, speed, Run to end) in the `side` layout
 - [x] Every Display listed for the Synchrotron Mode in the spec appears, with stand-in data that moves when the Controls change
 - [x] The Displays don't scroll at 1366×768, and drawn text is at least 13 px
 - [x] The mockup is marked as a prototype and is not linked from any listing
-- [ ] The instructor has reviewed and approved it; the verdict is recorded under `## Answer` here, and any changes are written back into the spec
-- [ ] After approval, the prototype moves to the throwaway branch `prototype/accelerators-synchrotron` and is deleted from `accelerators`
+- [x] The instructor has reviewed and approved it; the verdict is recorded under `## Answer` here, and any changes are written back into the spec
+- [x] After approval, the prototype moves to the throwaway branch `prototype/accelerators-synchrotron` and is deleted from `accelerators`
+
+## Answer
+
+**Approved (2026-12-11)** in a grilling after the review, with the decisions below. They are written back into the spec (Synchrotron Mode, Tool and Modes, the engine tests) and into tickets 08 and 09. The mockup was not revised again: the build follows the spec where it differs from variant B.
+
+- **Variant B** is the base: the ring on the left with the pipe strip under it, and one plot area on the right with tabs **Ramps** (B, f, K stacked) | **Loss vs gain**. A and C are dropped.
+- **Ring exaggeration, borrowed from A:** the ring is not at true scale. One automatic radial factor, labelled on the ring (e.g. "radial ×30"), widens both the pipe band and the beam offset, so the band's edge is the wall. The pipe strip under the ring stays at true scale (−30 … +30 mm, the beam dot and its recent trail) and shows the beam position x. No scale menu.
+- **Pipe half-width:** fixed at ±30 mm, with no Control. "Hit wall" is measured against it.
+- **Ramp plots** as in B: B(t) and f(t) show the needed value as a pale band with a "% vs needed" callout at the play head; K(t) shows K_inj + n·qV as a dotted "no losses" line with no callout.
+- **Loss vs gain:** log-log, with B_max as a dashed vertical line and the radiation-ceiling dot labelled. The faint loss curves of the other particles stay, always shown.
+- **Revealable layers** (a Control id so a Task's hide and show lists act on them, but no switch in the Controls column; all shown by default): the B_max line, the needed-B band and its callout, the needed-f band and its callout, the "no losses" line, and the ceiling dot. The faint other-particle curves are not revealable.
+- **No turn scrubber.** The time Controls are Play / Pause / Reset, Run to end and "Plays in".
+- **Playback, ρ as bending radius, beam position x, and the ring drawing** were settled earlier in the review (see the comment below) and are already in the spec.
 
 ## Comments
 

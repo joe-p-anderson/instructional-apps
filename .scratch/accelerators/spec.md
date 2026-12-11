@@ -123,10 +123,11 @@ A drift-tube (Wideröe-style) linac. Gaps are thin, and adjacent gaps see opposi
   - B = p/qρ uses the bending radius, and the revolution frequency is v/C.
 - **Controls:**
   - ρ, K_inj, ΔK per turn (via cavity V), and B_max (the magnet limit).
+  - The beam pipe half-width has no Control: it is fixed at ±30 mm.
   - **Ramp B** and **Ramp f_RF** toggles. When on, B tracks p/(qρ) and f_RF tracks v/C turn by turn.
   - Both ramps are required in Newtonian kinematics too, because v grows.
 - **Failures:**
-  - **B frozen:** the orbit radius p/(qB) grows until it hits the outer beam-pipe wall and the beam is lost.
+  - **B frozen:** the orbit radius p/(qB) grows until the beam position x reaches the outer beam-pipe wall (+30 mm) and the beam is lost.
   - **f_RF frozen:** the bunch slides off the RF phase and stops gaining energy.
   - **B_max reached:** B can no longer keep up, so the orbit moves outward and the beam is lost or extracted at that energy.
 - **Radiation:** always on.
@@ -134,12 +135,19 @@ A drift-tube (Wideröe-style) linac. Gaps are thin, and adjacent gaps see opposi
   - Relativity on: Liénard, U = q²β³γ⁴/(3ε₀ρ).
   - The loss is subtracted from each turn's gain. Newtonian electrons lose about 10⁵ times more than protons at the same K, but never hit a ceiling. With relativity on, the γ⁴ ceiling appears for electrons.
 - **Displays:**
-  - **Ring view:** top-down ring of bending-magnet arcs and straights, beam circulating counterclockwise, with the beam pipe drawn as a band (width exaggerated), the RF cavity, and the beam's orbit offset (exaggerated) drifting outward when B is frozen. No undulators, wigglers or beam lines.
+  - **Layout (variant B, ticket 07):** the ring view with the pipe strip under it on the left; one plot area on the right with tabs **Ramps** | **Loss vs gain**.
+  - **Ring view:** top-down ring of bending-magnet arcs and straights, beam circulating counterclockwise, with the beam pipe drawn as a band, the RF cavity, and the beam's orbit offset drifting outward when B is frozen. No undulators, wigglers or beam lines.
+    - One automatic radial exaggeration widens both the pipe band and the offset, so the band's edge is the wall. It is labelled on the ring (e.g. "radial ×30"); there is no scale menu.
     - The magnets are filled by B/B_max and the RF cavity by cavity V, with a key.
     - The orbit offset is shown as the **beam position x**, measured from the pipe's centreline.
+  - **Pipe strip,** under the ring: the pipe at true scale (−30 … +30 mm), with the beam's dot and its recent trail at x.
   - **Playback:** the play head moves through the run's real time at a steady rate, so the whole run plays in a set time (the speed slider, "Plays in … s"). The dot's speed around the ring is proportional to v (1 lap per second is c), so it speeds up as the beam gains energy and levels off near c with relativity on. On a long run one animated lap stands for many real turns; it never stands for fewer than one.
-  - **Ramp plots:** B(t), f_RF(t) and K(t), each with the value the beam would need, so a frozen ramp shows as a growing gap.
-  - **Loss vs gain per turn against K:** radiation loss per turn against RF gain per turn, with the B_max limit marked as a vertical line. Their crossing is the radiation ceiling.
+  - **Ramp plots** (the Ramps tab, stacked): B(t), f_RF(t) and K(t).
+    - B(t) and f_RF(t) show the value the beam needs as a pale band, so a frozen ramp shows as a growing gap, with a "% vs needed" callout at the play head.
+    - K(t) shows K_inj + n·qV (every turn on crest, no radiation) as a dotted "no losses" line. It is an upper bound, not a needed value, so it has no callout.
+  - **Loss vs gain per turn against K** (the Loss vs gain tab, log-log): radiation loss per turn against RF gain per turn, with the B_max limit marked as a dashed vertical line. Their crossing is the radiation ceiling, marked with a labelled dot. Faint loss curves for the other particles are always drawn, so e⁻ vs p shows the ~10⁵ ratio.
+  - **Revealable layers** (a later Activity can hide them while it asks for that quantity; no switch in the Controls column, all shown by default): the B_max line, the needed-B band and its callout, the needed-f band and its callout, the "no losses" line, and the ceiling dot.
+  - **No turn scrubber:** the time Controls are the shared ones plus "Plays in".
 
 ### Quadrupole Mode
 
@@ -271,7 +279,7 @@ A pure module (or a small family of pure modules behind one interface) with no D
 - **Panel layout:** `side`.
 - **Controls with ids:**
   - **Shared, with the same ids in every Mode:** particle, relativity and the time Controls.
-  - **Per Mode:** the Controls listed under each Mode above.
+  - **Per Mode:** the Controls listed under each Mode above, including each Mode's revealable layers (Synchrotron: see its Displays), which have ids but no switch in the Controls column.
 - **Displays:** one id per Display listed above. They never scroll, drawn text is at least 13 px, and the Tool passes display-fit.
 - **Colours:** from the framework plot theme, with each quantity in one colour across all Displays (K, φ, B and f_RF especially).
 - **Animation and engine:** the animation only replays the engine's precomputed run, or extends it step by step. Run to end and the animation always agree.
@@ -317,7 +325,7 @@ Good tests check behaviour through a public seam, not internals. There are two s
      - A deuteron at R_ext = 0.39 m and B ≈ 1.5 T extracts near 8 MeV.
    - **Synchrotron:**
      - With both ramps on, the orbit radius stays at ρ, and B = p/qρ and f = v/C every turn.
-     - With B frozen, the radius grows and the outcome is "hit wall".
+     - With B frozen, the radius grows and the outcome is "hit wall" once x reaches +30 mm.
      - With f frozen, the phase slips and the outcome is "lost phase".
      - Larmor U = q²v³/(3ε₀c³ρ). The electron/proton loss ratio at equal K matches (m_p/m_e)^{3/2}.
      - Liénard reduces to Larmor at β ≪ 1, and an electron ring stalls where U equals the gain.
@@ -364,7 +372,7 @@ Good tests check behaviour through a public seam, not internals. There are two s
 - **Mockup scope (requested with the spec):** each Mode gets a UI mockup as its first stage. The mockup should settle Display arrangement in the `side` layout, how the time Controls look, and the Mode's particular open questions:
   - **Linac:** the compressed scale for long machines; table placement. Settled at review (ticket 02): variant A, the whole machine to scale with zoom.
   - **Cyclotron:** how dense the spiral can get before it needs zoom or decimation. Settled at review (ticket 04): variant A, a decimated spiral.
-  - **Synchrotron:** how exaggerated the orbit offset and pipe are; turn sampling for very long runs. Sampling settled in review (ticket 07): time-compressed playback with the dot's speed proportional to v (see Playback).
+  - **Synchrotron:** how exaggerated the orbit offset and pipe are; turn sampling for very long runs. Settled at review (ticket 07): variant B with A's automatic labelled exaggeration on the ring and a true-scale pipe strip; the pipe fixed at ±30 mm; time-compressed playback with the dot's speed proportional to v (see Playback).
   - **Quadrupole:** cross-section beside or above the side view; stepping vs animating the cloud.
 - **Physics notes for the worksheet** (not built into the Tool):
   - Lawrence's 37-inch: p = √(2mK) ≈ 173 MeV/c for 8 MeV deuterons, so B = p/(0.3R) ≈ 1.5 T at R = 0.39 m.
