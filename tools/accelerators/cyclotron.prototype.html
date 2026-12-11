@@ -9,17 +9,23 @@
   of turns); where the K and φ vs turn plots, the f_orbit vs f_RF readout, the turn counter and
   the K_max readout sit; and how the f_RF slider, Match f_c and Track f_RF read together.
 
-  Variants (?variant=A|B|C, the ◀ ▶ buttons in the header, or ← →):
-    A  Dees left, plots right. Spiral decimated (every k-th turn, last turns in full).
-       f_RF: slider with Match f_c in its header; Track f_RF is a checkbox that locks the slider.
-    B  Readout strip on top. Spiral at true scale with a magnifier following the particle.
-       f_RF: "Set by slider / Track f_orbit" choice above the slider; Match f_c under it.
-    C  Plots underneath, f/f_c vs turn plot. Spiral with zoom (Fit, ×4, ×16, ×64, follows the
-       particle) and older turns faded. f_RF: slider with an f_c tick on the track; tracking
-       moves the thumb live. Turn counter and K_max drawn on the dees.
+  Variant A was chosen at review: dees left, plots right, the spiral decimated (every k-th turn,
+  the last turns in full); f_RF is a slider with Match f_c beside it, and Track f_RF is a checkbox
+  that locks the slider. (Variants B, magnifier, and C, zoom and fade, are gone.)
+
+  As in the Linac mockup: an Inject particles toggle (off: no particle, the dees
+  swap polarity and E in the gap reverses, Play loops for ever); the dees are shaded + / − by
+  polarity (plain while playing fast, see calm()); the gap arrows show E with no particle and the force on it (green / red) with one;
+  the φ panel has a Gap voltage tab (shown first): V_gap vs RF phase for odd and even crossings,
+  a sweeping cursor, and dots for the last 40 arrivals.
+  The particle is extracted at R_ext = 0.8 R (dashed circle), so K_max = q²B²R_ext²/2m. The
+  injection point (◆ on the gap) is moved along the gap so the outermost turn is centred on R_ext.
+  The K plot has an "all on crest" line, K = (crossings)·qV up to K_max, so any dephasing shows as
+  lost energy. A third tab of the φ panel, Frequency, plots f_RF and f_orbit vs turn (f_c dashed),
+  so the relativistic fall of f_orbit shows. Changing any parameter resets time to injection.
 
   Run: node scripts/static-server.js 4173, then open
-  http://localhost:4173/tools/accelerators/cyclotron.prototype.html?variant=A
+  http://localhost:4173/tools/accelerators/cyclotron.prototype.html
 -->
 <html lang="en" class="fw-root">
 <head>
@@ -30,11 +36,6 @@
 <style>
   .cy-proto-badge { align-self: center; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .08em;
     background: var(--fw-red); color: #fff; padding: 4px 7px; border-radius: 3px; }
-  .cy-variant { align-self: center; display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--fw-text-dim); }
-  .cy-variant button { font: inherit; font-size: 14px; padding: 1px 8px; border: 1px solid var(--fw-border-dk);
-    background: var(--fw-bg); color: var(--fw-text); cursor: pointer; }
-  .cy-variant button:hover { color: var(--fw-blue); border-color: var(--fw-blue); }
-  .cy-variant b { color: var(--fw-text); font-weight: bold; min-width: 15em; }
   .fw-tab:disabled { cursor: default; opacity: .6; }
 
   /* Controls column */
@@ -53,27 +54,10 @@
   .cy-rf .fw-slider { margin-bottom: 6px; }
   .cy-rf-track { position: relative; flex: 1; display: flex; align-items: center; }
   .cy-rf-track .fw-range { width: 100%; }
-  .cy-fc-tick { position: absolute; top: -9px; width: 0; height: 22px; border-left: 2px solid var(--fw-text); pointer-events: none; }
-  .cy-fc-tick span { position: absolute; top: 20px; left: -9px; font-size: 13px; font-style: italic; color: var(--fw-text-dim); }
-  .cy-match { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; color: var(--fw-text-dim); white-space: nowrap; }
-  .cy-match .fw-button { font-size: 14px; padding: 2px 8px; letter-spacing: .02em; }
-  .cy-rfmode { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; font-size: 15px; }
-  .cy-rfmode label { display: flex; gap: 6px; align-items: center; }
-  .cy-rfmode input { accent-color: var(--fw-blue); }
   .cy-rf .fw-toggle { margin-bottom: 4px; }
   .cy-locked .fw-range, .cy-locked .fw-number { opacity: .5; cursor: not-allowed; }
-  .cy-inline-match { font-size: 13px !important; padding: 1px 6px !important; letter-spacing: 0 !important; }
-  /* Per-variant arrangement of the f_RF group */
-  .cy-rf > * { order: 5; }
-  body[data-variant="A"] .cy-rfmode, body[data-variant="A"] .cy-fc-tick, body[data-variant="A"] .cy-match { display: none; }
-  body[data-variant="B"] .cy-rfmode { order: 1; }
-  body[data-variant="B"] .cy-track, body[data-variant="B"] .cy-fc-tick, body[data-variant="B"] .cy-inline-match { display: none; }
-  body[data-variant="C"] .cy-rfmode, body[data-variant="C"] .cy-inline-match { display: none; }
-  body[data-variant="C"] .cy-rf .fw-slider { margin-bottom: 22px; }
-  /* Time Controls: bottom of the column in A and C, top in B */
-  body[data-variant="B"] #sec-time { order: -1; }
   #sec-time { margin-top: auto; }
-  body[data-variant="B"] #sec-time { margin-top: 0; }
+  .cy-inline-match { font-size: 13px !important; padding: 1px 6px !important; letter-spacing: 0 !important; }
 
   /* Displays */
   .fw-displays { padding: 10px 12px; }
@@ -82,18 +66,14 @@
   .cy-grid canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .cy-cap { position: absolute; left: 10px; top: 6px; font-size: 13px; color: var(--fw-text-dim); font-style: italic; pointer-events: none; }
 
-  body[data-variant="A"] .cy-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  .cy-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto;
     grid-template-areas: "dees k" "dees phi" "dees ro"; }
-  body[data-variant="B"] .cy-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "ro ro" "dees k" "dees phi"; row-gap: 10px; }
-  body[data-variant="B"] #d-k { border-bottom: none; margin-bottom: -10px; }
-  body[data-variant="C"] .cy-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 0.62fr) minmax(0, 0.62fr);
-    grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr);
-    grid-template-areas: "dees f ro" "dees k phi"; }
-  #d-dees { grid-area: dees; } #d-k { grid-area: k; } #d-phi { grid-area: phi; } #d-ro { grid-area: ro; } #d-f { grid-area: f; }
-  body:not([data-variant="C"]) #d-f { display: none; }
+  /* Tabs on the φ panel (Gap voltage | φ at gap | f error), as in the Linac */
+  .cy-ptabs { position: absolute; left: 0; right: 0; top: 0; display: flex; padding: 0 6px; border-bottom: 1.5px solid var(--fw-border-dk); z-index: 1; }
+  .cy-ptabs .fw-tab { font-size: 13px; padding: 5px 10px 3px; }
+  #d-phi canvas { top: 29px; height: calc(100% - 29px); }
+  #d-dees { grid-area: dees; } #d-k { grid-area: k; } #d-phi { grid-area: phi; } #d-ro { grid-area: ro; }
 
   /* Readouts */
   .cy-ro { padding: 8px 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 14px; align-content: start; }
@@ -107,28 +87,9 @@
   .ro-f { grid-column: 1 / -1; }
   .ro-frow { display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
   .sw { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 5px; }
-  .dev { position: relative; height: 16px; margin-top: 4px; background: var(--fw-bg); border: 1px solid var(--fw-border); }
-  .dev .mid { position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 2px solid var(--fw-orange); }
-  .dev .mk { position: absolute; top: 1px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--fw-green); border: 1px solid var(--fw-text); }
-  .dev-scale { display: flex; justify-content: space-between; font-size: 13px; color: var(--fw-text-dim); }
   #vc-badge { grid-column: 1 / -1; justify-self: start; font-size: 14px; font-weight: bold; color: #fff; background: var(--fw-red);
     padding: 3px 9px; border-radius: 3px; }
   #vc-badge[hidden] { display: none; }
-  body[data-variant="B"] .cy-ro { grid-template-columns: repeat(6, auto) minmax(220px, 1fr); align-items: start; }
-  body[data-variant="B"] .ro-f { grid-column: auto; grid-row: 1 / span 2; }
-  body[data-variant="B"] #vc-badge { grid-column: 1 / span 6; }
-  body[data-variant="C"] .cy-ro { grid-template-columns: 1fr; gap: 3px; }
-  body[data-variant="C"] .ro-c-hide { display: none; }
-  body[data-variant="C"] .ro-f .dev, body[data-variant="C"] .ro-f .dev-scale { display: none; }
-  body[data-variant="C"] .ro-frow { flex-direction: column; gap: 0; }
-  body[data-variant="C"] #vc-badge { position: absolute; bottom: 42px; right: 8px; }
-
-  /* Zoom buttons on the dees (variant C) */
-  .cy-zoom { position: absolute; right: 8px; bottom: 8px; display: none; gap: 4px; }
-  body[data-variant="C"] .cy-zoom { display: flex; }
-  .cy-zoom button { font-family: var(--fw-font); font-size: 13px; padding: 2px 7px; background: var(--fw-surface);
-    border: 1px solid var(--fw-border-dk); cursor: pointer; color: var(--fw-text); }
-  .cy-zoom button[aria-pressed="true"] { background: var(--fw-blue); color: #fff; border-color: var(--fw-blue); }
 </style>
 </head>
 <body>
@@ -141,11 +102,6 @@
       <button class="fw-tab" role="tab" aria-selected="true">Cyclotron</button>
       <button class="fw-tab" role="tab" disabled title="Not in this mockup">Synchrotron</button>
       <button class="fw-tab" role="tab" disabled title="Not in this mockup">Quadrupole</button>
-    </div>
-    <div class="cy-variant">
-      <button id="v-prev" aria-label="Previous variant">◀</button>
-      <b id="v-name"></b>
-      <button id="v-next" aria-label="Next variant">▶</button>
     </div>
   </header>
 
@@ -164,17 +120,14 @@
       <div class="fw-section">
         <div class="fw-section-label">RF</div>
         <div class="cy-rf">
-          <div class="cy-rfmode" role="radiogroup" aria-label="f_RF source">
-            <label><input type="radio" name="rfmode" value="slider" checked> Set by slider</label>
-            <label><input type="radio" name="rfmode" value="track"> Track f_orbit</label>
-          </div>
           <div id="s-f"></div>
-          <div class="cy-match"><button class="fw-button" id="match">Match f_c</button><span id="fc-note"></span></div>
+
           <label class="fw-toggle cy-track"><input type="checkbox" id="track"> Track f_RF</label>
         </div>
       </div>
       <div class="fw-section" id="sec-time">
         <div class="fw-section-label">Time</div>
+        <label class="fw-toggle" style="margin-bottom:6px" title="Off: no particle, the RF runs on its own and Play loops"><input type="checkbox" id="inject" checked> Inject particles</label>
         <div class="cy-time">
           <button class="fw-button" id="play">Play</button>
           <button class="fw-button" id="reset">Reset</button>
@@ -188,26 +141,28 @@
       <div class="cy-grid">
         <div class="fw-display" id="d-dees">
           <canvas id="c-dees"></canvas>
-          <div class="cy-zoom" id="zoom"></div>
         </div>
         <div class="fw-display" id="d-k"><canvas id="c-k"></canvas></div>
-        <div class="fw-display" id="d-phi"><canvas id="c-phi"></canvas></div>
-        <div class="fw-display" id="d-f"><canvas id="c-f"></canvas></div>
+        <div class="fw-display" id="d-phi">
+          <div class="cy-ptabs" role="tablist">
+            <button type="button" class="fw-tab" role="tab" data-ptab="gapv">Gap voltage</button>
+            <button type="button" class="fw-tab" role="tab" data-ptab="phi">φ at gap</button>
+            <button type="button" class="fw-tab" role="tab" data-ptab="ferr">Frequency</button>
+          </div>
+          <canvas id="c-phi"></canvas>
+        </div>
         <div class="fw-display cy-ro" id="d-ro">
-          <div class="ro ro-c-hide"><span class="ro-l">Turn</span><span class="ro-v" id="ro-turn"></span></div>
+          <div class="ro"><span class="ro-l">Turn</span><span class="ro-v" id="ro-turn"></span></div>
           <div class="ro"><span class="ro-l">K</span><span class="ro-v k" id="ro-k"></span><span class="ro-s" id="ro-kmc"></span></div>
           <div class="ro"><span class="ro-l">v/c</span><span class="ro-v" id="ro-v"></span><span class="ro-s" id="ro-g"></span></div>
           <div class="ro"><span class="ro-l">Peak K</span><span class="ro-v k" id="ro-pk"></span><span class="ro-s" id="ro-pkmc"></span></div>
-          <div class="ro ro-c-hide"><span class="ro-l">K_max = q²B²R²/2m</span><span class="ro-v" id="ro-kmax"></span><span class="ro-s" id="ro-reach"></span></div>
+          <div class="ro"><span class="ro-l">K_max = q²B²R_ext²/2m</span><span class="ro-v" id="ro-kmax"></span><span class="ro-s" id="ro-reach"></span></div>
           <div class="ro"><span class="ro-l">Outcome</span><span class="ro-v" id="ro-out"></span></div>
           <div class="ro ro-f">
             <div class="ro-frow">
               <span><span class="ro-l"><i class="sw" style="background:var(--fw-orange)"></i>f_RF </span><span class="ro-v" id="ro-frf"></span></span>
               <span><span class="ro-l"><i class="sw" style="background:var(--fw-green)"></i>f_orbit </span><span class="ro-v" id="ro-forb"></span></span>
-              <span><span class="ro-l">Δ </span><span class="ro-v" id="ro-df"></span></span>
             </div>
-            <div class="dev"><div class="mid"></div><div class="mk" id="dev-mk"></div></div>
-            <div class="dev-scale"><span id="dev-lo"></span><span>f_orbit − f_RF</span><span id="dev-hi"></span></div>
           </div>
           <div id="vc-badge" hidden>v &gt; c: Newtonian model invalid</div>
         </div>
@@ -226,18 +181,25 @@ const PARTICLES = {
   d: { label: 'd', name: 'deuteron', q: QE, m: 3.3435837724e-27 },
   a: { label: 'α', name: 'alpha', q: 2 * QE, m: 6.6446573357e-27 },
 };
-const VARIANTS = {
-  A: 'A: Dees left, plots right · decimated spiral',
-  B: 'B: Readout strip on top · magnifier',
-  C: 'C: Plots underneath · zoom and fade',
-};
 
-const st = { particle: 'p', rel: false, B: 1.0, R: 0.5, V: 20e3, fRF: 0, track: false, speed: 20, zoom: 1 };
-const fcOf = () => Math.abs(PARTICLES[st.particle].q) * st.B / (2 * Math.PI * PARTICLES[st.particle].m);
+// inject off: no particle, the RF just runs (Play loops for ever, Run to end disabled)
+const st = { phiTab: 'gapv', particle: 'p', rel: false, B: 1.0, R: 0.5, V: 20e3, fRF: 0, track: false, speed: 20, inject: true };
+const EXTRACT = 0.8;                      // the extraction radius is 80 % of the magnet (dee) radius R
+const rExt = () => EXTRACT * st.R;
+const RF_PER_SPEED = 20;                  // inject off: Speed / 20 RF cycles per second
+// Reduced motion: while playing faster than FAST_RF RF cycles a second (about one turn per cycle with a
+// particle), what flips every half cycle only flickers. So the dees go plain (no + / − shading, no gap
+// arrows), and the particle, its current semicircle and the Gap voltage cursor are hidden; the spiral,
+// the plots and the readouts carry on. Paused, or slower, everything is drawn. With the OS set to reduce
+// motion this applies at any speed.
+const FAST_RF = 2;
+const REDUCE = matchMedia('(prefers-reduced-motion: reduce)');
+const calm = () => anim.playing && (REDUCE.matches || (st.inject ? st.speed : st.speed / RF_PER_SPEED) > FAST_RF);
+const fcOf =() => Math.abs(PARTICLES[st.particle].q) * st.B / (2 * Math.PI * PARTICLES[st.particle].m);
 st.fRF = fcOf();
 
 // ── Formatting ──
-const PREF = [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ']];
+const PREF = [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n']];
 function si(x, unit, digits = 3) {
   if (!isFinite(x)) return '—';
   if (x === 0) return `0 ${unit}`;
@@ -251,11 +213,11 @@ const sig = (x, d = 3) => (Math.abs(x) >= 1e-3 || x === 0 ? Number(x.toPrecision
 const CAP = 1_000_000;
 const K = new Float64Array(CAP), FRF = new Float64Array(CAP);
 const PHI = new Float32Array(CAP), RR = new Float32Array(CAP), YC = new Float32Array(CAP);
-const run = { n: 0, outcome: '', peak: 0, peakIdx: 0, kmax: 0, mc2: 0 };
+const run = { n: 0, outcome: '', peak: 0, peakIdx: 0, kmax: 0, mc2: 0, yInj: 0 };
 
 function compute() {
   const P = PARTICLES[st.particle], q = Math.abs(P.q), m = P.m, mc2 = m * C * C;
-  const { B, R, V, rel, track } = st;
+  const { B, V, rel, track } = st, R = rExt();
   let k = 0, phi = Math.PI / 2, y = 0, peak = 0, peakIdx = 0, i = 0, outcome = 'cap';
   for (; i < CAP; i++) {
     k += q * V * Math.sin(phi);
@@ -274,7 +236,15 @@ function compute() {
     phi = Math.atan2(Math.sin(phi), Math.cos(phi));
     y -= 2 * r * (i % 2 === 0 ? 1 : -1);
   }
-  Object.assign(run, { n: i, outcome, peak, peakIdx, mc2, kmax: q * q * B * B * R * R / (2 * m) });
+  // Each semicircle is centred on the gap line a radius from where it starts, so the orbit centres
+  // walk by about r₀ from the injection point; with a high V (few, widely spaced turns) the spiral sits
+  // well off the extraction circle. Move the injection point along the gap so that the outermost drawn
+  // turn (the last two semicircles, whose centres straddle the mean) is centred on the dees' centre.
+  const centre = (j) => YC[j] - (j % 2 === 0 ? 1 : -1) * RR[j];
+  const kk = Math.max(0, Math.min(peakIdx, i - 2));
+  const off = kk > 0 ? (centre(kk) + centre(kk - 1)) / 2 : centre(0);
+  for (let j = 0; j < i; j++) YC[j] -= off;
+  Object.assign(run, { n: i, outcome, peak, peakIdx, mc2, kmax: q * q * B * B * R * R / (2 * m), yInj: -off });
   anim.pos = Math.min(anim.pos, run.n - 1);
 }
 const peakUpTo = (i) => (i <= run.peakIdx ? K[i] : run.peak);
@@ -286,7 +256,7 @@ const fOrbit = (i) => {
 const vOverC = (i) => (st.rel ? Math.sqrt(1 - 1 / (1 + K[i] / run.mc2) ** 2) : Math.sqrt(2 * K[i] / PARTICLES[st.particle].m) / C);
 
 // ── Controls ──
-function slider(host, { label, min, max, log, get, set, fmt, step }) {
+function slider(host, { label, min, max, log, get, set, fmt, step, onChange }) {
   host.innerHTML = `<div class="fw-slider"><div class="fw-slider-header"><span class="fw-control-name">${label}</span>
     <span><input class="fw-number" type="text"> <span class="fw-unit"></span></span></div>
     <div class="fw-slider-row"><div class="cy-rf-track"><input class="fw-range" type="range" min="0" max="1000" step="1"></div></div></div>`;
@@ -300,11 +270,11 @@ function slider(host, { label, min, max, log, get, set, fmt, step }) {
     rng.value = toPos(v);
     const [text, u, f] = fmt(v); num.value = text; unit.textContent = u; scale = f;
   };
-  rng.addEventListener('input', () => { set(fromPos(+rng.value)); changed(); });
+  rng.addEventListener('input', () => { set(fromPos(+rng.value)); (onChange || changed)(); });
   num.addEventListener('change', () => {
     const v = parseFloat(num.value) * scale;
     if (isFinite(v)) set(Math.min(hi(), Math.max(lo(), v)));
-    changed();
+    (onChange || changed)();
   });
   return { sync, rng, num, host };
 }
@@ -320,15 +290,14 @@ const sliders = [
   slider(document.getElementById('s-V'), { label: 'V', min: 10, max: 200e3, log: true, get: () => st.V, set: (v) => { st.V = v; }, fmt: (v) => fmtPref(v, 'V') }),
   slider(document.getElementById('s-f'), { label: 'f_RF', min: () => 0.5 * fcOf(), max: () => 1.5 * fcOf(), log: false,
     get: () => (st.track ? FRF[Math.floor(anim.pos)] || fcOf() : st.fRF), set: (v) => { st.fRF = v; }, fmt: (v) => fmtPref(v, 'Hz', 5) }),
-  slider(document.getElementById('s-speed'), { label: 'Speed', min: 1, max: 1000, log: true, get: () => st.speed, set: (v) => { st.speed = v; }, fmt: (v) => [String(Math.round(v)), 'turns/s', 1] }),
+  // With no particle the same slider sets RF cycles/s, at 1/20 the rate so the default reads as a slow swap.
+  slider(document.getElementById('s-speed'), { label: 'Speed', min: 1, max: 1000, log: true, get: () => st.speed, set: (v) => { st.speed = v; }, onChange: () => refresh(),
+    fmt: (v) => (st.inject ? [String(Math.round(v)), 'turns/s', 1] : [sig(v / RF_PER_SPEED), 'RF cycles/s', RF_PER_SPEED]) }),
 ];
 const fSlider = sliders[3];
 function clampF() { st.fRF = Math.min(1.5 * fcOf(), Math.max(0.5 * fcOf(), st.fRF)); }
 
-// The f_c tick on the f_RF track (variant C) and the inline Match button (variant A).
-const tick = document.createElement('div');
-tick.className = 'cy-fc-tick'; tick.style.left = 'calc(50% - 1px)'; tick.innerHTML = '<span>f_c</span>';
-fSlider.host.querySelector('.cy-rf-track').appendChild(tick);
+// Match f_c, beside the f_RF slider.
 const inlineMatch = document.createElement('button');
 inlineMatch.className = 'fw-button cy-inline-match'; inlineMatch.textContent = 'Match f_c';
 fSlider.host.querySelector('.fw-slider-row').appendChild(inlineMatch);
@@ -342,61 +311,37 @@ for (const [id, p] of Object.entries(PARTICLES)) {
 }
 document.getElementById('rel').addEventListener('change', (e) => { st.rel = e.target.checked; changed(); });
 const match = () => { st.fRF = fcOf(); changed(); };
-document.getElementById('match').addEventListener('click', match);
 inlineMatch.addEventListener('click', match);
 const setTrack = (on) => { st.track = on; changed(); };
 document.getElementById('track').addEventListener('change', (e) => setTrack(e.target.checked));
-for (const r of document.querySelectorAll('input[name="rfmode"]')) r.addEventListener('change', () => setTrack(r.value === 'track'));
 
 const playBtn = document.getElementById('play');
-playBtn.addEventListener('click', () => { if (anim.pos >= run.n - 1) anim.pos = 0; anim.playing = !anim.playing; refresh(); });
-document.getElementById('reset').addEventListener('click', () => { anim.pos = 0; anim.playing = false; refresh(); });
+playBtn.addEventListener('click', () => { if (st.inject && anim.pos >= run.n - 1) anim.pos = 0; anim.playing = !anim.playing; refresh(); });
+document.getElementById('reset').addEventListener('click', () => { anim.pos = 0; anim.rf = 0; anim.playing = false; refresh(); });
 document.getElementById('runend').addEventListener('click', () => { anim.pos = run.n - 1; anim.playing = false; refresh(); });
+document.getElementById('inject').addEventListener('change', (e) => { st.inject = e.target.checked; anim.pos = 0; anim.rf = 0; anim.playing = false; refresh(); });
 
-const zoomBox = document.getElementById('zoom');
-for (const z of [1, 4, 16, 64]) {
-  const b = document.createElement('button');
-  b.textContent = z === 1 ? 'Fit' : `×${z}`; b.dataset.z = z;
-  b.addEventListener('click', () => { st.zoom = z; refresh(); });
-  zoomBox.appendChild(b);
-}
+for (const b of document.querySelectorAll('[data-ptab]')) b.addEventListener('click', () => { st.phiTab = b.dataset.ptab; refresh(); });
+
 
 function syncControls() {
   for (const b of particleSeg.children) b.setAttribute('aria-pressed', String(b.dataset.id === st.particle));
   document.getElementById('pname').textContent = PARTICLES[st.particle].name;
   document.getElementById('rel').checked = st.rel;
   document.getElementById('track').checked = st.track;
-  for (const r of document.querySelectorAll('input[name="rfmode"]')) r.checked = (r.value === 'track') === st.track;
   for (const s of sliders) s.sync();
-  const locked = st.track && variant !== 'C';
+  const locked = st.track;
   fSlider.host.classList.toggle('cy-locked', locked);
   fSlider.rng.disabled = st.track; fSlider.num.disabled = st.track;
-  document.getElementById('match').disabled = st.track; inlineMatch.disabled = st.track;
-  document.getElementById('fc-note').textContent = `f_c = ${si(fcOf(), 'Hz', 5)}`;
+  inlineMatch.disabled = st.track; inlineMatch.title = `f_c = ${si(fcOf(), 'Hz', 5)}`;
   playBtn.textContent = anim.playing ? 'Pause' : 'Play';
-  for (const b of zoomBox.children) b.setAttribute('aria-pressed', String(+b.dataset.z === st.zoom));
+  document.getElementById('inject').checked = st.inject;
+  const runEnd = document.getElementById('runend');
+  runEnd.disabled = !st.inject; runEnd.title = st.inject ? '' : 'Needs an injected particle';
+  document.getElementById('reset').title = st.inject ? 'Back to injection' : 'Back to phase 0';
+  for (const b of document.querySelectorAll('[data-ptab]')) b.setAttribute('aria-selected', String(b.dataset.ptab === st.phiTab));
 }
 
-// ── Variants ──
-let variant = (new URLSearchParams(location.search).get('variant') || 'A').toUpperCase();
-if (!VARIANTS[variant]) variant = 'A';
-function setVariant(v) {
-  variant = v;
-  document.body.dataset.variant = v;
-  document.getElementById('v-name').textContent = VARIANTS[v];
-  const u = new URL(location.href); u.searchParams.set('variant', v); history.replaceState(null, '', u);
-  const badge = document.getElementById('vc-badge');
-  (v === 'C' ? document.getElementById('d-dees') : document.getElementById('d-ro')).appendChild(badge);
-  requestAnimationFrame(() => { resize(); refresh(); });
-}
-const step = (d) => { const ks = Object.keys(VARIANTS); setVariant(ks[(ks.indexOf(variant) + d + ks.length) % ks.length]); };
-document.getElementById('v-prev').addEventListener('click', () => step(-1));
-document.getElementById('v-next').addEventListener('click', () => step(1));
-addEventListener('keydown', (e) => {
-  if (e.target.closest('input, select, textarea')) return;
-  if (e.key === 'ArrowLeft') step(-1);
-  if (e.key === 'ArrowRight') step(1);
-});
 
 // ── Drawing ──
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -451,7 +396,7 @@ function plot(cv, o) {
   for (const s of o.series) {
     ctx.strokeStyle = ctx.fillStyle = s.color; ctx.lineWidth = s.lw || 2;
     if (s.dots) { for (let j = 0; j < s.x.length; j++) { ctx.beginPath(); ctx.arc(X(s.x[j]), Y(s.y[j]), 1.8, 0, 7); ctx.fill(); } }
-    else { ctx.beginPath(); for (let j = 0; j < s.x.length; j++) ctx[j ? 'lineTo' : 'moveTo'](X(s.x[j]), Y(s.y[j])); ctx.stroke(); }
+    else { ctx.setLineDash(s.dash || []); ctx.beginPath(); for (let j = 0; j < s.x.length; j++) ctx[j ? 'lineTo' : 'moveTo'](X(s.x[j]), Y(s.y[j])); ctx.stroke(); ctx.setLineDash([]); }
   }
   ctx.restore();
   ctx.strokeStyle = COL.axis; ctx.lineWidth = 1; ctx.strokeRect(L + 0.5, T + 0.5, pw, ph);
@@ -467,33 +412,145 @@ function samples(cur, fn) {
 }
 const xMaxFor = (cur) => { const t = Math.max(cur / 2, 1); const s = niceStep(t, 4); return Math.max(5, Math.ceil(t / s) * s); };
 
+// With no particle injected the plots keep their axes and the K_max line but have nothing to plot.
+const NONE = 'no particle injected';
 function drawK(cur) {
-  const top = Math.max(run.kmax, peakUpTo(cur)) * 1.08 / QE;
+  const none = !st.inject;
+  const top = Math.max(run.kmax, none ? 0 : peakUpTo(cur)) * 1.08 / QE;
   const [, p, f] = fmtPref(top / 1.08, 'eV');
   const { x, y } = samples(cur, (i) => K[i] / QE / f);
+  // All on crest: every crossing adds the full qV, so K = (i + 1)·qV at crossing i (turn i/2), until
+  // K_max at R_ext. Any dephasing falls below it.
+  const qV = Math.abs(PARTICLES[st.particle].q) * st.V;
+  const xEnd = Math.max(0, (run.kmax / qV - 1) / 2);
+  const ideal = { x: [0, xEnd], y: [qV / QE / f, run.kmax / QE / f], color: COL.dim, lw: 1.5, dash: [6, 4] };
+  const crest = Math.min(run.kmax, (cur + 1) * qV);
   plot(document.getElementById('c-k'), {
-    title: `K (${p})`, note: `peak ${si(peakUpTo(cur) / QE, 'eV')} = ${sig(peakUpTo(cur) / run.mc2)} mc²`,
-    xMax: xMaxFor(cur), yMin: 0, yMax: top / f, yFmt: (v) => String(+v.toPrecision(4)),
-    series: [{ x, y, color: COL.K }], hlines: [{ y: run.kmax / QE / f, color: COL.ink, label: 'K_max = q²B²R²/2m' }],
-    showX: variant !== 'B',
+    title: `K (${p})`, note: none ? NONE : `now ${si(K[cur] / QE, 'eV')} · on crest ${si(crest / QE, 'eV')} (dashed)`,
+    xMax: none ? 5 : xMaxFor(cur), yMin: 0, yMax: top / f, yFmt: (v) => String(+v.toPrecision(4)),
+    series: none ? [] : [ideal, { x, y, color: COL.K }], hlines: [{ y: run.kmax / QE / f, color: COL.ink, label: 'K_max = q²B²R_ext²/2m' }],
   });
 }
 function drawPhi(cur) {
+  const none = !st.inject;
   const { x, y } = samples(cur, (i) => PHI[i] * 180 / Math.PI);
   plot(document.getElementById('c-phi'), {
-    title: 'φ at gap (°)', note: 'shaded: accelerating', xMax: xMaxFor(cur), yMin: -180, yMax: 180, yTicks: [-180, -90, 0, 90, 180],
+    title: 'φ at gap (°)', note: none ? NONE : 'shaded: accelerating', xMax: none ? 5 : xMaxFor(cur), yMin: -180, yMax: 180, yTicks: [-180, -90, 0, 90, 180],
     yFmt: (v) => String(v), band: { y0: 0, y1: 180, color: 'rgba(42,110,42,0.08)' },
-    series: [{ x, y, color: COL.phi, dots: true }], hlines: [{ y: 90, color: COL.dim, label: 'crest' }],
+    series: none ? [] : [{ x, y, color: COL.phi, dots: true }], hlines: [{ y: 90, color: COL.dim, label: 'crest' }],
   });
 }
-function drawF(cur) {
-  const fc = fcOf();
-  const a = samples(cur, (i) => FRF[i] / fc), b = samples(cur, (i) => fOrbit(i) / fc);
-  let lo = Math.min(...a.y, ...b.y), hi = Math.max(...a.y, ...b.y);
-  const pad = Math.max((hi - lo) * 0.15, 0.002); lo -= pad; hi += pad;
-  plot(document.getElementById('c-f'), {
-    title: 'f / f_c', note: 'orange f_RF · green f_orbit', xMax: xMaxFor(cur), yMin: lo, yMax: hi, yFmt: (v) => v.toFixed(3),
-    series: [{ ...a, color: COL.fRF, lw: 5 }, { ...b, color: COL.fOrb }],
+// Gap voltage over one RF period, as in the Linac's Gap voltage tab. The one gap is crossed both ways:
+// odd crossings (1st, 3rd, …) into one dee, even ones back into the other, so the voltage along the
+// crossing is +V sin θ for one and −V sin θ for the other (times the charge's sign, as in the Linac).
+// θ is the RF phase: crossing i arrives at θ = φ_i + 180° i, so on resonance odd crossings sit on the
+// odd crest at 90° and even ones on the even crest at 270°. Dots: the last ARRIVALS crossings.
+const ARRIVALS = 40;
+const rfPhaseNow = (pos) => {
+  if (!st.inject) return 2 * Math.PI * anim.rf + Math.PI / 2;     // E_x = cos(2π rf) = sin(θ)
+  const i = Math.min(Math.floor(pos), run.n - 1), frac = Math.min(pos - i, 1);
+  return PHI[i] + i * Math.PI + frac * 2 * Math.PI * FRF[i] / (2 * fOrbit(i));
+};
+function drawGapV(cur) {
+  const cv = document.getElementById('c-phi');
+  if (!cv.checkVisibility()) return;
+  const { ctx, w, h } = prep(cv);
+  const P = PARTICLES[st.particle], sgnQ = P.q > 0 ? 1 : -1;
+  const L = 58, Rm = 22, T = 44, Bm = 54, pw = w - L - Rm, ph = h - T - Bm;
+  if (pw < 40 || ph < 30) return;
+  const Vk = st.V / 1e3, top = niceStep(Vk * 1.12, 2) * Math.ceil(Vk * 1.12 / niceStep(Vk * 1.12, 2));
+  const X = (th) => L + pw * th / 360, Y = (v) => T + ph * (1 - (v + top) / (2 * top));
+  const vGap = (odd, th) => sgnQ * Vk * (odd ? 1 : -1) * Math.sin(th * Math.PI / 180);
+  const colOf = (odd) => (odd ? COL.odd : COL.even);
+  ctx.fillStyle = COL.surface; ctx.fillRect(L, T, pw, ph);
+  // accelerating lobes: where the voltage along the crossing pushes the particle (q·V > 0)
+  for (const odd of [1, 0]) {
+    const a0 = odd ? 0 : 180;
+    ctx.beginPath(); ctx.moveTo(X(a0), Y(0));
+    for (let th = a0; th <= a0 + 180; th += 3) ctx.lineTo(X(th), Y(vGap(odd, th)));
+    ctx.lineTo(X(a0 + 180), Y(0)); ctx.closePath();
+    ctx.globalAlpha = 0.16; ctx.fillStyle = colOf(odd); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  // grid: RF phase with the time in the period under it, and kV
+  const f = st.inject ? FRF[Math.min(cur, run.n - 1)] : (st.track ? fcOf() : st.fRF);
+  ctx.font = FONT(13); ctx.lineWidth = 1;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (const th of [0, 90, 180, 270, 360]) {
+    ctx.strokeStyle = COL.grid; ctx.beginPath(); ctx.moveTo(X(th), T); ctx.lineTo(X(th), T + ph); ctx.stroke();
+    ctx.fillStyle = COL.dim; ctx.fillText(`${th}°`, X(th), T + ph + 4);
+    if (pw >= 280 || th % 360 === 0) { ctx.textAlign = pw < 280 ? (th ? 'right' : 'left') : 'center'; ctx.fillText(si(th / 360 / f, 's'), X(th), T + ph + 19); ctx.textAlign = 'center'; }
+  }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (const v of [-top, -top / 2, 0, top / 2, top]) {
+    ctx.strokeStyle = v ? COL.grid : COL.axis; ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke();
+    ctx.fillStyle = COL.dim; ctx.fillText(String(+v.toPrecision(4)).replace('-', '−'), L - 6, Y(v));
+  }
+  ctx.strokeStyle = COL.axis; ctx.strokeRect(L + 0.5, T + 0.5, pw, ph);
+  // crest marks and the two curves
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  for (const [odd, th] of [[1, 90], [0, 270]]) {
+    const yc = Y(vGap(odd, th));
+    ctx.strokeStyle = ctx.fillStyle = colOf(odd); ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(X(th), Y(0)); ctx.lineTo(X(th), yc); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillText('crest', X(th), sgnQ > 0 ? yc - 6 : yc + 16);
+  }
+  for (const odd of [1, 0]) {
+    ctx.strokeStyle = colOf(odd); ctx.lineWidth = 2.2; ctx.beginPath();
+    for (let th = 0; th <= 360; th += 3) ctx[th ? 'lineTo' : 'moveTo'](X(th), Y(vGap(odd, th)));
+    ctx.stroke();
+  }
+  // arrivals, each on its own crossing's curve; older ones fade
+  const deg = (a) => (((a * 180 / Math.PI) % 360) + 360) % 360;
+  if (st.inject) {
+    const last = Math.min(Math.floor(anim.pos), run.n - 1);
+    for (let i = Math.max(0, last - ARRIVALS + 1); i <= last; i++) {
+      const odd = i % 2 === 0, th = deg(PHI[i] + i * Math.PI), x = X(th), y = Y(vGap(odd, th));
+      const latest = i === last && !calm(), decel = Math.sin(PHI[i]) < 0;
+      ctx.globalAlpha = latest ? 1 : 0.25 + 0.75 * (1 - (last - i) / ARRIVALS);
+      ctx.fillStyle = colOf(odd); ctx.strokeStyle = decel ? COL.brake : '#fff'; ctx.lineWidth = decel ? 2.5 : 1.2;
+      ctx.beginPath(); ctx.arc(x, y, latest ? 6 : 4.5, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.globalAlpha = 1;
+      if (latest) {
+        ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, 10, 0, 7); ctx.stroke();
+        ctx.fillStyle = COL.ink; ctx.textAlign = th > 300 ? 'right' : 'left';
+        ctx.fillText(`crossing ${i + 1}`, x + (th > 300 ? -14 : 14), y + (y < Y(0) ? 24 : -14));
+      }
+    }
+  }
+  // cursor: the RF phase now
+  if (!calm()) {
+    const thNow = deg(rfPhaseNow(anim.pos));
+    ctx.strokeStyle = ctx.fillStyle = COL.ink; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(X(thNow), T); ctx.lineTo(X(thNow), T + ph); ctx.stroke();
+    for (const odd of [1, 0]) { ctx.beginPath(); ctx.arc(X(thNow), Y(vGap(odd, thNow)), 3, 0, 7); ctx.fill(); }
+  }
+  // legend and axis labels
+  const into = (odd) => ((odd === 1) === (sgnQ > 0) ? 'right' : 'left');
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = FONT(13);
+  ctx.fillStyle = COL.odd; ctx.fillRect(L, 10, 14, 4);
+  ctx.fillStyle = COL.dim; ctx.fillText(`odd crossings (into ${into(1)} dee)`, L + 19, 16);
+  const x2 = L + 19 + ctx.measureText(`odd crossings (into ${into(1)} dee)`).width + 14;
+  ctx.fillStyle = COL.even; ctx.fillRect(x2, 10, 14, 4);
+  ctx.fillStyle = COL.dim; ctx.fillText('even', x2 + 19, 16);
+  ctx.fillText(`shaded: accelerates ${P.label}${st.inject ? ` · dots: last ${ARRIVALS} crossings` : ` · ${NONE}`}`, L, 34);
+  ctx.textAlign = 'center'; ctx.fillText(`RF phase (period T = ${si(1 / f, 's')})`, L + pw / 2, h - 4);
+  ctx.save(); ctx.translate(14, T + ph / 2); ctx.rotate(-Math.PI / 2); ctx.fillText('V_gap (kV)', 0, 0); ctx.restore();
+}
+// Frequency: f_RF and f_orbit themselves per turn, with f_c = qB/2πm dashed. Non-relativistic,
+// f_orbit stays on f_c; with relativity it falls as 1/γ, and a fixed f_RF is left behind.
+function drawFreq(cur) {
+  const none = !st.inject, fc = fcOf();
+  const [, p, u] = fmtPref(fc, 'Hz', 5);
+  const a = samples(cur, (i) => FRF[i] / u), b = samples(cur, (i) => fOrbit(i) / u);
+  let lo = Math.min(fc / u, ...(none ? [] : [...a.y, ...b.y])), hi = Math.max(fc / u, ...(none ? [] : [...a.y, ...b.y]));
+  const pad = Math.max((hi - lo) * 0.12, 0.002 * fc / u); lo -= pad; hi += pad;
+  const dec = Math.max(0, 1 - Math.floor(Math.log10((hi - lo) / 4)));
+  const fo = none ? NaN : fOrbit(cur);
+  plot(document.getElementById('c-phi'), {
+    title: `f (${p})`, note: none ? NONE : `orange f_RF · green f_orbit ${si(fo, 'Hz', 5)}`,
+    xMax: none ? 5 : xMaxFor(cur), yMin: lo, yMax: hi, yTicks: undefined, yFmt: (v) => v.toFixed(dec),
+    series: none ? [] : [{ ...a, color: COL.fRF, lw: 4 }, { ...b, color: COL.fOrb }],
+    hlines: [{ y: fc / u, color: COL.dim, label: 'f_c = qB/2πm' }],
   });
 }
 
@@ -521,115 +578,120 @@ function drawDees(pos) {
   const sx = PARTICLES[st.particle].q > 0 ? 1 : -1;
   const rad = Math.min(w, h) / 2 - 22;
   const fit = { cx: w / 2, cy: h / 2 + 6, k: rad / R, sx, ox: 0, oy: 0 };
-  let v = fit;
-  if (variant === 'C' && st.zoom > 1) {
-    // Follow the particle: put its current physics position at the centre.
-    const [px, py] = particleAt(pos, fit);
-    v = { ...fit, k: fit.k * st.zoom, ox: sx * (px - fit.cx) / fit.k, oy: -(py - fit.cy) / fit.k };
-  }
+  const v = fit;
   const gapPx = Math.max(6, Math.min(14, rad * 0.04));
   const C0x = v.cx - v.sx * v.ox * v.k, C0y = v.cy + v.oy * v.k, Rp = R * v.k;
 
-  // Dees
-  ctx.fillStyle = '#E9E2CF'; ctx.strokeStyle = COL.axis; ctx.lineWidth = 1.5;
+  // The field across the gap, E_x (+ to the right) = sin Φ, so the left dee is + when E_x > 0.
+  // With a particle, Φ is its phase at crossing i plus iπ (it crosses the other way each half turn)
+  // plus the RF advance since; that E_x holds for any charge, since the spiral is mirrored for e⁻.
+  // With none, the RF just runs from full field at phase 0, as in the Linac.
+  const i0 = Math.min(cur, run.n - 1);
+  let E, push = 0;
+  if (st.inject) {
+    const ph = PHI[i0] + frac * 2 * Math.PI * FRF[i0] / (2 * fOrbit(i0));
+    E = Math.sin(ph + i0 * Math.PI);
+    // Force along the crossing the particle is nearest (the last one, then the next): > 0 accelerates.
+    push = frac < 0.5 ? Math.sin(ph) : -Math.sin(ph);
+  } else E = Math.cos(2 * Math.PI * anim.rf);
+
+  // Dees, shaded by polarity like the Linac's drift tubes (plain when it would only flicker)
+  const quiet = calm();
+  ctx.strokeStyle = COL.axis; ctx.lineWidth = 1.5;
   for (const side of [1, -1]) {
+    const U = -side * E;                                    // right dee (side 1) is − when E_x > 0
     ctx.beginPath();
     ctx.arc(C0x + side * gapPx / 2, C0y, Rp, side > 0 ? -Math.PI / 2 : Math.PI / 2, side > 0 ? Math.PI / 2 : 3 * Math.PI / 2);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.closePath();
+    ctx.fillStyle = COL.surface; ctx.fill();
+    if (quiet) { ctx.fillStyle = '#E9E2CF'; ctx.fill(); }
+    else { ctx.globalAlpha = 0.35 + 0.65 * Math.abs(U); ctx.fillStyle = U > 0 ? COL.plus : COL.minus; ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.stroke();
+    const lx = C0x + side * 0.55 * Rp, ly = C0y + 0.7 * Rp;
+    if (!quiet && ly < h - 4) { ctx.font = FONT(20, 'bold'); ctx.fillStyle = COL.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(U > 0 ? '+' : '−', lx, ly); }
   }
-  // Gap field arrows: absolute RF phase between crossings
-  const i0 = Math.min(cur, run.n - 1);
-  const fo = fOrbit(i0), dPhi = 2 * Math.PI * FRF[i0] / (2 * fo);
-  const Phi = PHI[i0] + i0 * Math.PI + frac * dPhi;
-  const E = Math.sin(Phi);
-  ctx.strokeStyle = ctx.fillStyle = COL.fRF; ctx.lineWidth = 2;
-  for (const yy of [-0.6, -0.2, 0.2, 0.6]) {
-    const ay = C0y + yy * Rp, half = Math.abs(E) * gapPx * 1.4 + 1, dir = Math.sign(E) || 1;
+  // Injection point (moved along the gap so the outer turns centre on the extraction circle)
+  if (st.inject && run.n) {
+    const iy = v.cy - (run.yInj - v.oy) * v.k;
+    ctx.fillStyle = COL.ink; ctx.beginPath(); ctx.moveTo(C0x, iy - 5); ctx.lineTo(C0x + 5, iy); ctx.lineTo(C0x, iy + 5); ctx.lineTo(C0x - 5, iy); ctx.closePath(); ctx.fill();
+  }
+  // Extraction radius
+  ctx.strokeStyle = COL.dim; ctx.lineWidth = 1; ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.arc(C0x, C0y, EXTRACT * Rp, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+
+  // Gap arrows: E itself with no particle; with one, the force on it (green pushes it across, red brakes)
+  const sgnQ = PARTICLES[st.particle].q > 0 ? 1 : -1;
+  const show = !quiet && (st.inject || Math.abs(E) > 0.08);
+  ctx.strokeStyle = ctx.fillStyle = st.inject ? (push >= 0 ? COL.push : COL.brake) : COL.ink; ctx.lineWidth = 2.5;
+  for (const yy of show ? [-0.6, -0.2, 0.2, 0.6] : []) {
+    const ay = C0y + yy * Rp, half = Math.abs(E) * gapPx * 1.4 + 1, dir = Math.sign(st.inject ? sgnQ * E : E) || 1;
     if (ay < 4 || ay > h - 4) continue;
     ctx.beginPath(); ctx.moveTo(C0x - dir * half, ay); ctx.lineTo(C0x + dir * half, ay); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(C0x + dir * (half + 4), ay); ctx.lineTo(C0x + dir * (half - 3), ay - 4); ctx.lineTo(C0x + dir * (half - 3), ay + 4); ctx.fill();
   }
-  if (run.n < 2) return;
+  if (!st.inject || run.n < 2) return deeCaptions(ctx, w, h, '', cur);
 
   // Spiral
   const last = Math.min(cur, run.n - 2);
   const jj = Math.min(last, run.peakIdx);
-  const spacing = jj >= 2 ? Math.max(RR[jj] - RR[jj - 2], 1e-12) * v.k : 99;
+  // Mean pixel spacing between turns out to the largest one (near a stall the local spacing is ~0).
+  const spacing = jj >= 2 ? Math.max(RR[jj] / (jj / 2), 1e-12) * v.k : 99;
   ctx.lineWidth = 1;
-  let caption = '';
   const fullFrom = Math.max(0, last - 5);
-  if (variant === 'A') {
-    let stride = Math.max(1, Math.ceil(3 / Math.max(spacing, 1e-6)));
-    stride = Math.max(stride, Math.ceil(last / 2 / 1500));
-    ctx.strokeStyle = COL.ink; ctx.globalAlpha = 0.55; ctx.beginPath();
-    for (let i = 0; i < fullFrom; i++) if (Math.floor(i / 2) % stride === 0) arc(ctx, i, v);
-    ctx.stroke(); ctx.globalAlpha = 1;
-    caption = stride > 1 ? `every ${stride}th turn drawn` : 'every turn drawn';
-  } else if (variant === 'B') {
-    const stride = Math.max(1, Math.ceil(last / 3000));
-    ctx.strokeStyle = COL.ink; ctx.globalAlpha = 0.45; ctx.beginPath();
-    for (let i = 0; i < fullFrom; i += stride) arc(ctx, i, v);
-    ctx.stroke(); ctx.globalAlpha = 1;
-    caption = stride > 1 ? `true scale (every ${stride}th semicircle)` : 'true scale';
-  } else {
-    const stride = Math.max(1, Math.ceil(last / 1500));
-    const fadeFrom = Math.max(0, last - 16);
-    ctx.strokeStyle = COL.ink; ctx.globalAlpha = 0.2; ctx.beginPath();
-    for (let i = 0; i < fadeFrom; i += stride) arc(ctx, i, v);
-    ctx.stroke(); ctx.globalAlpha = 0.7; ctx.beginPath();
-    for (let i = fadeFrom; i < fullFrom; i++) arc(ctx, i, v);
-    ctx.stroke(); ctx.globalAlpha = 1;
-    caption = st.zoom > 1 ? `×${st.zoom}, following the particle` : 'last 8 turns dark, older faded';
-  }
+  let stride = Math.max(1, Math.ceil(3 / Math.max(spacing, 1e-6)));
+  stride = Math.max(stride, Math.ceil(last / 2 / 1500));
+  ctx.strokeStyle = COL.ink; ctx.globalAlpha = 0.55; ctx.beginPath();
+  for (let i = 0; i < fullFrom; i++) if (Math.floor(i / 2) % stride === 0) arc(ctx, i, v);
+  ctx.stroke(); ctx.globalAlpha = 1;
+  const caption = stride > 1 ? `every ${stride}th turn drawn` : 'every turn drawn';
   ctx.strokeStyle = COL.K; ctx.lineWidth = 2; ctx.beginPath();
   for (let i = fullFrom; i < last; i++) arc(ctx, i, v);
   ctx.stroke();
   // Current semicircle, up to the particle
-  const [px, py] = particleAt(Math.min(pos, run.n - 1.0001), v);
-  ctx.beginPath(); arc(ctx, Math.min(cur, run.n - 2), v); ctx.globalAlpha = 0.25; ctx.stroke(); ctx.globalAlpha = 1;
-  ctx.fillStyle = COL.ink; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.arc(px, py, 5, 0, 7); ctx.fill(); ctx.stroke();
-
-  // Variant B: magnifier on the particle
-  if (variant === 'B' && spacing < 8 && last > 4) {
-    const z = Math.min(400, Math.max(2, Math.round(10 / Math.max(spacing, 1e-6))));
-    const lr = Math.min(85, rad * 0.32), lx = w - lr - 12, ly = h - lr - 12;
-    const lv = { ...v, k: v.k * z, cx: lx, cy: ly, ox: sx * (px - v.cx) / v.k + v.ox, oy: -(py - v.cy) / v.k + v.oy };
-    ctx.strokeStyle = COL.dim; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(px, py, lr / z + 3, 0, 7); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(lx, ly); ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
-    ctx.save(); ctx.beginPath(); ctx.arc(lx, ly, lr, 0, 7); ctx.fillStyle = COL.surface; ctx.fill(); ctx.clip();
-    const wPhys = lr / lv.k * 1.5;
-    ctx.strokeStyle = COL.ink; ctx.lineWidth = 1; ctx.globalAlpha = 0.6; ctx.beginPath();
-    for (let i = last; i >= 0 && i > last - 20000 && RR[i] > RR[last] - 2 * wPhys; i--) arc(ctx, i, lv);
-    ctx.stroke(); ctx.globalAlpha = 1;
-    ctx.strokeStyle = COL.K; ctx.lineWidth = 2; ctx.beginPath();
-    for (let i = fullFrom; i < last; i++) arc(ctx, i, lv);
-    ctx.stroke();
-    ctx.fillStyle = COL.ink; ctx.beginPath(); ctx.arc(lx, ly, 5, 0, 7); ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle = COL.axis; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(lx, ly, lr, 0, 7); ctx.stroke();
-    ctx.font = FONT(13, 'bold'); ctx.fillStyle = COL.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    ctx.fillText(`×${z}`, lx, ly - lr - 3);
+  if (!quiet) {
+    const [px, py] = particleAt(Math.min(pos, run.n - 1.0001), v);
+    ctx.beginPath(); arc(ctx, Math.min(cur, run.n - 2), v); ctx.globalAlpha = 0.25; ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.fillStyle = COL.ink; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(px, py, 5, 0, 7); ctx.fill(); ctx.stroke();
   }
 
-  // Captions
+
+  deeCaptions(ctx, w, h, caption, cur);
+}
+function deeCaptions(ctx, w, h, caption, cur) {
   ctx.font = FONT(14, 'bold'); ctx.fillStyle = COL.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   ctx.fillText('Top-down: dees and spiral', 10, 8);
   ctx.font = FONT(13); ctx.fillStyle = COL.dim;
-  ctx.fillText(caption, 10, 28);
-  ctx.textAlign = 'right'; ctx.fillText(`R = ${+(st.R * 100).toPrecision(3)} cm`, w - 10, 8);
-  ctx.fillStyle = COL.fRF; ctx.fillText('E across gap', w - 10, 26);
-  if (variant === 'C') {
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = COL.ink;
-    ctx.font = FONT(18, 'bold'); ctx.fillText(`Turn ${Math.floor((cur + 1) / 2)}`, 10, h - 52);
-    ctx.font = FONT(13); ctx.fillStyle = COL.dim;
-    ctx.fillText(`K_max = q²B²R²/2m = ${si(run.kmax / QE, 'eV')}`, 10, h - 32);
-    ctx.fillStyle = COL.K; ctx.fillText(`K reached ${si(peakUpTo(cur) / QE, 'eV')}`, 10, h - 13);
-  }
+  const f = st.track ? fcOf() : st.fRF;
+  const left = st.inject ? [caption] : ['No particle injected: the dees swap polarity', `every ${si(1 / (2 * f), 's')}, and E in the gap reverses with them`];
+  if (calm()) left.push('Fields and particle hidden at this speed: slow down or pause');
+  left.forEach((s, j) => ctx.fillText(s, 10, 28 + 18 * j));
+  // Key on the right; when the panel is too narrow for both, it goes under the caption instead.
+  const cm = (r) => `${+(r * 100).toPrecision(3)} cm`;
+  const key = [[`R = ${cm(st.R)}`, COL.dim], [`R_ext = 0.8 R = ${cm(rExt())} (dashed)`, COL.dim],
+    ...(st.inject ? [['◆ injection point', COL.dim]] : []),
+    ...(calm() ? [] : [[st.inject ? `force on ${PARTICLES[st.particle].label} (red: braking)` : 'E across gap', st.inject ? COL.push : COL.ink]])];
+  const wide = (a) => Math.max(...a.map((s) => ctx.measureText(s).width));
+  const under = wide([...left, 'Top-down: dees and spiral']) + wide(key.map((k) => k[0])) + 30 > w;
+  ctx.textAlign = under ? 'left' : 'right';
+  key.forEach(([s, c], j) => { ctx.fillStyle = c; ctx.fillText(s, under ? 10 : w - 10, (under ? 28 + 18 * left.length : 8) + 18 * j); });
 }
 
 function drawReadouts(cur) {
   const $ = (id) => document.getElementById(id);
+  $('ro-kmax').textContent = si(run.kmax / QE, 'eV');
+  if (!st.inject) {
+    // As in the Linac: no particle, so only the machine's own numbers
+    const fr = st.track ? fcOf() : st.fRF;
+    for (const id of ['ro-turn', 'ro-k', 'ro-v', 'ro-pk', 'ro-forb']) $(id).textContent = '—';
+    for (const id of ['ro-kmc', 'ro-g', 'ro-pkmc', 'ro-reach']) $(id).textContent = '';
+    $('ro-kmc').textContent = NONE;
+    $('ro-v').classList.remove('bad');
+    $('ro-out').textContent = NONE; $('ro-out').className = 'ro-v';
+    $('ro-frf').textContent = `${si(fr, 'Hz', 5)} (period ${si(1 / fr, 's')})`;
+    $('vc-badge').hidden = true;
+    return;
+  }
   const k = K[cur], vc = vOverC(cur), fast = !st.rel && vc > 1;
   $('ro-turn').textContent = Math.floor((cur + 1) / 2);
   $('ro-k').textContent = si(k / QE, 'eV');
@@ -638,38 +700,35 @@ function drawReadouts(cur) {
   $('ro-g').textContent = st.rel ? `γ = ${sig(1 + k / run.mc2, 5)}` : 'Newtonian';
   $('ro-pk').textContent = si(peakUpTo(cur) / QE, 'eV');
   $('ro-pkmc').textContent = `${sig(peakUpTo(cur) / run.mc2)} mc²`;
-  $('ro-kmax').textContent = si(run.kmax / QE, 'eV');
   $('ro-reach').textContent = `reached ${(100 * peakUpTo(cur) / run.kmax).toFixed(1)} %`;
   const done = cur >= run.n - 1;
-  const out = !done ? 'running' : run.outcome === 'extracted' ? 'extracted at R' : run.outcome === 'stalled' ? 'stalled' : 'mockup turn limit';
+  const out = !done ? 'running' : run.outcome === 'extracted' ? 'extracted at R_ext' : run.outcome === 'stalled' ? 'stalled' : 'mockup turn limit';
   $('ro-out').textContent = out;
   $('ro-out').className = 'ro-v ' + (done ? (run.outcome === 'extracted' ? 'good' : 'bad') : '');
-  const fr = FRF[cur], fo = fOrbit(cur), d = (fo - fr) / fr;
+  const fr = FRF[cur], fo = fOrbit(cur);
   $('ro-frf').textContent = si(fr, 'Hz', 5);
   $('ro-forb').textContent = si(fo, 'Hz', 5);
-  $('ro-df').textContent = `${d >= 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(Math.abs(d) < 0.01 ? 3 : 2)} %`;
-  $('ro-df').classList.toggle('bad', Math.abs(d) > 1e-3);
-  const span = 0.02;
-  $('dev-mk').style.left = `${50 + 50 * Math.max(-1, Math.min(1, d / span))}%`;
-  $('dev-lo').textContent = '−2 %'; $('dev-hi').textContent = '+2 %';
   $('vc-badge').hidden = !fast;
 }
 
 // ── Loop ──
-const anim = { pos: 0, playing: true, t: 0 };
+const anim = { pos: 0, rf: 0, playing: true, t: 0 };   // pos: gap crossings; rf: RF cycles (inject off)
 let dirty = true;
-function changed() { compute(); refresh(); }
+function changed() { anim.pos = 0; anim.rf = 0; compute(); refresh(); }
 function refresh() { dirty = true; syncControls(); }
 function render() {
   const cur = Math.min(Math.floor(anim.pos), run.n - 1);
   drawDees(anim.pos);
-  drawK(cur); drawPhi(cur); if (variant === 'C') drawF(cur);
+  drawK(cur); ({ gapv: drawGapV, phi: drawPhi, ferr: drawFreq })[st.phiTab](cur);
   drawReadouts(cur);
   if (st.track) fSlider.sync();
 }
 function frame(t) {
   const dt = Math.min(0.1, (t - (anim.t || t)) / 1000); anim.t = t;
-  if (anim.playing) {
+  if (anim.playing && !st.inject) {
+    anim.rf = (anim.rf + dt * st.speed / RF_PER_SPEED) % 1;   // fields only: loop for ever
+    dirty = true;
+  } else if (anim.playing) {
     anim.pos += dt * st.speed * 2;
     if (anim.pos >= run.n - 1) { anim.pos = run.n - 1; anim.playing = false; syncControls(); }
     dirty = true;
@@ -683,12 +742,13 @@ new ResizeObserver(resize).observe(document.querySelector('.cy-grid'));
 Object.assign(COL, {
   surface: css('--fw-surface'), grid: css('--fw-grid'), axis: css('--fw-border-dk'), dim: css('--fw-text-dim'), ink: css('--fw-text'),
   K: css('--fw-blue'), phi: css('--fw-red'), fRF: css('--fw-orange'), fOrb: css('--fw-green'),
+  push: css('--fw-green'), brake: css('--fw-red'), plus: '#E2B3A6', minus: '#AFC2D6', odd: '#0E7C86', even: '#7A3E9D',   // the Linac's tube colours
 });
 compute();
-setVariant(variant);
+requestAnimationFrame(() => { resize(); refresh(); });
 syncControls();
 requestAnimationFrame(frame);
-window.__cy = { st, run, anim, changed, refresh, setVariant };
+window.__cy = { st, run, anim, changed, refresh };
 </script>
 </body>
 </html>
