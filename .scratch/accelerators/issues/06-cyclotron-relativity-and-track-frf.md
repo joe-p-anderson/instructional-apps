@@ -12,7 +12,7 @@ Waits on the ticket 04 verdict (via 05):
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Engine unit tests:
   - with relativity on and f_RF = rest-mass f_c, K_peak/mc² rises with V roughly as √V, within a stated band of √(qV/mc²), for protons and electrons;
