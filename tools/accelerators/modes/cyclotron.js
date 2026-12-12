@@ -22,7 +22,7 @@ import { button, h, section, slider, themeVars, toggle } from '../../../framewor
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { cyclotronFc, kinematics, readParticle, runCyclotron } from '../engine.js';
 import { particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
-import { redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
+import { redrawOnResize, snapshotOf, textPng, toolStyles } from '../draw.js';
 import { formatEnergy, formatNumber } from '../format.js';
 import { drawDees, drawEnergy, drawFrequency, drawGapVoltage, drawPhase, prefixed, si } from './cyclotron-draw.js';
 
@@ -54,7 +54,7 @@ const STATE_INFO = {
   detuning: { label: 'f_RF detuning from f_c (the slider; ignored while Track f_RF is on)', unit: '%' },
   track: { label: 'Track f_RF on (f_RF follows f_orbit)', unit: '' },
   inject: { label: 'Particles injected', unit: '' },
-  speed: { label: 'Speed (turns/s, or RF cycles/s with no particle)', unit: '' },
+  speed: { label: 'Speed', unit: 'turns/s, or RF cycles/s with no particle' },
   fc: { label: 'Cyclotron frequency f_c = qB/2πm (rest mass)', unit: 'Hz' },
   fRF: { label: 'RF frequency f_RF', unit: 'Hz' },
   fOrbit: { label: 'Orbital frequency f_orbit now (null with no particle)', unit: 'Hz' },
@@ -143,17 +143,8 @@ function rfControl({ value, fcOf, onChange, onLock }) {
   return { ...ctl, render };
 }
 
-/** The readouts as a PNG: one line per readout, as they read now. */
-function readoutsPng(el, colors) {
-  const lines = [...el.querySelectorAll('.acc-cyc-ro')].map((r) => [...r.children].map((c) => c.textContent).filter(Boolean).join('  '));
-  const cv = document.createElement('canvas');
-  cv.width = 420; cv.height = 22 * lines.length + 16;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = colors.background; ctx.fillRect(0, 0, cv.width, cv.height);
-  ctx.fillStyle = colors.ink; ctx.font = `14px ${colors.font.family}`; ctx.textBaseline = 'top';
-  lines.forEach((t, j) => ctx.fillText(t, 10, 8 + 22 * j));
-  return cv.toDataURL('image/png');
-}
+/** The readouts as text lines: one per readout, as they read now. */
+const readoutLines = (el) => [...el.querySelectorAll('.acc-cyc-ro')].map((r) => [...r.children].map((c) => c.textContent).filter(Boolean).join('  '));
 
 export function mount(container, setup = {}) {
   const changes = createEmitter();
@@ -380,7 +371,7 @@ export function mount(container, setup = {}) {
       { id: 'dees', label: 'Dees and spiral', snapshot: snapshotOf(cvDees, drawDeesCell) },
       { id: 'energy', label: 'K vs turn', snapshot: snapshotOf(cvEnergy, drawEnergyCell) },
       { id: 'phase', label: 'Gap voltage | φ at gap | Frequency', snapshot: snapshotOf(cvPhase, drawPhaseCell) },
-      { id: 'readouts', label: 'Readouts', snapshot: async () => readoutsPng(readoutsEl, colors) },
+      { id: 'readouts', label: 'Readouts', snapshot: async () => textPng(readoutLines(readoutsEl), colors) },
     ],
     serialize: () => Object.fromEntries(Object.entries(PARAMS).map(([k, c]) => [k, c.get()])),
     restore(saved = {}) {

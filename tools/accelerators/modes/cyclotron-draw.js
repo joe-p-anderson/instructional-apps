@@ -23,7 +23,10 @@ const RANGE = { max: 1e9, min: 1e-9 }; // the Cyclotron's prefixes: G … n
 export const prefixed = (x, unit, digits = 3) => prefixedIn(x, unit, digits, RANGE);
 export const si = (x, unit, digits = 3) => siIn(x, unit, digits, RANGE);
 
-const bold = (colors) => `bold ${Math.max(14, colors.font.size + 1)}px ${colors.font.family}`;
+// Text sizes follow the plot theme's font size (13 px, the floor for Display text): titles one
+// px larger, the dees' + / − half as large again.
+const px = (colors) => Math.max(13, colors.font.size);
+const bold = (colors) => `bold ${px(colors) + 1}px ${colors.font.family}`;
 
 const xMaxFor = (cur) => { const t = Math.max(cur / 2, 1); const s = roundStep(t, 4); return Math.max(5, Math.ceil(t / s) * s); };
 
@@ -307,7 +310,7 @@ export function drawDees(cv, colors, view) {
     ctx.fill(); ctx.restore(); ctx.stroke();
     if (!calm && rad > 40) {
       label(ctx, U > 0 ? '+' : '−', v.cx + side * 0.55 * rad, v.cy + 0.7 * rad,
-        { color: colors.ink, font: `bold 20px ${colors.font.family}`, W });
+        { color: colors.ink, font: `bold ${Math.round(px(colors) * 1.5)}px ${colors.font.family}`, W });
     }
   }
   if (inject) {

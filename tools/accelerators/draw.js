@@ -11,6 +11,8 @@
 //   niceTicks(lo, hi, n) -> { ticks, step }   the multiples of niceStep(hi − lo, n) in [lo, hi]
 //   redrawOnResize(root, draw) -> disconnect()
 //   snapshotOf(cv, draw) -> async () => PNG data URL
+//   textPng(lines, colors) -> PNG data URL of text lines (a readout strip's snapshot), at one px
+//       over the plot theme's font size
 //   toolStyles() -> the <link> to accelerators.css (every rule in it is scoped to .acc-tool)
 
 import { h } from '../../framework/v1/ui-kit.js';
@@ -71,5 +73,21 @@ export function redrawOnResize(root, draw) {
 }
 
 export const snapshotOf = (cv, draw) => async () => { draw(); return cv.toDataURL('image/png'); };
+
+export function textPng(lines, colors) {
+  const cv = document.createElement('canvas');
+  const size = Math.max(13, colors.font.size) + 1;
+  const font = `${size}px ${colors.font.family}`;
+  const lineH = Math.round(size * 1.6);
+  const measure = cv.getContext('2d');
+  measure.font = font;
+  cv.width = Math.max(420, Math.ceil(Math.max(0, ...lines.map((t) => measure.measureText(t).width))) + 20);
+  cv.height = lineH * lines.length + 16;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = colors.background; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = colors.ink; ctx.font = font; ctx.textBaseline = 'top';
+  lines.forEach((t, j) => ctx.fillText(t, 10, 8 + lineH * j));
+  return cv.toDataURL('image/png');
+}
 
 export const toolStyles = () => h('link', { rel: 'stylesheet', href: new URL('./accelerators.css', import.meta.url).href });
