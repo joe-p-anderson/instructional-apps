@@ -37,3 +37,7 @@ All variants share the Controls column (particle picker, Relativity toggle off b
 
 Checked with Playwright at 1366×768 in every variant (default, after stepping / playing / scrubbing, single quad, electron): no Display scrolls, all Display text is at least 13 px, the v > c badge shows and clears with Relativity, ← → switch variants, no page errors. Mockups get no tests, so no test was committed.
 
+
+**Review round 1: variant D (combined).** The instructor liked B's animation, C's side-by-side cross-sections (only entrance and cursor needed) and wanted the strong-focusing point among the steps. Settled: Back / Step buttons beside Play (not auto-pause); all six stops for a pair (entrance, quad 1, quad 2, x focus, strong focus at f²/d, y focus); the focal check as B's bracket on the side view plus A's strip under the Displays. D is now the default variant (`?variant=D`). Physics point it shows: after an equal-|f| pair the exit angle is the same in both planes, so at f²/d the cloud is round, at about d/f of its entrance size (the smallest it gets in both planes at once). The strip reports σx, σy there. That gives "overall focal point" the meaning f²/d, where the beam is round and smallest. Checked at 1366×768: no Display scrolls, Play / Step / Back work, no console errors.
+
+**Review round 1, addition:** D also has C's cursor control: a z (cursor) slider in the Cloud section, and the cursor can be dragged along the side view. Both pause Play. (Dragging quad 2 to set d stays C-only.)

@@ -18,6 +18,10 @@
     C  Filmstrip, scrubbed: side view on top, a row of cross-sections (entrance, quad 1, quad 2,
        cursor) below; drag the cursor (or quad 2, to set d) on the side view; lattice as four
        buttons; the focal check in the Controls column.
+    D  Combined (review of A–C): B's stacked layout and animation, with Back / Step beside Play
+       through six stops (entrance, quad 1, quad 2, x focus, strong focus at f²/d, y focus); two
+       cross-sections below (entrance, held for comparison, and the cursor); the focal check as
+       B's bracket plus a strip under the Displays; a z slider, or drag the cursor on the side view.
 
   Run: node scripts/static-server.js 4173, then open
   http://localhost:4173/tools/accelerators/quadrupole.prototype.html
@@ -65,6 +69,10 @@
   body[data-variant="B"] .qp-grid { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 0.85fr) minmax(0, 1fr); }
   body[data-variant="B"] #d-side { grid-column: 1 / span 2; }
   body[data-variant="C"] .qp-grid { grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); }
+  body[data-variant="D"] .qp-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 0.9fr) minmax(0, 1fr) auto; }
+  body[data-variant="D"] #d-side, body[data-variant="D"] .qp-strip { grid-column: 1 / span 2; }
+  .qp-stops li.qp-strong { color: var(--fw-green); }
+  .qp-stops li.qp-strong[aria-current="true"] { box-shadow: inset 3px 0 0 var(--fw-green); }
   .qp-film { display: flex; gap: 0; }
   .qp-film > div { position: relative; flex: 1; min-width: 0; border-right: 1px solid var(--fw-border); }
   .qp-film > div:last-child { border-right: none; }
@@ -197,9 +205,9 @@ const fmtP = (p) => p >= 1000 ? `${sig(p / 1000)} GeV/c` : p >= 1 ? `${sig(p)} M
 const fmtL = (m) => Math.abs(m) >= 1 ? `${sig(m)} m` : Math.abs(m) >= 0.01 ? `${sig(m * 100)} cm` : `${sig(m * 1000)} mm`;
 
 /* ───────────────────────── Variants ───────────────────────── */
-const VARIANTS = { A: 'Beside, stepped', B: 'Stacked, animated', C: 'Filmstrip, scrubbed' };
+const VARIANTS = { A: 'Beside, stepped', B: 'Stacked, animated', C: 'Filmstrip, scrubbed', D: 'Combined' };
 let variant = new URLSearchParams(location.search).get('variant')?.toUpperCase();
-if (!VARIANTS[variant]) variant = 'A';
+if (!VARIANTS[variant]) variant = 'D';
 
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -239,7 +247,7 @@ function controlsHTML() {
   if (variant === 'A') {
     lat = `<div class="fw-select"><label for="c-lat">Lattice</label><select id="c-lat">${[['F', 'Single F'], ['D', 'Single D'], ['FD', 'Pair FD'], ['DF', 'Pair DF']]
       .map(([v, t]) => `<option value="${v}" ${v === S.lattice ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
-  } else if (variant === 'B') {
+  } else if (variant === 'B' || variant === 'D') {
     lat = seg('c-n', [['1', 'Single'], ['2', 'Pair']], String(S.lattice.length), 'Number of quads')
       + `<div class="qp-row" style="margin-bottom:4px"><span class="fw-hint">Quad 1</span></div>`
       + seg('c-first', [['F', 'F (focus x)'], ['D', 'D (focus y)']], S.lattice[0], 'Quad 1 type');
@@ -265,6 +273,17 @@ function controlsHTML() {
       <button class="fw-button" id="c-end" type="button">Run to end</button></div>
       ${slider('c-speed', 'speed', '', 0.25, 4, 0.25, S.speed, `${S.speed}×`)}
       <div class="fw-hint">Slows inside each quad so the force arrows can be read.</div></div>`;
+  } else if (variant === 'D') {
+    cloud = `<div class="fw-section"><div class="fw-section-label">Cloud</div>
+      <ol class="qp-stops" id="r-stops"></ol>
+      <div class="qp-btns"><button class="fw-button" id="c-back" type="button">◀ Back</button>
+      <button class="fw-button" id="c-step" type="button">Step ▶</button>
+      <button class="fw-reset" id="c-reset" type="button" title="Back to the entrance">↺</button></div>
+      <div class="qp-btns"><button class="fw-button" id="c-play" type="button">${S.playing ? 'Pause' : 'Play'}</button>
+      <button class="fw-button" id="c-end" type="button">Run to end</button></div>
+      ${slider('c-speed', 'speed', '', 0.25, 4, 0.25, S.speed, `${S.speed}×`)}
+      ${slider('c-z', 'z (cursor)', 'm', 0, 1, 0.001, 0, '')}
+      <div class="fw-hint">Or drag the cursor in the side view.</div></div>`;
   } else {
     cloud = `<div class="fw-section"><div class="fw-section-label">Cloud</div>
       ${slider('c-z', 'z', 'm', 0, 1, 0.001, 0, '')}
@@ -288,17 +307,26 @@ function displaysHTML() {
       <div class="fw-display" id="d-xsec"><canvas id="cv-xsec" aria-label="Cross-section (x–y)"></canvas></div>
       <div class="fw-display qp-card" id="r-focal"></div></div>`;
   }
+  if (variant === 'D') {
+    return `${badge}<div class="qp-grid">
+      <div class="fw-display" id="d-side"><canvas id="cv-side" aria-label="Side view along z"></canvas></div>
+      <div class="fw-display" id="d-entry"><canvas id="cv-entry" aria-label="Cross-section at the entrance"></canvas></div>
+      <div class="fw-display" id="d-xsec"><canvas id="cv-xsec" aria-label="Cross-section at the cursor"></canvas></div>
+      <div class="fw-display qp-strip" id="r-focal"></div></div>`;
+  }
   return `${badge}<div class="qp-grid">
     <div class="fw-display" id="d-side"><canvas id="cv-side" aria-label="Side view along z"></canvas></div>
     <div class="fw-display qp-film" id="d-film"></div></div>`;
 }
 
-/* ───────────────────────── Stops (variant A) ───────────────────────── */
+/* ───────────────────────── Stops (variants A and D) ───────────────────────── */
 function stops(M) {
   const s = [{ z: 0, label: 'Entrance' }];
   M.quads.forEach((q) => s.push({ z: q.z, label: `Quad ${q.n} (${q.type})` }));
   if (M.fx != null && M.last.z + M.fx <= M.zEnd) s.push({ z: M.last.z + M.fx, label: 'x focus' });
   if (M.fy != null && M.last.z + M.fy <= M.zEnd) s.push({ z: M.last.z + M.fy, label: 'y focus' });
+  // D only: the strong-focusing point, f²/d past quad 2, where the beam is round and smallest in both planes.
+  if (variant === 'D' && M.ftot != null && M.last.z + M.ftot <= M.zEnd) s.push({ z: M.last.z + M.ftot, label: 'Strong focus (f²/d)', strong: true });
   s.sort((a, b) => a.z - b.z);
   if (s.length < M.quads.length + 2) s.push({ z: M.zEnd, label: 'Exit' });
   return s;
@@ -543,6 +571,17 @@ function focalHTML(M, compact) {
   return `<span>Past Q2: <span class="qp-x">x focus</span> <b>${x}</b>, <span class="qp-y">y focus</span> <b>${y}</b>${sep}mean <b>${mean != null ? fmtL(mean) : 'none'}</b>${sep}1/f_total = d/f², so f_total = f²/d = <b>${fmtL(M.ftot)}</b> ${ok ? '<span class="qp-ok">✓</span>' : ''}</span>`;
 }
 
+/** rms beam sizes (mm) at z. */
+function sizes(M, z) {
+  const rx = rays(M.quads, z, 'ix'), ry = rays(M.quads, z, 'iy');
+  return [Math.hypot(rx.C * SIGMA, rx.S * SIGMA_P), Math.hypot(ry.C * SIGMA, ry.S * SIGMA_P)];
+}
+function strongHTML(M) {
+  if (M.quads.length === 1) return focalHTML(M, false);
+  const [sx, sy] = sizes(M, M.last.z + M.ftot);
+  return `${focalHTML(M, false)}<span>At f²/d: σx <b>${sig(sx, 2)} mm</b>, σy <b>${sig(sy, 2)} mm</b> (entrance ${SIGMA} mm): round, about d/f = <b>${sig(S.d / M.f, 2)}</b> of its entrance size</span>`;
+}
+
 /* ───────────────────────── Render ───────────────────────── */
 let M;
 function update() {
@@ -568,6 +607,17 @@ function update() {
     drawXsec($('cv-xsec'), M, S.z);
     $('r-focal').innerHTML = `<h3>Focal check</h3>${focalHTML(M, true)}${M.quads.length === 2 ? `<p class="qp-dim" style="margin:10px 0 0">The bracket on the side view runs from Q2 to f²/d; the green ring marks it.</p>` : ""}`;
     $('c-play').textContent = S.playing ? 'Pause' : 'Play';
+  } else if (variant === 'D') {
+    const st = stops(M);
+    const at = st.findIndex((s) => Math.abs(s.z - S.z) < 1e-6 * M.zEnd + 1e-9);
+    $('r-stops').innerHTML = st.map((s, i) => `<li class="${s.strong ? 'qp-strong' : ''}" ${i === at ? 'aria-current="true"' : ''}>${s.label} <span class="qp-dim">z = ${sig(s.z, 3)} m</span></li>`).join('');
+    $('c-back').disabled = S.z <= 1e-9; $('c-step').disabled = !st.some((s) => s.z > S.z + 1e-9);
+    drawSide($('cv-side'), M, { cursor: S.z, bracket: true });
+    drawXsec($('cv-entry'), M, 0, { title: 'Entrance: z = 0 m' });
+    drawXsec($('cv-xsec'), M, S.z, at >= 0 ? { title: `${st[at].label}: z = ${sig(S.z, 3)} m` } : {});
+    $('r-focal').innerHTML = strongHTML(M);
+    $('c-play').textContent = S.playing ? 'Pause' : 'Play';
+    $('c-z').max = M.zEnd; $('c-z').value = S.z; $('c-z-v').textContent = `${sig(S.z, 3)} m`;
   } else {
     drawSide($('cv-side'), M, { cursor: S.z });
     const film = $('d-film');
@@ -606,23 +656,30 @@ function bind() {
     const f = e.target.closest('button')?.dataset.v; if (!f) return;
     setLattice(S.lattice.length === 1 ? f : f + (f === 'F' ? 'D' : 'F'));
   });
-  on('c-step', 'click', () => { S.stop++; update(); });
-  on('c-back', 'click', () => { S.stop = Math.max(0, S.stop - 1); update(); });
+  if (variant === 'D') {
+    // Step / Back jump to the next / previous stop from wherever the cloud is (pausing Play).
+    on('c-step', 'click', () => { S.playing = false; const s = stops(M).find((s) => s.z > S.z + 1e-9); if (s) S.z = s.z; update(); });
+    on('c-back', 'click', () => { S.playing = false; const s = stops(M).filter((s) => s.z < S.z - 1e-9).pop(); S.z = s ? s.z : 0; update(); });
+  } else {
+    on('c-step', 'click', () => { S.stop++; update(); });
+    on('c-back', 'click', () => { S.stop = Math.max(0, S.stop - 1); update(); });
+  }
   on('c-reset', 'click', () => { S.stop = 0; S.z = 0; S.playing = false; update(); });
   on('c-play', 'click', () => { if (S.z >= M.zEnd) S.z = 0; S.playing = !S.playing; update(); if (S.playing) loop(); });
   on('c-end', 'click', () => { S.playing = false; S.z = M.zEnd; update(); });
   on('c-speed', 'input', (e) => { S.speed = Number(e.target.value); $('c-speed-v').textContent = `${S.speed}×`; });
-  on('c-z', 'input', (e) => { S.z = Number(e.target.value); update(); });
+  on('c-z', 'input', (e) => { S.playing = false; S.z = Number(e.target.value); update(); });
 
-  // Variant C: drag the cursor, or quad 2 (sets d), on the side view.
-  if (variant === 'C') {
+  // Variant C: drag the cursor, or quad 2 (sets d), on the side view. Variant D: the cursor only.
+  if (variant === 'C' || variant === 'D') {
     const cv = $('cv-side'); let drag = null;
     const zAt = (e) => { const r = cv.getBoundingClientRect(); return ((e.clientX - r.left - sideGeom.ml) / sideGeom.pw) * sideGeom.zEnd; };
     cv.style.cursor = 'ew-resize';
     cv.addEventListener('pointerdown', (e) => {
       const z = zAt(e);
       const q2 = M.quads[1];
-      drag = q2 && Math.abs(sideGeom.X(z) - sideGeom.X(q2.z)) < 10 ? 'd' : 'z';
+      drag = variant === 'C' && q2 && Math.abs(sideGeom.X(z) - sideGeom.X(q2.z)) < 10 ? 'd' : 'z';
+      S.playing = false;
       cv.setPointerCapture(e.pointerId); move(e);
     });
     const move = (e) => {
@@ -640,7 +697,7 @@ function bind() {
 // Variant B: the cloud's animation, slowed inside each quad.
 let last = 0;
 function loop(t) {
-  if (!S.playing || variant !== 'B') return;
+  if (!S.playing || (variant !== 'B' && variant !== 'D')) return;
   if (t && last) {
     const dt = Math.min(0.05, (t - last) / 1000);
     const slow = inQuad(M, S.z) ? 0.15 : 1;
