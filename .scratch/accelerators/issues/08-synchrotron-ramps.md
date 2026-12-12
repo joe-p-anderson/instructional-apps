@@ -19,7 +19,7 @@ See [spec](../spec.md): Synchrotron Mode, The accelerator engine (Synchrotron), 
 
 **Blocked by:** 01, 07
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Engine unit tests:
   - with both ramps on, r = ρ, B = p/qρ and f = v/C every turn, in both kinematics;
