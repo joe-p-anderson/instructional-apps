@@ -29,7 +29,7 @@ See [spec](../spec.md): Quadrupole Mode, The accelerator engine (Quadrupole), St
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Engine unit tests:
   - f = p/(qgℓ);
