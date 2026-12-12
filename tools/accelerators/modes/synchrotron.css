@@ -8,10 +8,11 @@
   font-size: 14px; color: var(--fw-text-dim);
 }
 .acc-tool[data-mode="synchrotron"] .acc-sy-readouts .fw-metric-value { color: var(--fw-blue); font-weight: bold; font-variant-numeric: tabular-nums; }
-.acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="reachedTarget"] .fw-metric-value { color: var(--fw-green); }
+.acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="bMaxReached"] .fw-metric-value { color: var(--fw-green); }
 .acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="hitWall"] .fw-metric-value,
 .acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="lostPhase"] .fw-metric-value,
-.acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="injectedAboveTarget"] .fw-metric-value { color: var(--fw-red); }
+.acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="injectedAboveBmax"] .fw-metric-value,
+.acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="radiationCeiling"] .fw-metric-value { color: var(--fw-red); }
 .acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="ready"] .fw-metric-value,
 .acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="running"] .fw-metric-value { color: var(--fw-text-dim); font-weight: normal; font-style: italic; }
 
@@ -23,7 +24,8 @@
 .acc-tool[data-mode="synchrotron"] .acc-sy-cell > .fw-display { position: relative; min-height: 0; }
 .acc-tool[data-mode="synchrotron"] .acc-sy-ring { flex: 1; }
 .acc-tool[data-mode="synchrotron"] .acc-sy-pipe { flex: 0 0 76px; border-top: none; }
-.acc-tool[data-mode="synchrotron"] .acc-sy-ramps { flex: 1; border-top: none; }
+.acc-tool[data-mode="synchrotron"] .acc-sy-plot { flex: 1; border-top: none; }
+.acc-tool[data-mode="synchrotron"] .acc-sy-plot[hidden] { display: none; }
 .acc-tool[data-mode="synchrotron"] .acc-sy-tabs { flex: 0 0 auto; display: flex; border: 1.5px solid var(--fw-border-dk); border-bottom: 1px solid var(--fw-border-dk); background: var(--fw-surface); }
 .acc-tool[data-mode="synchrotron"] .acc-sy-tabs .fw-tab { bottom: 0; font-size: 14px; padding: 5px 12px 4px; }
 .acc-tool[data-mode="synchrotron"] .acc-canvas { position: absolute; inset: 0; }
