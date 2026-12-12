@@ -7,6 +7,7 @@
 //   circumference(rho, r = rho) -> the path length of one turn when the arcs have radius r (m)
 //   radiationLoss(particle, K, rho, relativistic) -> the loss per turn U (eV) at energy K (eV):
 //       Larmor U = q²v³/(3ε₀c³ρ) with relativity off, Liénard U = q²β³γ⁴/(3ε₀ρ) with it on
+//   SYNCHROTRON_OUTCOMES -> every outcome id a run can end with (listed under Outcomes below)
 //   runSynchrotron({ particle, rho, Kinj, V, rampB, rampF, Bmax, relativistic, coarse })
 //       rho (m), Kinj (eV), V (cavity volts), Bmax (T, where the ramp ends), coarse: 'auto'
 //       (default), true or false (see below).
@@ -47,6 +48,8 @@ export const COARSE_FROM = 1e6; // turns
 export const EPSILON_0 = 8.8541878128e-12; // F/m, CODATA 2018
 const MAX_SAMPLES = 4000; // samples kept are between MAX_SAMPLES and 2·MAX_SAMPLES
 const MAX_STEPS = 200000;
+/** Every outcome id a run can end with (see runSynchrotron). */
+export const SYNCHROTRON_OUTCOMES = Object.freeze(['injectedAboveBmax', 'hitWall', 'bMaxReached', 'radiationCeiling', 'lostPhase', 'stopped']);
 const PHASE_STEP = 0.01; // rad of slip per coarse step, at most
 const X_STEP = PIPE_HALF_WIDTH / 15; // m of orbit drift per coarse step, at most
 const CEILING_FRACTION = 0.99; // the run has stalled once U reaches this fraction of qV

@@ -12,7 +12,7 @@
 //   gamma, fasterThanLight, B, Bneeded (T), fRF, fNeeded (Hz), x (m), phi (°), turns, gainPerTurn
 //   and lossPerTurn (the radiation loss U, eV), outcome ('ready', 'running', then the run's
 //   outcome once the play head reaches its end: 'bMaxReached', 'radiationCeiling', 'hitWall',
-//   'lostPhase' or 'injectedAboveBmax').
+//   'lostPhase', 'injectedAboveBmax' or 'stopped', the engine's step-limit safeguard).
 // Controls: Beam: 'particle', 'relativity' and the beam readouts; Ring: 'rho', 'Kinj', 'V',
 //   'Bmax', 'rampB', 'rampF'; Time: 'play', 'reset', 'runToEnd' and 'speed' ("Plays in", 3–120 s: the
 //   whole run plays in that time; the dot laps at β laps per second, one animated lap standing
@@ -56,7 +56,10 @@ const OUTCOME_TEXT = {
   hitWall: () => 'hit the outer wall',
   lostPhase: () => 'lost phase',
   injectedAboveBmax: () => 'B_max is below the injection field',
+  stopped: (K) => `stopped at the step limit at K = ${si(K, 'eV')}`, // the engine's safeguard
 };
+/** The outcome line for an outcome id of the engine's run, at the run's final K (eV). */
+export const outcomeText = (outcomeId, K) => OUTCOME_TEXT[outcomeId](K);
 
 const STATE_INFO = {
   mode: { label: 'Mode', unit: '' },
@@ -83,7 +86,7 @@ const STATE_INFO = {
   turns: { label: 'Turns', unit: '' },
   gainPerTurn: { label: 'Energy gain per turn, qV sin φ', unit: 'eV' },
   lossPerTurn: { label: 'Radiation loss per turn U (Larmor, or Liénard with relativity on)', unit: 'eV' },
-  outcome: { label: 'Outcome (ready, running, bMaxReached, radiationCeiling, hitWall, lostPhase, injectedAboveBmax)', unit: '' },
+  outcome: { label: 'Outcome (ready, running, bMaxReached, radiationCeiling, hitWall, lostPhase, injectedAboveBmax, stopped)', unit: '' },
 };
 
 const capitalized = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -222,7 +225,7 @@ export function mount(container, setup = {}) {
     return {
       run, cur, shown, lap: cur.n / turnsPerLap(), Bmax: Bmax.get(), particle: particle.get(), relativistic: relativity.get(),
       V: V.get() * 1e3, Vrange: [RANGES.V.min * 1e3, RANGES.V.max * 1e3],
-      ended: ended(), outcomeText: capitalized(OUTCOME_TEXT[run.outcome.id](run.outcome.K)),
+      ended: ended(), outcomeText: capitalized(outcomeText(run.outcome.id, run.outcome.K)),
       layers: Object.fromEntries(LAYER_IDS.map((lid) => [lid, layers[lid].get()])), colors: colors.quantities,
     };
   }
@@ -246,7 +249,7 @@ export function mount(container, setup = {}) {
     readouts.gain.update(si(s.gain, 'eV'));
     readouts.loss.update(si(s.loss, 'eV'));
     const oc = outcomeId();
-    readouts.outcome.update(oc === 'ready' ? 'ready' : oc === 'running' ? 'running…' : OUTCOME_TEXT[oc](run.outcome.K));
+    readouts.outcome.update(oc === 'ready' ? 'ready' : oc === 'running' ? 'running…' : outcomeText(oc, run.outcome.K));
     readouts.outcome.el.dataset.outcome = oc;
     const M = turnsPerLap();
     playNote.textContent = `This run: ${run.turns.toLocaleString('en-US')} turns in ${si(run.tEnd, 's')}. It plays in `

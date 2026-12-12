@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { C, E_CHARGE, kinematics, radiationLoss, runSynchrotron, synchrotronAt } from '../../../tools/accelerators/engine.js';
+import { C, E_CHARGE, kinematics, radiationLoss, runSynchrotron, synchrotronAt, SYNCHROTRON_OUTCOMES } from '../../../tools/accelerators/engine.js';
 
 const close = (a, b, rel, msg) => assert.ok(Math.abs(a - b) <= Math.abs(b) * rel, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -211,4 +211,15 @@ test('B_max below the injection field ends the run at once', () => {
   const run = runSynchrotron({ ...RING, particle: 'proton', Bmax: 0.05 }); // a 50 MeV proton needs 0.10 T
   assert.equal(run.outcome.id, 'injectedAboveBmax');
   assert.equal(run.turns, 0);
+});
+
+test('the Synchrotron Mode has an outcome line for every outcome the engine can return, the safeguard included', async () => {
+  const { outcomeText } = await import('../../../tools/accelerators/modes/synchrotron.js');
+  for (const id of SYNCHROTRON_OUTCOMES) {
+    const text = outcomeText(id, 2.5e9);
+    assert.equal(typeof text, 'string', id);
+    assert.ok(text.length > 0, id);
+  }
+  assert.ok(SYNCHROTRON_OUTCOMES.includes('stopped'));
+  assert.match(outcomeText('stopped', 2.5e9), /2\.5 GeV/);
 });
