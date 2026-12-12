@@ -153,17 +153,23 @@ A drift-tube (Wideröe-style) linac. Gaps are thin, and adjacent gaps see opposi
 
 - **Controls:**
   - Quad gradient g (T/m) and length ℓ.
-  - **Lattice:** a single quad (F or D) or a pair (FD or DF), with spacing d.
+  - **Lattice:** Single | Pair, plus Quad 1 F (focus x) | D (focus y); a pair is quad 1 then the opposite type, with spacing d (a slider).
   - Beam momentum p, entered as kinetic energy with p computed from it; uses the shared particle and relativity setting.
   - A readout of the focal length **f = p/(q·g·ℓ)**.
-- **Displays:**
+  - **Cloud** (the shared time Controls plus stepping and a cursor):
+    - Play / Pause / Reset, speed and Run to end carry the cloud along z, slowing inside each quad so the force arrows can be read.
+    - **Back / Step** beside Play jump the cloud to the previous / next stop from wherever it is. The stops are listed: Entrance, Quad 1, Quad 2, x focus, **Strong focus (f²/d)**, y focus (a single quad: Entrance, Quad 1, its focus, or the exit), the strong-focus stop picked out in green.
+    - A **z (cursor)** slider, or drag the cursor along the side view. Stepping, the slider and dragging all pause Play.
+- **Overall focal point** (settled at review, ticket 10): **f²/d past quad 2**, the strong-focusing point. With an equal-|f| pair the x and y foci land at f²/d − f and f²/d + f, but the exit angle is the same in both planes, so at f²/d the beam is round and about d/f of its entrance size: the smallest it gets in both planes at once. The x and y foci are shown too.
+- **Displays** (variant D, ticket 10): the side view across the top; under it, two cross-sections side by side (**Entrance**, held for comparison, and **Cursor**); a focal-check strip under both.
   - **Cross-section (x–y):**
     - the four pole tips, field lines and force arrows on the particles;
     - a **Gaussian cloud** of non-interacting beam particles that squashes into an ellipse (focused in one plane, defocused in the other) as it passes a quad.
-    - A control steps or animates the cloud through quad 1, then quad 2.
-  - **Side view along z:** thin-lens x and y beam envelopes through the lattice.
+    - The Entrance panel always shows z = 0; the Cursor panel follows the cloud and is titled with the stop's name when the cloud is on one.
+  - **Side view along z:** thin-lens x and y beam envelopes (2σ) through the lattice, the pole pieces, the beam pipe, the x and y foci, and the cursor.
     - With one quad, x converges while y diverges (or the reverse).
-    - With a pair, both converge. The overall focal point is marked and checked against **1/f_total = d/f²** (equal and opposite f), tying back to the optics bench.
+    - With a pair, both converge. The overall focal point (f²/d) is marked with a green ring and a bracket from Q2 labelled with f²/d and the mean of the foci, checked against **1/f_total = d/f²** (equal and opposite f), tying back to the optics bench.
+  - **Focal-check strip:** the x and y foci past Q2, their mean, f_total = f²/d with a ✓, and σx, σy at f²/d against the entrance size (round, about d/f of it). With one quad it says which plane focuses at f and that a pair focuses both.
 
 ## User Stories
 
@@ -291,7 +297,7 @@ A pure module (or a small family of pure modules behind one interface) with no D
 - **Linac:** built (yes/no), each L_n and the total length, K at each gap and the final K, φ at each gap (−180° to +180°), total K/q, and the gap the run stopped at if K reached 0.
 - **Cyclotron:** f_c (rest), f_RF and its detuning, f_orbit, turns, the outcome (extracted / stalled), K_peak and K_peak/mc², and the predicted K_max (at R_ext).
 - **Synchrotron:** B, f_RF, the required B and f, turns, the outcome, the loss per turn U and the gain per turn.
-- **Quadrupole:** f for each quad, the lattice, and the overall focal length and focal point.
+- **Quadrupole:** f for each quad, the lattice, the overall focal length f_total = f²/d and focal point (f²/d past quad 2), and the x and y foci.
 
 These leave room for a later Activity's Conditions and State-expression keys (ADR 0005).
 
@@ -373,7 +379,7 @@ Good tests check behaviour through a public seam, not internals. There are two s
   - **Linac:** the compressed scale for long machines; table placement. Settled at review (ticket 02): variant A, the whole machine to scale with zoom.
   - **Cyclotron:** how dense the spiral can get before it needs zoom or decimation. Settled at review (ticket 04): variant A, a decimated spiral.
   - **Synchrotron:** how exaggerated the orbit offset and pipe are; turn sampling for very long runs. Settled at review (ticket 07): variant B with A's automatic labelled exaggeration on the ring and a true-scale pipe strip; the pipe fixed at ±30 mm; time-compressed playback with the dot's speed proportional to v (see Playback).
-  - **Quadrupole:** cross-section beside or above the side view; stepping vs animating the cloud.
+  - **Quadrupole:** cross-section beside or above the side view; stepping vs animating the cloud. Settled at review (ticket 10): variant D, B's stacked layout and animation with Back / Step through six stops including the strong focus at f²/d, entrance and cursor cross-sections side by side, and a cursor slider / drag.
 - **Physics notes for the worksheet** (not built into the Tool):
   - Lawrence's 37-inch: p = √(2mK) ≈ 173 MeV/c for 8 MeV deuterons, so B = p/(0.3R) ≈ 1.5 T at R = 0.39 m.
   - LHC ramp: about 11.2 kHz × about 20 min ≈ 10⁷ turns at about 0.5 MeV per turn.

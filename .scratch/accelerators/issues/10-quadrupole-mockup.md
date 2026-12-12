@@ -14,14 +14,26 @@ Spec: .scratch/accelerators/spec.md (vocabulary from GLOSSARY.md; respects ADRs 
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** done
 
 - [x] The mockup shows the shared particle picker, the Relativity toggle (off by default), the v > c badge and, where relevant, the time Controls (Play / Pause / Reset, speed, Run to end) in the `side` layout
 - [x] Every Display listed for the Quadrupole Mode in the spec appears, with stand-in data that moves when the Controls change
 - [x] The Displays don't scroll at 1366×768, and drawn text is at least 13 px
 - [x] The mockup is marked as a prototype and is not linked from any listing
-- [ ] The instructor has reviewed and approved it; the verdict is recorded under `## Answer` here, and any changes are written back into the spec
-- [ ] After approval, the prototype moves to the throwaway branch `prototype/accelerators-quadrupole` and is deleted from `accelerators`
+- [x] The instructor has reviewed and approved it; the verdict is recorded under `## Answer` here, and any changes are written back into the spec
+- [x] After approval, the prototype moves to the throwaway branch `prototype/accelerators-quadrupole` and is deleted from `accelerators`
+
+## Answer
+
+**Approved (2026-12-12): variant D**, built during the review from the instructor's picks (see the review-round comments below). The decisions are written into the spec (Quadrupole Mode, State, mockup scope) and ticket 11.
+
+- **Layout:** B's: the side view across the top. Under it, C's side-by-side cross-sections cut to two: **Entrance** (held for comparison) and **Cursor**. A focal-check strip under both.
+- **Cloud motion:** B's animation (Play / Pause / Reset, speed, Run to end, slowing inside each quad), with **Back / Step** beside Play (not auto-pausing) and C's cursor control (a z slider, or drag the cursor on the side view). Dragging quad 2 to set d is not kept.
+- **Stops:** Entrance, Quad 1, Quad 2, x focus, **Strong focus (f²/d)**, y focus, the strong-focus stop in green. The strong-focusing point had to be a stop so the point comes across.
+- **Lattice:** B's Single | Pair plus Quad 1 F | D, with a d slider.
+- **Overall focal point:** f²/d past quad 2. There the beam is round and about d/f of its entrance size (the exit angle is the same in both planes), which is the smallest it gets in both planes at once. The x and y foci are still shown and published.
+- **Focal check:** B's bracket from Q2 to f²/d on the side view, plus A's strip (x and y foci, their mean, f²/d with a ✓, and σx, σy at f²/d against the entrance).
+- The prototype is kept on `prototype/accelerators-quadrupole` and removed from `accelerators`.
 
 ## Comments
 
