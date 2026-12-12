@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { C, E_CHARGE, kinematics, runSynchrotron, synchrotronAt } from '../../../tools/accelerators/engine.js';
+import { C, E_CHARGE, kinematics, radiationLoss, runSynchrotron, synchrotronAt } from '../../../tools/accelerators/engine.js';
 
 const close = (a, b, rel, msg) => assert.ok(Math.abs(a - b) <= Math.abs(b) * rel, `${msg ?? ''} ${a} vs ${b}`);
 
@@ -34,7 +34,7 @@ test('with both ramps on the orbit stays at ρ, and B = p/qρ and f = v/C every 
         close(s.fNeeded, need.f, 1e-12, 'needed f');
         close(s.phi, 90, 1e-12, 'on crest');
       }
-      assert.equal(run.outcome.id, 'reachedTarget', `${machine.particle} relativistic=${relativistic}`);
+      assert.equal(run.outcome.id, 'bMaxReached', `${machine.particle} relativistic=${relativistic}`);
     }
   }
 });
@@ -79,7 +79,7 @@ test('with f_RF frozen the beam speeds up past the RF, the phase slips off crest
 
 test('turning a ramp off changes the outcome; Newtonian kinematics needs both ramps too', () => {
   const outcomes = [[true, true], [false, true], [true, false]].map(([rampB, rampF]) => runSynchrotron({ ...PROTON, rampB, rampF }).outcome.id);
-  assert.deepEqual(outcomes, ['reachedTarget', 'hitWall', 'lostPhase']);
+  assert.deepEqual(outcomes, ['bMaxReached', 'hitWall', 'lostPhase']);
 });
 
 test('a ramp ends at B_max: the target K is where p/qρ reaches B_max', () => {
@@ -99,6 +99,7 @@ test('the coarse step agrees with turn by turn where they overlap', () => {
     { ...PROTON, rampF: false, V: 0.1 }, // a slow phase slip
     { ...PROTON, rampF: false, V: 0.1, rho: 100, Kinj: 1e9, relativistic: true },
     { ...PROTON, particle: 'electron', rho: 2, Kinj: 5e6, V: 50, Bmax: 0.05, relativistic: true },
+    { ...PROTON, particle: 'electron', relativistic: true }, // the radiation ceiling
   ];
   for (const m of machines) {
     const fine = runSynchrotron({ ...m, coarse: false });
@@ -112,8 +113,9 @@ test('the coarse step agrees with turn by turn where they overlap', () => {
     for (const s of rough.samples.filter((_, i) => i % 50 === 0)) {
       const f = nearest(fine.samples, s.n);
       if (Math.abs(f.n - s.n) > fine.turns / 2000) continue;
-      close(s.K, f.K, 0.005, `K at turn ${s.n}`);
-      close(s.t, f.t, 0.005, `t at turn ${s.n}`);
+      const dn = s.n - f.n; // carry the turn-by-turn sample on to the coarse sample's turn
+      close(s.K, f.K + dn * (f.gain - f.loss), 0.005, `K at turn ${s.n}`);
+      close(s.t, f.t + dn / f.fOrbit, 0.005, `t at turn ${s.n}`);
       assert.ok(Math.abs(s.phi - f.phi) < 2, `φ at turn ${s.n}: ${s.phi} vs ${f.phi}`);
       assert.ok(Math.abs(s.x - f.x) < 1e-3, `x at turn ${s.n}`);
     }
@@ -122,7 +124,7 @@ test('the coarse step agrees with turn by turn where they overlap', () => {
 
 test('a run of a million turns or more steps coarsely, and still reaches the target on crest', () => {
   const run = runSynchrotron({ ...PROTON, rho: 4000, Kinj: 450e9, V: 8e6, Bmax: 8.3, relativistic: true }); // LHC-like
-  assert.equal(run.outcome.id, 'reachedTarget');
+  assert.equal(run.outcome.id, 'bMaxReached');
   assert.ok(run.coarse);
   assert.ok(run.turns > 1e6, `${run.turns} turns`);
   assert.ok(run.samples.length <= 8001);
@@ -140,4 +142,73 @@ test('synchrotronAt gives the run at a time between its samples, held at the end
   close(mid.n, (a.n + b.n) / 2, 1e-9, 'turn halfway');
   assert.equal(synchrotronAt(run, -1).n, 0);
   assert.deepEqual(synchrotronAt(run, run.tEnd * 2), run.samples.at(-1));
+});
+
+/* ── Radiation (ticket 09) ── */
+
+const EPS0 = 8.8541878128e-12; // F/m, CODATA 2018
+const M_E = 9.1093837015e-31; // kg
+
+test('relativity off: the loss per turn is Larmor, U = q²v³/(3ε₀c³ρ)', () => {
+  // A 1 keV electron on ρ = 1 m: v = √(2K/m), U in joules, then in eV.
+  const K = 1e3;
+  const v = Math.sqrt((2 * K * E_CHARGE) / M_E);
+  const U = (E_CHARGE ** 2 * v ** 3) / (3 * EPS0 * C ** 3 * 1) / E_CHARGE;
+  close(radiationLoss('electron', K, 1, false), U, 1e-6, 'Larmor U');
+  // U ∝ 1/ρ.
+  close(radiationLoss('electron', K, 10, false), U / 10, 1e-6, 'U ∝ 1/ρ');
+});
+
+test('at equal Newtonian K an electron loses (m_p/m_e)^{3/2} times more than a proton', () => {
+  const ratio = (938.27208816 / 0.51099895) ** 1.5; // ≈ 7.9 × 10⁴
+  for (const K of [1e3, 1e6, 1e9]) close(radiationLoss('electron', K, 5, false) / radiationLoss('proton', K, 5, false), ratio, 1e-9, `K = ${K}`);
+});
+
+test('Liénard reduces to Larmor as β → 0, and exceeds it by γ⁴ (β/β_N)³ fast', () => {
+  for (const K of [1, 100, 1e3]) close(radiationLoss('electron', K, 2, true), radiationLoss('electron', K, 2, false), 1e-2, `K = ${K} eV`);
+  close(radiationLoss('proton', 1e3, 2, true), radiationLoss('proton', 1e3, 2, false), 1e-5, 'a slow proton');
+  // A 1 GeV electron: γ ≈ 1958, so the relativistic loss dwarfs the (β > 1) Newtonian one... by γ⁴/(2K/mc²)^{3/2}.
+  const g = 1 + 1e9 / 0.51099895e6;
+  const want = (1 - 1 / g ** 2) ** 1.5 * g ** 4 / (2 * 1e9 / 0.51099895e6) ** 1.5;
+  close(radiationLoss('electron', 1e9, 2, true) / radiationLoss('electron', 1e9, 2, false), want, 1e-9, 'fast electron');
+});
+
+// A modest ring with relativity on: ρ = 10 m, 50 MeV injection, 10 kV cavity, B_max 1.5 T.
+const RING = { rho: 10, Kinj: 50e6, V: 1e4, Bmax: 1.5, relativistic: true };
+
+test('with relativity on an electron ring stalls where U equals the gain: "radiation ceiling"', () => {
+  const run = runSynchrotron({ ...RING, particle: 'electron' });
+  assert.equal(run.outcome.id, 'radiationCeiling');
+  // U = q²β³γ⁴/(3ε₀ρ) = qV: with β ≈ 1, γ⁴ = 3ε₀ρV/q, so K ≈ (γ − 1)mc² ≈ 1.03 GeV, below K at B_max.
+  const gamma = (3 * EPS0 * RING.rho * RING.V / E_CHARGE) ** 0.25;
+  const Kceil = (gamma - 1) * 0.51099895e6;
+  close(run.Kceiling, Kceil, 1e-4, 'the ceiling K (U = qV on crest)');
+  assert.ok(run.Kceiling < run.Ktarget, 'the ceiling is below B_max');
+  close(run.outcome.K, Kceil, 0.01, 'the run ends at the ceiling');
+  const last = run.samples.at(-1);
+  close(last.loss, last.gain, 0.02, 'loss ≈ gain at the end');
+  // Each turn gains qV sin φ − U.
+  const [a, b] = [run.samples[10], run.samples[11]];
+  close(b.K - a.K, (b.n - a.n) * (a.gain - a.loss), 1e-3, 'ΔK per turn = gain − loss');
+  assert.ok(a.loss > 0 && a.loss < a.gain);
+});
+
+test('a proton ring at the same settings reaches B_max first: "B_max reached"', () => {
+  const run = runSynchrotron({ ...RING, particle: 'proton' });
+  assert.equal(run.outcome.id, 'bMaxReached');
+  assert.ok(run.Kceiling > run.Ktarget, 'the proton ceiling is far beyond B_max');
+  close(run.samples.at(-1).B, 1.5, 1e-4, 'B at the end is B_max');
+  assert.ok(run.samples.at(-1).loss < 1e-6 * run.gainMax, 'protons barely radiate here');
+});
+
+test('Newtonian electrons radiate but never reach a ceiling before B_max at these settings', () => {
+  const run = runSynchrotron({ ...RING, particle: 'electron', relativistic: false, Bmax: 0.02 });
+  assert.equal(run.outcome.id, 'bMaxReached');
+  assert.ok(run.samples.at(-1).loss > 0);
+});
+
+test('B_max below the injection field ends the run at once', () => {
+  const run = runSynchrotron({ ...RING, particle: 'proton', Bmax: 0.05 }); // a 50 MeV proton needs 0.10 T
+  assert.equal(run.outcome.id, 'injectedAboveBmax');
+  assert.equal(run.turns, 0);
 });

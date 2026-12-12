@@ -10,13 +10,17 @@
 //   drawRamps(cv, colors, view)  B(t), f_RF(t) and K(t), stacked: B and f with the needed value
 //       as a pale band and a "% vs needed" callout at the play head; K with a dotted "no losses"
 //       line. The bands, callouts and the line are revealable layers (view.layers).
+//   drawLoss(cv, colors, view)   loss U and RF gain qV per turn against K, log-log: the beam's
+//       loss curve, faint loss curves for the other particles (always drawn), the B_max limit as a
+//       dashed vertical line and the radiation ceiling (loss = gain) as a labelled dot (both
+//       revealable layers), and the beam's gain and loss now.
 //
 // view: { run, cur (the run at the play head), shown (samples to the play head, ending at cur),
-//   lap (the dot's place round the ring, in laps), Bmax (T), V (cavity volts), Vrange [lo, hi],
-//   ended (the play head is at the end), outcomeText, layers: { neededB, neededF, noLosses },
-//   colors: { K, B, f, ok } }
+//   lap (the dot's place round the ring, in laps), Bmax (T), particle, relativistic, V (cavity
+//   volts), Vrange [lo, hi], ended (the play head is at the end), outcomeText,
+//   layers: { neededB, neededF, noLosses, bMaxLine, ceilingDot }, colors: { K, B, f, U, ok } }
 
-import { N_ARCS, STRAIGHT_PER_RHO, PIPE_HALF_WIDTH, circumference } from '../engine.js';
+import { N_ARCS, PARTICLES, PARTICLE_IDS, STRAIGHT_PER_RHO, PIPE_HALF_WIDTH, circumference, radiationLoss } from '../engine.js';
 import { fontOf, label, prepCanvas } from '../draw.js';
 
 const PREFIX = { '-15': 'f', '-12': 'p', '-9': 'n', '-6': 'µ', '-3': 'm', 0: '', 3: 'k', 6: 'M', 9: 'G', 12: 'T', 15: 'P', 18: 'E' };
@@ -132,7 +136,7 @@ export function drawRing(cv, colors, view) {
   }
   if (R > 4 * lh) label(ctx, `radial ×${Number(factor.toPrecision(2)).toLocaleString('en-US')}`, cx, cy - R + mw + lh, { color: colors.text, font, W });
   if (view.ended && view.outcomeText && R > 4 * lh) {
-    label(ctx, view.outcomeText, cx, cy + 2.2 * lh, { color: run.outcome.id === 'reachedTarget' ? c.ok : c.B, font: fontPx(colors, 14, 'bold'), W });
+    label(ctx, view.outcomeText, cx, cy + 2.2 * lh, { color: run.outcome.id === 'bMaxReached' ? c.ok : c.B, font: fontPx(colors, 14, 'bold'), W });
   }
 
   // The key and the scale note.
@@ -294,5 +298,75 @@ export function drawRamps(cv, colors, view) {
         }
       },
     });
+  });
+}
+
+/* ── Loss vs gain per turn ── */
+
+/** A log axis over [lo, hi] in decades: lo and hi are log10 values, ticks at each decade. */
+function logAxis(lo, hi, unit) {
+  const a = Math.log10(lo); const b = Math.log10(hi);
+  const ticks = [];
+  for (let k = Math.ceil(a); k <= Math.floor(b); k++) ticks.push({ v: k, text: si(10 ** k, '').replace(' ', '') });
+  return { lo: a, hi: b, unit, ticks };
+}
+
+export function drawLoss(cv, colors, view) {
+  const { ctx, W, H } = prepCanvas(cv, colors.background);
+  const { run, cur, layers, particle, relativistic } = view;
+  const c = view.colors;
+  const g = run.gainMax;
+  const K0 = run.samples[0].K;
+  const Kmin = K0 / 3;
+  const Kmax = Math.max(Math.min(run.Ktarget, 1e30), run.outcome.K, K0 * 10) * 4;
+  const N = 160;
+  const curve = (pid) => Array.from({ length: N + 1 }, (_, i) => {
+    const K = Kmin * (Kmax / Kmin) ** (i / N);
+    return [K, radiationLoss(pid, K, run.rho, relativistic)];
+  });
+  const main = curve(particle);
+  const ghosts = PARTICLE_IDS.filter((pid) => pid !== particle).map((pid) => ({ pid, pts: curve(pid) }));
+  // The beam's own curve always shows (down to 10⁻²⁰ of the gain); the faint ones down to 10⁻¹².
+  const ylo = Math.max(g * 1e-20, Math.min(g, main[0][1], Math.max(g * 1e-12, ...ghosts.map((gh) => gh.pts[0][1]))));
+  const yhi = Math.max(g * 30, Math.min(main.at(-1)[1] * 2, g * 1e6));
+  const xAxis = logAxis(Kmin, Kmax, 'eV');
+  const yAxis = logAxis(ylo, yhi, 'eV per turn');
+  const lx = (K) => Math.log10(K); const ly = (U) => Math.log10(Math.max(U, ylo / 10));
+  const legend = [{ label: 'RF gain qV', color: c.f }, { label: `loss U (${PARTICLES[particle].symbol})`, color: c.U }];
+  if (layers.bMaxLine) legend.push({ label: 'B_max', color: c.B, dash: [7, 4] });
+  const font = fontOf(colors);
+  plot(ctx, colors, { x: 0, y: 0, w: W, h: H }, {
+    title: 'Energy per turn vs K', xAxis, yAxis, xLabel: `K (eV), log; ${relativistic ? 'Liénard' : 'Larmor'}`, legend,
+    draw(ctx2, X, Y, box) {
+      const XX = (K) => X(lx(K)); const YY = (U) => Y(ly(U));
+      const toXY = (pts) => pts.map(([K, U]) => [lx(K), ly(U)]);
+      const used = []; // label heights taken, so near-coincident curves don't print over each other
+      for (const gh of ghosts) {
+        line(ctx2, toXY(gh.pts), X, Y, { color: c.U, width: 1.5, alpha: 0.3 });
+        const lastIn = gh.pts.filter(([, U]) => U <= yhi && U >= ylo).at(-1);
+        if (!lastIn) continue;
+        let y = Math.max(box.T + 10, YY(lastIn[1]) - 9);
+        while (used.some((u) => Math.abs(u - y) < 15)) y += 15;
+        used.push(y);
+        label(ctx2, PARTICLES[gh.pid].symbol, Math.min(XX(lastIn[0]) - 4, box.L + box.pw - 6), y, { color: colors.text, font, align: 'right' });
+      }
+      line(ctx2, [[lx(Kmin), ly(g)], [lx(Kmax), ly(g)]], X, Y, { color: c.f, width: 2 });
+      line(ctx2, toXY(main), X, Y, { color: c.U, width: 2.4 });
+      if (layers.bMaxLine && run.Ktarget < Kmax) {
+        const xb = XX(run.Ktarget); const right = xb > box.L + box.pw * 0.65;
+        line(ctx2, [[lx(run.Ktarget), yAxis.lo], [lx(run.Ktarget), yAxis.hi]], X, Y, { color: c.B, width: 2, dash: [7, 4] });
+        label(ctx2, `B_max: K = ${si(run.Ktarget, 'eV')}`, xb + (right ? -6 : 6), box.T + 12, { color: c.B, font, align: right ? 'right' : 'left' });
+      }
+      if (layers.ceilingDot && run.Kceiling < Kmax && run.Kceiling > Kmin) {
+        const xc = XX(run.Kceiling); const yc = YY(g);
+        dot(ctx2, xc, yc, colors.background, colors.ink, 6);
+        const right = xc > box.L + box.pw * 0.3;
+        label(ctx2, `radiation ceiling ${si(run.Kceiling, 'eV')}`, xc + (right ? -10 : 10), yc - 14, { color: colors.ink, font: fontPx(colors, 13, 'bold'), align: right ? 'right' : 'left' });
+      }
+      // The beam now: its gain and its loss at the current K.
+      const xk = XX(Math.max(cur.K, Kmin));
+      dot(ctx2, xk, YY(Math.max(cur.gain, ylo)), c.f, colors.ink);
+      dot(ctx2, xk, YY(cur.loss), c.U, colors.ink);
+    },
   });
 }
