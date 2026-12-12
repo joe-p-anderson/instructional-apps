@@ -11,8 +11,10 @@
 // shares, with the same ids in each: 'particle', 'relativity' and the time Controls, and the beam
 // readouts with the v > c badge), draw.js (canvas plumbing and the stylesheet link).
 //
-// For now every Mode is a placeholder (modes/placeholder.js) holding the shared Controls; each
-// Mode's own ticket replaces its module.
+// The Modes: linac.js (a drift-tube linac built from a design, then detuned), cyclotron.js (the
+// dees and the spiral, with Track f_RF for the synchrocyclotron), synchrotron.js (a ring whose B
+// and f_RF ramp with the beam, against radiation and B_max) and quadrupole.js (a quad or an FD /
+// DF pair focusing a beam cloud). Each Mode's drawing and styles sit beside it in ./modes/.
 
 import { defineTool, modesOf } from '../../framework/v1/tool.js';
 import * as linac from './modes/linac.js';
