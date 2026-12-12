@@ -1,6 +1,6 @@
 // Particle Accelerators Tool: the cyclotron engine (pure, no DOM). Re-exported by engine.js.
 //
-//   runCyclotron({ particle, B, Rext, V, detuning, relativistic }) -> a run, one entry per gap
+//   runCyclotron({ particle, B, Rext, V, detuning, relativistic, track }) -> a run, one entry per gap
 //       crossing i = 0 … n − 1 (typed arrays, n long):
 //         phi[i]     the phase at the crossing, in degrees, −180 … +180 (crest +90°)
 //         theta[i]   the RF phase the crossing arrives at, in degrees, −180 … +180: θ = φ + 180° i
@@ -12,7 +12,10 @@
 //         fOrbit[i]  the orbital frequency |q|B/2πγm on that semicircle (Hz)
 //         fRF[i]     the RF frequency over that semicircle (Hz)
 //       and { n, turns (⌊n/2⌋), outcome, Kpeak, Kpeak_mc2, peakIndex, Kmax, fc, fRFset, gain (eV
-//       per crossing on crest, |q|V), mc2, particle, yInj }.
+//       per crossing on crest, |q|V), mc2, particle, yInj, track }. fRFset is the fixed f_RF,
+//       f_c·(1 + detuning); with track it is f_c, the frequency of the particle at rest.
+//       track (Track f_RF, the synchrocyclotron): f_RF over each half turn is that half turn's
+//       f_orbit, so φ stays on crest. The detuning is then ignored.
 //       outcome: 'extracted' once r reaches Rext; 'stalled' once K falls below half its peak (or to
 //       0); 'limit' if neither happens within MAX_CROSSINGS (only at extreme settings).
 //   cyclotronFc(particle, B) -> f_c = |q|B/2πm (rest mass), Hz
@@ -23,8 +26,8 @@
 // advances by 2π f_RF over that time, and the next crossing is the other way across the gap, so
 //   φ_{i+1} = φ_i + 2π f_RF,i · T_i − π.
 // The particle is injected at rest on the gap, arriving at the first crossing on crest (φ₀ = 90°).
-// f_RF over each half turn comes from one place (rfOver), so a frequency that follows the particle
-// slots in there. The injection point is moved along the gap so that the outer turns (the last two
+// f_RF over each half turn comes from one place (rfOver): the fixed f_c·(1 + detuning), or, with
+// Track f_RF, the half turn's own f_orbit. The injection point is moved along the gap so that the outer turns (the last two
 // semicircles before the peak) are centred on the dees' centre, where the extraction circle is.
 //
 // Geometry is drawn for a positive charge; a negative one runs the mirror image (the Display flips
@@ -52,14 +55,14 @@ export function cyclotronKmax(particle, B, Rext) {
   return (qBR * qBR) / (2 * p.m) / E_CHARGE;
 }
 
-export function runCyclotron({ particle, B, Rext, V, detuning = 0, relativistic = false }) {
+export function runCyclotron({ particle, B, Rext, V, detuning = 0, relativistic = false, track = false }) {
   const kin = kinematics(particle, relativistic);
   const { q: qSigned, m, mc2 } = kin.particle;
   const q = Math.abs(qSigned);
   const fc = (q * B) / (2 * Math.PI * m);
-  const fRFset = fc * (1 + detuning);
+  const fRFset = track ? fc : fc * (1 + detuning);
   const gain = (q / E_CHARGE) * V; // eV per crossing on crest
-  const rfOver = () => fRFset;
+  const rfOver = track ? (fOrbit) => fOrbit : () => fRFset;
 
   let cap = 1024;
   let a = alloc(cap);
@@ -109,6 +112,7 @@ export function runCyclotron({ particle, B, Rext, V, detuning = 0, relativistic 
     mc2,
     particle,
     yInj: out.y[0],
+    track,
   };
 }
 

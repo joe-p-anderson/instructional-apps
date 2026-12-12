@@ -98,14 +98,52 @@ test('a share link keeps the cyclotron settings', async ({ page }) => {
     inst.controls.get('B').set(1.5);
     inst.controls.get('Rext').set(0.39);
     inst.controls.get('detuning').set(0.3);
+    inst.controls.get('track').set(true);
     return inst.serialize();
   }, INDEX);
-  expect(out).toMatchObject({ particle: 'deuteron', B: 1.5, Rext: 0.39, detuning: 0.3, inject: true });
+  expect(out).toMatchObject({ particle: 'deuteron', B: 1.5, Rext: 0.39, detuning: 0.3, track: true, inject: true });
   const back = await page.evaluate(([i, saved]) => {
     const inst = window.toolHost.instances[i];
     inst.controls.get('B').set(1);
+    inst.controls.get('track').set(false);
     inst.restore(saved);
     return inst.state.snapshot();
   }, [INDEX, out]);
-  expect(back).toMatchObject({ particle: 'deuteron', B: 1.5, Rext: 0.39, detuning: 0.3 });
+  expect(back).toMatchObject({ particle: 'deuteron', B: 1.5, Rext: 0.39, detuning: 0.3, track: true });
+});
+
+test('the relativity toggle changes K_peak, and Track f_RF turns the stall into extraction', async ({ page }) => {
+  const p = await open(page);
+  const runToEnd = p.getByRole('button', { name: 'Run to end' });
+  await runToEnd.click();
+  const newtonian = await state(page);
+  expect(newtonian.outcome).toBe('extracted');
+
+  await p.getByRole('checkbox', { name: 'Relativity' }).check();
+  await runToEnd.click();
+  const rel = await state(page);
+  expect(rel.outcome).toBe('stalled');
+  expect(rel.Kpeak).toBeLessThan(newtonian.Kpeak * 0.8);
+  await expect(p.getByRole('status', { name: 'Outcome' })).toHaveText('stalled');
+
+  // Track f_RF: the slider and Match f_c are disabled, and the slider keeps its setting.
+  const range = p.getByRole('slider', { name: 'f_RF detuning (%)' });
+  await range.fill('0.3');
+  const track = p.getByRole('checkbox', { name: 'Track f_RF' });
+  await track.check();
+  await expect(range).toBeDisabled();
+  await expect(p.getByRole('textbox', { name: 'f_RF' })).toBeDisabled();
+  await expect(p.getByRole('button', { name: 'Match f_c' })).toBeDisabled();
+  expect(await state(page)).toMatchObject({ track: true, outcome: 'running', turns: 0 });
+  await runToEnd.click();
+  const tracked = await state(page);
+  expect(tracked.outcome).toBe('extracted');
+  expect(tracked.fRF).toBe(tracked.fOrbit);
+  expect(tracked.fRF).toBeLessThan(tracked.fc);
+  await expect(p.getByRole('status', { name: 'Outcome' })).toHaveText('extracted at R_ext');
+
+  await track.uncheck();
+  await expect(range).toBeEnabled();
+  await expect(range).toHaveValue('0.3');
+  expect((await state(page)).detuning).toBeCloseTo(0.3, 9);
 });

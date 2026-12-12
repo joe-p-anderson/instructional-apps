@@ -49,3 +49,4 @@
 .acc-cyc .acc-cyc-frf-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 13px; color: var(--fw-text-dim); }
 .acc-cyc .acc-cyc-match { font-size: 13px; padding: 1px 8px; }
 .acc-cyc .acc-time > .fw-toggle, .acc-cyc .fw-section > .fw-toggle[data-control-id="inject"] { margin-bottom: 6px; }
+.acc-cyc .acc-cyc-track { margin-top: 6px; }
