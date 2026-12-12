@@ -152,21 +152,26 @@ A drift-tube (Wideröe-style) linac. Gaps are thin, and adjacent gaps see opposi
 ### Quadrupole Mode
 
 - **Controls:**
-  - Quad gradient g (T/m) and length ℓ.
-  - **Lattice:** Single | Pair, plus Quad 1 F (focus x) | D (focus y); a pair is quad 1 then the opposite type, with spacing d (a slider).
-  - Beam momentum p, entered as kinetic energy with p computed from it; uses the shared particle and relativity setting.
+  - Quad gradient g, 0.5–100 T/m (log slider, default 5), and length ℓ, 0.05–3 m (default 0.2). Both quads share g and ℓ, so a pair always has equal |f|.
+  - **Lattice:** Single | Pair, plus Quad 1 F (focus x) | D (focus y); a pair is quad 1 then the opposite type, with spacing d (a slider, 0.1–3 m, default 0.5). Default: Pair FD, quad 1 at z = 0.5 m.
+    - **F | D follows the magnet** (settled at the ticket 11 grilling): switching the particle between positive and negative keeps the pole polarity, the N/S labels and the field, so the beam's focusing plane flips and quad 1's selection flips F ↔ D (FD reads DF).
+  - Beam momentum p, entered as kinetic energy (log slider, 1 keV–10 GeV, default 50 MeV) with p computed from it; uses the shared particle and relativity setting (default proton, Relativity off, giving f ≈ 1.02 m and f²/d ≈ 2.08 m).
   - A readout of the focal length **f = p/(q·g·ℓ)**.
   - **Cloud** (the shared time Controls plus stepping and a cursor):
-    - Play / Pause / Reset, speed and Run to end carry the cloud along z, slowing inside each quad so the force arrows can be read.
-    - **Back / Step** beside Play jump the cloud to the previous / next stop from wherever it is. The stops are listed: Entrance, Quad 1, Quad 2, x focus, **Strong focus (f²/d)**, y focus (a single quad: Entrance, Quad 1, its focus, or the exit), the strong-focus stop picked out in green.
+    - Play / Pause / Reset, speed and Run to end carry the cloud along z, slowing inside each quad so the force arrows can be read. The time base ignores the real speed: at 1× the cloud crosses the whole side view in about 5 s, the same for every particle and energy; the speed slider runs from 0.25× to 4×, and Run to end jumps to the end of the view.
+    - **Back / Step** beside Play jump the cloud to the previous / next stop from wherever it is. The stops are listed: Entrance, Quad 1, Quad 2, x focus, **Strong focus (f²/d)**, y focus (a single quad: Entrance, Quad 1, its focus, Exit), the strong-focus stop picked out in green. A focus past the end of the view has no stop.
+    - The cloud is seeded, with rms 4 mm and 0.25 mrad in x and y; the angle spread gives each focus a finite waist, so sizes at f²/d are "about" d/f.
     - A **z (cursor)** slider, or drag the cursor along the side view. Stepping, the slider and dragging all pause Play.
 - **Overall focal point** (settled at review, ticket 10): **f²/d past quad 2**, the strong-focusing point. With an equal-|f| pair the x and y foci land at f²/d − f and f²/d + f, but the exit angle is the same in both planes, so at f²/d the beam is round and about d/f of its entrance size: the smallest it gets in both planes at once. The x and y foci are shown too.
+  - **d ≥ f** (ticket 11 grilling): allowed, and flagged. The x ray then crosses the axis before quad 2 and leaves it diverging, so there is no x focus past Q2 and the beam at f²/d is larger than at the entrance. The strip reads "d ≥ f: no x focus past Q2, so the pair doesn't focus both planes"; the Strong-focus stop, its ✓ and the green ring are dropped, and f_total = f²/d is still shown.
+  - **A single quad** has no overall focal length or focal point (null, shown as "focuses one plane only"); only its one-plane focus at f is shown.
 - **Displays** (variant D, ticket 10): the side view across the top; under it, two cross-sections side by side (**Entrance**, held for comparison, and **Cursor**); a focal-check strip under both.
   - **Cross-section (x–y):**
     - the four pole tips, field lines and force arrows on the particles;
     - a **Gaussian cloud** of non-interacting beam particles that squashes into an ellipse (focused in one plane, defocused in the other) as it passes a quad.
     - The Entrance panel always shows z = 0; the Cursor panel follows the cloud and is titled with the stop's name when the cloud is on one.
   - **Side view along z:** thin-lens x and y beam envelopes (2σ) through the lattice, the pole pieces, the beam pipe, the x and y foci, and the cursor.
+    - Its span is 1.2× the farthest focus past quad 2, at least 1.5 m and at most 12 m. A focus past the view gets an arrow at the right edge with its distance (e.g. "y focus → 65 m"); the strip still gives its value and ✓.
     - With one quad, x converges while y diverges (or the reverse).
     - With a pair, both converge. The overall focal point (f²/d) is marked with a green ring and a bracket from Q2 labelled with f²/d and the mean of the foci, checked against **1/f_total = d/f²** (equal and opposite f), tying back to the optics bench.
   - **Focal-check strip:** the x and y foci past Q2, their mean, f_total = f²/d with a ✓, and σx, σy at f²/d against the entrance size (round, about d/f of it). With one quad it says which plane focuses at f and that a pair focuses both.
@@ -297,7 +302,7 @@ A pure module (or a small family of pure modules behind one interface) with no D
 - **Linac:** built (yes/no), each L_n and the total length, K at each gap and the final K, φ at each gap (−180° to +180°), total K/q, and the gap the run stopped at if K reached 0.
 - **Cyclotron:** f_c (rest), f_RF and its detuning, f_orbit, turns, the outcome (extracted / stalled), K_peak and K_peak/mc², and the predicted K_max (at R_ext).
 - **Synchrotron:** B, f_RF, the required B and f, turns, the outcome, the loss per turn U and the gain per turn.
-- **Quadrupole:** f for each quad, the lattice, the overall focal length f_total = f²/d and focal point (f²/d past quad 2), and the x and y foci.
+- **Quadrupole:** f for each quad, the lattice (as the control shows it, so beam-relative) and quad 1 polarity (the sign of g, for the magnet), the overall focal length f_total = f²/d and focal point (f²/d past quad 2; null for a single quad), and the x and y foci (true values even past the view; null for a plane with no focus).
 
 These leave room for a later Activity's Conditions and State-expression keys (ADR 0005).
 
@@ -340,13 +345,16 @@ Good tests check behaviour through a public seam, not internals. There are two s
      - f = p/(qgℓ).
      - F focuses x and defocuses y, and D the reverse.
      - An FD or DF pair with equal |f| has 1/f_total = d/f² (thin lens) in both planes.
+     - The x and y foci land at f²/d ∓ f past quad 2, and at f²/d the rms sizes are equal and about d/f of the entrance size.
      - The cloud's second moments transform by the matrices.
+     - Switching a positive particle for a negative one keeps the sign of g and swaps the focusing plane.
+     - With d ≥ f there is no x focus past quad 2, and a single quad has no overall focal length.
 2. **Playwright Standalone specs** (prior art: the Diodes, Muons and Phasors standalone specs). These check wiring only, not physics values:
    - **Page:** the page loads four Mode tabs, and the particle and relativity toggles exist in each.
    - **Linac:** Build fills the tube table, Run to end fills the plots, and detuning f changes φ in State.
    - **Cyclotron:** Match f_c sets the f_RF slider, Run to end gives an outcome, and the relativity toggle changes K_peak.
    - **Synchrotron:** turning off a ramp changes the outcome.
-   - **Quadrupole:** switching single to pair changes the overall focal readout.
+   - **Quadrupole:** switching single to pair changes the overall focal readout, raising K raises f, and switching p to e⁻ flips the Quad 1 F | D selection.
    - **v > c badge:** appears for a Newtonian electron run that passes c.
    - **Display fit:** add the Tool to the display-fit spec's list.
    - **E2e budget:** no e2e for physics values, animation timing or drawing details. Those belong to the engine, or to the eye during the mockups.
