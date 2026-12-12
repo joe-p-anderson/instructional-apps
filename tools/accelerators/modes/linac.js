@@ -26,7 +26,8 @@ import { button, h, metric, numberBox, resetButton, section, slider, toggle } fr
 import { PARTICLES, buildLinac, kinematics, linacAt, readParticle, runLinac } from '../engine.js';
 import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
-import { drawGapVoltage, drawK, drawPhi, drawTable, drawTubes, formatLength, formatSI, linacColors, renderTable } from './linac-displays.js';
+import { formatSI } from '../format.js';
+import { drawGapVoltage, drawK, drawPhi, drawTable, drawTubes, formatLength, linacColors, renderTable } from './linac-displays.js';
 
 export const id = 'linac';
 export const title = 'Linac';

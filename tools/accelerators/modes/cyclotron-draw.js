@@ -11,31 +11,21 @@
 //   value), Rext (m) }
 // colors: plotTheme() plus { green, red, plus, minus, odd, even }.
 
-import { fontOf, label, prepCanvas } from '../draw.js';
-import { formatEnergy } from '../format.js';
+import { fontOf, label, prepCanvas, roundStep } from '../draw.js';
+import { formatEnergy, minus, prefixed as prefixedIn, si as siIn } from '../format.js';
 
 export const ARRIVALS = 40;
 export const EXTRACT = 0.8; // R_ext / R: the dees are drawn at R = R_ext / 0.8
 const NONE = 'no particle injected';
 
-const PREFIXES = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n']];
-/** [value text, prefixed unit, scale] at `digits` significant figures. */
-export function prefixed(x, unit, digits = 3) {
-  if (!Number.isFinite(x)) return ['—', unit, 1];
-  if (x === 0) return ['0', unit, 1];
-  const [scale, p] = PREFIXES.find(([s]) => Math.abs(x) >= s * 0.9995) ?? PREFIXES.at(-1);
-  return [String(Number((x / scale).toPrecision(digits))), p + unit, scale];
-}
-export const si = (x, unit, digits = 3) => { const [t, u] = prefixed(x, unit, digits); return `${t} ${u}`; };
+const RANGE = { max: 1e9, min: 1e-9 }; // the Cyclotron's prefixes: G … n
+/** [value text, prefixed unit, scale] at `digits` significant figures (format.js, G … n). */
+export const prefixed = (x, unit, digits = 3) => prefixedIn(x, unit, digits, RANGE);
+export const si = (x, unit, digits = 3) => siIn(x, unit, digits, RANGE);
 
 const bold = (colors) => `bold ${Math.max(14, colors.font.size + 1)}px ${colors.font.family}`;
-const minus = (s) => String(s).replace('-', '−');
 
-function niceStep(span, n) {
-  const raw = span / n; const p = 10 ** Math.floor(Math.log10(raw)); const f = raw / p;
-  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
-}
-const xMaxFor = (cur) => { const t = Math.max(cur / 2, 1); const s = niceStep(t, 4); return Math.max(5, Math.ceil(t / s) * s); };
+const xMaxFor = (cur) => { const t = Math.max(cur / 2, 1); const s = roundStep(t, 4); return Math.max(5, Math.ceil(t / s) * s); };
 
 /** Up to ~1200 samples of fn(i) for entries 0 … cur, at x = turn = crossing/2. */
 function samples(run, cur, fn) {
@@ -67,7 +57,7 @@ function plot(cv, colors, o) {
   }
   ctx.font = font; ctx.lineWidth = 1;
   const ys = o.yTicks ?? (() => {
-    const s = niceStep(o.yMax - o.yMin, 4); const out = [];
+    const s = roundStep(o.yMax - o.yMin, 4); const out = [];
     for (let v = Math.ceil(o.yMin / s) * s; v <= o.yMax + 1e-9 * s; v += s) out.push(v);
     return out;
   })();
@@ -75,7 +65,7 @@ function plot(cv, colors, o) {
     ctx.strokeStyle = colors.grid; ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke();
     label(ctx, minus(o.yFmt(v)), L - 6, Y(v), { color: colors.text, font, align: 'right', W });
   }
-  const xs = niceStep(o.xMax, Math.max(2, Math.floor(pw / 90)));
+  const xs = roundStep(o.xMax, Math.max(2, Math.floor(pw / 90)));
   for (let v = 0; v <= o.xMax + 1e-9; v += xs) {
     ctx.strokeStyle = colors.grid; ctx.beginPath(); ctx.moveTo(X(v), T); ctx.lineTo(X(v), T + ph); ctx.stroke();
     label(ctx, v >= 1e5 ? v.toExponential(0) : String(Number(v.toPrecision(6))), X(v), T + ph + 4,
@@ -180,7 +170,7 @@ export function drawGapVoltage(cv, colors, view) {
   const L = 58; const Rm = 22; const T = 48; const Bm = 56; const pw = W - L - Rm; const ph = H - T - Bm;
   if (pw < 40 || ph < 30) return;
   const Vk = view.V / 1e3;
-  const s = niceStep(Vk * 1.12, 2); const top = s * Math.ceil((Vk * 1.12) / s);
+  const s = roundStep(Vk * 1.12, 2); const top = s * Math.ceil((Vk * 1.12) / s);
   const X = (th) => L + (pw * (th + 180)) / 360; const Y = (v) => T + ph * (1 - (v + top) / (2 * top));
   // The voltage along the crossing, times the charge's sign: odd crossings (1st, 3rd, …) one way,
   // even ones back, so the two curves are opposite. The shaded lobes are where each crossing

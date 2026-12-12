@@ -6,6 +6,9 @@
 //   label(ctx, text, x, y, { color, font, align, baseline, W, pad })   fillText kept inside
 //       [pad, W − pad] horizontally
 //   fontOf(colors), lineHeightOf(colors)    the plot font (≥ 13 px) and its line height
+//   niceStep(span, n) -> the least of 1, 2, 2.5, 5 × 10ᵏ at least span/n (within 0.1 %)
+//   roundStep(span, n) -> 1, 2, 5 or 10 × 10ᵏ nearest span/n (the Cyclotron's axes)
+//   niceTicks(lo, hi, n) -> { ticks, step }   the multiples of niceStep(hi − lo, n) in [lo, hi]
 //   redrawOnResize(root, draw) -> disconnect()
 //   snapshotOf(cv, draw) -> async () => PNG data URL
 //   toolStyles() -> the <link> to accelerators.css (every rule in it is scoped to .acc-tool)
@@ -29,6 +32,24 @@ export function prepCanvas(cv, background) {
 
 export const fontOf = (colors) => `${Math.max(13, colors.font.size)}px ${colors.font.family}`;
 export const lineHeightOf = (colors) => Math.max(13, colors.font.size) * 1.3;
+
+export function niceStep(span, n) {
+  const raw = span / Math.max(1, n);
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw * 0.999);
+}
+
+export function roundStep(span, n) {
+  const raw = span / n; const p = 10 ** Math.floor(Math.log10(raw)); const f = raw / p;
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+}
+
+export function niceTicks(lo, hi, n) {
+  const step = niceStep(hi - lo || 1, n);
+  const ticks = [];
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step) ticks.push(+v.toPrecision(10));
+  return { ticks, step };
+}
 
 export function label(ctx, text, x, y, { color, font, align = 'center', baseline = 'middle', W = Infinity, pad = 4 } = {}) {
   ctx.save();

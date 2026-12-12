@@ -11,7 +11,7 @@
 //                              the sweeping cursor
 //   renderTable(host, view, { page, onPage, onShow }) -> page   the paged tube table (DOM)
 //   drawTable(cv, view)        the tube table on a canvas, for the Display's snapshot
-//   formatSI(x, unit), formatLength(m), formatDegrees(deg)
+//   formatLength(m), formatDegrees(deg)   (formatSI is format.js's)
 //
 // view: { colors, linac, run, at (linacAt now, or null with no particle), t, inject, zoom,
 //   still (hide what flips every half period: reduced motion while playing), flash ({ n, k } or
@@ -21,7 +21,8 @@
 import { themeVars } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { PARTICLES, gapVoltage, rfPhase } from '../engine.js';
-import { fontOf, label, lineHeightOf, prepCanvas } from '../draw.js';
+import { fontOf, label, lineHeightOf, niceStep, niceTicks, prepCanvas } from '../draw.js';
+import { SI_PREFIXES, formatSI, minus } from '../format.js';
 
 const FIXED = { plus: '#E2B3A6', minus: '#AFC2D6', odd: '#0E7C86', even: '#7A3E9D' };
 
@@ -35,15 +36,6 @@ const gapColor = (colors, n) => (n % 2 ? colors.odd : colors.even);
 
 // ── Formats ──
 
-const PREFIXES = [[1e12, 'T'], [1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']];
-const minus = (s) => String(s).replace('-', '−');
-
-export function formatSI(x, unit) {
-  if (!Number.isFinite(x)) return '—';
-  if (x === 0) return `0 ${unit}`;
-  const [scale, prefix] = PREFIXES.find(([s]) => Math.abs(x) >= s * 0.9995) ?? PREFIXES.at(-1);
-  return `${minus((x / scale).toPrecision(3))} ${prefix}${unit}`;
-}
 
 export function formatLength(m) {
   if (!Number.isFinite(m)) return '—';
@@ -61,18 +53,7 @@ function unbuilt(ctx, W, H, colors) {
   label(ctx, 'Set the design, then press Build.', W / 2, H / 2, { color: colors.text, font: fontOf(colors), W });
 }
 
-function niceStep(span, n) {
-  const raw = span / Math.max(1, n);
-  const mag = 10 ** Math.floor(Math.log10(raw));
-  return [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw * 0.999);
-}
-
-function ticks(lo, hi, n) {
-  const step = niceStep(hi - lo, n);
-  const out = [];
-  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step) out.push(+v.toPrecision(10));
-  return out;
-}
+const ticks = (lo, hi, n) => niceTicks(lo, hi, n).ticks;
 
 /** Gap ticks on first … N (first 0 or 1), whole numbers only, with N itself when there's room. */
 function gapTicks(N, width, first = 1) {
@@ -306,7 +287,7 @@ export function drawK(cv, view) {
   const lineH = lineHeightOf(colors);
   const shown = run.gaps.slice(0, at ? at.crossed : 0);
   const top = Math.max(linac.designK.at(-1), ...run.gaps.map((g) => g.K));
-  const [scale, prefix] = PREFIXES.find(([s]) => top >= s) ?? [1, ''];
+  const [scale, prefix] = SI_PREFIXES.find(([s]) => top >= s) ?? [1, ''];
   const yt = ticks(0, (top / scale) * 1.05, Math.max(2, Math.floor((H - 60) / 40)));
   const m = { l: 62, r: 14, t: 10, b: lineH * 2 + 8 };
   const { X, Y } = axes(ctx, W, H, colors, {
