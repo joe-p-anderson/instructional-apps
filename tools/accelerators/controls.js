@@ -15,6 +15,11 @@
 //   playback(tick, { maxDt = 0.1 }) -> { start(), stop(), running() }   the play loop: once
 //       started, tick(dt, now) runs every animation frame (dt in s since the last frame, capped at
 //       maxDt; 0 on the first; now is the frame's timestamp) until it returns false or stop().
+//   cellTabs({ name, tabs: [[key, text], …], value, onChange(key), cls }) -> { el, get(), set(key),
+//       button(key) }   the tabs of a tabbed Display cell (Linac, Cyclotron, Synchrotron): a
+//       role="tablist" named `name` (classes 'acc-cell-tabs' and cls) of role="tab" buttons
+//       (class 'fw-tab', data-tab = key) with aria-selected on the shown one. A click or set(key)
+//       selects a tab and calls onChange(key). Not a Control: which tab shows is not State.
 //   beamReadout() -> { el, update(beam) }   K (eV, SI prefix), K/mc², v/c and γ of a beam state
 //       from the engine's kinematics; past c the v/c readout turns red (data-ftl="true") and the
 //       badge "v > c: Newtonian model invalid" shows.
@@ -100,6 +105,23 @@ export function playback(tick, { maxDt = 0.1 } = {}) {
     stop() { cancelAnimationFrame(frame); run += 1; frame = 0; },
     running: () => frame !== 0,
   };
+}
+
+/** The tabs of a tabbed Display cell. */
+export function cellTabs({ name, tabs, value, onChange = () => {}, cls = '' }) {
+  let current = value;
+  const buttons = Object.fromEntries(tabs.map(([key, text]) => [key, h('button', { type: 'button', class: 'fw-tab', role: 'tab',
+    'data-tab': key, onclick: () => set(key) }, text)]));
+  const el = h('div', { class: `acc-cell-tabs ${cls}`.trim(), role: 'tablist', 'aria-label': name }, ...Object.values(buttons));
+  const render = () => { for (const [key, b] of Object.entries(buttons)) b.setAttribute('aria-selected', String(key === current)); };
+  function set(key) {
+    if (!Object.hasOwn(buttons, key)) return;
+    current = key;
+    render();
+    onChange(key);
+  }
+  render();
+  return { el, get: () => current, set, button: (key) => buttons[key] };
 }
 
 /** K, K/mc², v/c and γ, with the v > c badge. */

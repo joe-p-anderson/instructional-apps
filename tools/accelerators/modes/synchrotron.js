@@ -22,15 +22,16 @@
 //   (the dashed B_max line on Loss vs gain), 'ceilingDot' (the labelled radiation-ceiling dot).
 // Displays: 'ring' (the ring from above), 'pipe' (the true-scale pipe strip), 'ramps' (the
 //   Ramps tab: B(t), f_RF(t), K(t)), 'loss' (the Loss vs gain tab: loss and gain per turn against
-//   K, log-log, with the other particles' loss curves faint); a readout strip above them.
+//   K, log-log, with the other particles' loss curves faint); 'readouts', the strip above them
+//   (its snapshot is the readouts as text lines).
 
 import { createControl, controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { h, metric, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { C, circumference, readParticle, runSynchrotron, synchrotronAt } from '../engine.js';
-import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
-import { redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
+import { beamReadout, cellTabs, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
+import { readoutLines, redrawOnResize, snapshotOf, textPng, toolStyles } from '../draw.js';
 import { drawLoss, drawPipe, drawRamps, drawRing, si } from './synchrotron-draw.js';
 
 export const id = 'synchrotron';
@@ -139,20 +140,16 @@ export function mount(container, setup = {}) {
     loss: metric({ name: 'Loss per turn U', label: 'Loss per turn <i>U</i>' }),
     outcome: metric({ name: 'Outcome', label: 'Outcome' }),
   };
+  const readoutsEl = h('div', { class: 'acc-sy-readouts', 'data-display': 'readouts' }, ...Object.values(readouts).map((m) => m.el));
   const panes = {
     ramps: h('div', { class: 'fw-display acc-sy-plot', 'data-display': 'ramps', role: 'tabpanel' }, cvRamps),
     loss: h('div', { class: 'fw-display acc-sy-plot', 'data-display': 'loss', role: 'tabpanel', hidden: '' }, cvLoss),
   };
-  const tabs = { ramps: 'Ramps', loss: 'Loss vs gain' };
-  const tabButtons = Object.fromEntries(Object.entries(tabs).map(([key, text]) => [key,
-    h('button', { type: 'button', class: 'fw-tab', role: 'tab', 'aria-selected': String(key === 'ramps'), onclick: () => showTab(key) }, text)]));
-  function showTab(key) {
-    for (const k of Object.keys(tabs)) {
-      tabButtons[k].setAttribute('aria-selected', String(k === key));
-      panes[k].hidden = k !== key;
-    }
-    draw();
-  }
+  const plotTabs = cellTabs({ name: 'Plots', tabs: [['ramps', 'Ramps'], ['loss', 'Loss vs gain']], value: 'ramps', cls: 'acc-sy-tabs',
+    onChange: (key) => {
+      for (const [k, pane] of Object.entries(panes)) pane.hidden = k !== key;
+      draw();
+    } });
 
   const root = h('div', { class: 'fw-tool acc-tool', 'data-tool': 'accelerators', 'data-mode': id },
     toolStyles(),
@@ -162,13 +159,13 @@ export function mount(container, setup = {}) {
       section('Ring', rho.el, Kinj.el, V.el, Bmax.el, rampB.el, rampF.el),
       section('Time', time.el, playNote)),
     h('div', { class: 'fw-displays' },
-      h('div', { class: 'acc-sy-readouts' }, ...Object.values(readouts).map((m) => m.el)),
+      readoutsEl,
       h('div', { class: 'acc-sy-grid' },
         h('div', { class: 'acc-sy-cell' },
           h('div', { class: 'fw-display acc-sy-ring', 'data-display': 'ring' }, cvRing),
           h('div', { class: 'fw-display acc-sy-pipe', 'data-display': 'pipe' }, cvPipe)),
         h('div', { class: 'acc-sy-cell' },
-          h('div', { class: 'acc-sy-tabs', role: 'tablist', 'aria-label': 'Plots' }, ...Object.values(tabButtons)),
+          plotTabs.el,
           panes.ramps, panes.loss))));
   container.append(root);
   readouts.outcome.el.classList.add('acc-sy-outcome');
@@ -299,6 +296,7 @@ export function mount(container, setup = {}) {
       { id: 'pipe', label: 'Pipe strip', snapshot: snapshotOf(cvPipe, draw) },
       { id: 'ramps', label: 'Ramps', snapshot: snapshotOf(cvRamps, () => drawRamps(cvRamps, colors, view())) },
       { id: 'loss', label: 'Loss vs gain', snapshot: snapshotOf(cvLoss, () => drawLoss(cvLoss, colors, view())) },
+      { id: 'readouts', label: 'Readouts', snapshot: async () => { if (!colors) readColors(); return textPng(readoutLines(readoutsEl), colors); } },
     ],
     serialize: () => Object.fromEntries(Object.entries(restorable).map(([k, c]) => [k, c.get()])),
     restore(saved = {}) {

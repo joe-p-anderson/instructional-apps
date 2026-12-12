@@ -21,7 +21,7 @@ import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { cyclotronFc, kinematics, readParticle, runCyclotron } from '../engine.js';
-import { particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
+import { cellTabs, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { redrawOnResize, snapshotOf, textPng, toolStyles } from '../draw.js';
 import { formatEnergy, formatNumber } from '../format.js';
 import { drawDees, drawEnergy, drawFrequency, drawGapVoltage, drawPhase, prefixed, si } from './cyclotron-draw.js';
@@ -222,12 +222,9 @@ export function mount(container, setup = {}) {
   const cvEnergy = canvas('K vs turn');
   const cvPhase = canvas('Gap voltage, φ at gap or frequency');
   let tab = 'gapVoltage';
-  const tabButtons = TABS.map(([key, name]) => h('button', { type: 'button', class: 'fw-tab', role: 'tab', 'data-tab': key,
-    onclick: () => { tab = key; syncTabs(); render(); } }, name));
-  const syncTabs = () => {
-    for (const b of tabButtons) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
-    cvPhase.setAttribute('aria-label', TABS.find(([k]) => k === tab)[1]);
-  };
+  const syncTabs = () => cvPhase.setAttribute('aria-label', TABS.find(([k]) => k === tab)[1]);
+  const phaseTabs = cellTabs({ name: 'Phase plots', tabs: TABS, value: tab, cls: 'acc-cyc-tabs',
+    onChange: (key) => { tab = key; syncTabs(); render(); } });
   syncTabs();
 
   const ro = {};
@@ -255,7 +252,7 @@ export function mount(container, setup = {}) {
         h('div', { class: 'fw-display acc-cyc-dees', 'data-display': 'dees' }, cvDees),
         h('div', { class: 'fw-display acc-cyc-energy', 'data-display': 'energy' }, cvEnergy),
         h('div', { class: 'fw-display acc-cyc-phase', 'data-display': 'phase' },
-          h('div', { class: 'acc-cyc-tabs', role: 'tablist', 'aria-label': 'Phase plots' }, tabButtons), cvPhase),
+          phaseTabs.el, cvPhase),
         readoutsEl)));
   container.append(root);
   const detNote = root.querySelector('.acc-cyc-det');

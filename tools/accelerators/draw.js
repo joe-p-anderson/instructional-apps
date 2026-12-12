@@ -13,6 +13,8 @@
 //   snapshotOf(cv, draw) -> async () => PNG data URL
 //   textPng(lines, colors) -> PNG data URL of text lines (a readout strip's snapshot), at one px
 //       over the plot theme's font size
+//   readoutLines(el, selector) -> the text of each element under el matching selector (default:
+//       the metrics, notes and badges), skipping hidden ones: the lines for textPng
 //   toolStyles() -> the <link> to accelerators.css (every rule in it is scoped to .acc-tool)
 
 import { h } from '../../framework/v1/ui-kit.js';
@@ -88,6 +90,14 @@ export function textPng(lines, colors) {
   ctx.fillStyle = colors.ink; ctx.font = font; ctx.textBaseline = 'top';
   lines.forEach((t, j) => ctx.fillText(t, 10, 8 + lineH * j));
   return cv.toDataURL('image/png');
+}
+
+const READOUT_PARTS = '.fw-metric, .acc-note, .acc-ftl-badge, .acc-stopped-badge';
+export function readoutLines(el, selector = READOUT_PARTS) {
+  return [...el.querySelectorAll(selector)]
+    .filter((node) => !node.closest('[hidden]') && !node.parentElement.closest(selector))
+    .map((node) => node.textContent.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
 }
 
 export const toolStyles = () => h('link', { rel: 'stylesheet', href: new URL('./accelerators.css', import.meta.url).href });

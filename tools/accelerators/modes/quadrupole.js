@@ -22,8 +22,8 @@
 //   side view). Stepping, the cursor and dragging pause Play.
 // Displays: 'side' (the side view along z: x and y 2σ envelopes, poles, pipe, foci, the overall
 //   focal point and the cursor), 'entrance' and 'cursor' (x–y cross-sections at z = 0 and at the
-//   cursor: pole tips, field lines, force arrows and the cloud); the focal-check strip under them
-//   is DOM text (data-display="focal-check").
+//   cursor: pole tips, field lines, force arrows and the cloud) and 'focal-check', the strip of
+//   DOM text under them (its snapshot is that text as lines).
 // serialize() is { particle, relativity, K, g, l, quads, quad1, d, speed }; restore() ignores
 //   what it can't read.
 
@@ -34,7 +34,7 @@ import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { QUAD_BEAM, particleOf, quadCloud, quadForce, quadTimeline, quadTransport, quadrupole, readParticle } from '../engine.js';
 import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { formatEnergy, formatNumber } from '../format.js';
-import { fontOf, label, prepCanvas, redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
+import { fontOf, label, prepCanvas, readoutLines, redrawOnResize, snapshotOf, textPng, toolStyles } from '../draw.js';
 
 export const id = 'quadrupole';
 export const title = 'Quadrupole';
@@ -599,6 +599,7 @@ export function mount(container, setup = {}) {
       { id: 'side', label: 'Side view along z', snapshot: snapshotOf(sideCv, draw) },
       { id: 'entrance', label: 'Cross-section at the entrance', snapshot: snapshotOf(entranceCv, draw) },
       { id: 'cursor', label: 'Cross-section at the cursor', snapshot: snapshotOf(cursorCv, draw) },
+      { id: 'focal-check', label: 'Focal check', snapshot: async () => { if (!colors) readColors(); return textPng(readoutLines(strip, ':scope > span'), colors); } },
     ],
     serialize: () => Object.fromEntries(READERS.map(([key, control]) => [key, control.get()])),
     restore(saved = {}) {

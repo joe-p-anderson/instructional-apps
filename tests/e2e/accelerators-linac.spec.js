@@ -26,7 +26,7 @@ async function fill(page, name, value) {
 test('Build fills the tube table and publishes the tubes in State', async ({ page }) => {
   await open(page);
   const table = panel(page).locator('[data-display="table"]');
-  await panel(page).getByRole('button', { name: 'Tube table', exact: true }).click();
+  await panel(page).getByRole('tab', { name: 'Tube table', exact: true }).click();
   await expect(table.locator('tbody tr')).toHaveCount(0);
   expect(await state(page)).toMatchObject({ mode: 'linac', built: false, totalLength: null, L1: null });
 
@@ -63,7 +63,7 @@ test('Run to end fills the plots; Step and Back move one gap crossing; Reset ret
   expect(s.K).toBe(s.Kfinal);
   expect(s.phi12).not.toBeNull();
   expect(await points(page, 'kVsGap')).toBe('12');
-  await panel(page).getByRole('button', { name: 'φ vs gap', exact: true }).click();
+  await panel(page).getByRole('tab', { name: 'φ vs gap', exact: true }).click();
   expect(await points(page, 'phiVsGap')).toBe('12');
 
   await panel(page).getByRole('button', { name: 'Back', exact: true }).click();
