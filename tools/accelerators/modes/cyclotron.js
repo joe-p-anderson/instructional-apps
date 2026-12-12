@@ -21,7 +21,7 @@ import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { cyclotronFc, kinematics, readParticle, runCyclotron } from '../engine.js';
-import { particlePicker, readRelativity, relativityToggle, timeControls } from '../controls.js';
+import { particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
 import { formatEnergy, formatNumber } from '../format.js';
 import { drawDees, drawEnergy, drawFrequency, drawGapVoltage, drawPhase, prefixed, si } from './cyclotron-draw.js';
@@ -71,16 +71,15 @@ const STATE_INFO = {
   Kmax: { label: 'Predicted K_max = q²B²R_ext²/2m', unit: 'eV' },
 };
 
-const inRange = ({ min, max }) => (v) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null);
 const READ = {
   particle: readParticle,
-  relativity: readRelativity,
-  B: inRange(RANGES.B),
-  Rext: inRange(RANGES.Rext),
-  V: inRange(RANGES.V),
-  detuning: inRange(RANGES.detuning),
-  track: (v) => (typeof v === 'boolean' ? v : null),
-  inject: (v) => (typeof v === 'boolean' ? v : null),
+  relativity: readBool,
+  B: readIn(RANGES.B),
+  Rext: readIn(RANGES.Rext),
+  V: readIn(RANGES.V),
+  detuning: readIn(RANGES.detuning),
+  track: readBool,
+  inject: readBool,
 };
 
 const PREFIX = { '': 1, k: 1e3, M: 1e6, G: 1e9 };
@@ -156,15 +155,6 @@ function readoutsPng(el, colors) {
   return cv.toDataURL('image/png');
 }
 
-/** Relabel the shared speed slider's unit ('turns/s' or 'RF cycles/s'). */
-function relabelSpeed(speedEl, unit) {
-  const u = speedEl.querySelector('.fw-unit');
-  if (u) u.textContent = ` (${unit})`;
-  const name = `Speed (${unit})`;
-  speedEl.setAttribute('aria-label', name);
-  for (const input of speedEl.querySelectorAll('input')) input.setAttribute('aria-label', name);
-}
-
 export function mount(container, setup = {}) {
   const changes = createEmitter();
   let quiet = false;
@@ -172,7 +162,7 @@ export function mount(container, setup = {}) {
 
   // ── Run and replay ──
   let run = null;
-  const anim = { pos: 0, rf: 0, playing: false, last: 0, frame: 0, shownIdx: -1 };
+  const anim = { pos: 0, rf: 0, playing: false, shownIdx: -1 };
   const speeds = { inject: SPEED.value, none: RF_SPEED };
 
   const params = () => ({ particle: particle.get(), relativistic: relativity.get(), B: B.get(), Rext: Rext.get(), V: V.get() * 1e3,
@@ -212,11 +202,11 @@ export function mount(container, setup = {}) {
   track.el.title = 'Synchrocyclotron: f_RF follows the orbital frequency f_orbit';
   syncTrack();
   const inject = toggle({ id: 'inject', name: 'Inject particles', label: 'Inject particles', value: start('inject'), onChange: (on) => {
-    speeds[on ? 'none' : 'inject'] = time.controls[2].get();
+    speeds[on ? 'none' : 'inject'] = speed.get();
     anim.playing = false; time.stop();
     quiet = true;
-    try { time.controls[2].set(speeds[on ? 'inject' : 'none']); } finally { quiet = false; }
-    relabelSpeed(time.controls[2].el, on ? 'turns/s' : 'RF cycles/s');
+    try { speed.set(speeds[on ? 'inject' : 'none']); } finally { quiet = false; }
+    time.setUnit(on ? 'turns/s' : 'RF cycles/s');
     anim.pos = 0; anim.rf = 0;
     update();
   } });
@@ -225,14 +215,15 @@ export function mount(container, setup = {}) {
     onPlay: (on) => {
       if (on && inject.get() && anim.pos >= run.n - 1) anim.pos = 0;
       anim.playing = on;
-      if (on) loop(); else update();
+      if (on) player.start(); else update();
     },
     onReset: () => { anim.playing = false; anim.pos = 0; anim.rf = 0; update(); },
     onSpeed: () => { if (!quiet) render(); },
     onRunToEnd: () => { anim.playing = false; if (inject.get()) anim.pos = run.n - 1; update(); },
   });
-  const [play, , speed, runToEnd] = time.controls;
-  if (!inject.get()) { time.controls[2].set(RF_SPEED); relabelSpeed(speed.el, 'RF cycles/s'); }
+  const speed = time.control('speed');
+  const runToEnd = time.control('runToEnd');
+  if (!inject.get()) { speed.set(RF_SPEED); time.setUnit('RF cycles/s'); }
 
   // ── Layout ──
   const canvas = (name) => h('canvas', { class: 'acc-cyc-canvas', role: 'img', 'aria-label': name });
@@ -358,25 +349,18 @@ export function mount(container, setup = {}) {
   }
 
   // ── Animation: replays the precomputed run (or, with no particle, runs the RF on its own) ──
-  function loop() {
-    cancelAnimationFrame(anim.frame);
-    anim.last = 0;
-    const step = (t) => {
-      if (!anim.playing) return;
-      const dt = anim.last ? Math.min(0.1, (t - anim.last) / 1000) : 0;
-      anim.last = t;
-      if (!inject.get()) {
-        anim.rf = (anim.rf + dt * speed.get()) % 1;
-        render();
-      } else {
-        anim.pos = Math.min(run.n - 1, anim.pos + (dt * speed.get() * 2) / run.stride); // a coarse run keeps every stride-th turn
-        if (anim.pos >= run.n - 1) { anim.playing = false; time.stop(); update(); return; }
-        if (idx() !== anim.shownIdx) update(); else render();
-      }
-      anim.frame = requestAnimationFrame(step);
-    };
-    anim.frame = requestAnimationFrame(step);
-  }
+  const player = playback((dt) => {
+    if (!anim.playing) return false;
+    if (!inject.get()) {
+      anim.rf = (anim.rf + dt * speed.get()) % 1;
+      render();
+    } else {
+      anim.pos = Math.min(run.n - 1, anim.pos + (dt * speed.get() * 2) / run.stride); // a coarse run keeps every stride-th turn
+      if (anim.pos >= run.n - 1) { anim.playing = false; time.stop(); update(); return false; }
+      if (idx() !== anim.shownIdx) update(); else render();
+    }
+    return true;
+  });
 
   const stopResizing = redrawOnResize(root, render);
   readColors();
@@ -418,7 +402,7 @@ export function mount(container, setup = {}) {
     resize: () => { readColors(); render(); },
     destroy() {
       anim.playing = false;
-      cancelAnimationFrame(anim.frame);
+      player.stop();
       stopResizing();
       changes.clear();
       root.remove();

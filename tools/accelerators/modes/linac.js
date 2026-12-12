@@ -24,7 +24,7 @@ import { controlRegistry, createControl } from '../../../framework/v1/control.js
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, metric, numberBox, resetButton, section, slider, toggle } from '../../../framework/v1/ui-kit.js';
 import { PARTICLES, buildLinac, kinematics, linacAt, readParticle, runLinac } from '../engine.js';
-import { beamReadout, particlePicker, readRelativity, relativityToggle, timeControls } from '../controls.js';
+import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
 import { drawGapVoltage, drawK, drawPhi, drawTable, drawTubes, formatLength, formatSI, linacColors, renderTable } from './linac-displays.js';
 
@@ -78,14 +78,12 @@ for (let n = 1; n <= MAX_N; n += 1) {
   STATE_INFO[`phi${n}`] = { label: `RF phase φ at gap ${n}`, unit: '°' };
 }
 
-const readIn = (range) => (v) => (typeof v === 'number' && Number.isFinite(v) && v >= range.min && v <= range.max ? v : null);
 const READ = {
   particle: readParticle,
-  relativity: readRelativity,
+  relativity: readBool,
   V0: readIn(DESIGN.V0), f0: readIn(DESIGN.f0), Kinj: readIn(DESIGN.Kinj),
   N: (v) => (Number.isInteger(v) && v >= DESIGN.N.min && v <= DESIGN.N.max ? v : null),
 };
-const readBool = (v) => (typeof v === 'boolean' ? v : null);
 
 /**
  * A running slider (V or f): its range follows the design value of the last Build, a ▲ marks
@@ -169,7 +167,6 @@ export function mount(container, setup = {}) {
   let linac = null; let run = null; let builtDesign = null;
   let t = 0; let lastCrossed = 0; let flash = null; let tablePage = null;
   let leftTab = 'k'; let rightTab = 'gapv';
-  let frameId = 0; let prevNow = 0;
 
   // ── Controls ──
   const particle = particlePicker({ value: initial.particle, onChange: () => { if (!quiet) beamChanged(); } });
@@ -191,7 +188,10 @@ export function mount(container, setup = {}) {
     onReset: () => { stop(); toStart(); update(); },
     onRunToEnd: () => { stop(); if (run && inject.get()) { t = run.tEnd; lastCrossed = run.gaps.length; flash = null; tablePage = null; } update(); },
     onSpeed: () => { if (!quiet) { syncSpeedNote(); emit(); } } });
-  const [play_, reset_, speed_, runToEnd_] = time.controls;
+  const play_ = time.control('play');
+  const reset_ = time.control('reset');
+  const speed_ = time.control('speed');
+  const runToEnd_ = time.control('runToEnd');
   const back = button({ id: 'back', name: 'Back', label: '◀ Back', title: 'Back to the previous gap crossing', onClick: () => stepGap(-1) });
   const step = button({ id: 'step', name: 'Step', label: 'Step ▶', title: 'On to the next gap crossing, then pause', onClick: () => stepGap(1) });
   const timeButtons = time.el.querySelector('.acc-time-buttons');
@@ -310,17 +310,12 @@ export function mount(container, setup = {}) {
   function play() {
     if (!run) { time.stop(); return; }
     if (injecting() && t >= run.tEnd) toStart();
-    prevNow = performance.now();
-    loop();
+    player.start();
   }
   function stop() { if (time.playing()) time.stop(); }
-  function loop() {
-    cancelAnimationFrame(frameId);
-    frameId = requestAnimationFrame(frame);
-  }
-  function frame(now) {
-    const dt = Math.min(0.1, (now - prevNow) / 1000);
-    prevNow = now;
+  // After a pause the loop runs on until the last crossing's flash has faded.
+  const player = playback(frame);
+  function frame(dt, now) {
     let crossedChanged = false;
     if (time.playing() && run) {
       t += (dt * speed_.get()) / (2 * run.f); // a gap is half an RF period apart
@@ -332,7 +327,7 @@ export function mount(container, setup = {}) {
     }
     if (flash && now >= flash.until) flash = null;
     if (crossedChanged || !time.playing()) update(); else draw();
-    if (time.playing() || flash) loop();
+    return time.playing() || Boolean(flash);
   }
 
   // ── State ──
@@ -503,7 +498,7 @@ export function mount(container, setup = {}) {
     },
     resize: () => { readColors(); draw(); },
     destroy() {
-      cancelAnimationFrame(frameId);
+      player.stop();
       stopResizing();
       media?.removeEventListener?.('change', onMotion);
       changes.clear();

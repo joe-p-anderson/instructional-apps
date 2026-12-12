@@ -32,7 +32,7 @@ import { createEmitter } from '../../../framework/v1/tool.js';
 import { h, metric, section, slider, themeVars } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { QUAD_BEAM, particleOf, quadCloud, quadForce, quadTimeline, quadTransport, quadrupole, readParticle } from '../engine.js';
-import { beamReadout, particlePicker, readRelativity, relativityToggle, timeControls } from '../controls.js';
+import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { formatEnergy, formatNumber } from '../format.js';
 import { fontOf, label, prepCanvas, redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
 
@@ -82,7 +82,6 @@ const STATE_INFO = {
   focusesBoth: { label: 'The pair focuses both planes (d < f; null for one quad)', unit: '' },
 };
 
-const inRange = (r) => (v) => (typeof v === 'number' && Number.isFinite(v) && v >= r.min && v <= r.max ? v : null);
 const readQuads = (v) => (v === 'single' || v === 'pair' ? v : null);
 const readType = (v) => (v === 'F' || v === 'D' ? v : null);
 
@@ -157,15 +156,15 @@ export function mount(container, setup = {}) {
 
   // ── Controls ──
   const particle = particlePicker({ value: pick('particle', readParticle), onChange: changed });
-  const relativity = relativityToggle({ value: pick('relativity', readRelativity), onChange: changed });
-  const K = slider({ id: 'K', label: '<i>K</i>', name: 'K', unit: 'MeV', ...RANGES.K, value: pick('K', inRange(RANGES.K)),
+  const relativity = relativityToggle({ value: pick('relativity', readBool), onChange: changed });
+  const K = slider({ id: 'K', label: '<i>K</i>', name: 'K', unit: 'MeV', ...RANGES.K, value: pick('K', readIn(RANGES.K)),
     reset: DEFAULTS.K, log: true, decimals: 3, onChange: changed });
   const pReadout = metric({ name: 'p', label: '<i>p</i>', format: (pc) => `${formatEnergy(pc)}/c` });
   const beam = beamReadout();
 
-  const g = slider({ id: 'g', label: '<i>g</i>', name: 'g', unit: 'T/m', ...RANGES.g, value: pick('g', inRange(RANGES.g)),
+  const g = slider({ id: 'g', label: '<i>g</i>', name: 'g', unit: 'T/m', ...RANGES.g, value: pick('g', readIn(RANGES.g)),
     reset: DEFAULTS.g, log: true, decimals: 2, onChange: changed });
-  const l = slider({ id: 'l', label: 'ℓ', name: 'ℓ', unit: 'm', ...RANGES.l, step: 0.01, value: pick('l', inRange(RANGES.l)),
+  const l = slider({ id: 'l', label: 'ℓ', name: 'ℓ', unit: 'm', ...RANGES.l, step: 0.01, value: pick('l', readIn(RANGES.l)),
     reset: DEFAULTS.l, decimals: 2, onChange: changed });
   const fReadout = metric({ name: 'f', label: '<i>f</i> = <i>p</i>/(<i>qgℓ</i>)', format: formatLength });
   const fTotalReadout = metric({ name: 'f_total', label: '<i>f</i><sub>total</sub>',
@@ -176,7 +175,7 @@ export function mount(container, setup = {}) {
   const quad1 = segmented({ id: 'quad1', label: 'Quad 1', value: 'F', read: readType,
     options: [{ value: 'F', label: 'F (focus x)' }, { value: 'D', label: 'D (focus y)' }],
     onChange: (v) => { polarity = (v === 'F' ? 1 : -1) * chargeSign(); changed(); } });
-  const d = slider({ id: 'd', label: '<i>d</i>', name: 'd', unit: 'm', ...RANGES.d, step: 0.05, value: pick('d', inRange(RANGES.d)),
+  const d = slider({ id: 'd', label: '<i>d</i>', name: 'd', unit: 'm', ...RANGES.d, step: 0.05, value: pick('d', readIn(RANGES.d)),
     reset: DEFAULTS.d, decimals: 2, onChange: changed });
   polarity = (pick('quad1', readType) === 'F' ? 1 : -1) * chargeSign();
 
@@ -187,12 +186,12 @@ export function mount(container, setup = {}) {
   const stepCtl = createControl({ id: 'step', label: 'Step', el: step, get: () => 0, set: () => step.click() });
   const time = timeControls({
     unit: '×', speed: { ...RANGES.speed, value: DEFAULTS.speed, step: 0.25, decimals: 2 },
-    onPlay: (on) => { if (on) { if (z >= model.zEnd - 1e-12) moveTo(0); startLoop(); } },
+    onPlay: (on) => { if (on) { if (z >= model.zEnd - 1e-12) moveTo(0); player.start(); } },
     onReset: () => moveTo(0),
     onRunToEnd: () => moveTo(model.zEnd),
     onSpeed: () => emit(),
   });
-  const speed = time.controls.find((c) => c.id === 'speed');
+  const speed = time.control('speed');
   const cursor = cursorSlider({ onChange: (v) => { time.stop(); moveTo(v); } });
 
   // ── Layout ──
@@ -539,24 +538,14 @@ export function mount(container, setup = {}) {
   }
 
   // ── Playback ──
-  let frame = 0;
-  let lastT = 0;
-  function startLoop() {
-    cancelAnimationFrame(frame);
-    lastT = 0;
-    const tick = (t) => {
-      if (!time.playing()) return;
-      if (lastT) {
-        const dt = Math.min(0.05, (t - lastT) / 1000);
-        const next = timeline.zAt(timeline.tAt(z) + dt * speed.get());
-        if (next >= model.zEnd - 1e-12) { time.stop(); moveTo(model.zEnd); return; }
-        moveTo(next);
-      }
-      lastT = t;
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-  }
+  const player = playback((dt) => {
+    if (!time.playing()) return false;
+    if (!dt) return true; // the first frame only starts the clock
+    const next = timeline.zAt(timeline.tAt(z) + dt * speed.get());
+    if (next >= model.zEnd - 1e-12) { time.stop(); moveTo(model.zEnd); return false; }
+    moveTo(next);
+    return true;
+  }, { maxDt: 0.05 });
 
   back.addEventListener('click', () => {
     if (backCtl.isLocked()) return;
@@ -595,9 +584,9 @@ export function mount(container, setup = {}) {
 
   const controls = [particle, relativity, K, g, l, quads, quad1, d, backCtl, stepCtl, ...time.controls, cursor];
   const READERS = [
-    ['particle', particle, readParticle], ['relativity', relativity, readRelativity], ['K', K, inRange(RANGES.K)],
-    ['g', g, inRange(RANGES.g)], ['l', l, inRange(RANGES.l)], ['quads', quads, readQuads], ['quad1', quad1, readType],
-    ['d', d, inRange(RANGES.d)], ['speed', speed, inRange(RANGES.speed)],
+    ['particle', particle, readParticle], ['relativity', relativity, readBool], ['K', K, readIn(RANGES.K)],
+    ['g', g, readIn(RANGES.g)], ['l', l, readIn(RANGES.l)], ['quads', quads, readQuads], ['quad1', quad1, readType],
+    ['d', d, readIn(RANGES.d)], ['speed', speed, readIn(RANGES.speed)],
   ];
   return {
     state: {
@@ -626,7 +615,7 @@ export function mount(container, setup = {}) {
     },
     resize: () => { readColors(); draw(); },
     destroy() {
-      cancelAnimationFrame(frame);
+      player.stop();
       time.stop();
       stopResizing();
       changes.clear();

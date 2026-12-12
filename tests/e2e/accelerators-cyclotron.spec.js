@@ -85,6 +85,9 @@ test('with Inject particles off there is no particle, Run to end is disabled and
   await p.getByRole('checkbox', { name: 'Inject particles' }).uncheck();
   await expect(p.getByRole('button', { name: 'Run to end' })).toBeDisabled();
   await expect(p.getByRole('slider', { name: 'Speed (RF cycles/s)' })).toBeVisible();
+  await expect(p.getByRole('spinbutton', { name: 'Speed (RF cycles/s)' })).toBeVisible();
+  await expect(p.getByRole('group', { name: 'Speed (RF cycles/s)' })).toContainText('(RF cycles/s)');
+  await expect(p.getByRole('button', { name: 'Reset to 20 RF cycles/s' })).toBeVisible();
   expect(await state(page)).toMatchObject({ inject: false, outcome: null, fOrbit: null });
   await p.getByRole('checkbox', { name: 'Inject particles' }).check();
   await expect(p.getByRole('slider', { name: 'Speed (turns/s)' })).toHaveValue('20');

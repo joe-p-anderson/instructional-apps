@@ -29,7 +29,7 @@ import { createEmitter } from '../../../framework/v1/tool.js';
 import { h, metric, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { C, circumference, readParticle, runSynchrotron, synchrotronAt } from '../engine.js';
-import { beamReadout, particlePicker, readRelativity, relativityToggle, timeControls } from '../controls.js';
+import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
 import { drawLoss, drawPipe, drawRamps, drawRing, si } from './synchrotron-draw.js';
 
@@ -90,10 +90,8 @@ const STATE_INFO = {
 };
 
 const capitalized = (text) => text.charAt(0).toUpperCase() + text.slice(1);
-const readIn = ({ min, max }) => (v) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null);
-const readBool = (v) => (typeof v === 'boolean' ? v : null);
 const READERS = {
-  particle: readParticle, relativity: readRelativity, rho: readIn(RANGES.rho), Kinj: readIn(RANGES.Kinj), V: readIn(RANGES.V), Bmax: readIn(RANGES.Bmax),
+  particle: readParticle, relativity: readBool, rho: readIn(RANGES.rho), Kinj: readIn(RANGES.Kinj), V: readIn(RANGES.V), Bmax: readIn(RANGES.Bmax),
   rampB: readBool, rampF: readBool, speed: readIn(PLAYS_IN),
 };
 
@@ -123,7 +121,7 @@ export function mount(container, setup = {}) {
   const time = timeControls({ unit: 's', speed: PLAYS_IN, speedLabel: 'Plays in', onPlay: (on) => (on ? play() : pause()),
     onReset: () => { pause(); tHead = 0; render(true); }, onSpeed: () => render(true),
     onRunToEnd: () => { pause(); tHead = run.tEnd; render(true); } });
-  const speed = time.controls.find((c) => c.id === 'speed');
+  const speed = time.control('speed');
   const playNote = h('p', { class: 'acc-sy-note' });
   const layers = Object.fromEntries(LAYER_IDS.map((lid, i) => [lid, layer(lid, LAYER_LABELS[i], () => render(false))]));
 
@@ -178,7 +176,7 @@ export function mount(container, setup = {}) {
   // ── The run and the play head ──
   let run = null;
   let tHead = 0; // the play head, in the run's real time (s)
-  let raf = 0; let lastFrame = 0; let sinceState = 0;
+  let sinceState = 0;
 
   const params = () => ({ particle: particle.get(), relativistic: relativity.get(), rho: rho.get(), Kinj: Kinj.get() * 1e6,
     V: V.get() * 1e3, rampB: rampB.get(), rampF: rampF.get(), Bmax: Bmax.get() });
@@ -264,27 +262,23 @@ export function mount(container, setup = {}) {
     if (announce) changes.emit(getState());
   }
 
-  function frame(ts) {
-    const dt = lastFrame ? Math.min(0.1, (ts - lastFrame) / 1000) : 0;
-    lastFrame = ts;
+  const player = playback(frame);
+  function frame(dt) {
     tHead = Math.min(run.tEnd, tHead + (dt * run.tEnd) / playSecs());
     sinceState += dt;
     const done = ended();
     render(done || sinceState >= STATE_EVERY);
     if (sinceState >= STATE_EVERY) sinceState = 0;
-    if (done) { raf = 0; time.stop(); return; }
-    raf = requestAnimationFrame(frame);
+    if (done) { time.stop(); return false; }
+    return true;
   }
   function play() {
     if (!(run.tEnd > 0)) { time.stop(); render(true); return; } // nothing to play
     if (ended()) tHead = 0;
-    lastFrame = 0; sinceState = 0;
-    if (!raf) raf = requestAnimationFrame(frame);
+    sinceState = 0;
+    player.start();
   }
-  function pause() {
-    if (raf) cancelAnimationFrame(raf);
-    raf = 0;
-  }
+  function pause() { player.stop(); }
 
   const stopResizing = redrawOnResize(root, () => draw());
   readColors();
