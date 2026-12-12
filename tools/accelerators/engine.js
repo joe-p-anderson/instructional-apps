@@ -9,3 +9,6 @@
 
 export * from './kinematics.js';
 export * from './linac.js';
+export * from './quadrupole-optics.js';
+export * from './cyclotron.js';
+export * from './synchrotron.js';
