@@ -8,4 +8,5 @@
 // Units: SI throughout (C, kg, m/s, kg·m/s), except energies, which are in eV.
 
 export * from './kinematics.js';
+export * from './quadrupole-optics.js';
 export * from './cyclotron.js';

@@ -31,7 +31,7 @@ See [spec](../spec.md): Quadrupole Mode, The accelerator engine (Quadrupole), St
 
 **Status:** ready-for-agent
 
-- [ ] Engine unit tests:
+- [x] Engine unit tests:
   - f = p/(qgℓ);
   - F focuses x and defocuses y, and D the reverse;
   - an equal-|f| pair gives 1/f_total = d/f² in both planes;
@@ -40,5 +40,9 @@ See [spec](../spec.md): Quadrupole Mode, The accelerator engine (Quadrupole), St
   - B = g(y, x) at a sample point;
   - switching a positive particle for a negative one keeps the sign of g and swaps the focusing plane;
   - with d ≥ f the pair has no x focus past quad 2 (flagged), and a single quad has no overall focal length.
-- [ ] The State publishes f for each quad, the lattice (beam-relative) and quad 1 polarity, the overall focal length and focal point (f²/d past quad 2; null for a single quad), and the x and y foci (null for a plane with no focus).
-- [ ] Playwright: switching single to pair changes the overall focal readout (from none to f²/d), raising K raises f, and switching p to e⁻ flips the Quad 1 F | D selection.
+- [x] The State publishes f for each quad, the lattice (beam-relative) and quad 1 polarity, the overall focal length and focal point (f²/d past quad 2; null for a single quad), and the x and y foci (null for a plane with no focus).
+- [x] Playwright: switching single to pair changes the overall focal readout (from none to f²/d), raising K raises f, and switching p to e⁻ flips the Quad 1 F | D selection.
+
+## Comments
+
+- Built on `acc-11-quadrupole`. The optics are `tools/accelerators/quadrupole-optics.js` (re-exported by `engine.js`; every export is `quad`-prefixed so the machines' modules can't collide under `export *`): `quadrupole({ particle, relativistic, K, g, l, pair, d })` gives f, the quads, the transfer matrices, the rms sizes, the foci, f²/d, the view span and the stops; plus `quadField`, `quadForce`, the seeded cloud (`quadCloud`, `quadTransport`, `quadMoments`) and the playback timeline (`quadTimeline`: 5 s across the view at 1×, 0.15× inside a quad). Unit tests: `tests/unit/accelerators/quadrupole.test.js`; e2e: `tests/e2e/accelerators-quadrupole.spec.js`. `modes/quadrupole.js` replaces the placeholder: it now mounts the shared time Controls (`controls.js`'s speed slider takes an optional step and decimals, for 0.25×–4×), so the standalone spec lists Quadrupole as timed. The magnet's polarity (the sign of g) is what the Mode keeps; quad 1's F | D is derived from it and the charge. The focal-check strip is DOM text (`data-display="focal-check"`), not in the instance's `displays` (which are `side`, `entrance` and `cursor`). A pair whose foci are all past the view has no stop past Quad 2 (no Exit stop; Run to end still goes to the edge).

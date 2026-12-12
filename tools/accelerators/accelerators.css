@@ -20,3 +20,30 @@
   font-size: 14px; font-weight: 700;
 }
 .acc-tool .acc-ftl-badge[hidden] { display: none; }
+
+/* Quadrupole Mode (modes/quadrupole.js): the side view across the top, the Entrance and Cursor
+   cross-sections side by side under it, and the focal-check strip under both. */
+.acc-tool .acc-quad-grid { flex: 1; min-height: 0; display: grid; gap: 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 0.9fr) minmax(0, 1fr) auto; }
+.acc-tool .acc-quad-grid > .fw-display { position: relative; min-width: 0; min-height: 0; }
+.acc-tool .acc-quad-grid > .fw-display > canvas { position: absolute; inset: 0; }
+.acc-tool .acc-quad-side, .acc-tool .acc-quad-strip { grid-column: 1 / span 2; }
+.acc-tool .acc-quad-strip { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: baseline;
+  padding: 6px 12px; font-size: 15px; line-height: 1.5; }
+.acc-tool .acc-quad-strip b { color: var(--fw-blue); }
+.acc-tool .acc-quad-x { color: var(--fw-blue); font-weight: bold; }
+.acc-tool .acc-quad-y { color: var(--fw-red); font-weight: bold; }
+.acc-tool .acc-quad-ok { color: var(--fw-green); font-weight: bold; }
+.acc-tool .acc-quad-warn { color: var(--fw-red); font-weight: bold; }
+.acc-tool .acc-quad-dim { color: var(--fw-text-dim); font-style: italic; font-size: 14px; }
+.acc-tool .acc-segs { display: flex; margin-bottom: 8px; }
+.acc-tool .acc-segs .acc-seg { flex: 1; min-width: 0; padding: 4px 2px; font-size: 14px; letter-spacing: 0; border-radius: 0; }
+.acc-tool .acc-segs .acc-seg:first-child { border-radius: 3px 0 0 3px; }
+.acc-tool .acc-segs .acc-seg:last-child { border-radius: 0 3px 3px 0; }
+.acc-tool .acc-seg[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue); color: #fff; font-weight: bold; }
+.acc-tool .acc-quad-stops { list-style: none; margin: 0 0 6px; padding: 0; font-size: 14px; }
+.acc-tool .acc-quad-stops li { padding: 2px 6px; color: var(--fw-text-dim); }
+.acc-tool .acc-quad-stops li[aria-current="true"] { color: var(--fw-blue); font-weight: bold; box-shadow: inset 3px 0 0 var(--fw-blue); background: var(--fw-bg); }
+.acc-tool .acc-quad-stops li.acc-quad-strong { color: var(--fw-green); }
+.acc-tool .acc-quad-stops li.acc-quad-strong[aria-current="true"] { box-shadow: inset 3px 0 0 var(--fw-green); }
+.acc-tool .acc-quad-z { color: var(--fw-blue); font-weight: bold; font-size: 15px; }
