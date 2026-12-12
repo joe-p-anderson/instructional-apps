@@ -67,6 +67,22 @@ test('Run to end gives an outcome, fills the readouts, and a parameter change se
   await expect(p.getByRole('status', { name: 'Outcome' })).toHaveText('stalled');
 });
 
+test('a long locked-phase run (B = 2 T, R_ext = 1 m, V = 0.1 kV) still extracts on Run to end', async ({ page }) => {
+  const p = await open(page);
+  for (const [name, v] of [['B (T)', '2'], ['R_ext (m)', '1'], ['V (kV)', '0.1']]) {
+    const box = p.getByRole('spinbutton', { name });
+    await box.fill(v);
+    await box.press('Enter');
+  }
+  await p.getByRole('button', { name: 'Run to end' }).click();
+  const s = await state(page);
+  expect(s).toMatchObject({ outcome: 'extracted', B: 2, Rext: 1, V: 0.1 });
+  expect(Math.abs(s.turns - 957883)).toBeLessThanOrEqual(1);
+  await expect(p.getByRole('status', { name: 'Outcome' })).toHaveText('extracted at R_ext');
+  await p.getByRole('button', { name: 'Play' }).click(); // replays from injection without error
+  await expect(p.getByRole('button', { name: 'Pause' })).toBeVisible();
+});
+
 test('the Displays and their tabs', async ({ page }) => {
   const p = await open(page);
   const ids = await page.evaluate((i) => window.toolHost.instances[i].displays.map((d) => d.id), INDEX);
