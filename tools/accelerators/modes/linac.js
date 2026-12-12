@@ -16,17 +16,18 @@
 // Controls: Beam: 'particle', 'relativity'; Design: 'V0', 'f0', 'N', 'Kinj', 'build'; Running:
 //   'V', 'f' (re-ranged by each Build: 0 … 2V₀ and f₀ ± 10 %); Time: 'inject', 'play', 'back',
 //   'step', 'reset', 'runToEnd', 'speed'; in the Displays: 'zoom', 'showTable', 'tableSpeed'.
-// Displays: 'tubes', 'kVsGap', 'table', 'gapVoltage', 'phiVsGap' (./linac-displays.js), under a
-//   strip of readouts. Changing V, f, the particle or relativity resets time to injection.
+// Displays: 'tubes', 'kVsGap', 'table', 'gapVoltage', 'phiVsGap' (./linac-displays.js), under
+//   'readouts', the strip of readouts (its snapshot is the readouts as text lines). Changing V, f, the particle or relativity resets time to injection.
 // serialize() is the Control values plus the design last built; restore() rebuilds it.
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, metric, numberBox, resetButton, section, slider, toggle } from '../../../framework/v1/ui-kit.js';
 import { PARTICLES, buildLinac, kinematics, linacAt, readParticle, runLinac } from '../engine.js';
-import { beamReadout, particlePicker, readRelativity, relativityToggle, timeControls } from '../controls.js';
-import { redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
-import { drawGapVoltage, drawK, drawPhi, drawTable, drawTubes, formatLength, formatSI, linacColors, renderTable } from './linac-displays.js';
+import { beamReadout, cellTabs, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
+import { readoutLines, redrawOnResize, snapshotOf, textPng, toolStyles } from '../draw.js';
+import { formatSI } from '../format.js';
+import { drawGapVoltage, drawK, drawPhi, drawTable, drawTubes, formatLength, linacColors, renderTable } from './linac-displays.js';
 
 export const id = 'linac';
 export const title = 'Linac';
@@ -78,14 +79,12 @@ for (let n = 1; n <= MAX_N; n += 1) {
   STATE_INFO[`phi${n}`] = { label: `RF phase φ at gap ${n}`, unit: '°' };
 }
 
-const readIn = (range) => (v) => (typeof v === 'number' && Number.isFinite(v) && v >= range.min && v <= range.max ? v : null);
 const READ = {
   particle: readParticle,
-  relativity: readRelativity,
+  relativity: readBool,
   V0: readIn(DESIGN.V0), f0: readIn(DESIGN.f0), Kinj: readIn(DESIGN.Kinj),
   N: (v) => (Number.isInteger(v) && v >= DESIGN.N.min && v <= DESIGN.N.max ? v : null),
 };
-const readBool = (v) => (typeof v === 'boolean' ? v : null);
 
 /**
  * A running slider (V or f): its range follows the design value of the last Build, a ▲ marks
@@ -141,7 +140,7 @@ function tunedSlider({ id: cid, name, unit, lo, hi, stepFraction, onChange }) {
   });
 }
 
-/** A row of pressed / unpressed buttons as one Control (zoom, the table's speed unit, the tabs). */
+/** A row of pressed / unpressed buttons as one Control (zoom, the table's speed unit). */
 function segmented({ id: cid, name, options, value, onChange, cls = 'acc-seg' }) {
   let current = value;
   const buttons = options.map((o) => {
@@ -169,7 +168,6 @@ export function mount(container, setup = {}) {
   let linac = null; let run = null; let builtDesign = null;
   let t = 0; let lastCrossed = 0; let flash = null; let tablePage = null;
   let leftTab = 'k'; let rightTab = 'gapv';
-  let frameId = 0; let prevNow = 0;
 
   // ── Controls ──
   const particle = particlePicker({ value: initial.particle, onChange: () => { if (!quiet) beamChanged(); } });
@@ -191,7 +189,10 @@ export function mount(container, setup = {}) {
     onReset: () => { stop(); toStart(); update(); },
     onRunToEnd: () => { stop(); if (run && inject.get()) { t = run.tEnd; lastCrossed = run.gaps.length; flash = null; tablePage = null; } update(); },
     onSpeed: () => { if (!quiet) { syncSpeedNote(); emit(); } } });
-  const [play_, reset_, speed_, runToEnd_] = time.controls;
+  const play_ = time.control('play');
+  const reset_ = time.control('reset');
+  const speed_ = time.control('speed');
+  const runToEnd_ = time.control('runToEnd');
   const back = button({ id: 'back', name: 'Back', label: '◀ Back', title: 'Back to the previous gap crossing', onClick: () => stepGap(-1) });
   const step = button({ id: 'step', name: 'Step', label: 'Step ▶', title: 'On to the next gap crossing, then pause', onClick: () => stepGap(1) });
   const timeButtons = time.el.querySelector('.acc-time-buttons');
@@ -205,11 +206,9 @@ export function mount(container, setup = {}) {
     onChange: () => { if (!quiet) { tablePage = null; update(); } }, onLock: () => update() });
   const tableSpeed = segmented({ id: 'tableSpeed', name: 'Speed column', value: 'mps', onChange: () => { if (!quiet) { draw(); emit(); } },
     options: [{ value: 'mps', label: 'm/µs', name: 'm/µs' }, { value: 'beta', label: 'β', name: 'β' }] });
-  const leftTabs = segmented({ id: 'leftTab', name: 'Left cell', value: leftTab, cls: 'acc-tabs',
-    options: [{ value: 'k', label: 'K vs gap' }, { value: 'table', label: 'Tube table' }],
+  const leftTabs = cellTabs({ name: 'Left cell', value: leftTab, cls: 'acc-tabs', tabs: [['k', 'K vs gap'], ['table', 'Tube table']],
     onChange: (v) => { leftTab = v; layoutTabs(); draw(); } });
-  const rightTabs = segmented({ id: 'rightTab', name: 'Right cell', value: rightTab, cls: 'acc-tabs',
-    options: [{ value: 'gapv', label: 'Gap voltage' }, { value: 'phi', label: 'φ vs gap' }],
+  const rightTabs = cellTabs({ name: 'Right cell', value: rightTab, cls: 'acc-tabs', tabs: [['gapv', 'Gap voltage'], ['phi', 'φ vs gap']],
     onChange: (v) => { rightTab = v; layoutTabs(); draw(); } });
 
   // ── Readouts (the strip on top of the Displays) ──
@@ -237,7 +236,7 @@ export function mount(container, setup = {}) {
   const gapvBody = display('gapVoltage', cv.gapv);
   const phiBody = display('phiVsGap', cv.phi);
   const grid = h('div', { class: 'acc-linac' },
-    h('div', { class: 'fw-display acc-readout-strip' }, readouts),
+    h('div', { class: 'fw-display acc-readout-strip', 'data-display': 'readouts' }, readouts),
     h('div', { class: 'fw-display acc-panel acc-tubes' },
       h('div', { class: 'acc-panel-head' }, h('span', { class: 'acc-panel-title' }, 'Drift tubes, to scale'), h('span', { class: 'acc-panel-tools' }, zoom.el)),
       display('tubes', cv.tubes)),
@@ -310,17 +309,12 @@ export function mount(container, setup = {}) {
   function play() {
     if (!run) { time.stop(); return; }
     if (injecting() && t >= run.tEnd) toStart();
-    prevNow = performance.now();
-    loop();
+    player.start();
   }
   function stop() { if (time.playing()) time.stop(); }
-  function loop() {
-    cancelAnimationFrame(frameId);
-    frameId = requestAnimationFrame(frame);
-  }
-  function frame(now) {
-    const dt = Math.min(0.1, (now - prevNow) / 1000);
-    prevNow = now;
+  // After a pause the loop runs on until the last crossing's flash has faded.
+  const player = playback(frame);
+  function frame(dt, now) {
     let crossedChanged = false;
     if (time.playing() && run) {
       t += (dt * speed_.get()) / (2 * run.f); // a gap is half an RF period apart
@@ -332,7 +326,7 @@ export function mount(container, setup = {}) {
     }
     if (flash && now >= flash.until) flash = null;
     if (crossedChanged || !time.playing()) update(); else draw();
-    if (time.playing() || flash) loop();
+    return time.playing() || Boolean(flash);
   }
 
   // ── State ──
@@ -412,7 +406,7 @@ export function mount(container, setup = {}) {
     gapvBody.hidden = rightTab !== 'gapv';
     phiBody.hidden = rightTab !== 'phi';
     const locked = showTable.isLocked() && !showTable.get();
-    leftTabs.el.querySelectorAll('button')[1].textContent = locked ? 'Tube table 🔒' : 'Tube table';
+    leftTabs.button('table').textContent = locked ? 'Tube table 🔒' : 'Tube table';
   }
 
   function viewOf(at, now = performance.now()) {
@@ -469,6 +463,7 @@ export function mount(container, setup = {}) {
       { id: 'table', label: 'Tube table', snapshot: snap(tableCanvas, drawTable) },
       { id: 'gapVoltage', label: 'Gap voltage', snapshot: snap(cv.gapv, drawGapVoltage) },
       { id: 'phiVsGap', label: 'φ vs gap', snapshot: snap(cv.phi, drawPhi) },
+      { id: 'readouts', label: 'Readouts', snapshot: async () => { if (!colors) readColors(); return textPng(readoutLines(readouts), colors); } },
     ],
     serialize: () => ({
       ...Object.fromEntries(SAVED.map((k) => [k, k === 'particle' ? particle.get() : k === 'relativity' ? relativity.get() : design[k].get()])),
@@ -503,7 +498,7 @@ export function mount(container, setup = {}) {
     },
     resize: () => { readColors(); draw(); },
     destroy() {
-      cancelAnimationFrame(frameId);
+      player.stop();
       stopResizing();
       media?.removeEventListener?.('change', onMotion);
       changes.clear();

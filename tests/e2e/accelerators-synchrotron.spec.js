@@ -85,7 +85,7 @@ test('the Controls, Displays and revealable layers have their ids; "Plays in" se
     'Bmax', 'play', 'reset', 'speed', 'runToEnd', 'neededB', 'neededF', 'noLosses', 'bMaxLine', 'ceilingDot']));
   expect(ids).not.toContain('K'); // the placeholder's stand-in is gone
   const displays = await page.evaluate((i) => window.toolHost.instances[i].displays.map((d) => d.id), INDEX);
-  expect(displays).toEqual(['ring', 'pipe', 'ramps', 'loss']);
+  expect(displays).toEqual(['ring', 'pipe', 'ramps', 'loss', 'readouts']);
   await expect(p.getByRole('slider', { name: 'Plays in (s)' })).toHaveValue('20');
   await expect(p.getByRole('tab', { name: 'Ramps' })).toHaveAttribute('aria-selected', 'true');
   await p.getByRole('tab', { name: 'Loss vs gain' }).click();

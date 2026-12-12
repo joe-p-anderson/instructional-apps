@@ -62,7 +62,7 @@
 .acc-tool[data-mode="linac"] .acc-body[hidden] { display: none; }
 .acc-tool[data-mode="linac"] .acc-body > canvas { position: absolute; inset: 0; }
 
-/* Segmented buttons (zoom, m/µs | β) and the cell tabs. */
+/* Segmented buttons (zoom, m/µs | β) and the cell tabs (controls.js cellTabs). */
 .acc-tool[data-mode="linac"] .acc-seg { display: flex; }
 .acc-tool[data-mode="linac"] .acc-seg button {
   font: 13px var(--fw-font); background: var(--fw-bg); border: 1px solid var(--fw-border-dk); color: var(--fw-text-dim);
@@ -71,12 +71,12 @@
 .acc-tool[data-mode="linac"] .acc-seg button[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue); color: #fff; }
 .acc-tool[data-mode="linac"] .acc-seg button:disabled { opacity: 0.45; cursor: not-allowed; }
 .acc-tool[data-mode="linac"] .acc-tabs { display: flex; gap: 2px; }
-.acc-tool[data-mode="linac"] .acc-tabs button {
+.acc-tool[data-mode="linac"] .acc-tabs .fw-tab {
   font: 13px var(--fw-font); background: none; border: none; border-bottom: 2.5px solid transparent;
   color: var(--fw-text-dim); padding: 3px 8px; cursor: pointer;
 }
-.acc-tool[data-mode="linac"] .acc-tabs button[aria-pressed="true"] { color: var(--fw-text); border-bottom-color: var(--fw-blue); font-weight: bold; }
-.acc-tool[data-mode="linac"] :is(.acc-seg, .acc-tabs) button:focus-visible { outline: 2px solid var(--fw-blue); outline-offset: 1px; }
+.acc-tool[data-mode="linac"] .acc-tabs .fw-tab[aria-selected="true"] { color: var(--fw-text); border-bottom-color: var(--fw-blue); font-weight: bold; }
+.acc-tool[data-mode="linac"] :is(.acc-seg button, .acc-tabs .fw-tab):focus-visible { outline: 2px solid var(--fw-blue); outline-offset: 1px; }
 
 /* The tube table: paged, never scrolled. */
 .acc-tool[data-mode="linac"] .acc-table-host { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 4px 8px 4px; }

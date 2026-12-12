@@ -18,12 +18,13 @@ async function open(page, url = PAGE) {
 
 const state = (page, mode) => page.evaluate((i) => window.toolHost.instances[i].state.snapshot(), MODES.indexOf(mode));
 const panel = (page, mode) => page.locator(`[data-mode="${mode}"]`);
-const tab = (page, mode) => page.getByRole('tab', { name: TITLES[MODES.indexOf(mode)] });
+const modeTabs = (page) => page.getByRole('banner').getByRole('tab'); // not the Displays' cell tabs
+const tab = (page, mode) => modeTabs(page).filter({ hasText: TITLES[MODES.indexOf(mode)] });
 
 test('the Standalone page loads the four Mode tabs, opening on Linac', async ({ page }) => {
   await open(page);
   await expect(page).toHaveTitle('Particle Accelerators');
-  await expect(page.getByRole('tab')).toHaveText(TITLES);
+  await expect(modeTabs(page)).toHaveText(TITLES);
   await expect(tab(page, 'linac')).toHaveAttribute('aria-selected', 'true');
   expect(await page.evaluate(() => window.toolHost.modes.map((m) => m.id))).toEqual(MODES);
   const shots = await page.evaluate(() => Promise.all(window.toolHost.instances.map((i) => i.displays[0].snapshot())));
@@ -113,5 +114,29 @@ test('each Mode mounts twice on one page with its own State (ADR 0002)', async (
   for (const [a, b] of out) {
     expect(a).toMatchObject({ particle: 'alpha', relativity: false });
     expect(b).toMatchObject({ particle: 'electron', relativity: true });
+  }
+});
+
+test('every readout strip is a Display with a PNG snapshot', async ({ page }) => {
+  await open(page);
+  const strips = { linac: 'readouts', cyclotron: 'readouts', synchrotron: 'readouts', quadrupole: 'focal-check' };
+  for (const [mode, displayId] of Object.entries(strips)) {
+    const png = await page.evaluate(([i, d]) => window.toolHost.instances[i].displays.find((x) => x.id === d)?.snapshot(),
+      [MODES.indexOf(mode), displayId]);
+    expect(png, `${mode} ${displayId}`).toMatch(/^data:image\/png;base64,/);
+    await expect(panel(page, mode).locator(`[data-display="${displayId}"]`)).toHaveCount(1);
+  }
+});
+
+test('the tabbed Display cells use one pattern: role="tab" buttons in a named tablist', async ({ page }) => {
+  await open(page);
+  for (const [mode, names] of [['linac', ['K vs gap', 'Tube table', 'Gap voltage', 'φ vs gap']],
+    ['cyclotron', ['Gap voltage', 'φ at gap', 'Frequency']], ['synchrotron', ['Ramps', 'Loss vs gain']]]) {
+    await tab(page, mode).click();
+    const tabs = panel(page, mode).getByRole('tab');
+    await expect(tabs).toHaveText(names);
+    await tabs.nth(1).click();
+    await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'false');
   }
 });

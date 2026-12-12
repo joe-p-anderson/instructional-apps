@@ -21,7 +21,7 @@
 //   layers: { neededB, neededF, noLosses, bMaxLine, ceilingDot }, colors: { K, B, f, U, ok } }
 
 import { N_ARCS, PARTICLES, PARTICLE_IDS, STRAIGHT_PER_RHO, PIPE_HALF_WIDTH, circumference, radiationLoss } from '../engine.js';
-import { fontOf, label, prepCanvas } from '../draw.js';
+import { fontOf, label, niceTicks, prepCanvas } from '../draw.js';
 
 const PREFIX = { '-15': 'f', '-12': 'p', '-9': 'n', '-6': 'µ', '-3': 'm', 0: '', 3: 'k', 6: 'M', 9: 'G', 12: 'T', 15: 'P', 18: 'E' };
 
@@ -179,15 +179,6 @@ export function drawPipe(cv, colors, view) {
 }
 
 /* ── Ramp plots ── */
-
-function niceTicks(lo, hi, count) {
-  const span = hi - lo || 1;
-  const step0 = span / count; const mag = 10 ** Math.floor(Math.log10(step0));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= step0);
-  const out = [];
-  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(Number(v.toPrecision(12)));
-  return { ticks: out, step };
-}
 
 /** A linear axis with an SI prefix chosen from its largest value. */
 function axis(lo, hi, unit, count) {

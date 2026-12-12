@@ -21,8 +21,8 @@ import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { cyclotronFc, kinematics, readParticle, runCyclotron } from '../engine.js';
-import { particlePicker, readRelativity, relativityToggle, timeControls } from '../controls.js';
-import { redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
+import { cellTabs, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
+import { redrawOnResize, snapshotOf, textPng, toolStyles } from '../draw.js';
 import { formatEnergy, formatNumber } from '../format.js';
 import { drawDees, drawEnergy, drawFrequency, drawGapVoltage, drawPhase, prefixed, si } from './cyclotron-draw.js';
 
@@ -54,7 +54,7 @@ const STATE_INFO = {
   detuning: { label: 'f_RF detuning from f_c (the slider; ignored while Track f_RF is on)', unit: '%' },
   track: { label: 'Track f_RF on (f_RF follows f_orbit)', unit: '' },
   inject: { label: 'Particles injected', unit: '' },
-  speed: { label: 'Speed (turns/s, or RF cycles/s with no particle)', unit: '' },
+  speed: { label: 'Speed', unit: 'turns/s, or RF cycles/s with no particle' },
   fc: { label: 'Cyclotron frequency f_c = qB/2πm (rest mass)', unit: 'Hz' },
   fRF: { label: 'RF frequency f_RF', unit: 'Hz' },
   fOrbit: { label: 'Orbital frequency f_orbit now (null with no particle)', unit: 'Hz' },
@@ -71,16 +71,15 @@ const STATE_INFO = {
   Kmax: { label: 'Predicted K_max = q²B²R_ext²/2m', unit: 'eV' },
 };
 
-const inRange = ({ min, max }) => (v) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null);
 const READ = {
   particle: readParticle,
-  relativity: readRelativity,
-  B: inRange(RANGES.B),
-  Rext: inRange(RANGES.Rext),
-  V: inRange(RANGES.V),
-  detuning: inRange(RANGES.detuning),
-  track: (v) => (typeof v === 'boolean' ? v : null),
-  inject: (v) => (typeof v === 'boolean' ? v : null),
+  relativity: readBool,
+  B: readIn(RANGES.B),
+  Rext: readIn(RANGES.Rext),
+  V: readIn(RANGES.V),
+  detuning: readIn(RANGES.detuning),
+  track: readBool,
+  inject: readBool,
 };
 
 const PREFIX = { '': 1, k: 1e3, M: 1e6, G: 1e9 };
@@ -144,26 +143,8 @@ function rfControl({ value, fcOf, onChange, onLock }) {
   return { ...ctl, render };
 }
 
-/** The readouts as a PNG: one line per readout, as they read now. */
-function readoutsPng(el, colors) {
-  const lines = [...el.querySelectorAll('.acc-cyc-ro')].map((r) => [...r.children].map((c) => c.textContent).filter(Boolean).join('  '));
-  const cv = document.createElement('canvas');
-  cv.width = 420; cv.height = 22 * lines.length + 16;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = colors.background; ctx.fillRect(0, 0, cv.width, cv.height);
-  ctx.fillStyle = colors.ink; ctx.font = `14px ${colors.font.family}`; ctx.textBaseline = 'top';
-  lines.forEach((t, j) => ctx.fillText(t, 10, 8 + 22 * j));
-  return cv.toDataURL('image/png');
-}
-
-/** Relabel the shared speed slider's unit ('turns/s' or 'RF cycles/s'). */
-function relabelSpeed(speedEl, unit) {
-  const u = speedEl.querySelector('.fw-unit');
-  if (u) u.textContent = ` (${unit})`;
-  const name = `Speed (${unit})`;
-  speedEl.setAttribute('aria-label', name);
-  for (const input of speedEl.querySelectorAll('input')) input.setAttribute('aria-label', name);
-}
+/** The readouts as text lines: one per readout, as they read now. */
+const readoutLines = (el) => [...el.querySelectorAll('.acc-cyc-ro')].map((r) => [...r.children].map((c) => c.textContent).filter(Boolean).join('  '));
 
 export function mount(container, setup = {}) {
   const changes = createEmitter();
@@ -172,7 +153,7 @@ export function mount(container, setup = {}) {
 
   // ── Run and replay ──
   let run = null;
-  const anim = { pos: 0, rf: 0, playing: false, last: 0, frame: 0, shownIdx: -1 };
+  const anim = { pos: 0, rf: 0, playing: false, shownIdx: -1 };
   const speeds = { inject: SPEED.value, none: RF_SPEED };
 
   const params = () => ({ particle: particle.get(), relativistic: relativity.get(), B: B.get(), Rext: Rext.get(), V: V.get() * 1e3,
@@ -212,11 +193,11 @@ export function mount(container, setup = {}) {
   track.el.title = 'Synchrocyclotron: f_RF follows the orbital frequency f_orbit';
   syncTrack();
   const inject = toggle({ id: 'inject', name: 'Inject particles', label: 'Inject particles', value: start('inject'), onChange: (on) => {
-    speeds[on ? 'none' : 'inject'] = time.controls[2].get();
+    speeds[on ? 'none' : 'inject'] = speed.get();
     anim.playing = false; time.stop();
     quiet = true;
-    try { time.controls[2].set(speeds[on ? 'inject' : 'none']); } finally { quiet = false; }
-    relabelSpeed(time.controls[2].el, on ? 'turns/s' : 'RF cycles/s');
+    try { speed.set(speeds[on ? 'inject' : 'none']); } finally { quiet = false; }
+    time.setUnit(on ? 'turns/s' : 'RF cycles/s');
     anim.pos = 0; anim.rf = 0;
     update();
   } });
@@ -225,14 +206,15 @@ export function mount(container, setup = {}) {
     onPlay: (on) => {
       if (on && inject.get() && anim.pos >= run.n - 1) anim.pos = 0;
       anim.playing = on;
-      if (on) loop(); else update();
+      if (on) player.start(); else update();
     },
     onReset: () => { anim.playing = false; anim.pos = 0; anim.rf = 0; update(); },
     onSpeed: () => { if (!quiet) render(); },
     onRunToEnd: () => { anim.playing = false; if (inject.get()) anim.pos = run.n - 1; update(); },
   });
-  const [play, , speed, runToEnd] = time.controls;
-  if (!inject.get()) { time.controls[2].set(RF_SPEED); relabelSpeed(speed.el, 'RF cycles/s'); }
+  const speed = time.control('speed');
+  const runToEnd = time.control('runToEnd');
+  if (!inject.get()) { speed.set(RF_SPEED); time.setUnit('RF cycles/s'); }
 
   // ── Layout ──
   const canvas = (name) => h('canvas', { class: 'acc-cyc-canvas', role: 'img', 'aria-label': name });
@@ -240,12 +222,9 @@ export function mount(container, setup = {}) {
   const cvEnergy = canvas('K vs turn');
   const cvPhase = canvas('Gap voltage, φ at gap or frequency');
   let tab = 'gapVoltage';
-  const tabButtons = TABS.map(([key, name]) => h('button', { type: 'button', class: 'fw-tab', role: 'tab', 'data-tab': key,
-    onclick: () => { tab = key; syncTabs(); render(); } }, name));
-  const syncTabs = () => {
-    for (const b of tabButtons) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
-    cvPhase.setAttribute('aria-label', TABS.find(([k]) => k === tab)[1]);
-  };
+  const syncTabs = () => cvPhase.setAttribute('aria-label', TABS.find(([k]) => k === tab)[1]);
+  const phaseTabs = cellTabs({ name: 'Phase plots', tabs: TABS, value: tab, cls: 'acc-cyc-tabs',
+    onChange: (key) => { tab = key; syncTabs(); render(); } });
   syncTabs();
 
   const ro = {};
@@ -273,7 +252,7 @@ export function mount(container, setup = {}) {
         h('div', { class: 'fw-display acc-cyc-dees', 'data-display': 'dees' }, cvDees),
         h('div', { class: 'fw-display acc-cyc-energy', 'data-display': 'energy' }, cvEnergy),
         h('div', { class: 'fw-display acc-cyc-phase', 'data-display': 'phase' },
-          h('div', { class: 'acc-cyc-tabs', role: 'tablist', 'aria-label': 'Phase plots' }, tabButtons), cvPhase),
+          phaseTabs.el, cvPhase),
         readoutsEl)));
   container.append(root);
   const detNote = root.querySelector('.acc-cyc-det');
@@ -345,7 +324,7 @@ export function mount(container, setup = {}) {
     let Kpeak = run.Kpeak;
     if (i < run.peakIndex) { Kpeak = 0; for (let j = 0; j <= i; j++) Kpeak = Math.max(Kpeak, run.K[j]); }
     return {
-      ...base, fRF: run.fRF[i], fOrbit: run.fOrbit[i], turns: Math.floor((i + 1) / 2), outcome: atEnd() ? run.outcome : 'running',
+      ...base, fRF: run.fRF[i], fOrbit: run.fOrbit[i], turns: Math.floor((run.crossing[i] + 1) / 2), outcome: atEnd() ? run.outcome : 'running',
       phi: run.phi[i], K: b.K, K_mc2: b.K_mc2, beta: b.beta, gamma: b.gamma, fasterThanLight: b.fasterThanLight,
       Kpeak, Kpeak_mc2: Kpeak / run.mc2,
     };
@@ -358,25 +337,18 @@ export function mount(container, setup = {}) {
   }
 
   // ── Animation: replays the precomputed run (or, with no particle, runs the RF on its own) ──
-  function loop() {
-    cancelAnimationFrame(anim.frame);
-    anim.last = 0;
-    const step = (t) => {
-      if (!anim.playing) return;
-      const dt = anim.last ? Math.min(0.1, (t - anim.last) / 1000) : 0;
-      anim.last = t;
-      if (!inject.get()) {
-        anim.rf = (anim.rf + dt * speed.get()) % 1;
-        render();
-      } else {
-        anim.pos = Math.min(run.n - 1, anim.pos + dt * speed.get() * 2);
-        if (anim.pos >= run.n - 1) { anim.playing = false; time.stop(); update(); return; }
-        if (idx() !== anim.shownIdx) update(); else render();
-      }
-      anim.frame = requestAnimationFrame(step);
-    };
-    anim.frame = requestAnimationFrame(step);
-  }
+  const player = playback((dt) => {
+    if (!anim.playing) return false;
+    if (!inject.get()) {
+      anim.rf = (anim.rf + dt * speed.get()) % 1;
+      render();
+    } else {
+      anim.pos = Math.min(run.n - 1, anim.pos + (dt * speed.get() * 2) / run.stride); // a coarse run keeps every stride-th turn
+      if (anim.pos >= run.n - 1) { anim.playing = false; time.stop(); update(); return false; }
+      if (idx() !== anim.shownIdx) update(); else render();
+    }
+    return true;
+  });
 
   const stopResizing = redrawOnResize(root, render);
   readColors();
@@ -396,7 +368,7 @@ export function mount(container, setup = {}) {
       { id: 'dees', label: 'Dees and spiral', snapshot: snapshotOf(cvDees, drawDeesCell) },
       { id: 'energy', label: 'K vs turn', snapshot: snapshotOf(cvEnergy, drawEnergyCell) },
       { id: 'phase', label: 'Gap voltage | φ at gap | Frequency', snapshot: snapshotOf(cvPhase, drawPhaseCell) },
-      { id: 'readouts', label: 'Readouts', snapshot: async () => readoutsPng(readoutsEl, colors) },
+      { id: 'readouts', label: 'Readouts', snapshot: async () => textPng(readoutLines(readoutsEl), colors) },
     ],
     serialize: () => Object.fromEntries(Object.entries(PARAMS).map(([k, c]) => [k, c.get()])),
     restore(saved = {}) {
@@ -418,7 +390,7 @@ export function mount(container, setup = {}) {
     resize: () => { readColors(); render(); },
     destroy() {
       anim.playing = false;
-      cancelAnimationFrame(anim.frame);
+      player.stop();
       stopResizing();
       changes.clear();
       root.remove();

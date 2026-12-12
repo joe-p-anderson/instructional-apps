@@ -11,37 +11,30 @@
 //   value), Rext (m) }
 // colors: plotTheme() plus { green, red, plus, minus, odd, even }.
 
-import { fontOf, label, prepCanvas } from '../draw.js';
-import { formatEnergy } from '../format.js';
+import { fontOf, label, prepCanvas, roundStep } from '../draw.js';
+import { formatEnergy, minus, prefixed as prefixedIn, si as siIn } from '../format.js';
 
 export const ARRIVALS = 40;
 export const EXTRACT = 0.8; // R_ext / R: the dees are drawn at R = R_ext / 0.8
 const NONE = 'no particle injected';
 
-const PREFIXES = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n']];
-/** [value text, prefixed unit, scale] at `digits` significant figures. */
-export function prefixed(x, unit, digits = 3) {
-  if (!Number.isFinite(x)) return ['—', unit, 1];
-  if (x === 0) return ['0', unit, 1];
-  const [scale, p] = PREFIXES.find(([s]) => Math.abs(x) >= s * 0.9995) ?? PREFIXES.at(-1);
-  return [String(Number((x / scale).toPrecision(digits))), p + unit, scale];
-}
-export const si = (x, unit, digits = 3) => { const [t, u] = prefixed(x, unit, digits); return `${t} ${u}`; };
+const RANGE = { max: 1e9, min: 1e-9 }; // the Cyclotron's prefixes: G … n
+/** [value text, prefixed unit, scale] at `digits` significant figures (format.js, G … n). */
+export const prefixed = (x, unit, digits = 3) => prefixedIn(x, unit, digits, RANGE);
+export const si = (x, unit, digits = 3) => siIn(x, unit, digits, RANGE);
 
-const bold = (colors) => `bold ${Math.max(14, colors.font.size + 1)}px ${colors.font.family}`;
-const minus = (s) => String(s).replace('-', '−');
+// Text sizes follow the plot theme's font size (13 px, the floor for Display text): titles one
+// px larger, the dees' + / − half as large again.
+const px = (colors) => Math.max(13, colors.font.size);
+const bold = (colors) => `bold ${px(colors) + 1}px ${colors.font.family}`;
 
-function niceStep(span, n) {
-  const raw = span / n; const p = 10 ** Math.floor(Math.log10(raw)); const f = raw / p;
-  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
-}
-const xMaxFor = (cur) => { const t = Math.max(cur / 2, 1); const s = niceStep(t, 4); return Math.max(5, Math.ceil(t / s) * s); };
+const xMaxFor = (cur) => { const t = Math.max(cur / 2, 1); const s = roundStep(t, 4); return Math.max(5, Math.ceil(t / s) * s); };
 
-/** Up to ~1200 samples of fn(i) for crossings 0 … cur, at x = turn = i/2. */
-function samples(cur, fn) {
+/** Up to ~1200 samples of fn(i) for entries 0 … cur, at x = turn = crossing/2. */
+function samples(run, cur, fn) {
   const stride = Math.max(1, Math.ceil((cur + 1) / 1200)); const x = []; const y = [];
-  for (let i = 0; i <= cur; i += stride) { x.push(i / 2); y.push(fn(i)); }
-  if (cur % stride !== 0) { x.push(cur / 2); y.push(fn(cur)); }
+  for (let i = 0; i <= cur; i += stride) { x.push(run.crossing[i] / 2); y.push(fn(i)); }
+  if (cur % stride !== 0) { x.push(run.crossing[cur] / 2); y.push(fn(cur)); }
   return { x, y };
 }
 
@@ -67,7 +60,7 @@ function plot(cv, colors, o) {
   }
   ctx.font = font; ctx.lineWidth = 1;
   const ys = o.yTicks ?? (() => {
-    const s = niceStep(o.yMax - o.yMin, 4); const out = [];
+    const s = roundStep(o.yMax - o.yMin, 4); const out = [];
     for (let v = Math.ceil(o.yMin / s) * s; v <= o.yMax + 1e-9 * s; v += s) out.push(v);
     return out;
   })();
@@ -75,7 +68,7 @@ function plot(cv, colors, o) {
     ctx.strokeStyle = colors.grid; ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke();
     label(ctx, minus(o.yFmt(v)), L - 6, Y(v), { color: colors.text, font, align: 'right', W });
   }
-  const xs = niceStep(o.xMax, Math.max(2, Math.floor(pw / 90)));
+  const xs = roundStep(o.xMax, Math.max(2, Math.floor(pw / 90)));
   for (let v = 0; v <= o.xMax + 1e-9; v += xs) {
     ctx.strokeStyle = colors.grid; ctx.beginPath(); ctx.moveTo(X(v), T); ctx.lineTo(X(v), T + ph); ctx.stroke();
     label(ctx, v >= 1e5 ? v.toExponential(0) : String(Number(v.toPrecision(6))), X(v), T + ph + 4,
@@ -106,6 +99,7 @@ function plot(cv, colors, o) {
 }
 
 const current = (view) => Math.min(Math.floor(view.pos), view.run.n - 1);
+const xMaxAt = (view, cur) => (view.inject ? xMaxFor(view.run.crossing[cur]) : 5);
 
 export function drawEnergy(cv, colors, view) {
   const { run, inject } = view;
@@ -121,8 +115,8 @@ export function drawEnergy(cv, colors, view) {
       ? [`now ${formatEnergy(run.K[cur])} · peak ${formatEnergy(peakNow)} · dashed: all on crest`,
         `now ${formatEnergy(run.K[cur])} · dashed: all on crest`, 'dashed: all on crest']
       : NONE,
-    xMax: inject ? xMaxFor(cur) : 5, yMin: 0, yMax: top / scale, yFmt: (v) => String(Number(v.toPrecision(4))),
-    series: inject ? [crest, { ...samples(cur, (i) => run.K[i] / scale), color: colors.traces[0] }] : [],
+    xMax: xMaxAt(view, cur), yMin: 0, yMax: top / scale, yFmt: (v) => String(Number(v.toPrecision(4))),
+    series: inject ? [crest, { ...samples(run, cur, (i) => run.K[i] / scale), color: colors.traces[0] }] : [],
     hlines: [{ y: run.Kmax / scale, color: colors.ink, label: 'K_max = q²B²R_ext²/2m' }],
   });
 }
@@ -132,9 +126,9 @@ export function drawPhase(cv, colors, view) {
   const cur = current(view);
   plot(cv, colors, {
     title: 'φ at gap (°)', note: inject ? 'shaded: accelerating' : NONE,
-    xMax: inject ? xMaxFor(cur) : 5, yMin: -180, yMax: 180, yTicks: [-180, -90, 0, 90, 180], yFmt: String,
+    xMax: xMaxAt(view, cur), yMin: -180, yMax: 180, yTicks: [-180, -90, 0, 90, 180], yFmt: String,
     band: { y0: 0, y1: 180, color: colors.green },
-    series: inject ? [{ ...samples(cur, (i) => run.phi[i]), color: colors.traces[1], dots: true }] : [],
+    series: inject ? [{ ...samples(run, cur, (i) => run.phi[i]), color: colors.traces[1], dots: true }] : [],
     hlines: [{ y: 90, color: colors.text, label: 'crest' }],
   });
 }
@@ -144,8 +138,8 @@ export function drawFrequency(cv, colors, view) {
   const cur = current(view);
   const fc = run.fc;
   const [, unit, scale] = prefixed(fc, 'Hz', 5);
-  const a = samples(cur, (i) => run.fRF[i] / scale);
-  const b = samples(cur, (i) => run.fOrbit[i] / scale);
+  const a = samples(run, cur, (i) => run.fRF[i] / scale);
+  const b = samples(run, cur, (i) => run.fOrbit[i] / scale);
   const fRFnow = inject ? run.fRF[cur] : view.fRF;
   let lo = Math.min(fc, fRFnow) / scale; let hi = Math.max(fc, fRFnow) / scale;
   if (inject) for (const v of [...a.y, ...b.y]) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
@@ -157,7 +151,7 @@ export function drawFrequency(cv, colors, view) {
     note: inject
       ? [`orange f_RF ${si(run.fRF[cur], 'Hz', 6)} · green f_orbit ${si(run.fOrbit[cur], 'Hz', 6)}`, 'orange f_RF · green f_orbit']
       : `f_RF ${si(view.fRF, 'Hz', 6)}`,
-    xMax: inject ? xMaxFor(cur) : 5, yMin: lo, yMax: hi, yFmt: (v) => v.toFixed(dec),
+    xMax: xMaxAt(view, cur), yMin: lo, yMax: hi, yFmt: (v) => v.toFixed(dec),
     series: inject ? [{ ...a, color: colors.traces[2], lw: 4 }, { ...b, color: colors.green }] : [],
     hlines: [{ y: fc / scale, color: colors.text, label: 'f_c = qB/2πm' }],
   });
@@ -179,7 +173,7 @@ export function drawGapVoltage(cv, colors, view) {
   const L = 58; const Rm = 22; const T = 48; const Bm = 56; const pw = W - L - Rm; const ph = H - T - Bm;
   if (pw < 40 || ph < 30) return;
   const Vk = view.V / 1e3;
-  const s = niceStep(Vk * 1.12, 2); const top = s * Math.ceil((Vk * 1.12) / s);
+  const s = roundStep(Vk * 1.12, 2); const top = s * Math.ceil((Vk * 1.12) / s);
   const X = (th) => L + (pw * (th + 180)) / 360; const Y = (v) => T + ph * (1 - (v + top) / (2 * top));
   // The voltage along the crossing, times the charge's sign: odd crossings (1st, 3rd, …) one way,
   // even ones back, so the two curves are opposite. The shaded lobes are where each crossing
@@ -231,7 +225,7 @@ export function drawGapVoltage(cv, colors, view) {
       if (latest) {
         ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, 10, 0, 7); ctx.stroke();
         const right = th > 100;
-        label(ctx, `crossing ${i + 1}`, x + (right ? -14 : 14), y + (y < Y(0) ? 22 : -16),
+        label(ctx, `crossing ${run.crossing[i] + 1}`, x + (right ? -14 : 14), y + (y < Y(0) ? 22 : -16),
           { color: colors.ink, font, align: right ? 'right' : 'left', W });
       }
     }
@@ -316,7 +310,7 @@ export function drawDees(cv, colors, view) {
     ctx.fill(); ctx.restore(); ctx.stroke();
     if (!calm && rad > 40) {
       label(ctx, U > 0 ? '+' : '−', v.cx + side * 0.55 * rad, v.cy + 0.7 * rad,
-        { color: colors.ink, font: `bold 20px ${colors.font.family}`, W });
+        { color: colors.ink, font: `bold ${Math.round(px(colors) * 1.5)}px ${colors.font.family}`, W });
     }
   }
   if (inject) {
@@ -356,7 +350,8 @@ export function drawDees(cv, colors, view) {
     ctx.strokeStyle = colors.traces[0]; ctx.lineWidth = 2; ctx.beginPath();
     for (let i = fullFrom; i < last; i++) arcPath(ctx, run, i, v);
     ctx.stroke();
-    caption = stride > 1 ? `every ${ordinal(stride)} turn drawn, the last ones in full` : 'every turn drawn';
+    const turnStride = stride * run.stride; // a coarse run keeps every run.stride-th turn
+    caption = turnStride > 1 ? `every ${ordinal(turnStride)} turn drawn, the last ones in full` : 'every turn drawn';
     if (!calm && cur < run.n - 1) {
       ctx.save(); ctx.globalAlpha = 0.25; ctx.beginPath(); arcPath(ctx, run, cur, v); ctx.stroke(); ctx.restore();
       const [px, py] = particleAt(run, view.pos, v);
