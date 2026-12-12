@@ -2,13 +2,13 @@ import { test, expect } from '@playwright/test';
 import { copyShareLink } from './helpers/share-link.js';
 
 // The Particle Accelerators Tool's Standalone page: four Mode tabs sharing the particle picker,
-// the Relativity toggle and (in Linac, Cyclotron and Synchrotron) the time Controls. The physics
+// the Relativity toggle and the time Controls. The physics
 // is the engine's (tests/unit/accelerators/); this checks the wiring only.
 
 const PAGE = '/tools/accelerators/';
 const MODES = ['linac', 'cyclotron', 'synchrotron', 'quadrupole'];
 const TITLES = ['Linac', 'Cyclotron', 'Synchrotron', 'Quadrupole'];
-const TIMED = ['linac', 'cyclotron', 'synchrotron'];
+const TIMED = ['linac', 'cyclotron', 'synchrotron', 'quadrupole'];
 const TIME_IDS = ['play', 'reset', 'speed', 'runToEnd'];
 
 async function open(page, url = PAGE) {
