@@ -14,7 +14,7 @@ See [spec](../spec.md): Synchrotron Mode (Radiation), The accelerator engine (Sy
 
 **Blocked by:** 08
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Engine unit tests:
   - the Larmor formula;
