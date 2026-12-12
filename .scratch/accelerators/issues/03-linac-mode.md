@@ -19,7 +19,7 @@ Waits on the ticket 02 verdict:
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Engine unit tests:
   - L_n = v_n/2f₀, with L₁ → 0 as K_inj → 0;
