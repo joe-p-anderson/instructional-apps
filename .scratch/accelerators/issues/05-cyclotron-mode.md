@@ -21,7 +21,7 @@ Waits on the ticket 04 verdict:
 
 **Blocked by:** 01, 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Engine unit tests:
   - with relativity off, f_orbit = qB/2πm, independent of r and K;
