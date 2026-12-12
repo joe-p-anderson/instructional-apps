@@ -3,10 +3,11 @@
 //   particlePicker({ value, onChange }) -> Control 'particle'      e⁻, p, d or α (a select)
 //   relativityToggle({ value, onChange }) -> Control 'relativity'  off: Newtonian; on: relativistic
 //   timeControls({ unit, speed, onPlay, onReset, onSpeed, onRunToEnd })
-//       -> { el, controls, playing(), stop() }   for Linac, Cyclotron and Synchrotron:
+//       -> { el, controls, playing(), stop() }   for Linac, Cyclotron, Synchrotron and Quadrupole:
 //       'play' (one button that reads Play or Pause; get() is whether it is playing, set(bool)),
 //       'reset' (button: stops and goes back to the start), 'speed' (slider, in `unit`: gaps or
-//       turns per second) and 'runToEnd' (button: the whole run at once).
+//       turns per second; speed: { min, max, value, step = 1, decimals = 0 }) and 'runToEnd'
+//       (button: the whole run at once).
 //   beamReadout() -> { el, update(beam) }   K (eV, SI prefix), K/mc², v/c and γ of a beam state
 //       from the engine's kinematics; past c the v/c readout turns red (data-ftl="true") and the
 //       badge "v > c: Newtonian model invalid" shows.
@@ -33,7 +34,7 @@ export const readRelativity = (v) => (typeof v === 'boolean' ? v : null);
 
 /** Play / Pause, Reset, the speed slider and Run to end. */
 export function timeControls({ unit, speed = { min: 1, max: 50, value: 5 }, onPlay = () => {}, onReset = () => {},
-  onSpeed = () => {}, onRunToEnd = () => {} }) {
+  onSpeed = () => {}, onRunToEnd = () => {}, speedLabel = 'Speed' }) { // speedLabel: the Synchrotron's 'Plays in'
   let playing = false;
   const playBtn = h('button', { type: 'button', class: 'fw-button acc-play' });
   const refresh = () => {
@@ -50,8 +51,8 @@ export function timeControls({ unit, speed = { min: 1, max: 50, value: 5 }, onPl
   const reset = button({ id: 'reset', name: 'Reset', label: '↺ Reset', onClick: () => { playing = false; refresh(); onReset(); } });
   const runToEnd = button({ id: 'runToEnd', name: 'Run to end', label: '⏭ Run to end',
     onClick: () => { playing = false; refresh(); onRunToEnd(); } });
-  const speedCtl = slider({ id: 'speed', label: 'Speed', unit, min: speed.min, max: speed.max, step: 1,
-    value: speed.value, decimals: 0, onChange: onSpeed });
+  const speedCtl = slider({ id: 'speed', label: speedLabel, unit, min: speed.min, max: speed.max, step: speed.step ?? 1,
+    value: speed.value, decimals: speed.decimals ?? 0, onChange: onSpeed });
 
   const el = h('div', { class: 'acc-time' }, h('div', { class: 'acc-time-buttons' }, playBtn, reset.el, runToEnd.el), speedCtl.el);
   return {

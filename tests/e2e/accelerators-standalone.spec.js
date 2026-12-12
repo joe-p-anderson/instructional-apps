@@ -2,13 +2,13 @@ import { test, expect } from '@playwright/test';
 import { copyShareLink } from './helpers/share-link.js';
 
 // The Particle Accelerators Tool's Standalone page: four Mode tabs sharing the particle picker,
-// the Relativity toggle and (in Linac, Cyclotron and Synchrotron) the time Controls. The physics
+// the Relativity toggle and the time Controls. The physics
 // is the engine's (tests/unit/accelerators/); this checks the wiring only.
 
 const PAGE = '/tools/accelerators/';
 const MODES = ['linac', 'cyclotron', 'synchrotron', 'quadrupole'];
 const TITLES = ['Linac', 'Cyclotron', 'Synchrotron', 'Quadrupole'];
-const TIMED = ['linac', 'cyclotron', 'synchrotron'];
+const TIMED = ['linac', 'cyclotron', 'synchrotron', 'quadrupole'];
 const TIME_IDS = ['play', 'reset', 'speed', 'runToEnd'];
 
 async function open(page, url = PAGE) {
@@ -60,27 +60,7 @@ test('the shared Controls are keyboard-operable and each Mode publishes its own 
   expect(await state(page, 'linac')).toMatchObject({ particle: 'proton', relativity: false });
 });
 
-test('a Newtonian electron past c turns v/c red with the badge; Relativity clears it', async ({ page }) => {
-  await open(page);
-  const p = panel(page, 'linac');
-  const badge = p.getByText('v > c: Newtonian model invalid');
-  await expect(badge).toBeHidden();
-
-  await p.getByRole('combobox', { name: 'Particle' }).selectOption('electron');
-  await p.getByRole('spinbutton', { name: 'K (MeV)' }).fill('1');
-  await p.getByRole('spinbutton', { name: 'K (MeV)' }).press('Enter');
-  await expect(badge).toBeVisible();
-  await expect(p.getByRole('status', { name: 'v/c' })).toHaveAttribute('data-ftl', 'true');
-  expect(await state(page, 'linac')).toMatchObject({ particle: 'electron', K: 1e6, fasterThanLight: true });
-
-  await p.getByRole('checkbox', { name: 'Relativity' }).check();
-  await expect(badge).toBeHidden();
-  await expect(p.getByRole('status', { name: 'v/c' })).toHaveAttribute('data-ftl', 'false');
-  const s = await state(page, 'linac');
-  expect(s.fasterThanLight).toBe(false);
-  expect(s.beta).toBeLessThan(1);
-  expect(s.gamma).toBeGreaterThan(1);
-});
+// The v > c badge for a Newtonian electron run: accelerators-linac.spec.js.
 
 test('Play becomes Pause, and Reset stops the run', async ({ page }) => {
   await open(page);
@@ -90,7 +70,7 @@ test('Play becomes Pause, and Reset stops the run', async ({ page }) => {
   await expect(p.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
   await p.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(p.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
-  await expect(p.getByRole('slider', { name: /^Speed/ })).toBeVisible();
+  await expect(p.getByRole('slider', { name: /^(Speed|Plays in)/ })).toBeVisible(); // the Synchrotron's speed slider is "Plays in"
 });
 
 test('a share link restores the particle and the Relativity setting', async ({ page, browser }) => {
