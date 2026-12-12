@@ -4,10 +4,11 @@
 // (../cyclotron.js); this module holds the Controls, replays the run, and publishes the State.
 // Drawing is in cyclotron-draw.js, styles in cyclotron.css.
 //
-// Setup: { particle, relativity, B, Rext, V, detuning, inject } (any; DEFAULTS below).
+// Setup: { particle, relativity, B, Rext, V, detuning, track, inject } (any; DEFAULTS below).
 // Controls: 'particle', 'relativity'; 'B' (T, log), 'Rext' (m, log), 'V' (kV, log); 'detuning'
 //   (the f_RF slider: Δf/f_c in %, ±2 % in 0.01 % steps, read as the raw f_RF; its text box takes
-//   a frequency or a %), 'matchFc' (button: detuning 0); 'inject', 'play', 'reset', 'speed'
+//   a frequency or a %), 'matchFc' (button: detuning 0), 'track' (Track f_RF, the synchrocyclotron:
+//   f_RF follows f_orbit; it disables the slider and Match f_c, which keep their setting); 'inject', 'play', 'reset', 'speed'
 //   (turns/s, or RF cycles/s with no particle), 'runToEnd'.
 // Displays: 'dees', 'energy' (K vs turn), 'phase' (the tabbed cell), 'readouts'.
 // State: see STATE_INFO. The derived values are at the replay's current crossing; the run's own
@@ -27,7 +28,7 @@ import { drawDees, drawEnergy, drawFrequency, drawGapVoltage, drawPhase, prefixe
 
 export const id = 'cyclotron';
 export const title = 'Cyclotron';
-export const setupKeys = ['particle', 'relativity', 'B', 'Rext', 'V', 'detuning', 'inject'];
+export const setupKeys = ['particle', 'relativity', 'B', 'Rext', 'V', 'detuning', 'track', 'inject'];
 
 const RANGES = {
   B: { min: 0.001, max: 2 }, // T: e/m-tube millitesla up to about 2 T
@@ -36,7 +37,8 @@ const RANGES = {
   detuning: { min: -2, max: 2 }, // % of f_c
 };
 const DET_STEP = 0.01; // %
-const DEFAULTS = { particle: 'proton', relativity: false, B: 1, Rext: 0.4, V: 20, detuning: 0, inject: true };
+const DEFAULTS = { particle: 'proton', relativity: false, B: 1, Rext: 0.4, V: 20, detuning: 0, track: false,
+  inject: true };
 const SPEED = { min: 1, max: 200, value: 20 }; // turns/s
 const RF_SPEED = 1; // RF cycles/s with no particle, until the student moves it
 const FAST_RF = 2; // RF cycles/s past which what flips every half cycle is hidden
@@ -49,7 +51,8 @@ const STATE_INFO = {
   B: { label: 'Magnetic field B', unit: 'T' },
   Rext: { label: 'Extraction radius R_ext', unit: 'm' },
   V: { label: 'Dee voltage V', unit: 'kV' },
-  detuning: { label: 'f_RF detuning from f_c', unit: '%' },
+  detuning: { label: 'f_RF detuning from f_c (the slider; ignored while Track f_RF is on)', unit: '%' },
+  track: { label: 'Track f_RF on (f_RF follows f_orbit)', unit: '' },
   inject: { label: 'Particles injected', unit: '' },
   speed: { label: 'Speed (turns/s, or RF cycles/s with no particle)', unit: '' },
   fc: { label: 'Cyclotron frequency f_c = qB/2πm (rest mass)', unit: 'Hz' },
@@ -76,6 +79,7 @@ const READ = {
   Rext: inRange(RANGES.Rext),
   V: inRange(RANGES.V),
   detuning: inRange(RANGES.detuning),
+  track: (v) => (typeof v === 'boolean' ? v : null),
   inject: (v) => (typeof v === 'boolean' ? v : null),
 };
 
@@ -98,7 +102,7 @@ const detText = (d) => {
 };
 
 /** The f_RF slider: it sets the detuning (%), and reads as the raw f_RF with the detuning under it. */
-function rfControl({ value, fcOf, onChange }) {
+function rfControl({ value, fcOf, onChange, onLock }) {
   let current = value;
   let scale = 1e6;
   let shown = null;
@@ -136,7 +140,7 @@ function rfControl({ value, fcOf, onChange }) {
   text.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(); });
   text.addEventListener('change', commit);
   render();
-  const ctl = createControl({ id: 'detuning', label: 'f_RF detuning (%)', el, get: () => current, set });
+  const ctl = createControl({ id: 'detuning', label: 'f_RF detuning (%)', el, get: () => current, set, onLock });
   return { ...ctl, render };
 }
 
@@ -172,7 +176,7 @@ export function mount(container, setup = {}) {
   const speeds = { inject: SPEED.value, none: RF_SPEED };
 
   const params = () => ({ particle: particle.get(), relativistic: relativity.get(), B: B.get(), Rext: Rext.get(), V: V.get() * 1e3,
-    detuning: detuning.get() / 100 });
+    detuning: detuning.get() / 100, track: track.get() });
   const changed = () => {
     if (quiet) return;
     recompute();
@@ -191,10 +195,22 @@ export function mount(container, setup = {}) {
   const V = slider({ id: 'V', label: '<i>V</i>', name: 'V', unit: 'kV', ...RANGES.V, value: start('V'), reset: DEFAULTS.V, log: true,
     decimals: 2, onChange: changed });
   const fcOf = () => cyclotronFc(particle.get(), B.get());
-  const detuning = rfControl({ value: start('detuning'), fcOf, onChange: changed });
+  // Track f_RF disables the slider and Match f_c (as a lock would), and they keep their setting.
+  const syncTrack = () => {
+    for (const c of [detuning, matchFc]) {
+      const off = track.get() || c.isLocked();
+      for (const node of [c.el, ...c.el.querySelectorAll('input, button')]) if (node.matches('input, button')) node.disabled = off;
+    }
+  };
+  const detuning = rfControl({ value: start('detuning'), fcOf, onChange: changed, onLock: () => syncTrack() });
   const matchFc = button({ id: 'matchFc', name: 'Match f_c', label: 'Match <i>f</i><sub>c</sub>', title: 'Set f_RF to f_c = qB/2πm',
-    onClick: () => detuning.set(0) });
+    onClick: () => detuning.set(0), onLock: () => syncTrack() });
   matchFc.el.classList.add('acc-cyc-match');
+  const track = toggle({ id: 'track', name: 'Track f_RF', label: 'Track <i>f</i><sub>RF</sub>', value: start('track'),
+    onChange: () => { syncTrack(); changed(); } });
+  track.el.classList.add('acc-cyc-track');
+  track.el.title = 'Synchrocyclotron: f_RF follows the orbital frequency f_orbit';
+  syncTrack();
   const inject = toggle({ id: 'inject', name: 'Inject particles', label: 'Inject particles', value: start('inject'), onChange: (on) => {
     speeds[on ? 'none' : 'inject'] = time.controls[2].get();
     anim.playing = false; time.stop();
@@ -250,7 +266,7 @@ export function mount(container, setup = {}) {
     h('div', { class: 'fw-controls' },
       section('Beam', particle.el, relativity.el),
       section('Magnet and dees', B.el, Rext.el, V.el),
-      section('RF', detuning.el, h('div', { class: 'acc-cyc-frf-note' }, h('span', { class: 'acc-cyc-det' }), matchFc.el)),
+      section('RF', detuning.el, h('div', { class: 'acc-cyc-frf-note' }, h('span', { class: 'acc-cyc-det' }), matchFc.el), track.el),
       section('Time', inject.el, time.el)),
     h('div', { class: 'fw-displays' },
       h('div', { class: 'acc-cyc-grid' },
@@ -291,7 +307,7 @@ export function mount(container, setup = {}) {
   const atEnd = () => idx() >= run.n - 1;
   function renderReadouts() {
     const fRF = run.fRFset;
-    detNote.textContent = `${detText(detuning.get())} from f_c`;
+    detNote.textContent = track.get() ? 'follows f_orbit' : `${detText(detuning.get())} from f_c`;
     runToEnd.el.disabled = !inject.get() || runToEnd.isLocked();
     ro.Kmax.textContent = formatEnergy(run.Kmax);
     if (!inject.get()) {
@@ -318,7 +334,7 @@ export function mount(container, setup = {}) {
   function getState() {
     const base = {
       mode: id, particle: particle.get(), relativity: relativity.get(), B: B.get(), Rext: Rext.get(), V: V.get(),
-      detuning: detuning.get(), inject: inject.get(), speed: speed.get(), fc: run.fc, Kmax: run.Kmax,
+      detuning: detuning.get(), track: track.get(), inject: inject.get(), speed: speed.get(), fc: run.fc, Kmax: run.Kmax,
     };
     if (!inject.get()) {
       return { ...base, fRF: run.fRFset, fOrbit: null, turns: 0, outcome: null, phi: null, K: 0, K_mc2: 0, beta: 0, gamma: 1,
@@ -367,8 +383,8 @@ export function mount(container, setup = {}) {
   recompute();
   update();
 
-  const controls = [particle, relativity, B, Rext, V, detuning, matchFc, inject, ...time.controls];
-  const PARAMS = { particle, relativity, B, Rext, V, detuning, inject };
+  const controls = [particle, relativity, B, Rext, V, detuning, matchFc, track, inject, ...time.controls];
+  const PARAMS = { particle, relativity, B, Rext, V, detuning, track, inject };
   return {
     state: {
       snapshot: getState,
