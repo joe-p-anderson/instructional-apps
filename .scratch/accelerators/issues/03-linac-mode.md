@@ -19,9 +19,9 @@ Waits on the ticket 02 verdict:
 
 **Blocked by:** 01, 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Engine unit tests:
+- [x] Engine unit tests:
   - L_n = v_n/2f₀, with L₁ → 0 as K_inj → 0;
   - Newtonian proton L_n ∝ √n for K_inj ≪ nqV₀;
   - relativistic electron L_n → c/2f₀;
@@ -29,10 +29,10 @@ Waits on the ticket 02 verdict:
   - a detuned f or V makes φ drift and K turn over;
   - a run decelerated to K ≤ 0 stops at that gap;
   - φ_n is reported in −180°…+180°.
-- [ ] The State publishes built, each L_n, the total length, K and φ at each gap, the final K, total K/q, and the gap a stopped run ended at.
-- [ ] The animation replays the engine's run and agrees with Run to end.
-- [ ] A Newtonian electron linac shows the v > c badge once v passes c.
-- [ ] Playwright: Build fills the tube table, Run to end fills the plots, and detuning f changes φ in State.
+- [x] The State publishes built, each L_n, the total length, K and φ at each gap, the final K, total K/q, and the gap a stopped run ended at.
+- [x] The animation replays the engine's run and agrees with Run to end.
+- [x] A Newtonian electron linac shows the v > c badge once v passes c.
+- [x] Playwright: Build fills the tube table, Run to end fills the plots, and detuning f changes φ in State.
 
 ## Answer
 
@@ -40,3 +40,8 @@ Settled by the ticket 02 verdict (2026-12-11), and written into the spec:
 
 - **Variant:** A. The whole machine to scale with Fit / ×4 / ×16 zoom, the readouts in a strip on top, and two tabbed cells underneath (K vs gap | Tube table, Gap voltage | φ vs gap).
 - **Tube indexing:** tube 1 carries the injection speed. L_n = v_n/(2f₀) with v_n the speed inside tube n (v₁ = v_inj), gap n at the exit of tube n, so L₁ → 0 as K_inj → 0.
+
+## Comments
+
+- Built on `acc-03-linac`. Engine: `tools/accelerators/linac.js` (`buildLinac`, `runLinac`, `linacAt` for the animation, `rfPhase` and `gapVoltage` for the Displays), re-exported by `engine.js`; names are prefixed so the sibling machines' `export *` lines can't collide. Unit tests: `tests/unit/accelerators/linac.test.js`. Mode: `modes/linac.js` (Controls, State, animation), `modes/linac-displays.js` (canvas Displays and the paged DOM table) and `modes/linac.css` (its own stylesheet, so `accelerators.css` is untouched). E2e: `tests/e2e/accelerators-linac.spec.js`; the shell spec's old v > c test (which drove the stand-in K slider) moved there. Shared edit: `timeControls` takes an optional speed `step`/`decimals` (for 0.5 gaps/s).
+- Choices worth a look: the Mode starts **unbuilt** (every Display says "press Build"), as the Playwright line implies. State values must be scalars, so the tubes and gaps are published as `L1…LN`, `Kgap1…KgapN` and `phi1…phiN` (null past a stop), for the **whole run** at the running V and f; `gapsCrossed` and K, v/c, … give the moment shown. The cell tabs are pressed buttons, not `role="tab"`, since the page's Mode tabs (and the display-fit and Standalone specs) count every tab. "Steady" φ drift holds up to the turnover: past it the slow particle meets tubes built for a fast one and φ scatters, so the unit test checks the climb up to the K peak. Total K/q reads "…" until the run has ended (State always has it). With Inject off, Speed shows its RF cycles/s in a note under the slider rather than relabelling it.
