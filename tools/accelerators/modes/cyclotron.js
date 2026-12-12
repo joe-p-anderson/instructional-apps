@@ -345,7 +345,7 @@ export function mount(container, setup = {}) {
     let Kpeak = run.Kpeak;
     if (i < run.peakIndex) { Kpeak = 0; for (let j = 0; j <= i; j++) Kpeak = Math.max(Kpeak, run.K[j]); }
     return {
-      ...base, fRF: run.fRF[i], fOrbit: run.fOrbit[i], turns: Math.floor((i + 1) / 2), outcome: atEnd() ? run.outcome : 'running',
+      ...base, fRF: run.fRF[i], fOrbit: run.fOrbit[i], turns: Math.floor((run.crossing[i] + 1) / 2), outcome: atEnd() ? run.outcome : 'running',
       phi: run.phi[i], K: b.K, K_mc2: b.K_mc2, beta: b.beta, gamma: b.gamma, fasterThanLight: b.fasterThanLight,
       Kpeak, Kpeak_mc2: Kpeak / run.mc2,
     };
@@ -369,7 +369,7 @@ export function mount(container, setup = {}) {
         anim.rf = (anim.rf + dt * speed.get()) % 1;
         render();
       } else {
-        anim.pos = Math.min(run.n - 1, anim.pos + dt * speed.get() * 2);
+        anim.pos = Math.min(run.n - 1, anim.pos + (dt * speed.get() * 2) / run.stride); // a coarse run keeps every stride-th turn
         if (anim.pos >= run.n - 1) { anim.playing = false; time.stop(); update(); return; }
         if (idx() !== anim.shownIdx) update(); else render();
       }

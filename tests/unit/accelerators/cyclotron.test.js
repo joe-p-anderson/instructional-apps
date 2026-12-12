@@ -121,3 +121,26 @@ test('relativity on: retuning f_RF by hand only moves the stall', () => {
   assert.ok(at(-0.001).Kpeak > matched.Kpeak, 'a small drop raises it a little');
   assert.ok(at(-0.01).Kpeak < matched.Kpeak / 2, 'lowering f_RF by 1 % moves the stall to a much lower energy');
 });
+
+// A realistic slow run: a proton at B = 2 T, R_ext = 1 m and V = 0.1 kV, Match f_c, Newtonian.
+// K_max = (e · 2 T · 1 m)²/2m_p = 191.5767 MeV (by hand), so K_max/(2qV) ≈ 957,883 turns: about
+// 1.9 million crossings, past the step budget. φ is locked on crest, so the run still extracts.
+test('a locked-phase run longer than the crossing budget still extracts, keeping a bounded replay', () => {
+  const run = runCyclotron({ particle: 'proton', B: 2, Rext: 1, V: 100, detuning: 0, relativistic: false });
+  assert.equal(run.outcome, 'extracted');
+  close(run.Kmax, 191.58e6, 1e-4, 'K_max');
+  const last = run.K[run.n - 1];
+  assert.ok(last >= run.Kmax && last < run.Kmax + 100, `extracted within one crossing of K_max: ${last}`);
+  assert.ok(Math.abs(run.turns - 957883) <= 1, `turns: ${run.turns}`);
+  assert.ok(run.r[run.n - 1] >= 1 && run.r[run.n - 2] < 1, 'extracted at the first crossing past R_ext');
+  assert.ok(run.n <= 1_000_000, `the replay keeps a bounded number of crossings: ${run.n}`);
+  assert.equal(run.crossing[run.n - 1] + 1, 2 * run.turns + (run.crossing[run.n - 1] % 2 === 0 ? 1 : 0),
+    'the last kept entry is the extraction crossing');
+  for (let i = 1; i < run.n; i++) assert.equal(run.crossing[i] % 2, i % 2, 'kept entries alternate dees');
+});
+
+test('Track f_RF with relativity on also extracts past the crossing budget', () => {
+  const run = runCyclotron({ particle: 'proton', B: 2, Rext: 1, V: 100, relativistic: true, track: true });
+  assert.equal(run.outcome, 'extracted');
+  assert.ok(run.r[run.n - 1] >= 1 && run.r[run.n - 2] < 1, 'extracted at the first crossing past R_ext');
+});
