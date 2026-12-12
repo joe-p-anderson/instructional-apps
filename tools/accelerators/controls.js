@@ -33,7 +33,7 @@ export const readRelativity = (v) => (typeof v === 'boolean' ? v : null);
 
 /** Play / Pause, Reset, the speed slider and Run to end. */
 export function timeControls({ unit, speed = { min: 1, max: 50, value: 5 }, onPlay = () => {}, onReset = () => {},
-  onSpeed = () => {}, onRunToEnd = () => {} }) {
+  onSpeed = () => {}, onRunToEnd = () => {}, speedLabel = 'Speed' }) { // speedLabel: the Synchrotron's 'Plays in'
   let playing = false;
   const playBtn = h('button', { type: 'button', class: 'fw-button acc-play' });
   const refresh = () => {
@@ -50,7 +50,7 @@ export function timeControls({ unit, speed = { min: 1, max: 50, value: 5 }, onPl
   const reset = button({ id: 'reset', name: 'Reset', label: '↺ Reset', onClick: () => { playing = false; refresh(); onReset(); } });
   const runToEnd = button({ id: 'runToEnd', name: 'Run to end', label: '⏭ Run to end',
     onClick: () => { playing = false; refresh(); onRunToEnd(); } });
-  const speedCtl = slider({ id: 'speed', label: 'Speed', unit, min: speed.min, max: speed.max, step: 1,
+  const speedCtl = slider({ id: 'speed', label: speedLabel, unit, min: speed.min, max: speed.max, step: 1,
     value: speed.value, decimals: 0, onChange: onSpeed });
 
   const el = h('div', { class: 'acc-time' }, h('div', { class: 'acc-time-buttons' }, playBtn, reset.el, runToEnd.el), speedCtl.el);

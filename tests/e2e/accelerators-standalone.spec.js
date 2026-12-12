@@ -90,7 +90,7 @@ test('Play becomes Pause, and Reset stops the run', async ({ page }) => {
   await expect(p.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
   await p.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(p.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
-  await expect(p.getByRole('slider', { name: /^Speed/ })).toBeVisible();
+  await expect(p.getByRole('slider', { name: /^(Speed|Plays in)/ })).toBeVisible(); // the Synchrotron's speed slider is "Plays in"
 });
 
 test('a share link restores the particle and the Relativity setting', async ({ page, browser }) => {
