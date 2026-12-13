@@ -7,7 +7,8 @@
 //   beam 'p' | 'alpha' | 'C12' | 'O16'; target 'Au' | 'Ag' | 'Cu' | 'Al' | 'C' (../particles.js);
 //   K the beam's lab kinetic energy, 0.5–100 MeV; model 'point' | 'thomson'; frame 'lab' | 'cm';
 //   b the impact parameter, fm (0 up to ZOOM.max); zoom the view's visible half-height, fm
-//   (ZOOM: about 1 Å down to 3 fm). b is also the handle's range, so b clamps into zoom on
+//   (ZOOM: about 2.9 Å, twice the largest atomic radius so a whole Thomson atom fits with room
+//   around it, down to 3 fm). b is also the handle's range, so b clamps into zoom on
 //   zooming in, and a b beyond the view zooms out to ZOOM_MARGIN × b, just enough to show it
 //   with the handle clear of the edge.
 // State: mode ('trajectories'), the Setup keys, and for a single shot at the current b
@@ -19,7 +20,8 @@
 //   fires) and 'fire' (Fire: a single shot at b, or a sheet), the keyboard route; then the
 //   readouts θ (in the current frame, the other in brackets) and r_min, each a Revealable layer
 //   ('thetaLayer' hides the θ readout and the θ(b) plot, 'rminLayer' the r_min readout;
-//   ../layers.js). They read the fired single shot, "—" while aiming or for a sheet.
+//   ../layers.js). They follow b live while aiming (dragging or typing), then read the fired
+//   single shot (the same b); "—" for a sheet.
 //   On the view: 'zoom' (the + / − buttons; the scroll wheel or a pinch works too).
 //   The b handle on the view is mouse and touch only, not a Control of its own: it is part of
 //   'b' (locking or hiding 'b' locks or hides it). Dragging it sets b and updates the field live;
@@ -40,7 +42,7 @@
 //   origin for all of them, with the note "each path is a separate nucleus; recoil shown in
 //   Single shot". 'plot' (../theta-plot.js): θ against b over the visible half-height in the
 //   current frame and model, inset bottom-right, with the single shot as a dot.
-// A single shot stays drawn until b changes (then the view aims again and the readouts show "—");
+// A single shot stays drawn until b changes (then the view aims again, the readouts following b);
 // a change of beam, target, K or model fires again (the same b, or a new sheet).
 // serialize() is the Setup keys; restore() ignores what it can't read.
 //
@@ -51,8 +53,8 @@ import { controlRegistry, createControl } from '../../../framework/v1/control.js
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, section, select, slider, themeVars } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
-import { BEAMS, ELEMENTS as TARGETS } from '../particles.js';
-import { ATOMIC_RADIUS_FM, classicalModel, nucleusRadius } from '../classical.js';
+import { ATOMIC_RADIUS_FM, BEAMS, ELEMENTS as TARGETS, LARGEST_ATOMIC_RADIUS_FM } from '../particles.js';
+import { classicalModel, nucleusRadius } from '../classical.js';
 import { angleText, lengthText } from '../trajectory-format.js';
 import { createTrajectoryView } from '../trajectory-view.js';
 import { createThetaPlot } from '../theta-plot.js';
@@ -63,7 +65,7 @@ export const title = 'Trajectories';
 export const setupKeys = ['beam', 'target', 'K', 'model', 'frame', 'b', 'zoom'];
 
 const K_RANGE = Object.freeze([0.5, 100]);
-const ZOOM = Object.freeze({ min: 3, max: 1e5 });
+const ZOOM = Object.freeze({ min: 3, max: 2 * LARGEST_ATOMIC_RADIUS_FM });
 const ZOOM_MARGIN = 1.1;
 const MODELS = Object.freeze({ point: 'Point nucleus', thomson: 'Thomson atom' });
 const FRAMES = Object.freeze({ lab: 'Lab', cm: 'CM' });
@@ -228,7 +230,7 @@ export function mount(container, setup = {}) {
   const particles = () => ({ beam: BEAMS[beam.get()], target: TARGETS[target.get()] });
   const model = () => classicalModel({ ...particles(), K: K.get(), model: modelCtl.get() });
   const getState = () => {
-    const s = model().scatter(b);
+    const s = aimedShot(model());
     return { mode: id, beam: beam.get(), target: target.get(), K: K.get(), model: modelCtl.get(), frame: frameCtl.get(), b, zoom,
       theta: deg(s.theta), thetaCM: deg(s.thetaCM), rmin: s.rmin, touching: s.touching };
   };
@@ -240,6 +242,8 @@ export function mount(container, setup = {}) {
     return memo.get(key);
   };
   const settingKey = () => [beam.get(), target.get(), K.get(), modelCtl.get(), frameCtl.get()].join('|');
+  /** The single shot at the current b, fired or not (integrated for a Thomson atom, so cached). */
+  const aimedShot = (m) => cached(`scatter|${settingKey()}|${b}`, () => m.scatter(b));
 
   function setB(v, { typed = false } = {}) {
     b = clamp(v, 0, ZOOM.max);
@@ -357,7 +361,7 @@ export function mount(container, setup = {}) {
     }, colors);
 
     const inFrame = (s) => (frameCtl.get() === 'cm' ? s.thetaCM : s.theta);
-    const shown = single?.done ? single.shot : null;
+    const shown = isSheet ? null : aimedShot(m); // live while aiming; a fired single shot is at this b too
     const [here, there] = frameCtl.get() === 'cm' ? ['CM', 'lab'] : ['lab', 'CM'];
     thetaOut.value.textContent = shown
       ? (shown.touching ? '— (reaches R)' : `${angleText(deg(inFrame(shown)))} ${here} (${there} ${angleText(deg(frameCtl.get() === 'cm' ? shown.theta : shown.thetaCM))})`)

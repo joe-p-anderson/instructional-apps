@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { classicalModel, nucleusRadius } from '../../../tools/rutherford/classical.js';
+import { ATOMIC_RADIUS_FM, ELEMENTS } from '../../../tools/rutherford/particles.js';
 
 // The classical model behind the Trajectories Mode: Newtonian Coulomb scattering, two-body.
 // For a point nucleus, in the CM frame:
@@ -227,6 +228,14 @@ test('a gold Thomson atom is a sphere of the metallic radius, 1.442 Å = 144 200
   close(m.atomRadius, 1.442e5, 1, 'atomic radius, fm');
   assert.equal(m.bTouch, 0);
   for (const b of [0, 5, 1e3, 1e5]) assert.equal(m.scatter(b).touching, false, `b = ${b} fm`);
+});
+
+test('the shared element table holds each target\'s atomic radius (Kittel\'s metallic radii; half the diamond C–C bond), and the Thomson sphere takes it', () => {
+  const expected = { Au: 1.442e5, Ag: 1.445e5, Cu: 1.278e5, Al: 1.432e5, C: 0.772e5 };
+  for (const [id, el] of Object.entries(ELEMENTS)) {
+    assert.equal(ATOMIC_RADIUS_FM[el.Z], expected[id], `${id}, fm`);
+    assert.equal(thomson(5, el).atomRadius, expected[id], `${id}: the Thomson sphere, fm`);
+  }
 });
 
 test('no alpha of a few MeV turns more than a tiny fraction of a degree off a gold Thomson atom, over all b', () => {

@@ -16,6 +16,9 @@
 //       uses; molarMass: g/mol (the element's standard atomic weight; 12 for C, taken as pure
 //       ¹²C); density: g/cm³ (bulk; amorphous carbon for C); mass: that isotope's nuclear rest
 //       energy, MeV. Ids: 'Au', 'Ag', 'Cu', 'Al', 'C'.
+//   ATOMIC_RADIUS_FM[Z] the element's atomic radius, fm, by Z (the Thomson atom's sphere): the
+//       metallic radius for Au, Ag, Cu, Al; half the diamond C–C bond for C. LARGEST_ATOMIC_RADIUS_FM
+//       is the largest of them (Ag, 1.445 Å).
 //   touchingRadius(beamA, targetA) -> fm   R = 1.2(A_beam^⅓ + A_target^⅓) + 2 fm: the two nuclear radii plus about
 //       2 fm for the strong force's reach. The classical model draws it; the nature engine's
 //       strong-absorption cutoff takes its grazing ℓ from it.
@@ -59,6 +62,14 @@ export const ELEMENTS = Object.freeze({
   // "Carbon, Amorphous", the stopping-power table used)
   C: Object.freeze({ name: 'Carbon', Z: 6, A: 12, molarMass: 12, density: 2.0, mass: 11174.8643 }),
 });
+
+/**
+ * Atomic radii, fm, by Z, for the Thomson sphere: the metallic radius (half the nearest-neighbour
+ * distance in the metal; C. Kittel, Introduction to Solid State Physics, 8th ed., table 1.4)
+ * for Au, Ag, Cu and Al, and for carbon half the C–C bond in diamond (1.545 Å).
+ */
+export const ATOMIC_RADIUS_FM = Object.freeze({ 79: 1.442e5, 47: 1.445e5, 29: 1.278e5, 13: 1.432e5, 6: 0.772e5 });
+export const LARGEST_ATOMIC_RADIUS_FM = Math.max(...Object.values(ATOMIC_RADIUS_FM));
 
 /**
  * The touching radius R (fm) for a beam nucleus of mass number beamA on a target nucleus of

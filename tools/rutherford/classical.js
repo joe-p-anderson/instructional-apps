@@ -8,7 +8,7 @@
 //       in from the left along +x, off a target nucleus at rest at the origin. Masses are the
 //       nuclear rest energies when given, else the mass numbers. model 'point' is a point nucleus;
 //       'thomson' a Thomson atom: the charge Ze spread evenly through a sphere of the element's
-//       atomic radius (ATOMIC_RADIUS_FM), electrons ignored: Coulomb outside, linear inside.
+//       atomic radius (particles.js ATOMIC_RADIUS_FM), electrons ignored: Coulomb outside, linear inside.
 //       Everything is integrated in the CM frame on the relative coordinate r = projectile − target
 //       with the reduced mass, at unit starting speed.
 //       model.d          zZe²/K_CM, fm, K_CM = K·M/(m + M): the head-on distance of closest approach
@@ -36,11 +36,9 @@
 //   maxLabAngle(massRatio) -> arcsin(M/m) for m > M, 90° for m = M, else 180° (rad)
 //   nucleusRadius(A) -> 1.2 A^⅓ + 1 fm, the radius a nucleus is drawn with, so the projectile's and
 //       the target's drawn disks touch at R
-//   ATOMIC_RADIUS_FM[Z] the Thomson sphere radii, fm, for Au, Ag, Cu, Al, C (kept here, on the
-//       classical side, until particles.js carries atomic radii)
 // Tested in tests/unit/rutherford/classical.test.js.
 
-import { E2_MEV_FM, touchingRadius } from './particles.js';
+import { ATOMIC_RADIUS_FM, E2_MEV_FM, touchingRadius } from './particles.js';
 
 const MAX_STEPS = 40000;
 
@@ -94,13 +92,6 @@ function closest(path) {
   }
   return best;
 }
-
-/**
- * Atomic radii, fm, by Z, for the Thomson sphere: the metallic radius (half the nearest-neighbour
- * distance in the metal; C. Kittel, Introduction to Solid State Physics, 8th ed., table 1.4)
- * for Au, Ag, Cu and Al, and for carbon half the C–C bond in diamond (1.545 Å).
- */
-export const ATOMIC_RADIUS_FM = Object.freeze({ 79: 1.442e5, 47: 1.445e5, 29: 1.278e5, 13: 1.432e5, 6: 0.772e5 });
 
 export const nucleusRadius = (A) => 1.2 * Math.cbrt(A) + 1;
 
