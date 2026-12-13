@@ -1,0 +1,34 @@
+/* Particle Accelerators Tool, Synchrotron Mode (synchrotron.js): the readout strip, then the ring
+   with its pipe strip on the left and the tabbed plots on the right (mockup variant B). Every rule
+   is scoped to the Mode's root. */
+
+.acc-tool[data-mode="synchrotron"] .fw-displays { gap: 8px; }
+.acc-tool[data-mode="synchrotron"] .acc-sy-readouts {
+  flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline;
+  font-size: 14px; color: var(--fw-text-dim);
+}
+.acc-tool[data-mode="synchrotron"] .acc-sy-readouts .fw-metric-value { color: var(--fw-blue); font-weight: bold; font-variant-numeric: tabular-nums; }
+.acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="bMaxReached"] .fw-metric-value { color: var(--fw-green); }
+.acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="hitWall"] .fw-metric-value,
+.acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="lostPhase"] .fw-metric-value,
+.acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="injectedAboveBmax"] .fw-metric-value,
+.acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="radiationCeiling"] .fw-metric-value { color: var(--fw-red); }
+.acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="ready"] .fw-metric-value,
+.acc-tool[data-mode="synchrotron"] .acc-sy-outcome[data-outcome="running"] .fw-metric-value { color: var(--fw-text-dim); font-weight: normal; font-style: italic; }
+
+.acc-tool[data-mode="synchrotron"] .acc-sy-grid {
+  flex: 1; min-height: 0; display: grid; gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+}
+.acc-tool[data-mode="synchrotron"] .acc-sy-cell { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.acc-tool[data-mode="synchrotron"] .acc-sy-cell > .fw-display { position: relative; min-height: 0; }
+.acc-tool[data-mode="synchrotron"] .acc-sy-ring { flex: 1; }
+.acc-tool[data-mode="synchrotron"] .acc-sy-pipe { flex: 0 0 76px; border-top: none; }
+.acc-tool[data-mode="synchrotron"] .acc-sy-plot { flex: 1; border-top: none; }
+.acc-tool[data-mode="synchrotron"] .acc-sy-plot[hidden] { display: none; }
+.acc-tool[data-mode="synchrotron"] .acc-sy-tabs { flex: 0 0 auto; display: flex; border: 1.5px solid var(--fw-border-dk); border-bottom: 1px solid var(--fw-border-dk); background: var(--fw-surface); }
+.acc-tool[data-mode="synchrotron"] .acc-canvas { position: absolute; inset: 0; }
+.acc-tool[data-mode="synchrotron"] .acc-sy-note { font-size: 13px; color: var(--fw-text-dim); font-style: italic; line-height: 1.35; margin: 4px 0 0; }
+/* The outcome has its own line, so the strip keeps one height as the run ends. */
+.acc-tool[data-mode="synchrotron"] .acc-sy-readouts .acc-sy-outcome { flex-basis: 100%; }
+.acc-tool[data-mode="synchrotron"] .acc-sy-readouts sub { font-size: 13px; }

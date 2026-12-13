@@ -4,6 +4,7 @@
 // tests/unit/framework/tool-list.test.js keeps it in step with the tools folder.
 
 export const TOOLS = Object.freeze([
+  { id: 'accelerators', title: 'Particle Accelerators' },
   { id: 'aether', title: 'Æther' },
   { id: 'bench-scope', title: 'Bench Oscilloscope' },
   { id: 'diodes', title: 'Diode Circuit Behavior' },

@@ -1,0 +1,51 @@
+/* Particle Accelerators Tool, Cyclotron Mode (cyclotron.js): mockup variant A, the dees on the
+   left at full height, K vs turn, the tabbed cell and the readouts on the right. Every rule is
+   scoped to .acc-cyc. */
+
+.acc-cyc .acc-cyc-grid {
+  flex: 1; min-height: 0; display: grid; gap: 10px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-areas: "dees energy" "dees phase" "dees readouts";
+  container-type: inline-size;
+}
+.acc-cyc .acc-cyc-grid > .fw-display { position: relative; min-width: 0; }
+.acc-cyc .acc-cyc-dees { grid-area: dees; }
+.acc-cyc .acc-cyc-energy { grid-area: energy; }
+.acc-cyc .acc-cyc-phase { grid-area: phase; }
+.acc-cyc .acc-cyc-readouts { grid-area: readouts; }
+.acc-cyc .acc-cyc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* The tabs of the cell under K vs turn. */
+.acc-cyc .acc-cyc-tabs {
+  position: absolute; left: 0; right: 0; top: 0; height: 29px; align-items: flex-end;
+  border-bottom: 1px solid var(--fw-border-dk); background: var(--fw-surface); z-index: 1;
+}
+.acc-cyc .acc-cyc-phase .acc-cyc-canvas { top: 29px; height: calc(100% - 29px); }
+
+/* Readouts. */
+.acc-cyc .acc-cyc-readouts {
+  padding: 6px 10px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 12px; align-content: start;
+}
+.acc-cyc .acc-cyc-ro { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.acc-cyc .acc-cyc-ro-l { font-size: 13px; color: var(--fw-text-dim); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acc-cyc .acc-cyc-ro-v { font-size: 15px; font-weight: bold; color: var(--fw-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.acc-cyc .acc-cyc-ro-s { font-size: 13px; color: var(--fw-text-dim); white-space: nowrap; }
+.acc-cyc .acc-cyc-ro-s:empty { display: none; }
+.acc-cyc .acc-cyc-k { color: var(--fw-blue); }
+.acc-cyc .acc-cyc-frf-ro { color: var(--fw-orange); }
+.acc-cyc .acc-cyc-forb-ro { color: var(--fw-green); }
+.acc-cyc [data-outcome="extracted"] { color: var(--fw-green); }
+.acc-cyc [data-outcome="stalled"], .acc-cyc [data-outcome="limit"] { color: var(--fw-red); }
+.acc-cyc .acc-cyc-badge { grid-column: 1 / -1; justify-self: start; margin-top: 2px; }
+@container (max-width: 640px) {
+  .acc-cyc .acc-cyc-readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* The f_RF slider: the raw f_RF in the box, the detuning and Match f_c under the range. */
+.acc-cyc .acc-cyc-frf-text { width: 5.5em; }
+.acc-cyc .acc-cyc-frf .fw-range { width: 100%; }
+.acc-cyc .acc-cyc-frf-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 13px; color: var(--fw-text-dim); }
+.acc-cyc .acc-cyc-match { font-size: 13px; padding: 1px 8px; }
+.acc-cyc .acc-time > .fw-toggle, .acc-cyc .fw-section > .fw-toggle[data-control-id="inject"] { margin-bottom: 6px; }
+.acc-cyc .acc-cyc-track { margin-top: 6px; }

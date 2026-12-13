@@ -39,9 +39,12 @@ async function open(page, tool) {
   await page.waitForFunction(() => window.toolHost);
 }
 
+/** The Mode (or Part) tabs in the page header; a Display's own cell tabs are not counted. */
+const headerTabs = (page) => page.getByRole('banner').getByRole('tab');
+
 /** Every Mode tab of the Standalone page, or [null] for a page with one unlabelled panel. */
 const modeTabs = async (page) => {
-  const n = await page.getByRole('tab').count();
+  const n = await headerTabs(page).count();
   return n ? [...Array(n).keys()] : [null];
 };
 
@@ -61,8 +64,8 @@ for (const tool of TOOLS) {
     await open(page, tool);
     for (const tab of await modeTabs(page)) {
       await page.setViewportSize({ width: 1366, height: 768 });
-      if (tab !== null) await page.getByRole('tab').nth(tab).click();
-      const mode = tab === null ? tool : `${tool} / ${await page.getByRole('tab').nth(tab).textContent()}`;
+      if (tab !== null) await headerTabs(page).nth(tab).click();
+      const mode = tab === null ? tool : `${tool} / ${await headerTabs(page).nth(tab).textContent()}`;
       await settle(page);
       expect(await overflow(page), `${mode} at 1366×768`).toBeLessThanOrEqual(0);
       expect(await smallText(page), `${mode}: Display text under ${TEXT_FLOOR} px`).toEqual([]);
@@ -97,8 +100,8 @@ for (const url of ACTIVITIES) {
     await page.getByRole('textbox', { name: 'Your name' }).fill('Ada Lovelace');
     await page.getByRole('button', { name: 'Start' }).click();
     for (const tab of await modeTabs(page)) {
-      if (tab !== null) await page.getByRole('tab').nth(tab).click();
-      const part = tab === null ? url : `${url} / ${await page.getByRole('tab').nth(tab).textContent()}`;
+      if (tab !== null) await headerTabs(page).nth(tab).click();
+      const part = tab === null ? url : `${url} / ${await headerTabs(page).nth(tab).textContent()}`;
       await settle(page);
       expect(await overflow(page), `${part}: Display scrolls inside itself`).toBeLessThanOrEqual(0);
       expect(await smallText(page), `${part}: Display text under ${TEXT_FLOOR} px`).toEqual([]);

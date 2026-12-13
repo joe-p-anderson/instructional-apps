@@ -1,0 +1,101 @@
+/* Particle Accelerators Tool, Linac Mode: styles on top of accelerators.css, linked inside the
+   Mode's root (./linac.js); every rule is scoped to the Linac's root. */
+
+/* ── Controls ── */
+.acc-tool[data-mode="linac"] .acc-build-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.acc-tool[data-mode="linac"] .acc-note { font-size: 13px; color: var(--fw-text-dim); font-style: italic; line-height: 1.4; }
+.acc-tool[data-mode="linac"] .acc-warn { color: var(--fw-red); font-style: normal; margin-top: 4px; }
+.acc-tool[data-mode="linac"] .acc-warn[hidden] { display: none; }
+.acc-tool[data-mode="linac"] .fw-button.acc-pending { background: var(--fw-blue); color: #fff; }
+.acc-tool[data-mode="linac"] .acc-time-buttons { flex-direction: column; align-items: flex-start; }
+.acc-tool[data-mode="linac"] .acc-time-row { display: flex; flex-wrap: wrap; gap: 4px; }
+.acc-tool[data-mode="linac"] .acc-time .fw-button { font-size: 14px; letter-spacing: 0.02em; padding: 3px 8px; }
+.acc-tool[data-mode="linac"] .fw-toggle[data-control-id="inject"] { display: block; margin-bottom: 8px; }
+
+/* The running sliders: a ▲ under the track at the design value, and the detuning under it. */
+.acc-tool[data-mode="linac"] .acc-design-track { position: relative; height: 8px; margin: 0 34px 0 0; }
+.acc-tool[data-mode="linac"] .acc-design-mark {
+  position: absolute; top: 0; transform: translateX(-50%); width: 0; height: 0;
+  border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 7px solid var(--fw-text-dim);
+}
+.acc-tool[data-mode="linac"] .acc-detune { font-size: 13px; color: var(--fw-text-dim); text-align: right; margin-right: 34px; }
+.acc-tool[data-mode="linac"] .acc-detune.acc-off { color: var(--fw-yellow); font-weight: bold; }
+
+/* ── Displays: readouts on top, the tubes to scale, two tabbed cells underneath ── */
+.acc-tool[data-mode="linac"] .acc-linac {
+  flex: 1; min-height: 0; display: grid; gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto 176px minmax(0, 1fr);
+  grid-template-areas: "read read" "tubes tubes" "left right";
+}
+.acc-tool[data-mode="linac"] .acc-linac > .fw-display { min-height: 0; min-width: 0; }
+.acc-tool[data-mode="linac"] .acc-readout-strip { grid-area: read; }
+.acc-tool[data-mode="linac"] .acc-tubes { grid-area: tubes; }
+.acc-tool[data-mode="linac"] .acc-left { grid-area: left; }
+.acc-tool[data-mode="linac"] .acc-right { grid-area: right; }
+
+.acc-tool[data-mode="linac"] .acc-readouts,
+.acc-tool[data-mode="linac"] .acc-readout-group {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px;
+}
+.acc-tool[data-mode="linac"] .acc-readouts { padding: 2px 10px; }
+.acc-tool[data-mode="linac"] .acc-readout-group[hidden] { display: none; }
+.acc-tool[data-mode="linac"] .acc-readouts .acc-beam { display: contents; }
+.acc-tool[data-mode="linac"] .acc-readouts .fw-metric { line-height: 1.6; }
+.acc-tool[data-mode="linac"] .acc-readouts .fw-metric-value { font-variant-numeric: tabular-nums; }
+.acc-tool[data-mode="linac"] .acc-readouts .acc-ftl-badge { margin: 2px 0; padding: 1px 8px; }
+.acc-tool[data-mode="linac"] .acc-stopped-badge {
+  padding: 1px 8px; border-radius: 4px; background: var(--fw-text-dim); color: #fff; font-size: 14px; font-weight: 700;
+}
+.acc-tool[data-mode="linac"] .acc-stopped-badge[hidden] { display: none; }
+
+.acc-tool[data-mode="linac"] .acc-panel { display: flex; flex-direction: column; overflow: hidden; }
+.acc-tool[data-mode="linac"] .acc-panel-head {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 3px 6px 0;
+  border-bottom: 1px solid var(--fw-border); font-size: 13px; color: var(--fw-text-dim);
+}
+.acc-tool[data-mode="linac"] .acc-panel-title { letter-spacing: 0.1em; text-transform: uppercase; padding-bottom: 3px; }
+.acc-tool[data-mode="linac"] .acc-panel-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; padding-bottom: 3px; }
+.acc-tool[data-mode="linac"] .acc-panel-tools[hidden] { display: none; }
+.acc-tool[data-mode="linac"] .acc-panel-tools .fw-toggle { font-size: 13px; }
+.acc-tool[data-mode="linac"] .acc-body { flex: 1; min-height: 0; position: relative; }
+.acc-tool[data-mode="linac"] .acc-body[hidden] { display: none; }
+.acc-tool[data-mode="linac"] .acc-body > canvas { position: absolute; inset: 0; }
+
+/* Segmented buttons (zoom, m/µs | β). The cell tabs are styled in accelerators.css. */
+.acc-tool[data-mode="linac"] .acc-seg { display: flex; }
+.acc-tool[data-mode="linac"] .acc-seg button {
+  font: 13px var(--fw-font); background: var(--fw-bg); border: 1px solid var(--fw-border-dk); color: var(--fw-text-dim);
+  padding: 1px 8px; margin-left: -1px; cursor: pointer;
+}
+.acc-tool[data-mode="linac"] .acc-seg button[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue); color: #fff; }
+.acc-tool[data-mode="linac"] .acc-seg button:disabled { opacity: 0.45; cursor: not-allowed; }
+.acc-tool[data-mode="linac"] .acc-seg button:focus-visible { outline: 2px solid var(--fw-blue); outline-offset: 1px; }
+
+/* The tube table: paged, never scrolled. */
+.acc-tool[data-mode="linac"] .acc-table-host { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 4px 8px 4px; }
+.acc-tool[data-mode="linac"] .acc-table-blocks { flex: 1; min-height: 0; display: flex; gap: 14px; overflow: hidden; }
+.acc-tool[data-mode="linac"] .acc-table { border-collapse: collapse; font-size: 13px; flex: 1; align-self: flex-start; }
+.acc-tool[data-mode="linac"] .acc-table th {
+  font-weight: normal; color: var(--fw-text-dim); text-align: right; padding: 2px 4px; border-bottom: 1px solid var(--fw-border-dk); line-height: 1.2;
+}
+.acc-tool[data-mode="linac"] .acc-table sub { font-size: 13px; }
+.acc-tool[data-mode="linac"] .acc-table td { text-align: right; padding: 0 4px; height: 22px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.acc-tool[data-mode="linac"] .acc-table tr.acc-current td { background: color-mix(in srgb, var(--fw-blue) 12%, var(--fw-paper)); color: var(--fw-blue-dk); }
+.acc-tool[data-mode="linac"] .acc-table tr.acc-wrong td:first-child { color: var(--fw-red); }
+.acc-tool[data-mode="linac"] .acc-table-foot {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; font-size: 13px; color: var(--fw-text-dim);
+  border-top: 1px solid var(--fw-border-dk); padding-top: 3px;
+}
+.acc-tool[data-mode="linac"] .acc-table-foot b { color: var(--fw-blue); }
+.acc-tool[data-mode="linac"] .acc-pager { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.acc-tool[data-mode="linac"] .acc-pager button {
+  font: 13px var(--fw-font); background: none; border: 1px solid var(--fw-border-dk); color: var(--fw-text-dim); padding: 0 7px; cursor: pointer;
+}
+.acc-tool[data-mode="linac"] .acc-pager button:disabled { opacity: 0.35; cursor: default; }
+.acc-tool[data-mode="linac"] .acc-table-note {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  text-align: center; padding: 10px 16px; font-size: 14px; color: var(--fw-text-dim); line-height: 1.45;
+}
+.acc-tool[data-mode="linac"] .acc-table-hidden { background: repeating-linear-gradient(135deg, transparent 0 10px, #0000000A 10px 20px); }
+.acc-tool[data-mode="linac"] .acc-table-hidden .fw-button { font-size: 14px; padding: 3px 10px; }

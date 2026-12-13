@@ -1,0 +1,54 @@
+/* Particle Accelerators Tool: styles on top of the v1 theme, linked inside each Mode's root
+   (draw.js); every rule is scoped to .acc-tool. */
+
+.acc-tool .acc-canvas { display: block; width: 100%; height: 100%; }
+.acc-tool .fw-displays > .fw-display { flex: 1; min-height: 0; position: relative; }
+
+/* The shared Controls (../controls.js). */
+.acc-tool .fw-controls .fw-select { display: flex; align-items: center; gap: 8px; }
+.acc-tool .fw-controls .fw-select select { flex: 1; min-width: 0; }
+.acc-tool .acc-time-buttons { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.acc-tool .acc-play { min-width: 6.5em; }
+.acc-tool .acc-beam .fw-metric { line-height: 1.7; }
+.acc-tool .acc-beam .fw-metric-value { font-variant-numeric: tabular-nums; }
+
+/* The tabs of a tabbed Display cell (controls.js cellTabs), in every Mode: the header's tab
+   style (theme.css .fw-tab), smaller. Each Mode only places the tab bar. */
+.acc-tool .acc-cell-tabs { display: flex; }
+.acc-tool .acc-cell-tabs .fw-tab { font-size: 13px; padding: 5px 9px 3px; white-space: nowrap; }
+
+/* The v > c flag: every v/c readout turns red, and the badge shows. */
+.acc-tool [data-ftl="true"] { color: var(--fw-red); }
+.acc-tool .acc-ftl-badge {
+  margin-top: 4px; padding: 3px 8px; border: 1px solid var(--fw-red); border-radius: 4px;
+  background: color-mix(in srgb, var(--fw-red) 10%, var(--fw-paper)); color: var(--fw-red);
+  font-size: 14px; font-weight: 700;
+}
+.acc-tool .acc-ftl-badge[hidden] { display: none; }
+
+/* Quadrupole Mode (modes/quadrupole.js): the side view across the top, the Entrance and Cursor
+   cross-sections side by side under it, and the focal-check strip under both. */
+.acc-tool .acc-quad-grid { flex: 1; min-height: 0; display: grid; gap: 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 0.9fr) minmax(0, 1fr) auto; }
+.acc-tool .acc-quad-grid > .fw-display { position: relative; min-width: 0; min-height: 0; }
+.acc-tool .acc-quad-grid > .fw-display > canvas { position: absolute; inset: 0; }
+.acc-tool .acc-quad-side, .acc-tool .acc-quad-strip { grid-column: 1 / span 2; }
+.acc-tool .acc-quad-strip { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: baseline;
+  padding: 6px 12px; font-size: 15px; line-height: 1.5; }
+.acc-tool .acc-quad-strip b { color: var(--fw-blue); }
+.acc-tool .acc-quad-x { color: var(--fw-blue); font-weight: bold; }
+.acc-tool .acc-quad-y { color: var(--fw-red); font-weight: bold; }
+.acc-tool .acc-quad-ok { color: var(--fw-green); font-weight: bold; }
+.acc-tool .acc-quad-warn { color: var(--fw-red); font-weight: bold; }
+.acc-tool .acc-quad-dim { color: var(--fw-text-dim); font-style: italic; font-size: 14px; }
+.acc-tool .acc-segs { display: flex; margin-bottom: 8px; }
+.acc-tool .acc-segs .acc-seg { flex: 1; min-width: 0; padding: 4px 2px; font-size: 14px; letter-spacing: 0; border-radius: 0; }
+.acc-tool .acc-segs .acc-seg:first-child { border-radius: 3px 0 0 3px; }
+.acc-tool .acc-segs .acc-seg:last-child { border-radius: 0 3px 3px 0; }
+.acc-tool .acc-seg[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue); color: #fff; font-weight: bold; }
+.acc-tool .acc-quad-stops { list-style: none; margin: 0 0 6px; padding: 0; font-size: 14px; }
+.acc-tool .acc-quad-stops li { padding: 2px 6px; color: var(--fw-text-dim); }
+.acc-tool .acc-quad-stops li[aria-current="true"] { color: var(--fw-blue); font-weight: bold; box-shadow: inset 3px 0 0 var(--fw-blue); background: var(--fw-bg); }
+.acc-tool .acc-quad-stops li.acc-quad-strong { color: var(--fw-green); }
+.acc-tool .acc-quad-stops li.acc-quad-strong[aria-current="true"] { box-shadow: inset 3px 0 0 var(--fw-green); }
+.acc-tool .acc-quad-z { color: var(--fw-blue); font-weight: bold; font-size: 15px; }
