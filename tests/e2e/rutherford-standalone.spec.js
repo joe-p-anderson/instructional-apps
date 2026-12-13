@@ -242,13 +242,13 @@ test('Fire shoots one projectile at the typed b: θ and r_min read out beside th
   await expect(thetaReadout(p)).toHaveText('—');
   await bField(p).fill('20');
   await p.getByRole('button', { name: 'Fire' }).click();
-  await expect(thetaReadout(p)).toHaveText(/°$/);
+  await expect(thetaReadout(p)).toHaveText(/°/);
   await expect(rminReadout(p)).toHaveText(/ fm$/);
   const s = await state(page, 'trajectories');
   expect(s).toMatchObject({ beam: 'alpha', target: 'Au', b: 20, touching: false });
   expect(s.theta).toBeGreaterThan(90); // b = 20 fm < d/2 = 22.8 fm for 5 MeV α on Au
   expect(s.rmin).toBeGreaterThan(45);
-  await expect(thetaReadout(p)).toHaveText(`${s.theta.toFixed(1)}°`);
+  await expect(thetaReadout(p)).toHaveText(`${s.theta.toFixed(1)}° lab (CM ${s.thetaCM.toFixed(1)}°)`);
 });
 
 test('Enter in the b field fires too; typing alone only aims', async ({ page }) => {
@@ -257,7 +257,7 @@ test('Enter in the b field fires too; typing alone only aims', async ({ page }) 
   await expect(thetaReadout(p)).toHaveText('—');
   expect((await state(page, 'trajectories')).b).toBe(60);
   await bField(p).press('Enter');
-  await expect(thetaReadout(p)).toHaveText(/°$/);
+  await expect(thetaReadout(p)).toHaveText(/°/);
 });
 
 test('dragging the projectile on the view sets b live in the field, and releasing fires', async ({ page }) => {
@@ -276,7 +276,7 @@ test('dragging the projectile on the view sets b live in the field, and releasin
   await expect(bField(p)).toHaveValue(String(Number(during.toPrecision(3))));
   await expect(thetaReadout(p)).toHaveText('—');
   await page.mouse.up();
-  await expect(thetaReadout(p)).toHaveText(/°$/);
+  await expect(thetaReadout(p)).toHaveText(/°/);
 });
 
 test('a typed b beyond the view zooms out just enough to show it', async ({ page }) => {
@@ -305,5 +305,62 @@ test('the Trajectories share link carries only its Setup keys', async ({ page })
   const url = await copyShareLink(page);
   const shared = JSON.parse(Buffer.from(url.split('#s=')[1], 'base64url').toString('utf8'));
   expect(shared.mode).toBe('trajectories');
-  expect(Object.keys(shared.state).sort()).toEqual(['K', 'b', 'beam', 'target', 'zoom']);
+  expect(Object.keys(shared.state).sort()).toEqual(['K', 'b', 'beam', 'frame', 'model', 'target', 'zoom']);
+});
+
+const toolbarButton = (p, group, name) => p.getByRole('group', { name: group }).getByRole('button', { name, exact: true });
+/** The text drawn on the trajectory view's canvas now. */
+const viewText = (p) => p.locator('[data-display="view"] canvas.rf-view-canvas').evaluate((cv) => (window.__fwCanvasText.get(cv) ?? []).map((t) => t.text).join(' | '));
+
+test('switching the target to a Thomson atom: nothing turns back, and there is no touching circle', async ({ page }) => {
+  await installCanvasTextRecorder(page);
+  const p = await trajectories(page);
+  await expect.poll(() => viewText(p)).toContain('touching distance R');
+  await toolbarButton(p, 'Target model', 'Thomson atom').click();
+  await expect(toolbarButton(p, 'Target model', 'Thomson atom')).toHaveAttribute('aria-pressed', 'true');
+  await bField(p).fill('20');
+  await p.getByRole('button', { name: 'Fire' }).click();
+  await expect(thetaReadout(p)).toHaveText(/°/);
+  const s = await state(page, 'trajectories');
+  expect(s).toMatchObject({ model: 'thomson', b: 20, touching: false });
+  expect(s.theta).toBeLessThan(0.1);
+  await expect.poll(() => viewText(p), { timeout: 3_000 }).not.toContain('touching distance R');
+  await toolbarButton(p, 'Target model', 'Point nucleus').click();
+  expect((await state(page, 'trajectories')).theta).toBeGreaterThan(90);
+});
+
+test('¹⁶O on carbon: lab θ stays under 48.6° while θ_CM passes 90°, and the CM frame reads out θ_CM', async ({ page }) => {
+  const p = await trajectories(page);
+  await p.getByRole('combobox', { name: 'Beam' }).selectOption({ label: '¹⁶O⁸⁺' });
+  await p.getByRole('combobox', { name: 'Target nucleus' }).selectOption('C');
+  await bField(p).fill('1');
+  await bField(p).press('Enter');
+  await expect(thetaReadout(p)).toHaveText(/°/);
+  const s = await state(page, 'trajectories');
+  expect(s).toMatchObject({ frame: 'lab', touching: false });
+  expect(s.theta).toBeLessThan(48.6);
+  expect(s.thetaCM).toBeGreaterThan(90);
+  await expect(thetaReadout(p)).toContainText(`${s.theta.toFixed(1)}° lab`);
+  await toolbarButton(p, 'Frame', 'CM').click();
+  expect(await state(page, 'trajectories')).toMatchObject({ frame: 'cm', theta: s.theta, thetaCM: s.thetaCM });
+  await expect(thetaReadout(p)).toContainText(`${s.thetaCM.toFixed(1)}° CM`);
+});
+
+test('a sheet fires parallel projectiles across the view, with the separate-nucleus note', async ({ page }) => {
+  const p = await trajectories(page);
+  await toolbarButton(p, 'Shot', 'Sheet').click();
+  await p.getByRole('button', { name: 'Fire' }).click();
+  await expect(p.getByText('each path is a separate nucleus; recoil shown in Single shot')).toBeVisible();
+  await toolbarButton(p, 'Shot', 'Single').click();
+  await expect(p.getByText('each path is a separate nucleus; recoil shown in Single shot')).toBeHidden();
+});
+
+test('model and frame come back from a share link', async ({ page }) => {
+  const p = await trajectories(page);
+  await toolbarButton(p, 'Target model', 'Thomson atom').click();
+  await toolbarButton(p, 'Frame', 'CM').click();
+  const url = await copyShareLink(page);
+  await page.goto('about:blank');
+  await open(page, url);
+  expect(await state(page, 'trajectories')).toMatchObject({ model: 'thomson', frame: 'cm' });
 });
