@@ -239,7 +239,6 @@ const bField = (p) => p.getByRole('spinbutton', { name: 'b (fm)' });
 
 test('Fire shoots one projectile at the typed b: θ and r_min read out beside the b field, and State publishes them', async ({ page }) => {
   const p = await trajectories(page);
-  await expect(thetaReadout(p)).toHaveText('—');
   await bField(p).fill('20');
   await p.getByRole('button', { name: 'Fire' }).click();
   await expect(thetaReadout(p)).toHaveText(/°/);
@@ -248,16 +247,24 @@ test('Fire shoots one projectile at the typed b: θ and r_min read out beside th
   expect(s).toMatchObject({ beam: 'alpha', target: 'Au', b: 20, touching: false });
   expect(s.theta).toBeGreaterThan(90); // b = 20 fm < d/2 = 22.8 fm for 5 MeV α on Au
   expect(s.rmin).toBeGreaterThan(45);
-  await expect(thetaReadout(p)).toHaveText(`${s.theta.toFixed(1)}° lab (CM ${s.thetaCM.toFixed(1)}°)`);
+  await expect(thetaReadout(p)).toHaveText(labThetaText(s));
 });
 
-test('Enter in the b field fires too; typing alone only aims', async ({ page }) => {
+/** The θ readout's text for a State's single shot in the lab frame. */
+const labThetaText = (s) => `${s.theta.toFixed(1)}° lab (CM ${s.thetaCM.toFixed(1)}°)`;
+
+test('typing b aims without firing, and θ and r_min follow it live; Enter fires', async ({ page }) => {
   const p = await trajectories(page);
+  const before = await state(page, 'trajectories');
+  await expect(thetaReadout(p)).toHaveText(labThetaText(before));
   await bField(p).fill('60');
-  await expect(thetaReadout(p)).toHaveText('—');
-  expect((await state(page, 'trajectories')).b).toBe(60);
+  const s = await state(page, 'trajectories');
+  expect(s.b).toBe(60);
+  expect(s.theta).not.toBeCloseTo(before.theta, 1);
+  await expect(thetaReadout(p)).toHaveText(labThetaText(s));
+  await expect(rminReadout(p)).toHaveText(`${s.rmin.toFixed(1)} fm`);
   await bField(p).press('Enter');
-  await expect(thetaReadout(p)).toHaveText(/°/);
+  await expect(thetaReadout(p)).toHaveText(labThetaText(s));
 });
 
 test('dragging the projectile on the view sets b live in the field, and releasing fires', async ({ page }) => {
@@ -274,9 +281,10 @@ test('dragging the projectile on the view sets b live in the field, and releasin
   const during = (await state(page, 'trajectories')).b;
   expect(during).toBeLessThan(before);
   await expect(bField(p)).toHaveValue(String(Number(during.toPrecision(3))));
-  await expect(thetaReadout(p)).toHaveText('—');
+  // The readouts follow b while dragging, before anything is fired.
+  await expect(thetaReadout(p)).toHaveText(labThetaText(await state(page, 'trajectories')));
   await page.mouse.up();
-  await expect(thetaReadout(p)).toHaveText(/°/);
+  await expect(thetaReadout(p)).toHaveText(labThetaText(await state(page, 'trajectories')));
 });
 
 test('a typed b beyond the view zooms out just enough to show it', async ({ page }) => {
@@ -287,6 +295,18 @@ test('a typed b beyond the view zooms out just enough to show it', async ({ page
   expect(s.b).toBe(zoom * 5);
   expect(s.zoom).toBeGreaterThanOrEqual(s.b);
   expect(s.zoom).toBeLessThan(s.b * 1.5);
+});
+
+test('the whole Thomson atom fits the view: b reaches past the atomic radius', async ({ page }) => {
+  const p = await trajectories(page);
+  await toolbarButton(p, 'Target model', 'Thomson atom').click();
+  await p.getByRole('combobox', { name: 'Target nucleus' }).selectOption('Ag'); // the largest atom, r = 1.445 Å
+  await bField(p).fill('200000');
+  await bField(p).press('Enter');
+  const s = await state(page, 'trajectories');
+  expect(s).toMatchObject({ model: 'thomson', target: 'Ag', b: 200000 });
+  expect(s.zoom).toBeGreaterThanOrEqual(200000);
+  expect(s.theta).toBeLessThan(0.05); // well outside the sphere: barely turned (θ ≈ d/b)
 });
 
 test('a shot that reaches the nucleus stops at R and is flagged', async ({ page }) => {

@@ -38,8 +38,7 @@ import { AVOGADRO, BEAMS, E2_MEV_FM, E_CHARGE_C, ELEMENTS, HBAR_C_MEV_FM, touchi
 import { COLLIMATORS } from './apparatus.js';
 import { kinematics } from './kinematics.js';
 import { meanEnergy } from './stopping.js';
-
-const rad = (deg) => (deg * Math.PI) / 180;
+import { rad } from './units.js';
 
 export const DETECTOR_MIN_MEV_PER_U = 0.01;
 

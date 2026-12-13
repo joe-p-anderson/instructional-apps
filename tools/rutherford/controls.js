@@ -1,5 +1,5 @@
-// Rutherford Scattering Tool: the Counting Mode's own Controls (DOM), built from framework v1 kit
-// sliders.
+// Rutherford Scattering Tool: the Modes' own Controls (DOM), built from framework v1 kit sliders
+// and createControl.
 //
 //   steppedSlider(opts, read) -> Control
 //       A kit slider that keeps its value on read's grid: read(v) -> the grid value, or null
@@ -12,8 +12,13 @@
 //       pair. get/set act on the slider in use; onChange(K) fires on a student's change (and on
 //       set), not when use() moves K: the machine or beam change that called use() reports it.
 //       Lock locks every slider; hide hides them all.
-//   segmented({ id, label, options: [{ value, label, title }], value, read, onChange }) -> Control
-//       one of a few buttons pressed (aria-pressed), for the collimator: read(v) -> value | null.
+//   segmented({ id, label, options: [{ value, label, title? }], value, read, onChange, fill = false })
+//       -> Control & { setQuietly(v) }
+//       One of a few joined buttons pressed (aria-pressed), its name in front, all one group named
+//       label: Counting's collimator (fill: the buttons share the Controls column's width) and
+//       Trajectories' toolbar (model, frame, shot). read(v) -> value | null. set(v) presses v and
+//       calls onChange(v) if it changed; setQuietly(v) presses it without onChange (for restore).
+//   optionsOf(table) -> [{ value, label }]   a { value: label } table as segmented options
 //   currentControl({ value, onChange }) -> Control
 //       The beam current, id 'current', nA: a range over ../apparatus.js CURRENTS' 1-2-5 log steps
 //       (one arrow-key press, one step) with the current read out beside its label ('20 pA',
@@ -22,7 +27,7 @@
 
 import { createControl } from '../../framework/v1/control.js';
 import { h, slider } from '../../framework/v1/ui-kit.js';
-import { CURRENTS, K_RANGE, K_START, MACHINES, readCurrent, readK } from './apparatus.js';
+import { CURRENTS, K_RANGE, K_START, MACHINES, readCurrent, readKOnMachine } from './apparatus.js';
 import { currentName } from './format.js';
 
 export function steppedSlider(opts, read) {
@@ -43,13 +48,13 @@ export function kControl({ machine, beam, value, onChange }) {
       const { kStep, kDecimals } = MACHINES[m];
       sliders[`${m} ${b}`] = steppedSlider({ id: `K-${m}-${b}`, name: 'K', label: '<i>K</i>', unit: 'MeV', min, max, step: kStep,
         value: K_START[m][b], reset: K_START[m][b], decimals: kDecimals, onChange: (v) => { if (!moving) onChange(v); } },
-      (v) => readK(v, m, b));
+      (v) => readKOnMachine(v, m, b));
     }
   }
   let active = sliders[`${machine} ${beam}`];
   const el = h('div', { class: 'rf-k' }, ...Object.values(sliders).map((s) => s.el));
   const showActive = () => Object.values(sliders).forEach((s) => { s.el.hidden = s !== active; });
-  if (readK(value, machine, beam) !== null) active.set(readK(value, machine, beam));
+  if (readKOnMachine(value, machine, beam) !== null) active.set(readKOnMachine(value, machine, beam));
   showActive();
 
   const ctl = createControl({
@@ -62,7 +67,7 @@ export function kControl({ machine, beam, value, onChange }) {
     const next = sliders[`${m} ${b}`];
     if (!next || next === active) return;
     const [min, max] = K_RANGE[m][b];
-    const carried = readK(Math.min(max, Math.max(min, active.get())), m, b);
+    const carried = readKOnMachine(Math.min(max, Math.max(min, active.get())), m, b);
     active = next;
     showActive();
     moving = true;
@@ -71,20 +76,30 @@ export function kControl({ machine, beam, value, onChange }) {
   return ctl;
 }
 
-export function segmented({ id, label, options, value, read, onChange }) {
+export function segmented({ id, label, options, value, read, onChange, fill = false }) {
   let current = value;
   const buttons = options.map((o) => {
-    const b = h('button', { type: 'button', class: 'fw-button rf-seg', title: o.title ?? null }, o.label);
+    const b = h('button', { type: 'button', class: 'rf-seg-btn', title: o.title ?? null }, o.label);
     b.addEventListener('click', () => set(o.value));
     return [o.value, b];
   });
-  const el = h('div', { class: 'rf-segs-row' }, h('span', { class: 'rf-control-label' }, label),
-    h('div', { class: 'rf-segs', role: 'group', 'aria-label': label }, ...buttons.map(([, b]) => b)));
+  const el = h('div', { class: fill ? 'rf-seg rf-seg-fill' : 'rf-seg', role: 'group', 'aria-label': label },
+    h('span', { class: 'rf-seg-name' }, label), ...buttons.map(([, b]) => b));
   const refresh = () => buttons.forEach(([v, b]) => b.setAttribute('aria-pressed', String(v === current)));
-  function set(v) { const r = read(v); if (r === null) return; current = r; refresh(); onChange(current); }
+  function set(v, { quietly = false } = {}) {
+    const r = read(v);
+    if (r === null || r === current) return;
+    current = r;
+    refresh();
+    if (!quietly) onChange(current);
+  }
   refresh();
-  return createControl({ id, label, el, get: () => current, set });
+  const ctl = createControl({ id, label, el, get: () => current, set: (v) => set(v) });
+  ctl.setQuietly = (v) => set(v, { quietly: true });
+  return ctl;
 }
+
+export const optionsOf = (table) => Object.entries(table).map(([value, label]) => ({ value, label }));
 
 export function currentControl({ value, onChange }) {
   let current = readCurrent(value) ?? 1;

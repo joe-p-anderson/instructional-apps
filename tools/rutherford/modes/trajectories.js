@@ -7,7 +7,8 @@
 //   beam 'p' | 'alpha' | 'C12' | 'O16'; target 'Au' | 'Ag' | 'Cu' | 'Al' | 'C' (../particles.js);
 //   K the beam's lab kinetic energy, 0.5–100 MeV; model 'point' | 'thomson'; frame 'lab' | 'cm';
 //   b the impact parameter, fm (0 up to ZOOM.max); zoom the view's visible half-height, fm
-//   (ZOOM: about 1 Å down to 3 fm). b is also the handle's range, so b clamps into zoom on
+//   (ZOOM: about 2.9 Å, twice the largest atomic radius so a whole Thomson atom fits with room
+//   around it, down to 3 fm). b is also the handle's range, so b clamps into zoom on
 //   zooming in, and a b beyond the view zooms out to ZOOM_MARGIN × b, just enough to show it
 //   with the handle clear of the edge.
 // State: mode ('trajectories'), the Setup keys, and for a single shot at the current b
@@ -19,7 +20,8 @@
 //   fires) and 'fire' (Fire: a single shot at b, or a sheet), the keyboard route; then the
 //   readouts θ (in the current frame, the other in brackets) and r_min, each a Revealable layer
 //   ('thetaLayer' hides the θ readout and the θ(b) plot, 'rminLayer' the r_min readout;
-//   ../layers.js). They read the fired single shot, "—" while aiming or for a sheet.
+//   ../layers.js). They follow b live while aiming (dragging or typing), then read the fired
+//   single shot (the same b); "—" for a sheet.
 //   On the view: 'zoom' (the + / − buttons; the scroll wheel or a pinch works too).
 //   The b handle on the view is mouse and touch only, not a Control of its own: it is part of
 //   'b' (locking or hiding 'b' locks or hides it). Dragging it sets b and updates the field live;
@@ -40,7 +42,7 @@
 //   origin for all of them, with the note "each path is a separate nucleus; recoil shown in
 //   Single shot". 'plot' (../theta-plot.js): θ against b over the visible half-height in the
 //   current frame and model, inset bottom-right, with the single shot as a dot.
-// A single shot stays drawn until b changes (then the view aims again and the readouts show "—");
+// A single shot stays drawn until b changes (then the view aims again, the readouts following b);
 // a change of beam, target, K or model fires again (the same b, or a new sheet).
 // serialize() is the Setup keys; restore() ignores what it can't read.
 //
@@ -51,19 +53,21 @@ import { controlRegistry, createControl } from '../../../framework/v1/control.js
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, section, select, slider, themeVars } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
-import { BEAMS, ELEMENTS as TARGETS } from '../particles.js';
-import { ATOMIC_RADIUS_FM, classicalModel, nucleusRadius } from '../classical.js';
+import { ATOMIC_RADIUS_FM, BEAMS, ELEMENTS as TARGETS, LARGEST_ATOMIC_RADIUS_FM } from '../particles.js';
+import { classicalModel, nucleusRadius } from '../classical.js';
 import { angleText, lengthText } from '../trajectory-format.js';
 import { createTrajectoryView } from '../trajectory-view.js';
 import { createThetaPlot } from '../theta-plot.js';
 import { canvasSnapshot, redrawOnResize, toolStyles } from '../draw.js';
+import { optionsOf, segmented } from '../controls.js';
+import { deg, numberIn, oneOf } from '../units.js';
 
 export const id = 'trajectories';
 export const title = 'Trajectories';
 export const setupKeys = ['beam', 'target', 'K', 'model', 'frame', 'b', 'zoom'];
 
 const K_RANGE = Object.freeze([0.5, 100]);
-const ZOOM = Object.freeze({ min: 3, max: 1e5 });
+const ZOOM = Object.freeze({ min: 3, max: 2 * LARGEST_ATOMIC_RADIUS_FM });
 const ZOOM_MARGIN = 1.1;
 const MODELS = Object.freeze({ point: 'Point nucleus', thomson: 'Thomson atom' });
 const FRAMES = Object.freeze({ lab: 'Lab', cm: 'CM' });
@@ -92,20 +96,16 @@ const STATE_INFO = {
   touching: { label: 'The shot reaches the nucleus (r_min < R)', unit: '' },
 };
 
-const num = (v) => (v === null || v === '' || typeof v === 'boolean' ? NaN : Number(v));
-const inRange = (v, lo, hi) => { const n = num(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
-const oneOf = (table) => (v) => (typeof v === 'string' && Object.hasOwn(table, v) ? v : null);
 const readBeam = oneOf(BEAMS);
 const readTarget = oneOf(TARGETS);
 const readModel = oneOf(MODELS);
 const readFrame = oneOf(FRAMES);
 const readShot = oneOf(SHOTS);
-const readK = (v) => inRange(v, ...K_RANGE);
-const readB = (v) => inRange(v, 0, ZOOM.max);
-const readZoom = (v) => inRange(v, ZOOM.min, ZOOM.max);
+const readKInRange = (v) => numberIn(v, ...K_RANGE);
+const readB = (v) => numberIn(v, 0, ZOOM.max);
+const readZoom = (v) => numberIn(v, ZOOM.min, ZOOM.max);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const fieldText = (b) => String(Number(b.toPrecision(3)));
-const deg = (rad) => (rad * 180) / Math.PI;
 const smooth = (f) => f * f * (3 - 2 * f);
 
 /** The points of a path up to time t, the last one interpolated to t. */
@@ -124,30 +124,6 @@ function timeInBox(pts, hw, hh) {
   let first = -1; let last = -1;
   for (let i = 1; i < pts.length; i++) if (meets(pts[i - 1], pts[i])) { if (first < 0) first = i - 1; last = i; }
   return first < 0 ? null : [pts[first].t, pts[last].t];
-}
-
-/** A segmented Control: one of a few buttons pressed, with its name in front. */
-function segmented({ id: cid, label, options, value, read, onChange }) {
-  let current = value;
-  const buttons = Object.entries(options).map(([v, text]) => {
-    const btn = h('button', { type: 'button', class: 'rf-seg-btn' }, text);
-    btn.addEventListener('click', () => set(v));
-    return [v, btn];
-  });
-  const el = h('div', { class: 'rf-seg', role: 'group', 'aria-label': label }, h('span', { class: 'rf-seg-name' }, label), ...buttons.map(([, btn]) => btn));
-  const refresh = () => buttons.forEach(([v, btn]) => btn.setAttribute('aria-pressed', String(v === current)));
-  function set(v, { quietly = false } = {}) {
-    const r = read(v);
-    if (r === null || r === current) return;
-    current = r;
-    refresh();
-    if (!quietly) onChange(current);
-  }
-  refresh();
-  const ctl = createControl({ id: cid, label, el, get: () => current, set: (v) => set(v),
-    onLock: (on) => buttons.forEach(([, btn]) => { btn.disabled = on; }) });
-  ctl.setQuietly = (v) => set(v, { quietly: true });
-  return ctl;
 }
 
 export function mount(container, setup = {}) {
@@ -169,7 +145,7 @@ export function mount(container, setup = {}) {
   const target = select({ id: 'target', name: 'Target nucleus', options: Object.entries(TARGETS).map(([value, t]) => ({ value, label: `${t.name} (${value})` })),
     value: readTarget(setup?.target) ?? DEFAULTS.target, onChange: onSetup });
   const K = slider({ id: 'K', name: 'K', label: '<i>K</i>', unit: 'MeV', min: K_RANGE[0], max: K_RANGE[1], log: true,
-    value: readK(setup?.K) ?? DEFAULTS.K, reset: DEFAULTS.K, decimals: 2, onChange: onSetup });
+    value: readKInRange(setup?.K) ?? DEFAULTS.K, reset: DEFAULTS.K, decimals: 2, onChange: onSetup });
 
   const field = h('input', { type: 'number', class: 'fw-number rf-b-field', min: 0, step: 'any', 'aria-label': 'b (fm)' });
   field.addEventListener('input', () => { const v = readB(field.value); if (v !== null) setB(v, { typed: true }); });
@@ -196,11 +172,11 @@ export function mount(container, setup = {}) {
   const thetaLayer = layer('thetaLayer', 'θ readout and θ(b) plot', thetaOut);
   const rminLayer = layer('rminLayer', 'r_min readout', rminOut);
 
-  const modelCtl = segmented({ id: 'model', label: 'Target model', options: MODELS, value: readModel(setup?.model) ?? DEFAULTS.model, read: readModel,
+  const modelCtl = segmented({ id: 'model', label: 'Target model', options: optionsOf(MODELS), value: readModel(setup?.model) ?? DEFAULTS.model, read: readModel,
     onChange: (to) => { morph = { to, t0: performance.now() }; if (fired) fire(); else animate(); emit(); } });
-  const frameCtl = segmented({ id: 'frame', label: 'Frame', options: FRAMES, value: readFrame(setup?.frame) ?? DEFAULTS.frame, read: readFrame,
+  const frameCtl = segmented({ id: 'frame', label: 'Frame', options: optionsOf(FRAMES), value: readFrame(setup?.frame) ?? DEFAULTS.frame, read: readFrame,
     onChange: () => { draw(); emit(); } });
-  const shotCtl = segmented({ id: 'shot', label: 'Shot', options: SHOTS, value: 'single', read: readShot,
+  const shotCtl = segmented({ id: 'shot', label: 'Shot', options: optionsOf(SHOTS), value: 'single', read: readShot,
     onChange: (kind) => { if (kind === 'sheet') fire(); else { fired = null; cancelAnimationFrame(frame); draw(); } } });
 
   // ── Displays ──
@@ -228,7 +204,7 @@ export function mount(container, setup = {}) {
   const particles = () => ({ beam: BEAMS[beam.get()], target: TARGETS[target.get()] });
   const model = () => classicalModel({ ...particles(), K: K.get(), model: modelCtl.get() });
   const getState = () => {
-    const s = model().scatter(b);
+    const s = aimedShot(model());
     return { mode: id, beam: beam.get(), target: target.get(), K: K.get(), model: modelCtl.get(), frame: frameCtl.get(), b, zoom,
       theta: deg(s.theta), thetaCM: deg(s.thetaCM), rmin: s.rmin, touching: s.touching };
   };
@@ -240,6 +216,8 @@ export function mount(container, setup = {}) {
     return memo.get(key);
   };
   const settingKey = () => [beam.get(), target.get(), K.get(), modelCtl.get(), frameCtl.get()].join('|');
+  /** The single shot at the current b, fired or not (integrated for a Thomson atom, so cached). */
+  const aimedShot = (m) => cached(`scatter|${settingKey()}|${b}`, () => m.scatter(b));
 
   function setB(v, { typed = false } = {}) {
     b = clamp(v, 0, ZOOM.max);
@@ -357,7 +335,7 @@ export function mount(container, setup = {}) {
     }, colors);
 
     const inFrame = (s) => (frameCtl.get() === 'cm' ? s.thetaCM : s.theta);
-    const shown = single?.done ? single.shot : null;
+    const shown = isSheet ? null : aimedShot(m); // live while aiming; a fired single shot is at this b too
     const [here, there] = frameCtl.get() === 'cm' ? ['CM', 'lab'] : ['lab', 'CM'];
     thetaOut.value.textContent = shown
       ? (shown.touching ? '— (reaches R)' : `${angleText(deg(inFrame(shown)))} ${here} (${there} ${angleText(deg(frameCtl.get() === 'cm' ? shown.theta : shown.thetaCM))})`)
@@ -390,7 +368,7 @@ export function mount(container, setup = {}) {
     restore(saved = {}) {
       quiet = true;
       try {
-        for (const [key, control, read] of [['beam', beam, readBeam], ['target', target, readTarget], ['K', K, readK]]) {
+        for (const [key, control, read] of [['beam', beam, readBeam], ['target', target, readTarget], ['K', K, readKInRange]]) {
           const v = read(saved?.[key]);
           if (v !== null) control.set(v);
         }

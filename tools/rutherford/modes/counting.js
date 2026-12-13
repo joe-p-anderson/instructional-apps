@@ -61,8 +61,8 @@ import { button, h, section, select, themeVars, toggle } from '../../../framewor
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { BEAMS } from '../particles.js';
 import {
-  ANGLE, CHARGES, COLLIMATORS, DEFAULTS, LADDER, MACHINES, foilName,
-  readAngle, readBeam, readCharge, readCollimator, readCurrent, readK, readMachine, readSlot, slotKey,
+  ANGLE, CHARGES, COLLIMATORS, DEFAULTS, LADDER, MACHINES, SETUP_KEYS, SETUP_READERS, foilName,
+  readAngle, readBeam, readCharge, readCollimator, readCurrent, readKOnMachine, readMachine, readSlot, slotKey,
 } from '../apparatus.js';
 import { expectedCounts, generateMeasurement, playbackLength } from '../nature.js';
 import { measurementsCsv } from '../csv.js';
@@ -78,7 +78,7 @@ import { canvasSnapshot, redrawOnResize, svgSnapshot, toolStyles } from '../draw
 
 export const id = 'counting';
 export const title = 'Counting';
-export const setupKeys = ['machine', 'beam', 'K', 'foil', 'thickness', 'collimator', 'angle', 'charge', 'current'];
+export const setupKeys = SETUP_KEYS;
 
 const STATE_INFO = {
   mode: { label: 'Mode', unit: '' },
@@ -151,7 +151,7 @@ export function mount(container, setup = {}) {
     step: ANGLE.step, value: readAngle(setup?.angle) ?? DEFAULTS.angle, reset: DEFAULTS.angle, decimals: 1, onChange: onSetup }, readAngle);
   const collimator = segmented({ id: 'collimator', label: 'Collimator',
     options: Object.entries(COLLIMATORS).map(([value, c]) => ({ value, label: c.name, title: `${c.name} collimator, ±${c.halfWidth}°` })),
-    value: readCollimator(setup?.collimator) ?? DEFAULTS.collimator, read: readCollimator, onChange: onSetup });
+    value: readCollimator(setup?.collimator) ?? DEFAULTS.collimator, read: readCollimator, onChange: onSetup, fill: true });
   const stopNote = h('p', { class: 'fw-hint rf-stop-note', role: 'note' }, STOP_NOTE);
   const charge = select({ id: 'charge', name: 'Preset charge', options: CHARGES.map((q) => ({ value: q, label: chargeName(q) })),
     value: readCharge(setup?.charge) ?? DEFAULTS.charge, onChange: onSetup });
@@ -169,10 +169,11 @@ export function mount(container, setup = {}) {
   const copyCsv = button({ id: 'copy-csv', name: 'Copy CSV', title: 'Copy the Measurement log, to paste into a spreadsheet',
     onClick: () => copy(measurementsCsv(measurements), csvStatus) });
 
+  // Each Setup key is the Control of that id, except foil and thickness: the ladder slot's.
+  const setupControls = controlRegistry(SETUP_CONTROLS);
   const currentSetup = () => {
     const s = readSlot(slot.get());
-    return { machine: machine.get(), beam: beam.get(), K: K.get(), foil: s.foil, thickness: s.thickness, collimator: collimator.get(),
-      angle: angle.get(), charge: charge.get(), current: current.get() };
+    return Object.fromEntries(SETUP_KEYS.map((key) => [key, Object.hasOwn(s, key) ? s[key] : setupControls.get(key).get()]));
   };
   const getState = () => ({
     mode: id, ...currentSetup(), playing: Boolean(playing),
@@ -317,10 +318,6 @@ export function mount(container, setup = {}) {
   refreshLog();
   refresh();
 
-  const restoreEntries = [
-    ['machine', machine, readMachine], ['beam', beam, readBeam], ['collimator', collimator, readCollimator], ['angle', angle, readAngle],
-    ['charge', charge, readCharge], ['current', current, readCurrent],
-  ];
   return {
     state: { snapshot: getState, describe: () => structuredClone(STATE_INFO), onChange: (fn) => changes.on(fn) },
     controls: controlRegistry([machine, beam, K, slot, collimator, angle, charge, current, take, stop, logScale, downloadCsv, copyCsv]),
@@ -332,11 +329,11 @@ export function mount(container, setup = {}) {
     restore(saved = {}) {
       quiet = true;
       try {
-        for (const [key, control, read] of restoreEntries) {
-          const v = read(saved?.[key]);
+        for (const control of SETUP_CONTROLS.filter((c) => Object.hasOwn(SETUP_READERS, c.id))) { // machine and beam first, for K
+          const v = SETUP_READERS[control.id](saved?.[control.id]);
           if (v !== null) control.set(v);
         }
-        const k = readK(saved?.K, machine.get(), beam.get());
+        const k = readKOnMachine(saved?.K, machine.get(), beam.get());
         if (k !== null) K.set(k);
         const s = readSlot({ foil: saved?.foil, thickness: saved?.thickness });
         if (s) slot.set(slotKey(s));
