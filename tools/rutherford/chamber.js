@@ -4,11 +4,12 @@
 // and the Faraday cup ("→ integrator"); the detector arm (collimator jaws and silicon detector)
 // rotates about the centre to the arm angle over an angle scale with a tick every 5° and a label
 // every 30°, and a red bar marks the arm's 10° stop. A side-view inset of the ladder, top left,
-// lists every slot and marks the one in the beam.
+// shows every slot, one row per element with its thicknesses in µm, and fills the one in the beam.
 //
 //   createChamber() -> { el, draw(scene), flash(), setColors(colors) }
 //     el      a .rf-chamber box holding the <svg>; it fills its parent
-//     draw({ angle, beamName, K, machineName, slots: [{ name, inBeam }], collimatorName, running })
+//     draw({ angle, beamName, K, machineName, slots: [{ foil, thickness, name, inBeam }], collimatorName, running })
+//             slots in ladder order; thickness is the µm text ('0.05'), name the slot's label
 //             redraws at the box's size. The picture is laid out on a 640 × 472 grid scaled to
 //             fit, and every label is drawn at no less than 13 CSS px whatever the scale (the
 //             Display text floor), so labels grow relative to the drawing in a small Display.
@@ -149,18 +150,33 @@ function picture(scene, p, fs) {
     parts.push(text(lx, ly + yo + line(12), 12, `${scene.collimatorName} collimator`, `text-anchor="${anchor}" fill="${p.dim}"`));
   }
 
-  // The ladder inset: a side view of every slot, the one in the beam marked
+  // The ladder inset: a side view of every slot, one row per element with its thicknesses (µm),
+  // the slot in the beam filled with the foil colour
   {
-    const size = fs(9.5); const rh = Math.max(9, size + 4);
+    const size = fs(11); const rh = size + 7;
+    const charW = 0.6 * size;
     const x0 = 14; const y0 = 14 + fs(11) + 8;
-    const longest = Math.max(...scene.slots.map((s) => `${s.name}  ◀ in beam`.length), 'ladder, side view'.length);
-    const boxW = 26 + 0.55 * size * longest;
-    parts.push(`<rect x="${x0 - 6}" y="12" width="${boxW}" height="${y0 - 12 + scene.slots.length * rh + 6}" rx="4" fill="${p.paper}" stroke="${p.dim}" stroke-dasharray="3 2"/>`);
-    parts.push(text(x0, 12 + fs(11) + 2, 11, 'ladder, side view', `fill="${p.dim}" font-style="italic"`));
-    scene.slots.forEach((s, i) => {
+    const rows = [];
+    for (const sl of scene.slots) {
+      const row = rows.find((r) => r.foil === sl.foil);
+      if (row) row.slots.push(sl); else rows.push({ foil: sl.foil, slots: [sl] });
+    }
+    const elW = charW * 2 + 8;
+    const chipW = charW * 4 + 8;
+    const rowW = elW + Math.max(...rows.map((r) => r.slots.length)) * (chipW + 4);
+    const title = 'ladder, side view (µm)';
+    const boxW = Math.max(rowW, 0.55 * size * title.length) + 12;
+    parts.push(`<rect x="${x0 - 6}" y="12" width="${boxW}" height="${y0 - 12 + rows.length * rh + 4}" rx="4" fill="${p.paper}" stroke="${p.dim}" stroke-dasharray="3 2"/>`);
+    parts.push(text(x0, 12 + fs(11) + 2, 11, title, `fill="${p.dim}" font-style="italic"`));
+    rows.forEach((r, i) => {
       const y = y0 + i * rh;
-      parts.push(`<rect x="${x0}" y="${y}" width="14" height="${rh - 2}" fill="${s.inBeam ? p.foil : p.slot}" stroke="${p.ink}" stroke-width="0.6"/>`);
-      parts.push(text(x0 + 20, y + rh - 3, 9.5, `${s.name}${s.inBeam ? '  ◀ in beam' : ''}`, `fill="${s.inBeam ? p.ink : p.dim}" ${s.inBeam ? 'font-weight="bold"' : ''}`));
+      const here = r.slots.some((sl) => sl.inBeam);
+      parts.push(text(x0, y + rh - 6, 11, r.foil, `fill="${here ? p.ink : p.dim}" ${here ? 'font-weight="bold"' : ''}`));
+      r.slots.forEach((sl, j) => {
+        const x = x0 + elW + j * (chipW + 4);
+        parts.push(`<rect x="${x}" y="${y + 1}" width="${chipW}" height="${rh - 3}" fill="${sl.inBeam ? p.foil : p.slot}" stroke="${p.ink}" stroke-width="${sl.inBeam ? 1.4 : 0.6}"/>`);
+        parts.push(text(x + chipW / 2, y + rh - 6, 11, sl.thickness, `text-anchor="middle" fill="${sl.inBeam ? p.ink : p.dim}" ${sl.inBeam ? 'font-weight="bold"' : ''}`));
+      });
     });
   }
   return parts.join('');

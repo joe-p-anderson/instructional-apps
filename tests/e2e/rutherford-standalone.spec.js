@@ -149,3 +149,39 @@ test('a share link carries only the Setup keys, and the Measurements live in mem
   await page.waitForFunction(() => window.toolHost);
   expect((await state(page, 'counting')).measurements).toEqual([]);
 });
+
+test('the machine, beam and foil pickers offer the whole beamline, and the K range follows the machine and the beam', async ({ page }) => {
+  await open(page);
+  const counting = panel(page, 'counting');
+  const machine = counting.getByRole('combobox', { name: 'Machine' });
+  const beam = counting.getByRole('combobox', { name: 'Beam' });
+  const kBox = counting.getByRole('spinbutton', { name: 'K (MeV)' });
+  await expect(machine.locator('option')).toHaveText(['RBS tandem', 'Cyclotron']);
+  await expect(beam.locator('option')).toHaveText(['p⁺', 'α²⁺', '¹²C⁶⁺', '¹⁶O⁸⁺']);
+  await expect(counting.getByRole('combobox', { name: 'Foil' }).locator('option')).toHaveCount(11);
+  await expect(counting.getByRole('combobox', { name: 'Foil' }).locator('option').first()).toHaveText('Au 0.01 µm');
+
+  // α on the tandem: 1–6 MeV. On the cyclotron: 10–100 MeV, so K goes up to the bottom of it.
+  await expect(kBox).toHaveAttribute('min', '1');
+  await expect(kBox).toHaveAttribute('max', '6');
+  await machine.selectOption({ label: 'Cyclotron' });
+  await expect(kBox).toHaveAttribute('min', '10');
+  await expect(kBox).toHaveAttribute('max', '100');
+  expect(await state(page, 'counting')).toMatchObject({ machine: 'cyclotron', beam: 'alpha', K: 10 });
+  await beam.selectOption({ label: '¹²C⁶⁺' });
+  await expect(kBox).toHaveAttribute('max', '300');
+  expect((await state(page, 'counting')).K).toBe(50);
+
+  // A Measurement there logs the machine and the beam by their real names.
+  await takeOne(page);
+  const [m] = (await state(page, 'counting')).measurements;
+  expect(m).toMatchObject({ machine: 'cyclotron', beam: 'C12', K: 50 });
+  await counting.getByRole('tab', { name: /Measurement log/ }).click();
+  await expect(counting.locator('.rf-log tbody tr.rf-row').first()).toContainText('Cyclotron');
+  await expect(counting.locator('.rf-log tbody tr.rf-row').first()).toContainText('¹²C⁶⁺');
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await counting.getByRole('button', { name: 'Copy CSV' }).click();
+  await expect(counting.getByText('Copied!')).toBeVisible();
+  const csv = await page.evaluate(() => navigator.clipboard.readText());
+  expect(csv).toMatch(/^1,cyclotron,12C6\+,50,Au,0\.05,/m);
+});

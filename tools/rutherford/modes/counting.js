@@ -3,12 +3,12 @@
 // charge, takes Measurements, and builds up a Measurement log to export as CSV.
 //
 // Setup: { machine, beam, K, foil, thickness, angle, charge } (any; ../apparatus.js DEFAULTS).
-//   machine 'tandem' (RBS tandem); beam 'alpha' (α²⁺); K in MeV, on the machine's step inside its
-//   range for the beam (α on the tandem: 1–6 MeV in 0.05 MeV steps); foil and thickness (µm) name
-//   a target ladder slot ('Au', 0.05); angle in degrees, 10–170 in 0.5° steps; charge the preset
-//   beam charge in µC (0.001, 0.01, 0.1, 1 or 10). Ticket 04 opens up the machines, beams and
-//   ladder; ticket 05 adds the Setup keys collimator and current (for now every Measurement uses
-//   ../apparatus.js FIXED: the Wide collimator at 1 nA).
+//   machine 'tandem' (RBS tandem) or 'cyclotron'; beam 'p', 'alpha', 'C12' or 'O16' (p⁺, α²⁺,
+//   ¹²C⁶⁺, ¹⁶O⁸⁺); K in MeV, on the machine's step (0.05 MeV tandem, 1 MeV cyclotron) inside its
+//   range for the beam (../apparatus.js K_RANGE, the spec's table); foil and thickness (µm) name a
+//   target ladder slot ('Au', 0.05); angle in degrees, 10–170 in 0.5° steps; charge the preset
+//   beam charge in µC (0.001, 0.01, 0.1, 1 or 10). Ticket 05 adds the Setup keys collimator and
+//   current (for now every Measurement uses ../apparatus.js FIXED: the Wide collimator at 1 nA).
 // State: mode ('counting'), the Setup keys, playing (a Measurement is playing), expectedCounts
 //   (nature's mean count for the current Setup; never shown on the page, for a future Activity to
 //   grade against) and
@@ -18,7 +18,9 @@
 //   deleted number is not reused). They live in memory only: the student keeps them by exporting
 //   the CSV.
 // Controls (sections of the side column, by apparatus, Take at the bottom):
-//   Accelerator: 'machine' (select), 'beam' (select), 'K' (slider, MeV).
+//   Accelerator: 'machine' (select), 'beam' (select), 'K' (slider, MeV; ../controls.js kControl:
+//     its range and step follow the machine and the beam, and a change of either carries K over,
+//     moved into the new range).
 //   Target ladder: 'slot' (select 'Foil': every slot as element and µm, e.g. 'Au 0.05 µm').
 //   Detector: 'angle' (slider 'Arm angle θ', °), with the small-angle note only at the 10° stop.
 //   Beam charge: 'charge' (select 'Preset charge').
@@ -43,7 +45,8 @@
 // only those.
 //
 // Seams: the physics is ../nature.js (expectedCounts, generateMeasurement, playbackLength); the
-// apparatus's values and readers ../apparatus.js; the readouts' formats ../format.js.
+// apparatus's values and readers ../apparatus.js; the K slider ../controls.js; the readouts'
+// formats ../format.js.
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
@@ -51,12 +54,13 @@ import { button, h, section, select, slider, themeVars, toggle } from '../../../
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { BEAMS } from '../particles.js';
 import {
-  ANGLE, CHARGES, COLLIMATORS, DEFAULTS, FIXED, K_RANGE, LADDER, MACHINES, foilName,
+  ANGLE, CHARGES, COLLIMATORS, DEFAULTS, FIXED, LADDER, MACHINES, foilName,
   readAngle, readBeam, readCharge, readK, readMachine, readSlot, slotKey,
 } from '../apparatus.js';
 import { expectedCounts, generateMeasurement, playbackLength } from '../nature.js';
 import { measurementsCsv } from '../csv.js';
 import { chargeName, hourDigits } from '../format.js';
+import { kControl, steppedSlider } from '../controls.js';
 import { createChamber } from '../chamber.js';
 import { createRack } from '../rack.js';
 import { createLog } from '../log.js';
@@ -110,16 +114,6 @@ async function copy(text, status) {
   setTimeout(() => { status.textContent = ''; }, 2500);
 }
 
-/** A slider that keeps its value on `read`'s grid (the number box accepts any number). */
-function steppedSlider(opts, read) {
-  const ctl = slider({ ...opts, onChange: (v) => {
-    const r = read(v);
-    if (r !== null && r !== v) { ctl.set(r); return; }
-    opts.onChange(v);
-  } });
-  return ctl;
-}
-
 export function mount(container, setup = {}) {
   const changes = createEmitter();
   let quiet = false;
@@ -134,15 +128,13 @@ export function mount(container, setup = {}) {
   // ── Controls ──
   const startMachine = readMachine(setup?.machine) ?? DEFAULTS.machine;
   const startBeam = readBeam(setup?.beam) ?? DEFAULTS.beam;
-  const [kLo, kHi] = K_RANGE[startMachine][startBeam];
   const onSetup = () => { refresh(); emit(); };
+  const onAccelerator = () => { K.use(machine.get(), beam.get()); onSetup(); };
   const machine = select({ id: 'machine', name: 'Machine', options: Object.entries(MACHINES).map(([value, m]) => ({ value, label: m.name })),
-    value: startMachine, onChange: onSetup });
+    value: startMachine, onChange: onAccelerator });
   const beam = select({ id: 'beam', name: 'Beam', options: Object.entries(BEAMS).map(([value, b]) => ({ value, label: b.name })),
-    value: startBeam, onChange: onSetup });
-  const K = steppedSlider({ id: 'K', name: 'K', label: '<i>K</i>', unit: 'MeV', min: kLo, max: kHi, step: MACHINES[startMachine].kStep,
-    value: readK(setup?.K, startMachine, startBeam) ?? DEFAULTS.K, reset: DEFAULTS.K, decimals: MACHINES[startMachine].kDecimals,
-    onChange: onSetup }, (v) => readK(v, machine.get(), beam.get()));
+    value: startBeam, onChange: onAccelerator });
+  const K = kControl({ machine: startMachine, beam: startBeam, value: setup?.K, onChange: onSetup });
   const startSlot = readSlot({ foil: setup?.foil, thickness: setup?.thickness }) ?? readSlot(DEFAULTS);
   const slot = select({ id: 'slot', name: 'Foil', options: LADDER.map((s) => ({ value: slotKey(s), label: foilName(s) })),
     value: slotKey(startSlot), onChange: onSetup });
@@ -221,7 +213,8 @@ export function mount(container, setup = {}) {
     return {
       angle: shown.angle, beamName: BEAMS[shown.beam].name, K: shown.K.toFixed(MACHINES[shown.machine].kDecimals),
       machineName: MACHINES[shown.machine].name, collimatorName: COLLIMATORS[FIXED.collimator].name,
-      slots: LADDER.map((sl) => ({ name: foilName(sl), inBeam: sl.foil === shown.foil && sl.thickness === shown.thickness })),
+      slots: LADDER.map((sl) => ({ foil: sl.foil, thickness: sl.thickness.toFixed(2), name: foilName(sl),
+        inBeam: sl.foil === shown.foil && sl.thickness === shown.thickness })),
       running: Boolean(playing),
     };
   };

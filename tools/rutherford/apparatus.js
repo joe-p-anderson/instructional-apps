@@ -3,10 +3,11 @@
 // them (read*(v) -> value | null, for mount, restore and share links), and the names the page
 // shows. The physics of a Setup is the nature engine's (nature.js).
 //
-//   MACHINES[id]       { name, csv, kStep, kDecimals }     'tandem' (RBS tandem) only, for now
-//   K_RANGE[machine][beam] -> [lo, hi] MeV                  the spec's table (α on the tandem: 1–6)
+//   MACHINES[id]       { name, csv, kStep, kDecimals }     'tandem' (RBS tandem), 'cyclotron'
+//   K_RANGE[machine][beam] -> [lo, hi] MeV                  the spec's table, every machine × beam
+//   K_START[machine][beam] -> MeV                           K's starting (and reset) value
 //   LADDER             [{ foil, thickness }]                the target ladder's slots, in order;
-//                                                           thickness in µm
+//                                                           thickness in µm (see below)
 //   slotKey({ foil, thickness }) -> 'Au 0.05'               one slot's id; readSlot(v) -> slot | null
 //   foilName({ foil, thickness }) -> 'Au 0.05 µm'           the slot's label (element and µm only)
 //   ANGLE              { min: 10, max: 170, step: 0.5 }     the arm, degrees (lab)
@@ -17,24 +18,38 @@
 //   DEFAULTS           the Counting Mode's starting Setup
 //   readMachine, readBeam, readK(v, machine, beam), readAngle, readCharge, readSlot
 //
-// Ticket 03 is the tracer bullet: one machine, one beam, one foil slot. Ticket 04 adds the rest
-// of the spec's machines, beams and ladder; ticket 05 the collimator and beam current Controls.
-// Tested through the Counting Mode's e2e spec and nature.test.js.
+// Ticket 05 adds the collimator and beam current Controls.
+// Tested through the Counting Mode's e2e spec, nature.test.js and stopping.test.js.
 
 import { BEAMS } from './particles.js';
 
 export const MACHINES = Object.freeze({
   tandem: Object.freeze({ name: 'RBS tandem', csv: 'tandem', kStep: 0.05, kDecimals: 2 }),
+  cyclotron: Object.freeze({ name: 'Cyclotron', csv: 'cyclotron', kStep: 1, kDecimals: 0 }),
 });
 
 export const K_RANGE = Object.freeze({
-  tandem: Object.freeze({ alpha: Object.freeze([1, 6]) }),
+  tandem: Object.freeze({ p: Object.freeze([0.5, 3]), alpha: Object.freeze([1, 6]), C12: Object.freeze([2, 12]), O16: Object.freeze([2, 15]) }),
+  cyclotron: Object.freeze({ p: Object.freeze([10, 60]), alpha: Object.freeze([10, 100]), C12: Object.freeze([50, 300]), O16: Object.freeze([60, 400]) }),
 });
 
-// Au: tens of nm, so the mean energy loss stays near 2 % of K at the bottom of the tandem's α
-// range (provisional: ticket 04 pins every slot from the ASTAR stopping powers).
+export const K_START = Object.freeze({
+  tandem: Object.freeze({ p: 2, alpha: 5, C12: 8, O16: 10 }),
+  cyclotron: Object.freeze({ p: 30, alpha: 30, C12: 150, O16: 200 }),
+});
+
+// The slots' thicknesses keep the mean energy shift (ΔE/2, stopping.js) under 2 % of K for p and
+// α across their ranges on both machines. The worst case is α at 1 MeV, the bottom of the
+// tandem's range, near the peak of the α stopping power; there ASTAR allows at most
+// 0.04 MeV / (S·ρ): Au 0.053, Ag 0.061, Cu 0.063, Al 0.12, C 0.11 µm. Recorded in the spec.
+// ¹²C and ¹⁶O at the bottom of the tandem's range may shift more (up to ~5 %): real, and allowed.
+const slot = (foil, thickness) => Object.freeze({ foil, thickness });
 export const LADDER = Object.freeze([
-  Object.freeze({ foil: 'Au', thickness: 0.05 }),
+  slot('Au', 0.01), slot('Au', 0.02), slot('Au', 0.05),
+  slot('Ag', 0.02), slot('Ag', 0.05),
+  slot('Cu', 0.02), slot('Cu', 0.05),
+  slot('Al', 0.05), slot('Al', 0.1),
+  slot('C', 0.05), slot('C', 0.1),
 ]);
 
 export const slotKey = ({ foil, thickness }) => `${foil} ${thickness.toFixed(2)}`;
@@ -50,7 +65,7 @@ export const COLLIMATORS = Object.freeze({
 
 export const FIXED = Object.freeze({ collimator: 'wide', current: 1 }); // current in nA
 
-export const DEFAULTS = Object.freeze({ machine: 'tandem', beam: 'alpha', K: 5, foil: 'Au', thickness: 0.05, angle: 45, charge: 0.1 });
+export const DEFAULTS = Object.freeze({ machine: 'tandem', beam: 'alpha', K: K_START.tandem.alpha, foil: 'Au', thickness: 0.05, angle: 45, charge: 0.1 });
 
 const own = (table, v) => (typeof v === 'string' && Object.hasOwn(table, v) ? v : null);
 
