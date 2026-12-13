@@ -138,3 +138,8 @@
 .rf-tool .rf-inset[data-collapsed] { width: auto; height: auto; min-width: 0; min-height: 0; }
 .rf-tool .rf-inset[data-collapsed] .rf-inset-canvas { display: none; }
 .rf-tool .rf-inset[data-collapsed] .rf-inset-toggle { position: static; height: 28px; }
+.rf-tool .rf-view-note {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 120px);
+  background: var(--fw-surface); border: 1px solid var(--fw-border-dk); color: var(--fw-text-dim); padding: 4px 12px; font-size: 14px; text-align: center;
+}
+.rf-tool .rf-view-note[hidden] { display: none; }
