@@ -12,6 +12,7 @@
 //   ELEMENTS[id]       { name, Z, A, molarMass, density }
 //       Z: atomic number; A: mass number of the (dominant) isotope; molarMass: g/mol;
 //       density: g/cm³ (bulk).
+//   touchingRadius(beamA, targetA) -> R = 1.2(A_beam^⅓ + A_target^⅓) + 2 fm
 //
 // Ticket 03 (the first Measurement) has only α and Au; ticket 04 adds p, ¹²C, ¹⁶O and Ag, Cu,
 // Al, C (as pure ¹²C).
@@ -30,3 +31,11 @@ export const ELEMENTS = Object.freeze({
   // Gold: monoisotopic ¹⁹⁷Au; standard atomic weight 196.96657; bulk density 19.32 g/cm³
   Au: Object.freeze({ name: 'Gold', Z: 79, A: 197, molarMass: 196.96657, density: 19.32 }),
 });
+
+/**
+ * The touching radius R (fm) for a beam nucleus of mass number beamA on a target nucleus of
+ * targetA: the two nuclear radii, 1.2 A^⅓ fm each, plus about 2 fm for the strong force's reach.
+ * Closer than R, Rutherford scattering no longer applies. The classical model draws it and stops
+ * a path there; the nature engine's strong-absorption cutoff takes its grazing ℓ from it.
+ */
+export const touchingRadius = (beamA, targetA) => 1.2 * (Math.cbrt(beamA) + Math.cbrt(targetA)) + 2;
