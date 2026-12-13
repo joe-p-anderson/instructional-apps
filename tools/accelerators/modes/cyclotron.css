@@ -18,8 +18,8 @@
 
 /* The tabs of the cell under K vs turn. */
 .acc-cyc .acc-cyc-tabs {
-  position: absolute; left: 0; right: 0; top: 0; height: 29px; display: flex; padding: 0 6px;
-  border-bottom: 1.5px solid var(--fw-border-dk); z-index: 1; overflow: hidden;
+  position: absolute; left: 0; right: 0; top: 0; height: 29px; align-items: flex-end;
+  border-bottom: 1px solid var(--fw-border-dk); background: var(--fw-surface); z-index: 1;
 }
 .acc-cyc .acc-cyc-phase .acc-cyc-canvas { top: 29px; height: calc(100% - 29px); }
 
