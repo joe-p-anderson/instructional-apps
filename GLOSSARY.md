@@ -131,3 +131,7 @@ _Avoid_: grid, cursor
 **Live view**:
 The Oscilloscope Mode's scope face in real time, whenever no Exposure plays: one trace per through-going muon (about 21/s), fading in about 0.1 s, with an occasional decay double pulse. "Mask on" lays the mask over it, so it shows the masked face an Exposure records. It adds to no counter.
 _Avoid_: preview, demo
+
+**Measurement** (Rutherford Scattering):
+One count at fixed settings (machine, beam, K, foil, collimator, arm angle, beam current), run until the Faraday cup's integrator reaches the preset beam charge. It gives one row in the Measurement log. (Not the Muon Time Dilation Tool's Reading, which is a time read off an Exposure.)
+_Avoid_: run (a Run is one student's work through an Activity), reading, exposure

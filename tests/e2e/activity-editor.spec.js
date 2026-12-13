@@ -408,7 +408,7 @@ test('journey: a new Activity is made from the Open screen, both its files are w
   const form = newForm(page);
   const tool = form.getByRole('combobox', { name: 'Tool' });
   await expect(tool.getByRole('option')).toHaveText(['Choose a Tool…', 'Æther', 'Bench Oscilloscope', 'Diode Circuit Behavior', 'Electrostatics', 'Fourier Series',
-    'Least Squares Fitting', 'Muon Time Dilation', 'Oscilloscope', 'Phasors and Impedance', 'Bands and Junctions', 'Spacetime Diagrams',
+    'Least Squares Fitting', 'Muon Time Dilation', 'Oscilloscope', 'Phasors and Impedance', 'Rutherford Scattering', 'Bands and Junctions', 'Spacetime Diagrams',
     'Vernier Caliper']);
   await tool.selectOption({ label: 'Spacetime Diagrams' });
   await form.getByRole('textbox', { name: 'Title' }).fill('Length Contraction');
