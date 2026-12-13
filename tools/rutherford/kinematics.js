@@ -1,7 +1,8 @@
 // Rutherford Scattering Tool: relativistic two-body elastic kinematics for the nature engine
 // (pure, no DOM; safe to import from Node). A beam of rest energy m1 and lab kinetic energy K
 // (MeV) hits a target nucleus of rest energy m2 at rest. Angles are in degrees; the beam's CM
-// angle θcm names the event (the recoil leaves at 180° − θcm in the CM frame).
+// angle θcm names the event. The Counting Mode's detector counts scattered beam particles only,
+// so the recoiling target's lab angle isn't needed.
 // Tested in tests/unit/rutherford/kinematics.test.js.
 //
 //   kinematics(m1, m2, K) -> {
@@ -15,18 +16,14 @@
 //     toCm(θlab)    every beam CM angle that lands at θlab: [] past thetaMax, one for a lighter
 //                   beam, two (the fast and the slow branch) for a heavier beam below thetaMax
 //     jacobian(θcm) dΩcm/dΩlab for the beam, so σlab = σcm × jacobian
-//     beamEnergy(θcm)  the scattered beam's lab kinetic energy, MeV
-//     recoilLab(θcm)   the recoiling target's lab angle (forward of 90°)
-//     recoilCm(θlab)   the beam's CM angle whose recoil lands at θlab; null from 90° on
-//     recoilJacobian(θcm)  dΩcm/dΩlab for the recoil at recoilLab(θcm)
-//     recoilEnergy(θcm)    the recoil's lab kinetic energy, MeV: −t/2m2 = pCM²(1 − cos θcm)/m2
+//     beamEnergy(θcm)  the scattered beam's lab kinetic energy, MeV: K less the recoil's,
+//                      −t/2m2 = pCM²(1 − cos θcm)/m2
 //   }
 //
 // In the CM frame a particle of CM speed β* moving at angle φ appears in the lab at
 //   tan θ = sin φ / (γ (cos φ + g)),   g = βcm / β*
 // and dΩcm/dΩlab = (γ²(g + cos φ)² + sin²φ)^{3/2} / (γ |1 + g cos φ|). For the beam g = βcm/β1*,
-// which is above 1 exactly when the beam is the heavier; for the recoil g = 1 (in the CM frame
-// the target moves at βcm). See e.g. E. Byckling and K. Kajantie, Particle Kinematics (Wiley,
+// which is above 1 exactly when the beam is the heavier. See e.g. E. Byckling and K. Kajantie, Particle Kinematics (Wiley,
 // 1973), ch. III.
 
 import { HBAR_C_MEV_FM } from './particles.js';
@@ -42,9 +39,7 @@ export function kinematics(m1, m2, K) {
   const gamma = (E1 + m2) / W;
   const pCM = (p * m2) / W;
   const E1cm = (W * W + m1 * m1 - m2 * m2) / (2 * W);
-  const E2cm = (W * W + m2 * m2 - m1 * m1) / (2 * W);
   const g1 = (beta * E1cm) / pCM;
-  const g2 = (beta * E2cm) / pCM;
   const G = gamma * gamma;
 
   const labAt = (g, phi) => deg(Math.atan2(Math.sin(rad(phi)), gamma * (Math.cos(rad(phi)) + g)));
@@ -77,13 +72,5 @@ export function kinematics(m1, m2, K) {
     toCm: (lab) => cmAt(g1, lab),
     jacobian: (cm) => jacobianAt(g1, cm),
     beamEnergy: (cm) => K - recoilEnergy(cm),
-    recoilLab: (cm) => labAt(g2, 180 - cm),
-    recoilCm(lab) {
-      if (!(lab > 0 && lab < 90)) return null;
-      const [phi] = cmAt(g2, lab);
-      return phi === undefined ? null : 180 - phi;
-    },
-    recoilJacobian: (cm) => jacobianAt(g2, 180 - cm),
-    recoilEnergy,
   });
 }

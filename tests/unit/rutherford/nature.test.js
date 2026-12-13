@@ -6,9 +6,9 @@ import { E_CHARGE_C } from '../../../tools/rutherford/particles.js';
 // The nature engine behind the Counting Mode: kinematics, detection, the collimator, counting.
 // Its elastic amplitude (partial waves, ticket 06) is tested in partial-waves.test.js; well below
 // the barrier it is point-Coulomb (Rutherford) scattering, with relativistic two-body kinematics,
-// which is what most tests here use: the lab cross-section sums every
-// particle that reaches the detector, the scattered beam (on each branch) and the recoiling
-// target nucleus. The analytic formula in the fixed-target limit is
+// which is what most tests here use: the lab cross-section sums the scattered beam particles
+// that reach the detector (on each branch); recoiling target nuclei are not counted (instructor's
+// decision, 2026-12-13). The analytic formula in the fixed-target limit is
 //   dσ/dΩ = (zZe² / 4K)² / sin⁴(θ/2),  e² = 1.43996 MeV·fm,  1 b = 100 fm².
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol * Math.abs(b), `${msg}: ${a} vs ${b}`);
@@ -40,21 +40,15 @@ test('at fixed angle, the cross-section falls as 1/K²: doubling K quarters it',
   close(alphaOnGold(1, 60) / alphaOnGold(6, 60), 36, 3e-3, 'σ(1 MeV)/σ(6 MeV)');
 });
 
-const beamParticles = (s) => detectedParticles(s).filter((d) => d.particle === 'beam');
-
 test('16O on carbon sends no beam particles past about 48.6° lab, and two branches of them below it', () => {
   for (const K of [2, 15, 400]) {
-    for (const angle of [49, 60, 90, 120, 170]) assert.deepEqual(beamParticles({ beam: 'O16', foil: 'C', K, angle }), [], `${K} MeV at ${angle}°`);
+    for (const angle of [49, 60, 90, 120, 170]) {
+      assert.deepEqual(detectedParticles({ beam: 'O16', foil: 'C', K, angle }), [], `${K} MeV at ${angle}°`);
+      assert.equal(crossSection({ beam: 'O16', foil: 'C', K, angle }), 0, `σ, ${K} MeV at ${angle}°`);
+    }
   }
-  assert.equal(beamParticles({ beam: 'O16', foil: 'C', K: 15, angle: 30 }).length, 2);
-  assert.equal(beamParticles({ beam: 'O16', foil: 'C', K: 15, angle: 48 }).length, 2);
-});
-
-test('16O on carbon: recoiling carbon nuclei reach the detector at forward angles, so counts go on past 48.6°', () => {
-  const at60 = detectedParticles({ beam: 'O16', foil: 'C', K: 15, angle: 60 });
-  assert.deepEqual(at60.map((d) => d.particle), ['recoil']);
-  assert.ok(crossSection({ beam: 'O16', foil: 'C', K: 15, angle: 60 }) > 0);
-  assert.equal(crossSection({ beam: 'O16', foil: 'C', K: 15, angle: 95 }), 0);
+  assert.equal(detectedParticles({ beam: 'O16', foil: 'C', K: 15, angle: 30 }).length, 2);
+  assert.equal(detectedParticles({ beam: 'O16', foil: 'C', K: 15, angle: 48 }).length, 2);
 });
 
 test('12C on carbon gives nothing past 90° lab', () => {
@@ -63,8 +57,23 @@ test('12C on carbon gives nothing past 90° lab', () => {
   }
 });
 
-test('slow heavy recoils, such as gold nuclei knocked by tandem alphas, are below the detector\'s threshold', () => {
-  for (const angle of [20, 45, 70, 85]) assert.deepEqual(detectedParticles({ beam: 'alpha', foil: 'Au', K: 6, angle }).map((d) => d.particle), ['beam'], `${angle}°`);
+// The non-relativistic lab-frame Rutherford cross-section for a recoiling target, x = m1/m2 < 1:
+//   (zZe²/4K)² · 4/sin⁴θ · (√(1 − x² sin²θ) + cos θ)² / √(1 − x² sin²θ).
+const labRutherford = (z, Z, K, angle, x) => {
+  const t = (angle * Math.PI) / 180;
+  const root = Math.sqrt(1 - (x * Math.sin(t)) ** 2);
+  return ((z * Z * 1.43996) / (4 * K)) ** 2 * (4 / Math.sin(t) ** 4) * (root + Math.cos(t)) ** 2 / root;
+};
+
+test('the detector counts only scattered beam particles: α on aluminium at forward angles is the lab Rutherford value, with no aluminium recoils added', () => {
+  const x = 4.0026 / 26.9815;
+  for (const angle of [20, 30, 45, 60]) {
+    close(crossSection({ beam: 'alpha', foil: 'Al', K: 2, angle }), labRutherford(2, 13, 2, angle, x), 2e-3, `2 MeV, ${angle}°`);
+  }
+  // 6 MeV, 60°: just above the barrier the nucleus absorbs a little, so slightly below Rutherford
+  // (counting the Al recoils as well would put it at about 3.8 times Rutherford).
+  const ratio = crossSection({ beam: 'alpha', foil: 'Al', K: 6, angle: 60 }) / rutherford(2, 13, 6, 60);
+  assert.ok(ratio > 0.85 && ratio < 1, `6 MeV, 60°: σ/σ_R = ${ratio}`);
 });
 
 test('well below the barrier, counts per atom and per beam particle scale as Z² of the target and z² of the beam', () => {

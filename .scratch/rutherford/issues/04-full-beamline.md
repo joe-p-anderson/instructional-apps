@@ -5,7 +5,7 @@ Spec: .scratch/rutherford/spec.md
 **What to build:** The student can choose either machine, any of the four beams and any foil slot. Every combination gives Rutherford counts with correct relativistic kinematics:
 - the beam's mean energy loss in the foil is taken into account;
 - a heavy beam on a light foil stops at its maximum lab angle;
-- recoiling target nuclei that reach the detector are counted.
+- ~~recoiling target nuclei that reach the detector are counted.~~ Superseded 2026-12-13 (instructor's decision): the detector counts scattered beam particles only.
 
 **Blocked by:** 03
 
@@ -24,9 +24,9 @@ Spec: .scratch/rutherford/spec.md
 - [x] **Kinematics (relativistic):**
   - lab↔CM angle and solid-angle conversion;
   - the maximum lab angle and the two-valued branch for a heavy beam;
-  - the recoil's lab angle.
+  - ~~the recoil's lab angle~~ (removed 2026-12-13).
 
-  The detector sums the beam and recoil contributions inside its window. Where there are two identical nuclei (¹²C on C), the sum here is the classical, non-interfering one until ticket 06.
+  The detector sums the beam ~~and recoil~~ contributions inside its window (recoils dropped 2026-12-13). Where there are two identical nuclei (¹²C on C), the sum here is the classical, non-interfering one until ticket 06.
 - [x] **Log and CSV:** machine and beam take their real values.
 - [x] **Node tests:**
   - lab↔CM conversions round-trip;
@@ -37,6 +37,8 @@ Spec: .scratch/rutherford/spec.md
   - every foil slot keeps the energy shift under 2% for p and α.
 
 ## Comments
+
+- **Superseded 2026-12-13 (instructor: "whichever is easiest for students. This isn't a nuclear physics class."):** recoils are no longer counted, and the 10 keV/u detector threshold below, which existed only to cut slow recoils, is gone along with `recoilLab`, `recoilCm`, `recoilJacobian` and the public `recoilEnergy`. `detectedParticles` now returns the scattered beam's branches only (`{ thetaCM, energy, sigma }`, no `particle` field). The notes below describe the ticket as built.
 
 Implemented on branch `rutherford-04-full-beamline`. Notes for later tickets:
 

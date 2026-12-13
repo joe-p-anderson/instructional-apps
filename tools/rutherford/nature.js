@@ -11,14 +11,14 @@
 //       (η/2k)²/sin⁴(θcm/2), η = zZe²/ħv.
 //   coulombPhaseShift(ℓ, η) -> rad     σ_ℓ = arg Γ(ℓ + 1 + iη), not reduced mod 2π
 //   ABSORPTION_DIFFUSENESS_FM          δ, the absorption edge's width in closest approach, fm
-//   detectedParticles({ beam, foil, K, angle }) -> [{ particle, thetaCM, energy, sigma }]
-//       Every elastic particle that reaches a detector at lab angle `angle` (degrees) for a beam
-//       of lab energy K (MeV): particle 'beam' (one CM angle for a lighter beam, two branches for
-//       a heavier one below its maximum lab angle, none past it) or 'recoil' (the target nucleus,
-//       forward of 90° only). energy: its lab kinetic energy, MeV; sigma: its lab cross-section,
-//       fm²/sr (the CM cross-section × dΩcm/dΩlab). A particle slower than the detector's
-//       threshold, DETECTOR_MIN_MEV_PER_U, is not counted.
-//       Identical nuclei (¹²C on C): only 'beam', whose symmetrised cross-section counts both.
+//   detectedParticles({ beam, foil, K, angle }) -> [{ thetaCM, energy, sigma }]
+//       The scattered beam particles that reach a detector at lab angle `angle` (degrees) for a
+//       beam of lab energy K (MeV): one CM angle for a lighter beam, two branches for a heavier
+//       one below its maximum lab angle, none past it. energy: the particle's lab kinetic energy,
+//       MeV; sigma: its lab cross-section, fm²/sr (the CM cross-section × dΩcm/dΩlab).
+//       Recoiling target nuclei are not counted (instructor's decision, 2026-12-13: the detector
+//       counts scattered beam particles only). Identical nuclei (¹²C on C): the symmetrised
+//       cross-section at the beam's θcm already counts either carbon nucleus arriving there.
 //   crossSection({ beam, foil, K, angle }) -> fm²/sr     the detected particles' sum (the point value)
 //   solidAngle(collimator) -> sr                         the aperture's, internal, never shown
 //   windowCrossSection({ beam, foil, K, angle, collimator }) -> fm²/sr
@@ -28,19 +28,12 @@
 //       the beam's mean energy in the foil (stopping.js meanEnergy) × the aperture's solid angle.
 //   DEAD_TIME_S, RATE_HIGH_HZ, recordedCounts(counts, beamTime): the counter (below).
 //   poisson(mean, random), playbackLength(T), generateMeasurement(setup, random): below.
-//
-// The detector's threshold: an ion slower than 10 keV per nucleon (Au recoils from tandem alphas
-// carry ~1 keV/u) stops in the silicon detector's entrance window or gives too small a pulse,
-// so it isn't counted. Without it every foil's own slow recoils would swamp the forward angles;
-// every beam particle the Tool can send, and the recoils of the light foils, clear it.
 
 import { AVOGADRO, BEAMS, E2_MEV_FM, E_CHARGE_C, ELEMENTS, HBAR_C_MEV_FM, touchingRadius } from './particles.js';
 import { COLLIMATORS } from './apparatus.js';
 import { kinematics } from './kinematics.js';
 import { meanEnergy } from './stopping.js';
 import { rad } from './units.js';
-
-export const DETECTOR_MIN_MEV_PER_U = 0.01;
 
 /** The analytic point-Coulomb Rutherford cross-section, fm²/sr: (zZe²/4K)² / sin⁴(θ/2). */
 export function rutherford(z, Z, K, angle) {
@@ -93,7 +86,7 @@ export function coulombPhaseShift(l, eta) {
 // 10–90 % width is 4.4 δ dℓ/dr: about 6 units of ℓ for α at 30 MeV on gold, more for heavy ions.
 // The waves (they don't depend on angle) are computed once per beam, foil and energy and cached.
 // For identical spin-0 nuclei (¹²C on C) the amplitude is symmetrised, f(θ) + f(π − θ), which
-// keeps only even ℓ, and counts both nuclei: the scattered one and the recoil.
+// keeps only even ℓ, and counts both nuclei: a detector at the beam's θlab sees either one.
 
 export const ABSORPTION_DIFFUSENESS_FM = 0.5;
 const NEGLIGIBLE = 36; // (r_ℓ − R)/δ past this, 1 − S_ℓ < 3e-16: the sum stops
@@ -169,13 +162,8 @@ export function cmCrossSection({ beam, foil, kin }, thetaCM) {
 export function detectedParticles({ beam, foil, K, angle }) {
   const kin = kinematics(BEAMS[beam].mass, ELEMENTS[foil].mass, K);
   const system = { beam, foil, kin };
-  const found = kin.toCm(angle).map((cm) => ({ particle: 'beam', thetaCM: cm, energy: kin.beamEnergy(cm),
+  return kin.toCm(angle).map((cm) => ({ thetaCM: cm, energy: kin.beamEnergy(cm),
     sigma: cmCrossSection(system, cm) * kin.jacobian(cm) }));
-  const recoil = identical(beam, foil) ? null : kin.recoilCm(angle);
-  if (recoil !== null) found.push({ particle: 'recoil', thetaCM: recoil, energy: kin.recoilEnergy(recoil),
-    sigma: cmCrossSection(system, recoil) * kin.recoilJacobian(recoil) });
-  const nucleons = { beam: BEAMS[beam].A, recoil: ELEMENTS[foil].A };
-  return found.filter((d) => d.energy / nucleons[d.particle] >= DETECTOR_MIN_MEV_PER_U);
 }
 
 export function crossSection(s) {

@@ -40,21 +40,13 @@ test('16O on 12C has a maximum lab angle of about 48.6°, two CM angles below it
   assert.deepEqual(kin.toCm(120), []);
 });
 
-test('equal masses: the beam never passes 90° in the lab, θlab = θcm / 2 at low energy, and the recoil leaves at 90° − θlab', () => {
+test('equal masses: the beam never passes 90° in the lab, and θlab = θcm / 2 at low energy', () => {
   const kin = kinematics(M.C12, M.C12, 5);
   assert.equal(kin.thetaMax, 90);
   for (const cm of [20, 90, 160]) {
     close(kin.toLab(cm), cm / 2, 0.01, `θlab at θcm ${cm}°`);
-    close(kin.recoilLab(cm), 90 - cm / 2, 0.01, `recoil θlab at θcm ${cm}°`);
   }
   assert.deepEqual(kin.toCm(95), []);
-  assert.equal(kin.recoilCm(95), null);
-});
-
-test('the recoil goes forward of 90° in the lab: θ2 = (180° − θcm)/2 for any masses at low energy', () => {
-  const kin = kinematics(M.alpha, M.Au, 5);
-  for (const cm of [30, 120, 170]) close(kin.recoilLab(cm), (180 - cm) / 2, 0.01, `θ2 at θcm ${cm}°`);
-  close(kin.recoilCm(kin.recoilLab(70)), 70, 1e-9, 'recoilCm inverts recoilLab');
 });
 
 test('the solid-angle ratio dΩcm/dΩlab is the non-relativistic Jacobian at low energy', () => {
@@ -66,7 +58,7 @@ test('the solid-angle ratio dΩcm/dΩlab is the non-relativistic Jacobian at low
   }
 });
 
-test('the solid-angle ratios are sin θcm dθcm / sin θlab dθlab, for the beam and the recoil, at relativistic energies too', () => {
+test('the solid-angle ratio is sin θcm dθcm / sin θlab dθlab at relativistic energies too', () => {
   const rad = (d) => (d * Math.PI) / 180;
   const h = 1e-4;
   for (const [m1, m2, K] of [[M.p, M.Au, 60], [M.O16, M.C12, 400], [M.C12, M.C12, 300]]) {
@@ -74,14 +66,15 @@ test('the solid-angle ratios are sin θcm dθcm / sin θlab dθlab, for the beam
     for (const cm of [20, 70, 130]) {
       const ratio = (f) => (Math.sin(rad(cm)) * 2 * h) / Math.abs(Math.sin(rad(f(cm))) * (f(cm + h) - f(cm - h)));
       close(kin.jacobian(cm) / ratio(kin.toLab), 1, 1e-5, `beam J, ${m1} on ${m2} at θcm ${cm}°`);
-      close(kin.recoilJacobian(cm) / ratio(kin.recoilLab), 1, 1e-5, `recoil J, ${m1} on ${m2} at θcm ${cm}°`);
     }
   }
 });
 
-test('the lab energy of the scattered beam and of the recoil add up to the beam energy', () => {
-  const kin = kinematics(M.O16, M.C12, 100);
-  for (const cm of [10, 60, 120, 175]) close(kin.beamEnergy(cm) + kin.recoilEnergy(cm), 100, 1e-9, `energy at θcm ${cm}°`);
-  close(kin.beamEnergy(0), 100, 1e-9, 'unscattered');
-  close(kin.recoilEnergy(0), 0, 1e-9, 'no recoil at θcm 0');
+test('the scattered beam\'s lab energy is K (m1² + m2² + 2 m1 m2 cos θcm)/(m1 + m2)² at low energy, and K unscattered', () => {
+  const kin = kinematics(M.O16, M.C12, 2);
+  for (const cm of [10, 60, 120, 175]) {
+    const c = Math.cos((cm * Math.PI) / 180);
+    close(kin.beamEnergy(cm), (2 * (M.O16 ** 2 + M.C12 ** 2 + 2 * M.O16 * M.C12 * c)) / (M.O16 + M.C12) ** 2, 1e-4, `energy at θcm ${cm}°`);
+  }
+  close(kinematics(M.O16, M.C12, 100).beamEnergy(0), 100, 1e-9, 'unscattered');
 });
