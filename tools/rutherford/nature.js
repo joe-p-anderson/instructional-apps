@@ -1,18 +1,65 @@
 // Rutherford Scattering Tool: the nature engine behind the Counting Mode (pure, no DOM; safe to
 // import from Node). Tested in tests/unit/rutherford/nature.test.js.
+//
+//   rutherford(z, Z, K, angle) -> fm²/sr     the analytic fixed-target formula, for reference
+//   cmCrossSection({ beam, foil, kin }, θcm) -> fm²/sr
+//       The CM cross-section for the beam to scatter to θcm (the target recoils to 180° − θcm).
+//       Point Coulomb for now, relativistic: (zZe² / 2 pCM βrel)² / sin⁴(θcm/2), which is
+//       (η/2k)²/sin⁴(θcm/2) with η = zZe²/ħv. kin is kinematics.js's for the beam at its energy.
+//       Ticket 06 replaces the body with the partial-wave sum (for ¹²C on ¹²C, symmetrised; see
+//       detectedParticles).
+//   detectedParticles({ beam, foil, K, angle }) -> [{ particle, thetaCM, energy, sigma }]
+//       Every elastic particle that reaches a detector at lab angle `angle` (degrees) for a beam
+//       of lab energy K (MeV): particle 'beam' (one CM angle for a lighter beam, two branches for
+//       a heavier one below its maximum lab angle, none past it) or 'recoil' (the target nucleus,
+//       forward of 90° only). energy: its lab kinetic energy, MeV; sigma: its lab cross-section,
+//       fm²/sr (the CM cross-section × dΩcm/dΩlab). A particle slower than the detector's
+//       threshold, DETECTOR_MIN_MEV_PER_U, is not counted.
+//       Identical nuclei (¹²C on C) are summed classically, without interference, until ticket 06.
+//   crossSection({ beam, foil, K, angle }) -> fm²/sr     the detected particles' sum
+//   atomsPerCm2(foil, thickness) -> /cm²                 thickness in µm
+//   expectedCounts(setup) -> mean counts for a Setup (+ collimator, current): the cross-section
+//       at the beam's mean energy in the foil (stopping.js meanEnergy).
+//   poisson(mean, random), playbackLength(T), generateMeasurement(setup, random): below.
+//
+// The detector's threshold: an ion slower than 10 keV per nucleon (Au recoils from tandem alphas
+// carry ~1 keV/u) stops in the silicon detector's entrance window or gives too small a pulse,
+// so it isn't counted. Without it every foil's own slow recoils would swamp the forward angles;
+// every beam particle the Tool can send, and the recoils of the light foils, clear it.
 
 import { AVOGADRO, BEAMS, E2_MEV_FM, E_CHARGE_C, ELEMENTS } from './particles.js';
 import { COLLIMATORS, FIXED } from './apparatus.js';
+import { kinematics } from './kinematics.js';
+import { meanEnergy } from './stopping.js';
 
 const rad = (deg) => (deg * Math.PI) / 180;
+
+export const DETECTOR_MIN_MEV_PER_U = 0.01;
 
 /** The analytic point-Coulomb Rutherford cross-section, fm²/sr: (zZe²/4K)² / sin⁴(θ/2). */
 export function rutherford(z, Z, K, angle) {
   return (z * Z * E2_MEV_FM / (4 * K)) ** 2 / Math.sin(rad(angle) / 2) ** 4;
 }
 
-export function crossSection({ beam, foil, K, angle }) {
-  return rutherford(BEAMS[beam].z, ELEMENTS[foil].Z, K, angle);
+export function cmCrossSection({ beam, foil, kin }, thetaCM) {
+  const a = (BEAMS[beam].z * ELEMENTS[foil].Z * E2_MEV_FM) / (2 * kin.pCM * kin.betaRel);
+  return a * a / Math.sin(rad(thetaCM) / 2) ** 4;
+}
+
+export function detectedParticles({ beam, foil, K, angle }) {
+  const kin = kinematics(BEAMS[beam].mass, ELEMENTS[foil].mass, K);
+  const system = { beam, foil, kin };
+  const found = kin.toCm(angle).map((cm) => ({ particle: 'beam', thetaCM: cm, energy: kin.beamEnergy(cm),
+    sigma: cmCrossSection(system, cm) * kin.jacobian(cm) }));
+  const recoil = kin.recoilCm(angle);
+  if (recoil !== null) found.push({ particle: 'recoil', thetaCM: recoil, energy: kin.recoilEnergy(recoil),
+    sigma: cmCrossSection(system, recoil) * kin.recoilJacobian(recoil) });
+  const nucleons = { beam: BEAMS[beam].A, recoil: ELEMENTS[foil].A };
+  return found.filter((d) => d.energy / nucleons[d.particle] >= DETECTOR_MIN_MEV_PER_U);
+}
+
+export function crossSection(s) {
+  return detectedParticles(s).reduce((sum, d) => sum + d.sigma, 0);
 }
 
 // One internal solid angle for now: the Wide collimator's circular aperture, ±2.5° (ticket 05
@@ -26,10 +73,14 @@ export function atomsPerCm2(foil, thickness) {
   return (density * thickness * 1e-4 * AVOGADRO) / molarMass;
 }
 
-/** Mean counts for a Setup: (charge ÷ q·e) × atoms/cm² × dσ/dΩ × ΔΩ. charge in µC. */
+/**
+ * Mean counts for a Setup: (charge ÷ q·e) × atoms/cm² × dσ/dΩ × ΔΩ, with dσ/dΩ at the beam's mean
+ * energy in the foil. charge in µC.
+ */
 export function expectedCounts(setup) {
   const particles = (setup.charge * 1e-6) / (BEAMS[setup.beam].q * E_CHARGE_C);
-  return particles * atomsPerCm2(setup.foil, setup.thickness) * crossSection(setup) * FM2_TO_CM2 * SOLID_ANGLE_SR;
+  const sigma = crossSection({ ...setup, K: meanEnergy(setup) });
+  return particles * atomsPerCm2(setup.foil, setup.thickness) * sigma * FM2_TO_CM2 * SOLID_ANGLE_SR;
 }
 
 // ── Measurements ──

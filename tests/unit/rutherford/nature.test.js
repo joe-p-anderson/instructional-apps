@@ -1,32 +1,86 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FLASHES_PER_S, crossSection, expectedCounts, generateMeasurement, playbackLength } from '../../../tools/rutherford/nature.js';
+import { FLASHES_PER_S, atomsPerCm2, crossSection, detectedParticles, expectedCounts, generateMeasurement, playbackLength, rutherford } from '../../../tools/rutherford/nature.js';
+import { E_CHARGE_C } from '../../../tools/rutherford/particles.js';
 
-// The nature engine behind the Counting Mode. For now its cross-section is the analytic
-// point-Coulomb Rutherford formula in the fixed-target approximation:
+// The nature engine behind the Counting Mode. Until ticket 06 its physics is point-Coulomb
+// (Rutherford) scattering, with relativistic two-body kinematics: the lab cross-section sums every
+// particle that reaches the detector, the scattered beam (on each branch) and the recoiling
+// target nucleus. The analytic formula in the fixed-target limit is
 //   dσ/dΩ = (zZe² / 4K)² / sin⁴(θ/2),  e² = 1.43996 MeV·fm,  1 b = 100 fm².
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol * Math.abs(b), `${msg}: ${a} vs ${b}`);
 const alphaOnGold = (K, angle) => crossSection({ beam: 'alpha', foil: 'Au', K, angle });
 
-test('5 MeV alphas on gold at 90° scatter with the Rutherford cross-section, 5.18 b/sr', () => {
+test('the analytic Rutherford formula: 5 MeV alphas on gold at 90° scatter with 5.18 b/sr', () => {
   // (2·79·1.43996 / 20)² / sin⁴45° = 129.41 × 4 = 517.6 fm²/sr
-  close(alphaOnGold(5, 90), 517.6, 1e-3, 'σ(90°), fm²/sr');
+  close(rutherford(2, 79, 5, 90), 517.6, 1e-3, 'σ(90°), fm²/sr');
+  // A worked ratio: σ(10°)/σ(170°) = (sin 85° / sin 5°)⁴ ≈ 1.707 × 10⁴
+  close(rutherford(2, 79, 5, 10) / rutherford(2, 79, 5, 170), 17068, 1e-3, 'σ(10°)/σ(170°)');
 });
 
-test('at fixed K, the cross-section falls as 1/sin⁴(θ/2) from 10° to 170°', () => {
-  const at90 = alphaOnGold(5, 90);
-  for (const angle of [10, 30, 60, 120, 150, 170]) {
-    const s = Math.sin((angle * Math.PI) / 360);
-    close(alphaOnGold(5, angle) * s ** 4, at90 * Math.sin(Math.PI / 4) ** 4, 1e-9, `σ sin⁴(θ/2) at ${angle}°`);
+test('α on gold on the tandem scatters within 0.5 % of the fixed-target Rutherford formula from 10° to 170°', () => {
+  for (const K of [1, 5]) {
+    for (let angle = 10; angle <= 170; angle += 10) close(alphaOnGold(K, angle), rutherford(2, 79, K, angle), 5e-3, `${K} MeV, ${angle}°`);
   }
-  // A worked ratio: σ(10°)/σ(170°) = (sin 85° / sin 5°)⁴ ≈ 1.707 × 10⁴
-  close(alphaOnGold(5, 10) / alphaOnGold(5, 170), 17068, 1e-3, 'σ(10°)/σ(170°)');
+});
+
+test('p on gold is within 1 % of the fixed-target limit at every arm angle across the tandem\'s range', () => {
+  for (const K of [0.5, 1, 2, 3]) {
+    for (let angle = 10; angle <= 170; angle += 5) {
+      close(crossSection({ beam: 'p', foil: 'Au', K, angle }), rutherford(1, 79, K, angle), 0.01, `${K} MeV, ${angle}°`);
+    }
+  }
 });
 
 test('at fixed angle, the cross-section falls as 1/K²: doubling K quarters it', () => {
-  for (const angle of [20, 90, 160]) close(alphaOnGold(2, angle) / alphaOnGold(4, angle), 4, 1e-9, `σ(2 MeV)/σ(4 MeV) at ${angle}°`);
-  close(alphaOnGold(1, 60) / alphaOnGold(6, 60), 36, 1e-9, 'σ(1 MeV)/σ(6 MeV)');
+  for (const angle of [20, 90, 160]) close(alphaOnGold(2, angle) / alphaOnGold(4, angle), 4, 2e-3, `σ(2 MeV)/σ(4 MeV) at ${angle}°`);
+  close(alphaOnGold(1, 60) / alphaOnGold(6, 60), 36, 3e-3, 'σ(1 MeV)/σ(6 MeV)');
+});
+
+const beamParticles = (s) => detectedParticles(s).filter((d) => d.particle === 'beam');
+
+test('16O on carbon sends no beam particles past about 48.6° lab, and two branches of them below it', () => {
+  for (const K of [2, 15, 400]) {
+    for (const angle of [49, 60, 90, 120, 170]) assert.deepEqual(beamParticles({ beam: 'O16', foil: 'C', K, angle }), [], `${K} MeV at ${angle}°`);
+  }
+  assert.equal(beamParticles({ beam: 'O16', foil: 'C', K: 15, angle: 30 }).length, 2);
+  assert.equal(beamParticles({ beam: 'O16', foil: 'C', K: 15, angle: 48 }).length, 2);
+});
+
+test('16O on carbon: recoiling carbon nuclei reach the detector at forward angles, so counts go on past 48.6°', () => {
+  const at60 = detectedParticles({ beam: 'O16', foil: 'C', K: 15, angle: 60 });
+  assert.deepEqual(at60.map((d) => d.particle), ['recoil']);
+  assert.ok(crossSection({ beam: 'O16', foil: 'C', K: 15, angle: 60 }) > 0);
+  assert.equal(crossSection({ beam: 'O16', foil: 'C', K: 15, angle: 95 }), 0);
+});
+
+test('12C on carbon gives nothing past 90° lab, and at 45° lab (θcm = 90°) the two nuclei count equally', () => {
+  for (const K of [2, 12, 300]) {
+    for (const angle of [90.5, 100, 135, 170]) assert.equal(crossSection({ beam: 'C12', foil: 'C', K, angle }), 0, `${K} MeV at ${angle}°`);
+  }
+  const at45 = detectedParticles({ beam: 'C12', foil: 'C', K: 5, angle: 45 });
+  assert.deepEqual(at45.map((d) => d.particle).sort(), ['beam', 'recoil']);
+  close(at45[0].sigma, at45[1].sigma, 1e-3, 'beam vs recoil at θcm 90°');
+  close(at45[0].thetaCM, 90, 1e-2, 'θcm');
+});
+
+test('slow heavy recoils, such as gold nuclei knocked by tandem alphas, are below the detector\'s threshold', () => {
+  for (const angle of [20, 45, 70, 85]) assert.deepEqual(detectedParticles({ beam: 'alpha', foil: 'Au', K: 6, angle }).map((d) => d.particle), ['beam'], `${angle}°`);
+});
+
+test('well below the barrier, counts per atom and per beam particle scale as Z² of the target and z² of the beam', () => {
+  const perAtomPerParticle = (s) => {
+    const full = { machine: 'tandem', K: 3, angle: 90, charge: 1, collimator: 'wide', current: 1, ...s };
+    const particles = (full.charge * 1e-6) / ({ p: 1, alpha: 2 }[full.beam] * E_CHARGE_C);
+    return expectedCounts(full) / (particles * atomsPerCm2(full.foil, full.thickness));
+  };
+  for (const angle of [30, 90, 150]) {
+    const au = perAtomPerParticle({ beam: 'p', foil: 'Au', thickness: 0.02, angle });
+    close(perAtomPerParticle({ beam: 'p', foil: 'Ag', thickness: 0.02, angle }) / au, (47 / 79) ** 2, 0.01, `Ag/Au at ${angle}°`);
+    close(perAtomPerParticle({ beam: 'p', foil: 'Cu', thickness: 0.02, angle }) / au, (29 / 79) ** 2, 0.01, `Cu/Au at ${angle}°`);
+    close(perAtomPerParticle({ beam: 'alpha', foil: 'Au', thickness: 0.01, angle }) / au, 4, 0.01, `α/p on Au at ${angle}°`);
+  }
 });
 
 const setup = (extra = {}) => ({ machine: 'tandem', beam: 'alpha', K: 5, foil: 'Au', thickness: 0.05, angle: 45, charge: 0.1, ...extra });
@@ -38,9 +92,17 @@ test('expected counts grow in proportion to the preset beam charge', () => {
   close(expectedCounts(setup({ charge: 0.001 })), base / 100, 1e-9, '1 nC vs 0.1 µC');
 });
 
-test('expected counts grow in proportion to the foil thickness (atoms per cm²)', () => {
-  const base = expectedCounts(setup());
-  close(expectedCounts(setup({ thickness: 0.1 })), 2 * base, 1e-9, 'twice as thick');
+test('expected counts grow in proportion to the foil thickness, within a few per cent at the bottom of the tandem\'s range', () => {
+  // The thicker foil slows the beam a little more, so it counts slightly more than in proportion.
+  const at = (K, thickness) => expectedCounts(setup({ K, thickness }));
+  close(at(5, 0.05) / at(5, 0.02), 2.5, 0.01, '5 MeV α, Au 0.05 vs 0.02 µm');
+  const low = at(1, 0.05) / at(1, 0.01);
+  assert.ok(low > 5 && low < 5 * 1.04, `1 MeV α, Au 0.05 vs 0.01 µm: ${low}`);
+});
+
+test('expected counts use the beam\'s mean energy in the foil, below K', () => {
+  // 1 MeV α lose 37.6 keV in 0.05 µm of gold (ASTAR): mean energy 0.981 MeV, so σ rises by (1/0.981)²
+  close(expectedCounts(setup({ K: 1 })) / atomsPerCm2('Au', 0.05), expectedCounts(setup({ K: 1, thickness: 0.01 })) / atomsPerCm2('Au', 0.01) * 1.031, 0.005, 'thick vs thin foil per atom');
 });
 
 test('expected counts follow the cross-section across angles: back angles count far less', () => {

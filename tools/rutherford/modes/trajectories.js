@@ -3,7 +3,7 @@
 // its hyperbola is drawn, with θ and r_min read out, and the θ(b) plot shows the whole curve.
 //
 // Setup: { beam, target, K, b, zoom } (any; DEFAULTS below).
-//   beam 'p' | 'alpha' | 'C12' | 'O16'; target 'Au' | 'Ag' | 'Cu' | 'Al' | 'C' (../particles-interim.js);
+//   beam 'p' | 'alpha' | 'C12' | 'O16'; target 'Au' | 'Ag' | 'Cu' | 'Al' | 'C' (../particles.js);
 //   K the beam's kinetic energy, 0.5–100 MeV; b the impact parameter, fm (0 up to ZOOM.max);
 //   zoom the view's visible half-height, fm (ZOOM: about 1 Å down to 3 fm). b is also the
 //   handle's range, so b clamps into zoom on zooming in, and a b beyond the view zooms out to
@@ -39,7 +39,7 @@ import { controlRegistry, createControl } from '../../../framework/v1/control.js
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, section, select, slider, themeVars } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
-import { TRAJECTORY_BEAMS as BEAMS, TRAJECTORY_TARGETS as TARGETS } from '../particles-interim.js';
+import { BEAMS, ELEMENTS as TARGETS } from '../particles.js';
 import { nucleusRadius, pointNucleus } from '../classical.js';
 import { angleText, lengthText } from '../trajectory-format.js';
 import { createTrajectoryView } from '../trajectory-view.js';
