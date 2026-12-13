@@ -16,7 +16,7 @@
 //       uses; molarMass: g/mol (the element's standard atomic weight; 12 for C, taken as pure
 //       ¹²C); density: g/cm³ (bulk; amorphous carbon for C); mass: that isotope's nuclear rest
 //       energy, MeV. Ids: 'Au', 'Ag', 'Cu', 'Al', 'C'.
-//   touchingRadius(A1, A2) -> fm   R = 1.2(A1^⅓ + A2^⅓) + 2 fm: the two nuclear radii plus about
+//   touchingRadius(beamA, targetA) -> fm   R = 1.2(A_beam^⅓ + A_target^⅓) + 2 fm: the two nuclear radii plus about
 //       2 fm for the strong force's reach. The classical model draws it; the nature engine's
 //       strong-absorption cutoff (ticket 06) takes its grazing ℓ from it.
 //
@@ -56,4 +56,10 @@ export const ELEMENTS = Object.freeze({
   C: Object.freeze({ name: 'Carbon', Z: 6, A: 12, molarMass: 12, density: 2.0, mass: 11174.8643 }),
 });
 
-export const touchingRadius = (A1, A2) => 1.2 * (Math.cbrt(A1) + Math.cbrt(A2)) + 2;
+/**
+ * The touching radius R (fm) for a beam nucleus of mass number beamA on a target nucleus of
+ * targetA: the two nuclear radii, 1.2 A^⅓ fm each, plus about 2 fm for the strong force's reach.
+ * Closer than R, Rutherford scattering no longer applies. The classical model draws it and stops
+ * a path there; the nature engine's strong-absorption cutoff takes its grazing ℓ from it.
+ */
+export const touchingRadius = (beamA, targetA) => 1.2 * (Math.cbrt(beamA) + Math.cbrt(targetA)) + 2;

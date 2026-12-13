@@ -48,3 +48,4 @@ Implemented on branch `rutherford-04-full-beamline`. Notes for later tickets:
 - **K control:** one kit slider per machine × beam inside one Control `K`; switching machine or beam carries K over, clamped into the new range and onto its step (tandem α 5 MeV → cyclotron α 10 MeV). Reset values are `apparatus.js` `K_START`.
 - **Thickness proportionality** is no longer exact: a thicker foil slows the beam more (about 3 % more counts per atom at 1 MeV α in Au 0.05 µm than in 0.01 µm), as the spec allows.
 - Ticket 05 untouched: `FIXED` collimator and current, single solid angle, `rateHigh` false.
+- **Merge with ticket 07:** `particles-interim.js` is gone; `modes/trajectories.js` reads `BEAMS` and `ELEMENTS` from `particles.js` (same ids). `touchingRadius(beamA, targetA)` is 07's, kept as is.

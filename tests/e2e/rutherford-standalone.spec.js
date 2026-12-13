@@ -185,3 +185,88 @@ test('the machine, beam and foil pickers offer the whole beamline, and the K ran
   const csv = await page.evaluate(() => navigator.clipboard.readText());
   expect(csv).toMatch(/^1,cyclotron,12C6\+,50,Au,0\.05,/m);
 });
+
+// ── Trajectories ──
+
+/** Open the Trajectories tab; resolve its panel. */
+async function trajectories(page) {
+  await open(page);
+  await modeTabs(page).nth(1).click();
+  const p = panel(page, 'trajectories');
+  await expect(p.locator('[data-display="view"]')).toBeVisible();
+  return p;
+}
+const thetaReadout = (p) => p.getByRole('status', { name: 'Scattering angle θ' });
+const rminReadout = (p) => p.getByRole('status', { name: 'Closest approach r_min' });
+const bField = (p) => p.getByRole('spinbutton', { name: 'b (fm)' });
+
+test('Fire shoots one projectile at the typed b: θ and r_min read out beside the b field, and State publishes them', async ({ page }) => {
+  const p = await trajectories(page);
+  await expect(thetaReadout(p)).toHaveText('—');
+  await bField(p).fill('20');
+  await p.getByRole('button', { name: 'Fire' }).click();
+  await expect(thetaReadout(p)).toHaveText(/°$/);
+  await expect(rminReadout(p)).toHaveText(/ fm$/);
+  const s = await state(page, 'trajectories');
+  expect(s).toMatchObject({ beam: 'alpha', target: 'Au', b: 20, touching: false });
+  expect(s.theta).toBeGreaterThan(90); // b = 20 fm < d/2 = 22.8 fm for 5 MeV α on Au
+  expect(s.rmin).toBeGreaterThan(45);
+  await expect(thetaReadout(p)).toHaveText(`${s.theta.toFixed(1)}°`);
+});
+
+test('Enter in the b field fires too; typing alone only aims', async ({ page }) => {
+  const p = await trajectories(page);
+  await bField(p).fill('60');
+  await expect(thetaReadout(p)).toHaveText('—');
+  expect((await state(page, 'trajectories')).b).toBe(60);
+  await bField(p).press('Enter');
+  await expect(thetaReadout(p)).toHaveText(/°$/);
+});
+
+test('dragging the projectile on the view sets b live in the field, and releasing fires', async ({ page }) => {
+  const p = await trajectories(page);
+  const handle = p.locator('.rf-b-handle');
+  // Mouse and touch only: the keyboard route is the b field and Fire.
+  await expect(handle).toHaveAttribute('aria-hidden', 'true');
+  expect(await handle.getAttribute('tabindex')).toBeNull();
+  const before = (await state(page, 'trajectories')).b;
+  const box = await handle.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 60, { steps: 5 });
+  const during = (await state(page, 'trajectories')).b;
+  expect(during).toBeLessThan(before);
+  await expect(bField(p)).toHaveValue(String(Number(during.toPrecision(3))));
+  await expect(thetaReadout(p)).toHaveText('—');
+  await page.mouse.up();
+  await expect(thetaReadout(p)).toHaveText(/°$/);
+});
+
+test('a typed b beyond the view zooms out just enough to show it', async ({ page }) => {
+  const p = await trajectories(page);
+  const { zoom } = await state(page, 'trajectories');
+  await bField(p).fill(String(zoom * 5));
+  const s = await state(page, 'trajectories');
+  expect(s.b).toBe(zoom * 5);
+  expect(s.zoom).toBeGreaterThanOrEqual(s.b);
+  expect(s.zoom).toBeLessThan(s.b * 1.5);
+});
+
+test('a shot that reaches the nucleus stops at R and is flagged', async ({ page }) => {
+  const p = await trajectories(page);
+  await p.getByRole('slider', { name: 'K (MeV)' }).focus();
+  await p.getByRole('spinbutton', { name: 'K (MeV)' }).fill('60');
+  await p.getByRole('spinbutton', { name: 'K (MeV)' }).press('Enter');
+  await bField(p).fill('1');
+  await bField(p).press('Enter');
+  await expect(p.getByText('reaches the nucleus: Rutherford no longer applies')).toBeVisible({ timeout: 5_000 });
+  expect(await state(page, 'trajectories')).toMatchObject({ K: 60, b: 1, touching: true });
+});
+
+test('the Trajectories share link carries only its Setup keys', async ({ page }) => {
+  await trajectories(page);
+  const url = await copyShareLink(page);
+  const shared = JSON.parse(Buffer.from(url.split('#s=')[1], 'base64url').toString('utf8'));
+  expect(shared.mode).toBe('trajectories');
+  expect(Object.keys(shared.state).sort()).toEqual(['K', 'b', 'beam', 'target', 'zoom']);
+});
