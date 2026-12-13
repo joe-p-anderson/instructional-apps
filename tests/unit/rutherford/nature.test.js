@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { FLASHES_PER_S, atomsPerCm2, crossSection, detectedParticles, recordedCounts, windowCrossSection, expectedCounts, generateMeasurement, playbackLength, rutherford } from '../../../tools/rutherford/nature.js';
 import { E_CHARGE_C } from '../../../tools/rutherford/particles.js';
 
-// The nature engine behind the Counting Mode. Until ticket 06 its physics is point-Coulomb
-// (Rutherford) scattering, with relativistic two-body kinematics: the lab cross-section sums every
+// The nature engine behind the Counting Mode: kinematics, detection, the collimator, counting.
+// Its elastic amplitude (partial waves, ticket 06) is tested in partial-waves.test.js; well below
+// the barrier it is point-Coulomb (Rutherford) scattering, with relativistic two-body kinematics,
+// which is what most tests here use: the lab cross-section sums every
 // particle that reaches the detector, the scattered beam (on each branch) and the recoiling
 // target nucleus. The analytic formula in the fixed-target limit is
 //   dσ/dΩ = (zZe² / 4K)² / sin⁴(θ/2),  e² = 1.43996 MeV·fm,  1 b = 100 fm².
@@ -55,14 +57,10 @@ test('16O on carbon: recoiling carbon nuclei reach the detector at forward angle
   assert.equal(crossSection({ beam: 'O16', foil: 'C', K: 15, angle: 95 }), 0);
 });
 
-test('12C on carbon gives nothing past 90° lab, and at 45° lab (θcm = 90°) the two nuclei count equally', () => {
+test('12C on carbon gives nothing past 90° lab', () => {
   for (const K of [2, 12, 300]) {
     for (const angle of [90.5, 100, 135, 170]) assert.equal(crossSection({ beam: 'C12', foil: 'C', K, angle }), 0, `${K} MeV at ${angle}°`);
   }
-  const at45 = detectedParticles({ beam: 'C12', foil: 'C', K: 5, angle: 45 });
-  assert.deepEqual(at45.map((d) => d.particle).sort(), ['beam', 'recoil']);
-  close(at45[0].sigma, at45[1].sigma, 1e-3, 'beam vs recoil at θcm 90°');
-  close(at45[0].thetaCM, 90, 1e-2, 'θcm');
 });
 
 test('slow heavy recoils, such as gold nuclei knocked by tandem alphas, are below the detector\'s threshold', () => {
