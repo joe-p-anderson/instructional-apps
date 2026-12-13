@@ -11,8 +11,8 @@ Spec: .scratch/rutherford/spec.md
 
 **Status:** ready-for-agent
 
-- [ ] **Sheet:** the model gives N parallel trajectories evenly spaced in b across the visible range. The view draws them all.
-- [ ] **Thomson atom:** target model Point nucleus (default) or Thomson atom.
+- [ ] **Sheet:** the model gives N parallel trajectories evenly spaced in b across the visible range. The view plays them as an animated wavefront of particles leaving faint trails (ticket 02 Sheet C). With recoil, one target is drawn fixed at the origin; each path is its own two-body path in the chosen frame, and a note says "each path is a separate nucleus; recoil shown in Single shot".
+- [ ] **Thomson atom:** target model Point nucleus (default) or Thomson atom, switched by a toggle in the toolbar above the view; switching animates the sphere collapsing to a point and back.
   - The atom is a uniform sphere of charge Ze at the element's atomic radius, with the electrons ignored.
   - The force is Coulomb outside the sphere and linear inside it; paths are integrated numerically.
   - No touching circle in Thomson mode.

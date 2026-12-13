@@ -145,6 +145,15 @@ Accelerator internals (terminal voltage, stripping, RF) are hidden.
 
 ### Trajectories Mode
 
+**Mockup verdict** (ticket 02, `prototype/rutherford-trajectories-mockup` at `dc672f4`):
+
+- **Toolbar** above the view: model (Point nucleus / Thomson atom), frame (Lab / CM) and shot (Single / Sheet). Switching the model animates the Thomson sphere collapsing to a point, and back.
+- **On the view:** + / − zoom buttons top-right, the touching banner top-centre, the scale bar bottom-centre, and the θ(b) inset bottom-right. The left edge stays clear for the drag handle.
+- **Controls column:** beam, target nucleus, K, the b field, Fire, and the θ and r_min readouts.
+- **Single shot:** drag the projectile on the view to set b; releasing fires. Or type b in the field: typing moves the handle, and Enter or Fire fires. Dragging updates the field live. The field and Fire are the keyboard route; the handle is mouse and touch only.
+- **Sheet:** an animated wavefront of particles, leaving faint trails.
+- **Touching:** a flag banner over the view, and the projectile drawn as a disk touching the nucleus disk where the path ends.
+
 **Controls.** Its own beam picker (p, α, ¹²C, ¹⁶O), target nucleus picker (Au, Ag, Cu, Al, C) and K control.
 
 - K runs freely from about 0.5 to 100 MeV, with no machine picker: this Mode is the model, not the apparatus.
@@ -156,22 +165,22 @@ Accelerator internals (terminal voltage, stripping, RF) are hidden.
 - Students find that no Thomson trajectory turns through more than a tiny angle. That's the surprise, explained.
 
 **Firing:**
-- **Single shot:** the student drags b and fires one projectile. Its path is drawn.
-- **Sheet:** a uniform set of parallel trajectories across the visible range of b. It shows that only a tiny range of b near zero scatters past 90°, and it shows the Coulomb "shadow" behind the nucleus.
+- **Single shot:** the student drags b (or types it) and fires one projectile. Its path is drawn. A typed b larger than the visible half-height zooms the view out just enough to show it; a small b is accepted at any zoom.
+- **Sheet:** a uniform set of parallel trajectories across the visible range of b. It shows that only a tiny range of b near zero scatters past 90°, and it shows the Coulomb "shadow" behind the nucleus. With recoil, one target is drawn fixed at the origin, standing in for many: each path is its own correct two-body path in the chosen frame, and a note says "each path is a separate nucleus; recoil shown in Single shot".
 
-**Readouts:** b, θ and r_min for the single shot, live. Each is a Revealable layer, so a later Activity can hide it while asking students to predict it. State keeps publishing all three either way.
+**Readouts:** θ and r_min for the single shot, live. Each is a Revealable layer, so a later Activity can hide it while asking students to predict it. b has no separate readout: the b field shows it live, and it is the student's input. State keeps publishing b, θ and r_min either way.
 
-**Touching radius.** In Point-nucleus mode, the nuclear touching radius R is drawn as a circle. A trajectory whose r_min would be less than R is drawn ending at the surface. A flag reads "reaches the nucleus: Rutherford no longer applies". This ties the model to the breakdown students can find in Counting.
+**Touching radius.** In Point-nucleus mode, the nuclear touching radius R is drawn as a dashed circle labelled "touching distance R = … fm". R = 1.2(A_beam^⅓ + A_target^⅓) + 2 fm: the two nuclear radii plus about 2 fm for the strong force's reach. A trajectory whose r_min would be less than R is drawn ending on that circle, and the projectile (a dot in flight) is then drawn as a solid disk touching the nucleus disk. So that the disks meet, each nucleus is drawn with radius 1.2 A^⅓ + 1 fm, and the two drawn radii sum to R. A flag banner over the view reads "reaches the nucleus: Rutherford no longer applies". This ties the model to the breakdown students can find in Counting.
 
 **Moving target (recoil).** The target nucleus recoils on screen, as the two-body problem requires, with a **Lab / CM** frame toggle (Lab by default). This matters for ¹²C and ¹⁶O on C. A heavy beam can't scatter backwards off a light nucleus in the lab frame (¹⁶O on C has a maximum lab angle of about 48.6°), and equal masses can't pass 90°.
 
-**Zoom.** A continuous zoom with a scale bar, from about 1 Å (atom size) down to a few fm.
+**Zoom.** A continuous zoom with a scale bar, from about 1 Å (atom size) down to a few fm, by plain scroll wheel or trackpad pinch over the view, and + / − buttons on the view. The framework page doesn't scroll, so the wheel takes nothing away. The view always centres on the target's starting position and zooms about it; there is no panning.
 
 - Trajectories are drawn at whatever scale is in view.
-- The b control's range follows the zoom.
+- The b control's range follows the zoom: it is the visible half-height, and b clamps into it.
 - In Thomson mode, zooming in finds nothing concentrated to scatter from: a powers-of-ten moment.
 
-**Plot.** θ against b for the current beam, target and K, with the current single shot marked as a dot. There is no sheet histogram; the 1/sin⁴ derivation stays on paper.
+**Plot.** An inset bottom-right over the view, with a collapse button that shrinks it to a small "θ(b)" tab (open at first; the choice persists): θ against b for the current beam, target and K, with the current single shot marked as a dot. There is no sheet histogram; the 1/sin⁴ derivation stays on paper.
 
 ## User Stories
 
@@ -235,7 +244,7 @@ Accelerator internals (terminal voltage, stripping, RF) are hidden.
 58. As a student, I want a plot of my counts per beam charge against angle beside the log, so that I can watch my scan take shape and spot a bad row before I export.
 59. As a student, I want to stop a Measurement I started by mistake, so that a wrong setting doesn't cost me the full playback or leave a bad row.
 58. As an instructor, I want each Mode's State to publish its Setup, the Measurement log, the expected counts and the trajectory readouts, so that a later Activity can check students' work.
-59. As an instructor, I want b, θ and r_min to be Revealable layers, so that a later Activity can ask for a prediction before showing them.
+59. As an instructor, I want θ and r_min to be Revealable layers, so that a later Activity can ask for a prediction before showing them.
 60. As an instructor, I want the Tool to support a surprise → model → test arc, so that I can build a history-ordered Activity later without changing the Tool.
 
 ## Implementation Decisions
@@ -301,7 +310,7 @@ There are two pure modules with no DOM, each its own test seam: the **nature eng
 - **Trajectories Mode State:**
   - **Setup keys:** `beam`, `target`, `K`, `model` (`point` | `thomson`), `frame` (`lab` | `cm`), `b`, `zoom`.
   - **Published:** `theta`, `thetaCM`, `rmin`, `touching`.
-- **Revealable layers:** the b, θ and r_min readouts in Trajectories.
+- **Revealable layers:** the θ and r_min readouts in Trajectories (b is shown by its input field).
 - **Persistence:** Measurements live in memory and in State only, not autosaved, as Muons keeps its Exposures. A share link carries only Setup keys.
 - **Listings:** add the Tool to the tool list, the site index and the README under PHY 2300.
 - **Framework changes:** none expected.
@@ -355,7 +364,7 @@ A good test checks behaviour through a public seam, not internals. There are thr
      - Stop (discard) during a Measurement adds no row.
      - Deleting the row removes it.
      - Copy CSV gives text with the header and the row.
-   - **Trajectories:** firing a single shot shows b, θ and r_min readouts, and State publishes them.
+   - **Trajectories:** firing a single shot shows the θ and r_min readouts beside the b field, and State publishes b, θ and r_min.
    - **Share link:** after a Measurement, a share link carries only Setup keys, and a reload leaves no Measurements.
    - **Display fit and Tool contract:** add the Tool to the display-fit spec's list. The existing Setup-keys contract spec covers it automatically.
    - **E2e budget:** no e2e for physics values, the animation's timing, dead time or drawing. Those belong to the engines, or to the eye during the mockup.
