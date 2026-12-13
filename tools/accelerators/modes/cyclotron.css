@@ -21,7 +21,6 @@
   position: absolute; left: 0; right: 0; top: 0; height: 29px; display: flex; padding: 0 6px;
   border-bottom: 1.5px solid var(--fw-border-dk); z-index: 1; overflow: hidden;
 }
-.acc-cyc .acc-cyc-tabs .fw-tab { font-size: 13px; padding: 5px 9px 3px; white-space: nowrap; }
 .acc-cyc .acc-cyc-phase .acc-cyc-canvas { top: 29px; height: calc(100% - 29px); }
 
 /* Readouts. */

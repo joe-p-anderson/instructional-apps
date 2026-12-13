@@ -27,7 +27,6 @@
 .acc-tool[data-mode="synchrotron"] .acc-sy-plot { flex: 1; border-top: none; }
 .acc-tool[data-mode="synchrotron"] .acc-sy-plot[hidden] { display: none; }
 .acc-tool[data-mode="synchrotron"] .acc-sy-tabs { flex: 0 0 auto; display: flex; border: 1.5px solid var(--fw-border-dk); border-bottom: 1px solid var(--fw-border-dk); background: var(--fw-surface); }
-.acc-tool[data-mode="synchrotron"] .acc-sy-tabs .fw-tab { bottom: 0; font-size: 14px; padding: 5px 12px 4px; }
 .acc-tool[data-mode="synchrotron"] .acc-canvas { position: absolute; inset: 0; }
 .acc-tool[data-mode="synchrotron"] .acc-sy-note { font-size: 13px; color: var(--fw-text-dim); font-style: italic; line-height: 1.35; margin: 4px 0 0; }
 /* The outcome has its own line, so the strip keeps one height as the run ends. */

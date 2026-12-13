@@ -12,6 +12,11 @@
 .acc-tool .acc-beam .fw-metric { line-height: 1.7; }
 .acc-tool .acc-beam .fw-metric-value { font-variant-numeric: tabular-nums; }
 
+/* The tabs of a tabbed Display cell (controls.js cellTabs), in every Mode: the header's tab
+   style (theme.css .fw-tab), smaller. Each Mode only places the tab bar. */
+.acc-tool .acc-cell-tabs { display: flex; }
+.acc-tool .acc-cell-tabs .fw-tab { font-size: 13px; padding: 5px 9px 3px; white-space: nowrap; }
+
 /* The v > c flag: every v/c readout turns red, and the badge shows. */
 .acc-tool [data-ftl="true"] { color: var(--fw-red); }
 .acc-tool .acc-ftl-badge {
