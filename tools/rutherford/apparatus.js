@@ -12,13 +12,13 @@
 //   foilName({ foil, thickness }) -> 'Au 0.05 µm'           the slot's label (element and µm only)
 //   ANGLE              { min: 10, max: 170, step: 0.5 }     the arm, degrees (lab)
 //   CHARGES            preset charges, µC: 1 nC … 10 µC
-//   FIXED              { collimator, current }              not Controls yet (ticket 05): every
-//                                                           Measurement is taken with these
-//   COLLIMATORS[id]    { name, halfWidth }                  in-plane half-width, degrees
+//   COLLIMATORS[id]    { name, halfWidth }                  'wide' ±2.5°, 'medium' ±1°, 'narrow'
+//                                                           ±0.25°: in-plane half-width, degrees
+//                                                           (the aperture's angular radius)
+//   CURRENTS           beam currents, nA, on 1-2-5 log steps from 1 pA to 100 nA
 //   DEFAULTS           the Counting Mode's starting Setup
-//   readMachine, readBeam, readK(v, machine, beam), readAngle, readCharge, readSlot
-//
-// Ticket 05 adds the collimator and beam current Controls.
+//   readMachine, readBeam, readK(v, machine, beam), readAngle, readCharge, readSlot,
+//   readCollimator, readCurrent (the nearest step, in log, to a current in range; else null)
 // Tested through the Counting Mode's e2e spec, nature.test.js and stopping.test.js.
 
 import { BEAMS } from './particles.js';
@@ -61,11 +61,15 @@ export const CHARGES = Object.freeze([0.001, 0.01, 0.1, 1, 10]);
 
 export const COLLIMATORS = Object.freeze({
   wide: Object.freeze({ name: 'Wide', halfWidth: 2.5 }),
+  medium: Object.freeze({ name: 'Medium', halfWidth: 1 }),
+  narrow: Object.freeze({ name: 'Narrow', halfWidth: 0.25 }),
 });
 
-export const FIXED = Object.freeze({ collimator: 'wide', current: 1 }); // current in nA
+// 0.001, 0.002, 0.005, 0.01, … 50, 100 nA (toPrecision keeps them exact: 0.002, not 0.0020000000000000005)
+export const CURRENTS = Object.freeze([-3, -2, -1, 0, 1].flatMap((d) => [1, 2, 5].map((m) => Number((m * 10 ** d).toPrecision(1)))).concat(100));
 
-export const DEFAULTS = Object.freeze({ machine: 'tandem', beam: 'alpha', K: K_START.tandem.alpha, foil: 'Au', thickness: 0.05, angle: 45, charge: 0.1 });
+export const DEFAULTS = Object.freeze({ machine: 'tandem', beam: 'alpha', K: K_START.tandem.alpha, foil: 'Au', thickness: 0.05,
+  collimator: 'wide', angle: 45, charge: 0.1, current: 1 });
 
 const own = (table, v) => (typeof v === 'string' && Object.hasOwn(table, v) ? v : null);
 
@@ -90,6 +94,15 @@ export function readAngle(v) {
 }
 
 export const readCharge = (v) => (CHARGES.includes(Number(v)) ? Number(v) : null);
+
+export const readCollimator = (v) => own(COLLIMATORS, v);
+
+/** The CURRENTS step nearest (in log) to a current v nA from 1 pA to 100 nA; otherwise null. */
+export function readCurrent(v) {
+  const n = Number(v);
+  if (v === null || v === '' || !Number.isFinite(n) || n < CURRENTS[0] * (1 - 1e-9) || n > CURRENTS.at(-1) * (1 + 1e-9)) return null;
+  return CURRENTS.reduce((best, c) => (Math.abs(Math.log(c / n)) < Math.abs(Math.log(best / n)) ? c : best));
+}
 
 /** The ladder slot for { foil, thickness } or a slot key ('Au 0.05'); otherwise null. */
 export function readSlot(v) {
