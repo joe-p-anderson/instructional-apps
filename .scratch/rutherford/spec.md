@@ -92,7 +92,7 @@ Accelerator internals (terminal voltage, stripping, RF) are hidden.
 **Detector.** A **silicon detector**, described on the page in one line: *a reverse-biased diode that gives a pulse for each particle that stops in it.*
 
 - It is a plain counter with no energy spectrum.
-- It counts every elastic particle that reaches it, scattered beam and recoiling target nuclei alike. For a heavy beam on a light foil (e.g. ¹⁶O on C), recoils add forward counts that students must explain. For ¹²C on C, counting both nuclei is what Mott interference requires.
+- It counts the scattered beam particles that reach it, and only those: recoiling target nuclei are not counted (instructor's decision, 2026-12-13: "whichever is easiest for students"; this isn't a nuclear physics class). So a heavy beam on a light foil (e.g. ¹⁶O on C) gives zero counts past its maximum lab angle. For ¹²C on C the Mott interference comes from the symmetrised amplitude, which already accounts for both identical nuclei.
 
 **Detector arm.** 10° to 170° (lab), in 0.5° steps.
 
@@ -222,7 +222,7 @@ Accelerator internals (terminal voltage, stripping, RF) are hidden.
 36. As a student, I want the oscillation spacing to shrink as the beam momentum grows, so that I can check it scales with the de Broglie wavelength.
 37. As a student, I want ¹²C on the carbon foil to show interference around 90° in the centre-of-mass frame, so that I see the effect of identical particles with no nuclear force involved.
 38. As a student, I want a heavy beam on a light foil to send nothing past a maximum lab angle, so that I discover the kinematics of a heavy projectile.
-39. As a student, I want recoiling target nuclei to add counts at forward angles, so that I have to explain the extra counts.
+39. As a student, I want the detector to count only scattered beam particles, so that what I measure is the beam's own scattering, with no recoil counts to untangle. (Changed 2026-12-13 by the instructor's decision; it used to ask for recoil counts.)
 40. As a student, I want the thickest foils at low energy to stay close to linear, so that the thickness test isn't spoiled by energy loss.
 41. As a student, I want Measurements kept while the page is open, so that I can take a long scan in one sitting.
 42. As a student, I want to choose the beam, target nucleus and K in the Trajectories Mode, so that I can model any setting I measured.
@@ -262,11 +262,10 @@ There are two pure modules with no DOM, each its own test seam: the **nature eng
 - **Particle and element data:** exact masses and charges for p, α, ¹²C and ¹⁶O, and Z, A, density and molar mass for Au, Ag, Cu, Al and C (C as pure ¹²C).
 - **Kinematics:** relativistic throughout: momentum, wave number k and the lab↔CM conversion of angle and solid angle (the Jacobian). It also gives:
   - the maximum lab angle for a heavy beam on a light target;
-  - the second branch of angles a heavy beam has below that maximum;
-  - the lab angle of the recoiling target nucleus.
+  - the second branch of angles a heavy beam has below that maximum.
 
-  The detector sums every elastic particle (beam or recoil) arriving inside its window.
-  - **Detector threshold (ticket 04):** a particle slower than 10 keV per nucleon is not counted: it stops in the detector's entrance window or gives too small a pulse. Without it, the foil's own slow recoils would swamp the forward angles for every foil (Au knocked by tandem alphas carries about 1 keV/u, yet would double the count at 60°). Every beam particle the Tool sends clears it, and so do the recoils of the light foils: ¹⁶O and ¹²C on C, and also α on Al and C, where carbon and aluminium recoils add counts at forward angles (most from about 40° lab up to the threshold's cut, near 70° at the top of the tandem's range).
+  The detector sums the scattered beam particles (both branches for a heavy beam) arriving inside its window; recoiling target nuclei are not counted (instructor's decision, 2026-12-13). For ¹²C on C the symmetrised CM cross-section at the beam's θcm, times the beam's Jacobian, already counts either carbon nucleus arriving there, so there is no separate recoil term.
+  - **No detector threshold:** ticket 04 had a 10 keV per nucleon threshold to cut the foil's own slow recoils; with recoils no longer counted it was removed (2026-12-13). Every beam particle the Tool sends is well above it anyway.
 - **Elastic cross-section:** a partial-wave sum.
   - **Coulomb part:** the point-Coulomb amplitude with Coulomb phase shifts, using the Sommerfeld parameter η = zZe²/(ħv).
   - **Nuclear part:** a smooth strong-absorption cutoff. The partial waves up to the grazing angular momentum are absorbed, with a smooth edge: a Fermi edge in each wave's closest-approach distance r_ℓ about R, with a diffuseness of 0.5 fm (`ABSORPTION_DIFFUSENESS_FM`). In ℓ that is a few units wide for α near the barrier (10–90 % width about 6 ℓ at the onset) and wider for heavy ions (about 36 ℓ for ¹⁶O on Au at 400 MeV); see ticket 06's Comments. The grazing ℓ comes from the touching radius R, the same R the classical model draws: R ≈ 1.2(A_beam^⅓ + A_target^⅓) fm + about 2 fm. Its radius parameters are tunable, and the benchmark tests pin them.
@@ -326,7 +325,7 @@ A good test checks behaviour through a public seam, not internals. There are thr
    - **Scalings below the barrier:** at fixed angle, the cross-section scales as 1/K², as Z² of the target and as z² of the beam, within 1%.
    - **Kinematics:**
      - The lab↔CM conversions round-trip.
-     - ¹⁶O on C gives no beam particles past about 48.6° lab.
+     - ¹⁶O on C gives zero counts past about 48.6° lab.
      - ¹²C on C gives nothing past 90° lab.
      - p on Au is within 1% of the fixed-target limit.
    - **Breakdown:**
