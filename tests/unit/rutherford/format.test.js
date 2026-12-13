@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { beamClock, chargeName, counter, hourDigits, integrator } from '../../../tools/rutherford/format.js';
+import { beamClock, chargeName, counter, currentName, hourDigits, integrator } from '../../../tools/rutherford/format.js';
 
 // The instruments' readouts: none changes width while a Measurement plays, so the rack never
 // moves (spec, Instruments).
@@ -38,4 +38,12 @@ test('the beam clock pads its hours to the final beam time, so it keeps one widt
 
 test('preset charges are named in nC below 0.1 µC and in µC from there', () => {
   assert.deepEqual([0.001, 0.01, 0.1, 1, 10].map(chargeName), ['1 nC', '10 nC', '0.1 µC', '1 µC', '10 µC']);
+});
+
+test('a beam current reads in pA below 1 nA and in nA from there', () => {
+  assert.equal(currentName(0.001), '1 pA');
+  assert.equal(currentName(0.02), '20 pA');
+  assert.equal(currentName(0.5), '500 pA');
+  assert.equal(currentName(1), '1 nA');
+  assert.equal(currentName(100), '100 nA');
 });

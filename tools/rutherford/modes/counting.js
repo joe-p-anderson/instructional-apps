@@ -1,14 +1,17 @@
 // Rutherford Scattering Tool, Counting Mode: the modern Geiger–Marsden experiment on an
-// accelerator beamline. The student sets the beam, the foil, the arm angle and a preset beam
-// charge, takes Measurements, and builds up a Measurement log to export as CSV.
+// accelerator beamline. The student sets the beam, the foil, the collimator, the arm angle, a
+// preset beam charge and the beam current, takes Measurements, and builds up a Measurement log to
+// export as CSV.
 //
-// Setup: { machine, beam, K, foil, thickness, angle, charge } (any; ../apparatus.js DEFAULTS).
+// Setup: { machine, beam, K, foil, thickness, collimator, angle, charge, current } (any;
+//   ../apparatus.js DEFAULTS).
 //   machine 'tandem' (RBS tandem) or 'cyclotron'; beam 'p', 'alpha', 'C12' or 'O16' (p⁺, α²⁺,
 //   ¹²C⁶⁺, ¹⁶O⁸⁺); K in MeV, on the machine's step (0.05 MeV tandem, 1 MeV cyclotron) inside its
 //   range for the beam (../apparatus.js K_RANGE, the spec's table); foil and thickness (µm) name a
-//   target ladder slot ('Au', 0.05); angle in degrees, 10–170 in 0.5° steps; charge the preset
-//   beam charge in µC (0.001, 0.01, 0.1, 1 or 10). Ticket 05 adds the Setup keys collimator and
-//   current (for now every Measurement uses ../apparatus.js FIXED: the Wide collimator at 1 nA).
+//   target ladder slot ('Au', 0.05); collimator 'wide', 'medium' or 'narrow' (±2.5°, ±1°,
+//   ±0.25°); angle in degrees, 10–170 in 0.5° steps; charge the preset beam charge in µC (0.001,
+//   0.01, 0.1, 1 or 10); current the beam current in nA, on 1-2-5 log steps from 0.001 (1 pA) to
+//   100 (../apparatus.js CURRENTS).
 // State: mode ('counting'), the Setup keys, playing (a Measurement is playing), expectedCounts
 //   (nature's mean count for the current Setup; never shown on the page, for a future Activity to
 //   grade against) and
@@ -22,8 +25,10 @@
 //     its range and step follow the machine and the beam, and a change of either carries K over,
 //     moved into the new range).
 //   Target ladder: 'slot' (select 'Foil': every slot as element and µm, e.g. 'Au 0.05 µm').
-//   Detector: 'angle' (slider 'Arm angle θ', °), with the small-angle note only at the 10° stop.
-//   Beam charge: 'charge' (select 'Preset charge').
+//   Detector: 'collimator' (Wide / Medium / Narrow buttons; the solid angles are never shown),
+//     'angle' (slider 'Arm angle θ', °), with the small-angle note only at the 10° stop.
+//   Beam charge: 'charge' (select 'Preset charge'), 'current' (log-step slider 'Beam current',
+//     ../controls.js currentControl).
 //   Measurement: 'take' (Take measurement) and 'stop' (Stop (discard)). Only one Measurement plays
 //     at a time: 'take' is hidden while one plays and 'stop' otherwise. While one plays the Setup
 //     Controls and the log's × buttons are locked (a Control already locked, e.g. by an Activity,
@@ -36,7 +41,9 @@
 //     Measurement plays (../playback.js, for ../nature.js playbackLength of its beam time) the
 //     integrator's charge climbs to the preset, the clock runs, and the counter ticks with a flash
 //     at the detector per hit (at most 25 flashes per second of playback; a busier Measurement's
-//     counter runs pro rata). The rack keeps the last Measurement's values until the next Take.
+//     counter runs pro rata). The rate-high light comes on early in a Measurement whose recorded
+//     rate passed the limit (nature's rateHigh; the counts lost to dead time are never shown) and
+//     stays on after it. The rack keeps the last Measurement's values until the next Take.
 //   'log': the tab 'Measurement log' with a badge counting the rows, marked new (data-new) while
 //     rows have come in since the tab was last in view. The plot (../plot.js) over the table
 //     (../log.js) and the CSV buttons. Take brings the Chamber tab back, so every Measurement
@@ -50,17 +57,17 @@
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { button, h, section, select, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
+import { button, h, section, select, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { BEAMS } from '../particles.js';
 import {
-  ANGLE, CHARGES, COLLIMATORS, DEFAULTS, FIXED, LADDER, MACHINES, foilName,
-  readAngle, readBeam, readCharge, readK, readMachine, readSlot, slotKey,
+  ANGLE, CHARGES, COLLIMATORS, DEFAULTS, LADDER, MACHINES, foilName,
+  readAngle, readBeam, readCharge, readCollimator, readCurrent, readK, readMachine, readSlot, slotKey,
 } from '../apparatus.js';
 import { expectedCounts, generateMeasurement, playbackLength } from '../nature.js';
 import { measurementsCsv } from '../csv.js';
 import { chargeName, hourDigits } from '../format.js';
-import { kControl, steppedSlider } from '../controls.js';
+import { currentControl, kControl, segmented, steppedSlider } from '../controls.js';
 import { createChamber } from '../chamber.js';
 import { createRack } from '../rack.js';
 import { createLog } from '../log.js';
@@ -71,7 +78,7 @@ import { canvasSnapshot, redrawOnResize, svgSnapshot, toolStyles } from '../draw
 
 export const id = 'counting';
 export const title = 'Counting';
-export const setupKeys = ['machine', 'beam', 'K', 'foil', 'thickness', 'angle', 'charge'];
+export const setupKeys = ['machine', 'beam', 'K', 'foil', 'thickness', 'collimator', 'angle', 'charge', 'current'];
 
 const STATE_INFO = {
   mode: { label: 'Mode', unit: '' },
@@ -80,8 +87,10 @@ const STATE_INFO = {
   K: { label: 'Beam energy K (lab)', unit: 'MeV' },
   foil: { label: 'Foil element', unit: '' },
   thickness: { label: 'Foil thickness', unit: 'µm' },
+  collimator: { label: 'Collimator', unit: '' },
   angle: { label: 'Arm angle θ (lab)', unit: '°' },
   charge: { label: 'Preset beam charge', unit: 'µC' },
+  current: { label: 'Beam current', unit: 'nA' },
   playing: { label: 'A Measurement is playing', unit: '' },
   expectedCounts: { label: 'Expected counts for this Setup (not shown)', unit: '' },
   measurements: { label: 'Measurements (each with its Setup, beam time in s, counts and rate-high flag)', unit: '' },
@@ -140,14 +149,18 @@ export function mount(container, setup = {}) {
     value: slotKey(startSlot), onChange: onSetup });
   const angle = steppedSlider({ id: 'angle', name: 'Arm angle θ', label: 'Arm angle <i>θ</i>', unit: '°', min: ANGLE.min, max: ANGLE.max,
     step: ANGLE.step, value: readAngle(setup?.angle) ?? DEFAULTS.angle, reset: DEFAULTS.angle, decimals: 1, onChange: onSetup }, readAngle);
+  const collimator = segmented({ id: 'collimator', label: 'Collimator',
+    options: Object.entries(COLLIMATORS).map(([value, c]) => ({ value, label: c.name, title: `${c.name} collimator, ±${c.halfWidth}°` })),
+    value: readCollimator(setup?.collimator) ?? DEFAULTS.collimator, read: readCollimator, onChange: onSetup });
   const stopNote = h('p', { class: 'fw-hint rf-stop-note', role: 'note' }, STOP_NOTE);
   const charge = select({ id: 'charge', name: 'Preset charge', options: CHARGES.map((q) => ({ value: q, label: chargeName(q) })),
     value: readCharge(setup?.charge) ?? DEFAULTS.charge, onChange: onSetup });
+  const current = currentControl({ value: readCurrent(setup?.current) ?? DEFAULTS.current, onChange: onSetup });
   const take = button({ id: 'take', name: 'Take measurement', onClick: () => start() });
   const stop = button({ id: 'stop', name: 'Stop (discard)', title: 'Stop and discard this Measurement: no log row', onClick: () => discard() });
   take.el.classList.add('rf-take');
   stop.el.classList.add('rf-take');
-  const SETUP_CONTROLS = [machine, beam, K, slot, angle, charge];
+  const SETUP_CONTROLS = [machine, beam, K, slot, collimator, angle, charge, current];
 
   const logScale = toggle({ id: 'logScale', name: 'Log scale', value: true, onChange: () => draw() });
   const csvStatus = h('span', { class: 'rf-csv-status', role: 'status' });
@@ -158,11 +171,12 @@ export function mount(container, setup = {}) {
 
   const currentSetup = () => {
     const s = readSlot(slot.get());
-    return { machine: machine.get(), beam: beam.get(), K: K.get(), foil: s.foil, thickness: s.thickness, angle: angle.get(), charge: charge.get() };
+    return { machine: machine.get(), beam: beam.get(), K: K.get(), foil: s.foil, thickness: s.thickness, collimator: collimator.get(),
+      angle: angle.get(), charge: charge.get(), current: current.get() };
   };
   const getState = () => ({
     mode: id, ...currentSetup(), playing: Boolean(playing),
-    expectedCounts: expectedCounts({ ...currentSetup(), ...FIXED }),
+    expectedCounts: expectedCounts(currentSetup()),
     measurements: measurements.map((m) => ({ ...m })),
   });
 
@@ -193,8 +207,8 @@ export function mount(container, setup = {}) {
     h('div', { class: 'fw-controls' },
       section('Accelerator', machine.el, beam.el, K.el),
       section('Target ladder', slot.el),
-      section('Detector', angle.el, stopNote),
-      section('Beam charge', charge.el),
+      section('Detector', collimator.el, angle.el, stopNote),
+      section('Beam charge', charge.el, current.el),
       section('Measurement', take.el, stop.el)),
     h('div', { class: 'fw-displays' }, h('div', { class: 'fw-display rf-main' }, tabs.el)));
   container.append(root);
@@ -212,7 +226,7 @@ export function mount(container, setup = {}) {
     const shown = playing?.measurement ?? s;
     return {
       angle: shown.angle, beamName: BEAMS[shown.beam].name, K: shown.K.toFixed(MACHINES[shown.machine].kDecimals),
-      machineName: MACHINES[shown.machine].name, collimatorName: COLLIMATORS[FIXED.collimator].name,
+      machineName: MACHINES[shown.machine].name, collimator: shown.collimator, collimatorName: COLLIMATORS[shown.collimator].name,
       slots: LADDER.map((sl) => ({ foil: sl.foil, thickness: sl.thickness.toFixed(2), name: foilName(sl),
         inBeam: sl.foil === shown.foil && sl.thickness === shown.thickness })),
       running: Boolean(playing),
@@ -255,7 +269,7 @@ export function mount(container, setup = {}) {
   function start() {
     if (playing) return;
     tabs.show('chamber');
-    const s = { ...currentSetup(), ...FIXED };
+    const s = currentSetup();
     const result = generateMeasurement(s, Math.random);
     const measurement = { n: 0, ...s, beamTime: result.beamTime, counts: result.counts, rateHigh: result.rateHigh };
     const hours = hourDigits(result.beamTime);
@@ -304,11 +318,12 @@ export function mount(container, setup = {}) {
   refresh();
 
   const restoreEntries = [
-    ['machine', machine, readMachine], ['beam', beam, readBeam], ['angle', angle, readAngle], ['charge', charge, readCharge],
+    ['machine', machine, readMachine], ['beam', beam, readBeam], ['collimator', collimator, readCollimator], ['angle', angle, readAngle],
+    ['charge', charge, readCharge], ['current', current, readCurrent],
   ];
   return {
     state: { snapshot: getState, describe: () => structuredClone(STATE_INFO), onChange: (fn) => changes.on(fn) },
-    controls: controlRegistry([machine, beam, K, slot, angle, charge, take, stop, logScale, downloadCsv, copyCsv]),
+    controls: controlRegistry([machine, beam, K, slot, collimator, angle, charge, current, take, stop, logScale, downloadCsv, copyCsv]),
     displays: [
       { id: 'chamber', label: 'Scattering chamber', snapshot: () => svgSnapshot(chamber.el.querySelector('svg'), draw, colors.paper)() },
       { id: 'log', label: 'Counts per beam charge plot', snapshot: canvasSnapshot(plot.canvas, draw) },

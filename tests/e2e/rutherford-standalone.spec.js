@@ -8,7 +8,7 @@ import { displayTexts, installCanvasTextRecorder } from './helpers/display-text.
 
 const PAGE = '/tools/rutherford/';
 const MODES = ['counting', 'trajectories'];
-const SETUP_KEYS = ['K', 'angle', 'beam', 'charge', 'foil', 'machine', 'thickness'];
+const SETUP_KEYS = ['K', 'angle', 'beam', 'charge', 'collimator', 'current', 'foil', 'machine', 'thickness'];
 
 async function open(page, url = PAGE) {
   await page.goto(url);
@@ -85,6 +85,43 @@ test('a Measurement plays with the Controls locked, then adds one log row with i
   await counting.getByRole('button', { name: 'Take measurement' }).click();
   await expect(counting.getByRole('tab', { name: 'Chamber' })).toHaveAttribute('aria-selected', 'true');
   await counting.getByRole('button', { name: 'Stop (discard)' }).click();
+});
+
+test('the collimator and beam current Controls set the Setup, and a Measurement logs them with its beam time', async ({ page }) => {
+  await open(page);
+  const counting = panel(page, 'counting');
+  await counting.getByRole('button', { name: 'Narrow' }).click();
+  await expect(counting.getByRole('button', { name: 'Narrow' })).toHaveAttribute('aria-pressed', 'true');
+  const current = counting.getByRole('slider', { name: 'Beam current' });
+  await current.focus();
+  await page.keyboard.press('ArrowLeft'); // one log step down: 1 nA to 500 pA
+  await expect(current).toHaveAttribute('aria-valuetext', '500 pA');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft'); // 200, 100, 50 pA
+  expect(await state(page, 'counting')).toMatchObject({ collimator: 'narrow', current: 0.05 });
+
+  await takeOne(page); // 1 nC at 50 pA: 20 s of beam
+  const [m] = (await state(page, 'counting')).measurements;
+  expect(m).toMatchObject({ collimator: 'narrow', current: 0.05, beamTime: 20, rateHigh: false });
+  await expect(counting.getByRole('status', { name: 'Beam clock' })).toHaveText('0:00:20.0');
+  await counting.getByRole('tab', { name: /Measurement log/ }).click();
+  const row = counting.locator('.rf-log tbody tr.rf-row').first();
+  await expect(row).toContainText('Narrow');
+  await expect(row).toContainText('50 pA');
+  await expect(row).toContainText('20.00 s');
+});
+
+test('too high a rate lights the rate-high light, which stays on after; the row is flagged and marked', async ({ page }) => {
+  await open(page);
+  const counting = panel(page, 'counting');
+  await counting.getByRole('slider', { name: 'Arm angle θ' }).fill('10'); // Wide at 10° and 1 nA: far past 5 kHz
+  await takeOne(page);
+  const [m] = (await state(page, 'counting')).measurements;
+  expect(m.rateHigh).toBe(true);
+  await expect(counting.getByRole('img', { name: 'Rate high light: on' })).toBeVisible();
+  await counting.getByRole('tab', { name: /Measurement log/ }).click();
+  await expect(counting.locator('.rf-log tbody tr.rf-row').first()).toHaveClass(/rf-rate-high/);
 });
 
 test('the log tab\'s text meets the 13 px floor', async ({ page }) => {
