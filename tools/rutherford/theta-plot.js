@@ -4,8 +4,10 @@
 // small "θ(b)" tab and back; it starts open and keeps the student's choice across zooms and shots.
 //
 //   createThetaPlot() -> { el, canvas, draw(scene, colors), isOpen() }
-//     scene: { curve: [{ b, theta }] (b in fm, θ in rad), bMax (fm), bTouch (fm, 0 if none),
-//              shot: { b, theta, touching } | null }
+//     scene: { curve: [{ b, theta }] (b in fm, θ in rad, in the current frame), bMax (fm),
+//              bTouch (fm, 0 if none), frame ('lab' | 'cm': the θ axis says which),
+//              thetaMax (rad: the largest lab angle, drawn as a dashed line, or null),
+//              note (text over the plot, or null), shot: { b, theta, touching } | null }
 //     colors: draw.js/plot-theme colours ({ background, grid, axis, text, traces, font }).
 
 import { h } from '../../framework/v1/ui-kit.js';
@@ -80,6 +82,15 @@ export function createThetaPlot() {
     scene.curve.forEach((p, i) => (i ? ctx.lineTo(X(p.b), Y(p.theta)) : ctx.moveTo(X(p.b), Y(p.theta))));
     ctx.stroke();
 
+    if (scene.thetaMax !== null && scene.thetaMax !== undefined) {
+      ctx.strokeStyle = colors.traces[2];
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(x0, Y(scene.thetaMax)); ctx.lineTo(x1, Y(scene.thetaMax)); ctx.stroke();
+      ctx.setLineDash([]);
+      label(ctx, 'θ max (lab)', x1 - 4, Y(scene.thetaMax) - 10, { color: colors.text, font, align: 'right', W });
+    }
+    if (scene.note) label(ctx, scene.note, (x0 + x1) / 2, y0 + (y1 - y0) / 2, { color: colors.text, font, W });
+
     const { shot } = scene;
     if (shot && shot.b <= bMax) {
       ctx.beginPath();
@@ -92,7 +103,7 @@ export function createThetaPlot() {
     ctx.strokeStyle = colors.axis;
     ctx.lineWidth = 1;
     ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
-    label(ctx, 'θ', x0 + 8, y0 + 10, { color: colors.text, font, align: 'left', W });
+    label(ctx, scene.frame === 'cm' ? 'θ (CM)' : 'θ (lab)', x0 + 8, y0 + 10, { color: colors.text, font, align: 'left', W });
   }
 
   return { el, canvas, draw, isOpen: () => open };
