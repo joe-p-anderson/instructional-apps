@@ -1,4 +1,4 @@
-# 12: Move tabbed Display cells into the framework
+# 13: Move tabbed Display cells into the framework
 
 **What to build:** a framework v1 component for a tabbed Display cell: a small row of tabs at the top of one Display, each tab swapping what the cell shows. This is a common pattern, but each Tool builds its own today:
 
