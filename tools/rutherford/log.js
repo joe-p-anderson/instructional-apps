@@ -15,7 +15,7 @@
 import { h } from '../../framework/v1/ui-kit.js';
 import { BEAMS } from './particles.js';
 import { COLLIMATORS, MACHINES, foilName } from './apparatus.js';
-import { beamTimeName, chargeName } from './format.js';
+import { beamTimeName, chargeName, currentName } from './format.js';
 
 const kText = (m) => m.K.toFixed(MACHINES[m.machine].kDecimals);
 
@@ -29,7 +29,7 @@ export function setupOf(m) {
 const COLUMNS = ['#', 'Machine', 'Beam', 'K (MeV)', 'Foil', 't (µm)', 'Collimator', 'θ (°)', 'Charge', 'Current', 'Beam time', 'Counts', 'Rate high'];
 
 const cells = (m) => [String(m.n), MACHINES[m.machine].name, BEAMS[m.beam].name, kText(m), m.foil, m.thickness.toFixed(2),
-  COLLIMATORS[m.collimator].name, m.angle.toFixed(1), chargeName(m.charge), `${m.current} nA`, beamTimeName(m.beamTime),
+  COLLIMATORS[m.collimator].name, m.angle.toFixed(1), chargeName(m.charge), currentName(m.current), beamTimeName(m.beamTime),
   String(m.counts), m.rateHigh ? 'yes' : 'no'];
 
 export function createLog({ onDelete }) {

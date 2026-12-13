@@ -6,6 +6,14 @@
 .rf-tool .fw-controls .fw-select { display: flex; align-items: center; gap: 8px; }
 .rf-tool .fw-controls .fw-select select { flex: 1; min-width: 0; }
 .rf-tool .rf-stop-note { margin-bottom: 0; }
+.rf-tool .rf-segs-row { display: flex; align-items: center; gap: 8px; }
+.rf-tool .rf-segs { flex: 1; display: flex; gap: 4px; }
+.rf-tool .rf-seg { flex: 1; padding: 3px 4px; }
+.rf-tool .rf-seg[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue-dk); color: #fff; }
+.rf-tool .rf-current-head { display: flex; justify-content: space-between; align-items: baseline; }
+.rf-tool .rf-current-value { font-variant-numeric: tabular-nums; font-weight: 600; }
+.rf-tool .rf-current .fw-range { width: 100%; }
+.rf-tool .rf-current-scale { display: flex; justify-content: space-between; font-size: 13px; color: var(--fw-text-dim); }
 .rf-tool .rf-take { width: 100%; font-weight: 700; padding: 6px 10px; }
 .rf-tool .rf-take[hidden] { display: none; }
 

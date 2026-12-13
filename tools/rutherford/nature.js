@@ -16,10 +16,14 @@
 //       fm²/sr (the CM cross-section × dΩcm/dΩlab). A particle slower than the detector's
 //       threshold, DETECTOR_MIN_MEV_PER_U, is not counted.
 //       Identical nuclei (¹²C on C) are summed classically, without interference, until ticket 06.
-//   crossSection({ beam, foil, K, angle }) -> fm²/sr     the detected particles' sum
+//   crossSection({ beam, foil, K, angle }) -> fm²/sr     the detected particles' sum (the point value)
+//   solidAngle(collimator) -> sr                         the aperture's, internal, never shown
+//   windowCrossSection({ beam, foil, K, angle, collimator }) -> fm²/sr
+//       crossSection averaged over the collimator's circular aperture about the arm angle.
 //   atomsPerCm2(foil, thickness) -> /cm²                 thickness in µm
-//   expectedCounts(setup) -> mean counts for a Setup (+ collimator, current): the cross-section
-//       at the beam's mean energy in the foil (stopping.js meanEnergy).
+//   expectedCounts(setup) -> mean true counts for a Setup: the window-averaged cross-section at
+//       the beam's mean energy in the foil (stopping.js meanEnergy) × the aperture's solid angle.
+//   DEAD_TIME_S, RATE_HIGH_HZ, recordedCounts(counts, beamTime): the counter (below).
 //   poisson(mean, random), playbackLength(T), generateMeasurement(setup, random): below.
 //
 // The detector's threshold: an ion slower than 10 keV per nucleon (Au recoils from tandem alphas
@@ -28,7 +32,7 @@
 // every beam particle the Tool can send, and the recoils of the light foils, clear it.
 
 import { AVOGADRO, BEAMS, E2_MEV_FM, E_CHARGE_C, ELEMENTS } from './particles.js';
-import { COLLIMATORS, FIXED } from './apparatus.js';
+import { COLLIMATORS } from './apparatus.js';
 import { kinematics } from './kinematics.js';
 import { meanEnergy } from './stopping.js';
 
@@ -62,9 +66,42 @@ export function crossSection(s) {
   return detectedParticles(s).reduce((sum, d) => sum + d.sigma, 0);
 }
 
-// One internal solid angle for now: the Wide collimator's circular aperture, ±2.5° (ticket 05
-// gives each collimator its own and averages the cross-section over it). Never shown.
-const SOLID_ANGLE_SR = Math.PI * rad(COLLIMATORS[FIXED.collimator].halfWidth) ** 2;
+// ── The collimator's window ──
+// Each collimator is a circular aperture of angular radius its half-width ρ₀ about the arm's
+// direction, solid angle 2π(1 − cos ρ₀) (internal, never shown). A direction at angular
+// distance ρ from the arm's, at azimuth φ about it, scatters by θ' with
+// cos θ' = cos θ cos ρ + sin θ sin ρ cos φ. The average over the aperture's solid angle
+// (dΩ = d(cos ρ) dφ) is Gauss–Legendre in cos ρ and the trapezium rule in φ (exact for a periodic
+// integrand's low harmonics).
+
+/** The solid angle (sr) of a collimator's circular aperture. */
+export const solidAngle = (collimator) => 2 * Math.PI * (1 - Math.cos(rad(COLLIMATORS[collimator].halfWidth)));
+
+const GAUSS = [[-0.9324695142031521, 0.1713244923791704], [-0.6612093864662645, 0.3607615730481386],
+  [-0.2386191860831969, 0.4679139345726910], [0.2386191860831969, 0.4679139345726910],
+  [0.6612093864662645, 0.3607615730481386], [0.9324695142031521, 0.1713244923791704]];
+const AZIMUTHS = 12;
+
+/**
+ * The lab cross-section (fm²/sr) averaged over the collimator's aperture about the arm angle:
+ * windowCrossSection({ beam, foil, K, angle, collimator }). crossSection is the point value it
+ * averages.
+ */
+export function windowCrossSection(s) {
+  const c0 = Math.cos(rad(COLLIMATORS[s.collimator].halfWidth));
+  const theta = rad(s.angle);
+  let sum = 0;
+  for (const [x, w] of GAUSS) {
+    const cosRho = (1 + c0) / 2 + ((1 - c0) / 2) * x;
+    const sinRho = Math.sqrt(1 - cosRho * cosRho);
+    for (let j = 0; j < AZIMUTHS; j += 1) {
+      const cosT = Math.cos(theta) * cosRho + Math.sin(theta) * sinRho * Math.cos((2 * Math.PI * (j + 0.5)) / AZIMUTHS);
+      sum += (w / 2) * crossSection({ ...s, angle: (Math.acos(Math.min(1, Math.max(-1, cosT))) * 180) / Math.PI }) / AZIMUTHS;
+    }
+  }
+  return sum;
+}
+
 const FM2_TO_CM2 = 1e-26;
 
 /** Target atoms per cm² of a foil `thickness` µm thick. */
@@ -79,8 +116,8 @@ export function atomsPerCm2(foil, thickness) {
  */
 export function expectedCounts(setup) {
   const particles = (setup.charge * 1e-6) / (BEAMS[setup.beam].q * E_CHARGE_C);
-  const sigma = crossSection({ ...setup, K: meanEnergy(setup) });
-  return particles * atomsPerCm2(setup.foil, setup.thickness) * sigma * FM2_TO_CM2 * SOLID_ANGLE_SR;
+  const sigma = windowCrossSection({ ...setup, K: meanEnergy(setup) });
+  return particles * atomsPerCm2(setup.foil, setup.thickness) * sigma * FM2_TO_CM2 * solidAngle(setup.collimator);
 }
 
 // ── Measurements ──
@@ -127,6 +164,19 @@ export function poisson(mean, random) {
   }
 }
 
+// ── The counter ──
+// A non-paralysable dead time τ: after each recorded pulse the counter ignores pulses for τ, so a
+// true rate n records m = n / (1 + nτ). The page never says how many were lost; only the rate-high
+// light, at a recorded RATE_HIGH_HZ (losses already about 5 %), warns the student.
+
+export const DEAD_TIME_S = 10e-6;
+export const RATE_HIGH_HZ = 5000;
+
+/** The counts a counter with DEAD_TIME_S records from `counts` true ones in `beamTime` s. */
+export function recordedCounts(counts, beamTime) {
+  return Math.round(counts / (1 + (counts * DEAD_TIME_S) / beamTime));
+}
+
 export const PLAYBACK_S = Object.freeze({ min: 2, max: 15 });
 export const FLASHES_PER_S = 25;
 
@@ -142,15 +192,15 @@ export function playbackLength(T) {
 
 /**
  * One Measurement of a Setup (charge in µC, current in nA): { counts, beamTime, rateHigh, hits }.
- * counts is Poisson about expectedCounts(setup); beamTime (s) = charge ÷ current; hits are hit
- * times (s into the beam time) in order, one per count, or, when the playback can't show them
- * all, FLASHES_PER_S per second of playback spread the same way. rateHigh is false until the
- * counter has a dead time (ticket 05).
+ * beamTime (s) = charge ÷ current; counts are what the counter records (recordedCounts) of a
+ * Poisson number about expectedCounts(setup); rateHigh: the recorded rate passed RATE_HIGH_HZ.
+ * hits are hit times (s into the beam time) in order, one per count, or, when the playback can't
+ * show them all, FLASHES_PER_S per second of playback spread the same way.
  */
 export function generateMeasurement(setup, random) {
-  const counts = poisson(expectedCounts(setup), random);
   const beamTime = (setup.charge / setup.current) * 1000;
+  const counts = recordedCounts(poisson(expectedCounts(setup), random), beamTime);
   const shown = Math.min(counts, Math.round(FLASHES_PER_S * playbackLength(beamTime)));
   const hits = Array.from({ length: shown }, () => random() * beamTime).sort((x, y) => x - y);
-  return { counts, beamTime, rateHigh: false, hits };
+  return { counts, beamTime, rateHigh: counts / beamTime > RATE_HIGH_HZ, hits };
 }

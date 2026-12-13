@@ -8,7 +8,7 @@
 //
 //   createChamber() -> { el, draw(scene), flash(), setColors(colors) }
 //     el      a .rf-chamber box holding the <svg>; it fills its parent
-//     draw({ angle, beamName, K, machineName, slots: [{ foil, thickness, name, inBeam }], collimatorName, running })
+//     draw({ angle, beamName, K, machineName, slots: [{ foil, thickness, name, inBeam }], collimator, collimatorName, running })
 //             slots in ladder order; thickness is the µm text ('0.05'), name the slot's label
 //             redraws at the box's size. The picture is laid out on a 640 × 472 grid scaled to
 //             fit, and every label is drawn at no less than 13 CSS px whatever the scale (the
@@ -27,6 +27,7 @@ const FLOOR_PX = 13;
 
 const rad = (d) => (d * Math.PI) / 180;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const JAW_GAP = Object.freeze({ wide: 9, medium: 5, narrow: 2 }); // the mockup's, drawn wider than to scale
 
 export function createChamber() {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -66,7 +67,7 @@ function picture(scene, p, fs) {
   const pt = (r, a) => [cx + r * Math.cos(rad(a)), cy - r * Math.sin(rad(a))];
   const text = (x, y, size, body, attrs = '') => `<text x="${x}" y="${y}" font-size="${fs(size)}" ${attrs}>${escapeHtml(body)}</text>`;
   const a = scene.angle;
-  const gap = 9; // the Wide collimator's jaws
+  const gap = JAW_GAP[scene.collimator]; // the collimator's jaws, half-gap in grid units
   const parts = [];
 
   // Beam pipe in, the exit port and the Faraday cup

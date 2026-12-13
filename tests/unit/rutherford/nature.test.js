@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FLASHES_PER_S, atomsPerCm2, crossSection, detectedParticles, expectedCounts, generateMeasurement, playbackLength, rutherford } from '../../../tools/rutherford/nature.js';
+import { FLASHES_PER_S, atomsPerCm2, crossSection, detectedParticles, recordedCounts, windowCrossSection, expectedCounts, generateMeasurement, playbackLength, rutherford } from '../../../tools/rutherford/nature.js';
 import { E_CHARGE_C } from '../../../tools/rutherford/particles.js';
 
 // The nature engine behind the Counting Mode. Until ticket 06 its physics is point-Coulomb
@@ -83,7 +83,7 @@ test('well below the barrier, counts per atom and per beam particle scale as Z²
   }
 });
 
-const setup = (extra = {}) => ({ machine: 'tandem', beam: 'alpha', K: 5, foil: 'Au', thickness: 0.05, angle: 45, charge: 0.1, ...extra });
+const setup = (extra = {}) => ({ machine: 'tandem', beam: 'alpha', K: 5, foil: 'Au', thickness: 0.05, angle: 45, charge: 0.1, collimator: 'wide', ...extra });
 
 test('expected counts grow in proportion to the preset beam charge', () => {
   const base = expectedCounts(setup());
@@ -106,8 +106,8 @@ test('expected counts use the beam\'s mean energy in the foil, below K', () => {
 });
 
 test('expected counts follow the cross-section across angles: back angles count far less', () => {
-  close(expectedCounts(setup({ angle: 30 })) / expectedCounts(setup({ angle: 150 })),
-    alphaOnGold(5, 30) / alphaOnGold(5, 150), 1e-9, 'counts ratio = σ ratio');
+  const narrow = (angle) => expectedCounts(setup({ angle, collimator: 'narrow' }));
+  close(narrow(30) / narrow(150), alphaOnGold(5, 30) / alphaOnGold(5, 150), 1e-3, 'counts ratio = σ ratio');
 });
 
 // The Measurement generator, with an injected random source (a seeded mulberry32, so every run
@@ -196,4 +196,52 @@ test('playback lasts 2 s up to a minute of beam time, rises smoothly with log be
     assert.ok(L >= last, `L(${T}) = ${L}`);
     last = L;
   }
+});
+
+// ── Rate and resolution: the collimator, the beam current and the counter's dead time ──
+
+test('averaging over the collimator approaches the point cross-section as the window narrows: the bias falls as the half-width squared', () => {
+  const s = { beam: 'alpha', foil: 'Au', K: 5, angle: 20 };
+  const bias = (collimator) => windowCrossSection({ ...s, collimator }) / crossSection(s) - 1;
+  const [wide, medium, narrow] = ['wide', 'medium', 'narrow'].map(bias);
+  assert.ok(wide > 0, `1/sin⁴ is convex, so the window reads high: ${wide}`);
+  close(wide / medium, (2.5 / 1) ** 2, 0.05, 'Wide over Medium');
+  close(medium / narrow, (1 / 0.25) ** 2, 0.05, 'Medium over Narrow');
+  assert.ok(Math.abs(narrow) < 1e-3, `Narrow reads the point value: ${narrow}`);
+});
+
+test('on a flat cross-section a wider window counts in proportion to its solid angle: Wide counts 100 times Narrow', () => {
+  // Near 180° the cross-section is flat; the apertures' solid angles go as the half-width squared,
+  // (2.5° / 0.25°)² = 100.
+  const s = setup({ beam: 'p', K: 2, angle: 170 });
+  close(expectedCounts({ ...s, collimator: 'wide' }) / expectedCounts({ ...s, collimator: 'narrow' }), 100, 0.005, 'Wide over Narrow');
+  close(expectedCounts({ ...s, collimator: 'medium' }) / expectedCounts({ ...s, collimator: 'narrow' }), 16, 0.005, 'Medium over Narrow');
+});
+
+test('the counter loses counts by the non-paralysable formula m = n / (1 + nτ), τ = 10 µs: at 100 kHz it records half', () => {
+  assert.equal(recordedCounts(100000, 1), 50000); // n τ = 1
+  assert.equal(recordedCounts(1000, 1), 990); // 1000 / 1.01 = 990.1: 1 % lost at 1 kHz
+  assert.equal(recordedCounts(25, 3600), 25); // a slow back-angle Measurement loses nothing
+  assert.equal(recordedCounts(0, 0.001), 0);
+});
+
+/** The beam current (nA) that sends counts at `rate` per second (before dead time) for Setup s. */
+const currentFor = (s, rate) => (s.charge * 1000 * rate) / expectedCounts(s);
+
+test('a Measurement records its counts through the dead time: at a true 100 kHz it keeps about half', () => {
+  const s = setup({ angle: 20, charge: 1 });
+  const m = generateMeasurement({ ...s, current: currentFor(s, 100000) }, seeded(21));
+  close(m.counts, expectedCounts(s) / 2, 0.01, 'recorded counts');
+});
+
+test('the rate-high flag sets when the recorded rate passes 5 kHz, and not below it', () => {
+  const s = setup({ angle: 20, charge: 1 });
+  // True rates that record about 6 kHz and 4 kHz: n = m / (1 − mτ).
+  const at = (recorded) => generateMeasurement({ ...s, current: currentFor(s, recorded / (1 - recorded * 10e-6)) }, seeded(31));
+  const high = at(6000);
+  const low = at(4000);
+  close(high.counts / high.beamTime, 6000, 0.01, 'recorded rate, high');
+  close(low.counts / low.beamTime, 4000, 0.01, 'recorded rate, low');
+  assert.equal(high.rateHigh, true);
+  assert.equal(low.rateHigh, false);
 });

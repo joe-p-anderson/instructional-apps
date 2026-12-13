@@ -12,10 +12,18 @@
 //       pair. get/set act on the slider in use; onChange(K) fires on a student's change (and on
 //       set), not when use() moves K: the machine or beam change that called use() reports it.
 //       Lock locks every slider; hide hides them all.
+//   segmented({ id, label, options: [{ value, label, title }], value, read, onChange }) -> Control
+//       one of a few buttons pressed (aria-pressed), for the collimator: read(v) -> value | null.
+//   currentControl({ value, onChange }) -> Control
+//       The beam current, id 'current', nA: a range over ../apparatus.js CURRENTS' 1-2-5 log steps
+//       (one arrow-key press, one step) with the current read out beside its label ('20 pA',
+//       ../format.js currentName). set(v) takes any current in range, moved to the nearest step
+//       (readCurrent); get() is the step's nA.
 
 import { createControl } from '../../framework/v1/control.js';
 import { h, slider } from '../../framework/v1/ui-kit.js';
-import { K_RANGE, K_START, MACHINES, readK } from './apparatus.js';
+import { CURRENTS, K_RANGE, K_START, MACHINES, readCurrent, readK } from './apparatus.js';
+import { currentName } from './format.js';
 
 export function steppedSlider(opts, read) {
   const ctl = slider({ ...opts, onChange: (v) => {
@@ -61,4 +69,46 @@ export function kControl({ machine, beam, value, onChange }) {
     try { active.set(carried); } finally { moving = false; }
   };
   return ctl;
+}
+
+export function segmented({ id, label, options, value, read, onChange }) {
+  let current = value;
+  const buttons = options.map((o) => {
+    const b = h('button', { type: 'button', class: 'fw-button rf-seg', title: o.title ?? null }, o.label);
+    b.addEventListener('click', () => set(o.value));
+    return [o.value, b];
+  });
+  const el = h('div', { class: 'rf-segs-row' }, h('span', { class: 'rf-control-label' }, label),
+    h('div', { class: 'rf-segs', role: 'group', 'aria-label': label }, ...buttons.map(([, b]) => b)));
+  const refresh = () => buttons.forEach(([v, b]) => b.setAttribute('aria-pressed', String(v === current)));
+  function set(v) { const r = read(v); if (r === null) return; current = r; refresh(); onChange(current); }
+  refresh();
+  return createControl({ id, label, el, get: () => current, set });
+}
+
+export function currentControl({ value, onChange }) {
+  let current = readCurrent(value) ?? 1;
+  const name = 'Beam current';
+  const shown = h('span', { class: 'rf-current-value', 'aria-hidden': 'true' });
+  const range = h('input', { type: 'range', class: 'fw-range', min: 0, max: CURRENTS.length - 1, step: 1, 'aria-label': name });
+  const el = h('div', { class: 'rf-current' },
+    h('div', { class: 'rf-current-head' }, h('span', { class: 'rf-control-label' }, name), shown),
+    range,
+    h('div', { class: 'rf-current-scale', 'aria-hidden': 'true' }, h('span', {}, currentName(CURRENTS[0])), h('span', {}, 'log steps'),
+      h('span', {}, currentName(CURRENTS.at(-1)))));
+  const render = () => {
+    range.value = String(CURRENTS.indexOf(current));
+    range.setAttribute('aria-valuetext', currentName(current));
+    shown.textContent = currentName(current);
+  };
+  function set(v) {
+    const r = readCurrent(v);
+    if (r === null) return;
+    current = r;
+    render();
+    onChange(current);
+  }
+  range.addEventListener('input', () => set(CURRENTS[Number(range.value)]));
+  render();
+  return createControl({ id: 'current', label: name, el, get: () => current, set });
 }
