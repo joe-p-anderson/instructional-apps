@@ -59,6 +59,8 @@ import { angleText, lengthText } from '../trajectory-format.js';
 import { createTrajectoryView } from '../trajectory-view.js';
 import { createThetaPlot } from '../theta-plot.js';
 import { canvasSnapshot, redrawOnResize, toolStyles } from '../draw.js';
+import { optionsOf, segmented } from '../controls.js';
+import { deg, numberIn, oneOf } from '../units.js';
 
 export const id = 'trajectories';
 export const title = 'Trajectories';
@@ -94,20 +96,16 @@ const STATE_INFO = {
   touching: { label: 'The shot reaches the nucleus (r_min < R)', unit: '' },
 };
 
-const num = (v) => (v === null || v === '' || typeof v === 'boolean' ? NaN : Number(v));
-const inRange = (v, lo, hi) => { const n = num(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
-const oneOf = (table) => (v) => (typeof v === 'string' && Object.hasOwn(table, v) ? v : null);
 const readBeam = oneOf(BEAMS);
 const readTarget = oneOf(TARGETS);
 const readModel = oneOf(MODELS);
 const readFrame = oneOf(FRAMES);
 const readShot = oneOf(SHOTS);
-const readK = (v) => inRange(v, ...K_RANGE);
-const readB = (v) => inRange(v, 0, ZOOM.max);
-const readZoom = (v) => inRange(v, ZOOM.min, ZOOM.max);
+const readKInRange = (v) => numberIn(v, ...K_RANGE);
+const readB = (v) => numberIn(v, 0, ZOOM.max);
+const readZoom = (v) => numberIn(v, ZOOM.min, ZOOM.max);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const fieldText = (b) => String(Number(b.toPrecision(3)));
-const deg = (rad) => (rad * 180) / Math.PI;
 const smooth = (f) => f * f * (3 - 2 * f);
 
 /** The points of a path up to time t, the last one interpolated to t. */
@@ -126,30 +124,6 @@ function timeInBox(pts, hw, hh) {
   let first = -1; let last = -1;
   for (let i = 1; i < pts.length; i++) if (meets(pts[i - 1], pts[i])) { if (first < 0) first = i - 1; last = i; }
   return first < 0 ? null : [pts[first].t, pts[last].t];
-}
-
-/** A segmented Control: one of a few buttons pressed, with its name in front. */
-function segmented({ id: cid, label, options, value, read, onChange }) {
-  let current = value;
-  const buttons = Object.entries(options).map(([v, text]) => {
-    const btn = h('button', { type: 'button', class: 'rf-seg-btn' }, text);
-    btn.addEventListener('click', () => set(v));
-    return [v, btn];
-  });
-  const el = h('div', { class: 'rf-seg', role: 'group', 'aria-label': label }, h('span', { class: 'rf-seg-name' }, label), ...buttons.map(([, btn]) => btn));
-  const refresh = () => buttons.forEach(([v, btn]) => btn.setAttribute('aria-pressed', String(v === current)));
-  function set(v, { quietly = false } = {}) {
-    const r = read(v);
-    if (r === null || r === current) return;
-    current = r;
-    refresh();
-    if (!quietly) onChange(current);
-  }
-  refresh();
-  const ctl = createControl({ id: cid, label, el, get: () => current, set: (v) => set(v),
-    onLock: (on) => buttons.forEach(([, btn]) => { btn.disabled = on; }) });
-  ctl.setQuietly = (v) => set(v, { quietly: true });
-  return ctl;
 }
 
 export function mount(container, setup = {}) {
@@ -171,7 +145,7 @@ export function mount(container, setup = {}) {
   const target = select({ id: 'target', name: 'Target nucleus', options: Object.entries(TARGETS).map(([value, t]) => ({ value, label: `${t.name} (${value})` })),
     value: readTarget(setup?.target) ?? DEFAULTS.target, onChange: onSetup });
   const K = slider({ id: 'K', name: 'K', label: '<i>K</i>', unit: 'MeV', min: K_RANGE[0], max: K_RANGE[1], log: true,
-    value: readK(setup?.K) ?? DEFAULTS.K, reset: DEFAULTS.K, decimals: 2, onChange: onSetup });
+    value: readKInRange(setup?.K) ?? DEFAULTS.K, reset: DEFAULTS.K, decimals: 2, onChange: onSetup });
 
   const field = h('input', { type: 'number', class: 'fw-number rf-b-field', min: 0, step: 'any', 'aria-label': 'b (fm)' });
   field.addEventListener('input', () => { const v = readB(field.value); if (v !== null) setB(v, { typed: true }); });
@@ -198,11 +172,11 @@ export function mount(container, setup = {}) {
   const thetaLayer = layer('thetaLayer', 'θ readout and θ(b) plot', thetaOut);
   const rminLayer = layer('rminLayer', 'r_min readout', rminOut);
 
-  const modelCtl = segmented({ id: 'model', label: 'Target model', options: MODELS, value: readModel(setup?.model) ?? DEFAULTS.model, read: readModel,
+  const modelCtl = segmented({ id: 'model', label: 'Target model', options: optionsOf(MODELS), value: readModel(setup?.model) ?? DEFAULTS.model, read: readModel,
     onChange: (to) => { morph = { to, t0: performance.now() }; if (fired) fire(); else animate(); emit(); } });
-  const frameCtl = segmented({ id: 'frame', label: 'Frame', options: FRAMES, value: readFrame(setup?.frame) ?? DEFAULTS.frame, read: readFrame,
+  const frameCtl = segmented({ id: 'frame', label: 'Frame', options: optionsOf(FRAMES), value: readFrame(setup?.frame) ?? DEFAULTS.frame, read: readFrame,
     onChange: () => { draw(); emit(); } });
-  const shotCtl = segmented({ id: 'shot', label: 'Shot', options: SHOTS, value: 'single', read: readShot,
+  const shotCtl = segmented({ id: 'shot', label: 'Shot', options: optionsOf(SHOTS), value: 'single', read: readShot,
     onChange: (kind) => { if (kind === 'sheet') fire(); else { fired = null; cancelAnimationFrame(frame); draw(); } } });
 
   // ── Displays ──
@@ -394,7 +368,7 @@ export function mount(container, setup = {}) {
     restore(saved = {}) {
       quiet = true;
       try {
-        for (const [key, control, read] of [['beam', beam, readBeam], ['target', target, readTarget], ['K', K, readK]]) {
+        for (const [key, control, read] of [['beam', beam, readBeam], ['target', target, readTarget], ['K', K, readKInRange]]) {
           const v = read(saved?.[key]);
           if (v !== null) control.set(v);
         }

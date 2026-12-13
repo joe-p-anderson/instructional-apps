@@ -21,11 +21,11 @@
 // The Mode decides what to draw; the physics is not here.
 
 import { escapeHtml, h } from '../../framework/v1/ui-kit.js';
+import { rad } from './units.js';
 
 const GRID = { W: 640, H: 472, cx: 310, cy: 278, R: 168 };
 const FLOOR_PX = 13;
 
-const rad = (d) => (d * Math.PI) / 180;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const JAW_GAP = Object.freeze({ wide: 9, medium: 5, narrow: 2 }); // the mockup's, drawn wider than to scale
 

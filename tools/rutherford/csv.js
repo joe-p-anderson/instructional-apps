@@ -23,12 +23,12 @@ const HEADER = Object.freeze([
   '# Counts are relative: no solid angle or areal density is given.',
 ]);
 
-const num = (x) => String(Number(x.toPrecision(6)));
+const sig6 = (x) => String(Number(x.toPrecision(6))); // 6 significant figures, no trailing zeros
 
 export function measurementsCsv(measurements) {
   const rows = measurements.map((m) => [
     m.n, MACHINES[m.machine].csv, BEAMS[m.beam].csv, m.K.toFixed(MACHINES[m.machine].kDecimals), m.foil,
-    m.thickness.toFixed(2), m.collimator, m.angle.toFixed(1), num(m.charge), num(m.current), num(m.beamTime),
+    m.thickness.toFixed(2), m.collimator, m.angle.toFixed(1), sig6(m.charge), sig6(m.current), sig6(m.beamTime),
     m.counts, m.rateHigh ? 'yes' : 'no',
   ].join(','));
   return [...HEADER, CSV_COLUMNS.join(','), ...rows].join('\n') + '\n';

@@ -30,9 +30,8 @@
 // 1973), ch. III.
 
 import { HBAR_C_MEV_FM } from './particles.js';
+import { deg, rad } from './units.js';
 
-const rad = (d) => (d * Math.PI) / 180;
-const deg = (r) => (r * 180) / Math.PI;
 const EQUAL = 1e-9; // |g − 1| below this: equal masses
 
 export function kinematics(m1, m2, K) {
