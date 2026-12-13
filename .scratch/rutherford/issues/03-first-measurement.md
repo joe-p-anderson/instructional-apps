@@ -20,8 +20,9 @@ Spec: .scratch/rutherford/spec.md
   - `side` layout.
 - [ ] **Counting Controls:** machine fixed to RBS tandem, beam fixed to α²⁺, K over the tandem's α range, one Au thickness, arm angle 10–170° in 0.5° steps (with the small-angle note at the stop), preset charge, and **Take measurement**.
 - [ ] **Chamber drawing and instruments,** as ticket 01 decided, with the arm following the angle.
-- [ ] **Animation:** plays the hit list with the integrator and counter. Only one Measurement runs at a time.
-- [ ] **Measurement log:** row delete, Download CSV, Copy CSV.
+- [ ] **Animation:** plays the hit list with the integrator and counter, flashes capped at 25 per second of playback. Only one Measurement runs at a time: the Controls lock, and Take becomes **Stop (discard)**, which logs nothing. Instrument readouts keep a fixed width throughout (spec, Instruments).
+- [ ] **Measurement log:** on its own Display tab behind Chamber, with the badge, grouping and order the spec gives. Row delete, Download CSV, Copy CSV.
+- [ ] **Log plot:** counts ÷ beam charge against θ, ±√N bars, log/linear toggle, one colour per setup, hollow points for rate-high.
 - [ ] **State:** Counting Setup keys (`machine`, `beam`, `K`, `foil`, `thickness`, `angle`, `charge`), plus the published Measurements list. Measurements live in memory only, and a share link carries only Setup keys.
 - [ ] **Listings:** the tool list, the site index and the README under PHY 2300. Add **Measurement** to GLOSSARY.md.
 - [ ] **Node tests:**
@@ -32,6 +33,7 @@ Spec: .scratch/rutherford/spec.md
 - [ ] **Playwright Standalone spec** (new file):
   - both tabs load in order and the title is right;
   - a Measurement adds a log row;
+  - Stop (discard) adds no row;
   - deleting the row removes it;
   - Copy CSV gives the header and the row;
   - a share link carries only Setup keys, and a reload leaves no Measurements.

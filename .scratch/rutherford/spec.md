@@ -29,7 +29,7 @@ A new Tool, **Rutherford Scattering** (`rutherford`), with two Modes in history 
 
 - **Counting** is the modern Geiger–Marsden experiment, run as a Measurement series on an accelerator beamline.
   - The data come from "nature": real physics, including the effects that break Rutherford's formula.
-  - The Tool shows no model curves and no plot. Students log Measurements, export them as CSV and analyse them elsewhere (a spreadsheet, Python or paper), as in Muons.
+  - The Tool shows no model curves. Its one plot, on the log tab, shows counts ÷ beam charge against θ and divides out nothing else. Students log Measurements, export them as CSV and analyse them elsewhere (a spreadsheet, Python or paper), as in Muons.
   - The comparison stays Relative only: no solid angle or atoms/cm² is given.
 - **Trajectories** is the model. Students fire projectiles at a point nucleus, or at a Thomson atom, and see how impact parameter b sets the scattering angle θ and the closest approach r_min.
 
@@ -50,7 +50,18 @@ A new Tool, **Rutherford Scattering** (`rutherford`), with two Modes in history 
 - **Detector arm:** a rotating arm carries a silicon detector behind a collimator.
 - **Faraday cup:** behind the foil, collecting the unscattered beam.
 
-The mockup settles the drawing and where the Controls sit.
+**Mockup verdict** (ticket 01, `prototype/rutherford-counting-mockup` at `0e99904`):
+
+- **Drawing:** a line drawing in theme ink on white, like the other Tools' drawings.
+  - A side-view inset of the target ladder shows every slot, with the one in the beam marked.
+  - The angle scale has a tick every 5° and a label every 30°.
+  - The arm follows the angle Control, and a red bar marks the 10° stop.
+- **Controls column** (the framework's 250 px column), grouped by apparatus, with **Take measurement** at the bottom:
+  - **Accelerator:** machine, beam, K;
+  - **Target ladder:** foil;
+  - **Detector:** collimator, arm angle;
+  - **Beam charge:** preset charge, beam current.
+- **Display:** two tabs, **Chamber** and **Measurement log** (see Measurement log). Below the chamber sits an electronics rack strip with the instruments and the one-line detector description.
 
 **Machines and beam energy.** Machine picker: **RBS tandem** or **Cyclotron**. Beam picker: **p⁺, α²⁺, ¹²C⁶⁺, ¹⁶O⁸⁺**. Each beam is fully stripped, and its charge state is shown as part of its name. The beam energy K (lab kinetic energy) is set by a control whose range depends on the machine and the beam:
 
@@ -66,11 +77,14 @@ These ranges put each intended effect on exactly one machine:
 - **On the tandem:** ¹²C on C stays below the Coulomb barrier, where Mott interference is clean. α on C and α on Al break down within the tandem's range.
 - **On the cyclotron:** α on Au breaks down near 25 MeV, and diffraction on Cu shows near 40 MeV.
 
+The K slider steps by 0.05 MeV on the tandem and 1 MeV on the cyclotron.
+
 Accelerator internals (terminal voltage, stripping, RF) are hidden.
 
 **Target ladder.** Au (Z = 79), Ag (47), Cu (29), Al (13) and C (6), each in 2–3 thicknesses.
 
 - Each slot is labelled with its element and its thickness in µm, and nothing else: no density, no areal density.
+- The foil is picked from one select listing every slot as element plus thickness (e.g. "Au 0.10 µm").
 - Converting thickness to atoms/cm² (with density and molar mass) is the students' job, as it was for Geiger and Marsden.
 - Carbon is treated as pure ¹²C.
 - The thicknesses are chosen so the beam's mean energy loss in the foil stays under about 2% of K for p and α across their ranges (see Implementation Decisions). That means tens of nm for Au.
@@ -83,7 +97,7 @@ Accelerator internals (terminal voltage, stripping, RF) are hidden.
 **Detector arm.** 10° to 170° (lab), in 0.5° steps.
 
 - The beam pipe and the Faraday cup stop it going below 10°.
-- A note at the limit says that small-angle scattering is its own field, so the Tool doesn't go there.
+- A note says that small-angle scattering is its own field, so the Tool doesn't go there. It shows only when the arm is at the stop.
 
 **Collimator.** Three settings: Wide (±2.5°), Medium (±1°) and Narrow (±0.25°).
 
@@ -100,18 +114,32 @@ Accelerator internals (terminal voltage, stripping, RF) are hidden.
   - The Tool never says how many counts were lost. A student who sees the light retakes the Measurement at a lower current.
 - **Beam time:** the simulated beam time (charge ÷ current) runs on a clock and is logged. There is no budget: back-angle precision costs visible hours but never blocks a student.
 
+**Instruments.** In the rack strip under the chamber: the integrator (charge climbing to the preset, with a bar), the counter, the beam clock and the rate-high light.
+
+- **Fixed width:** no readout changes width while a Measurement plays, so nothing in the rack moves.
+  - The integrator counts in the preset's own unit, with four significant figures of the preset, zero-padded: `05.04 / 10.00 nC`, `0.0503 / 0.1000 µC`. It never switches unit partway.
+  - The counter is zero-padded to 7 digits.
+  - The beam clock's hours are zero-padded to the width of the Measurement's final beam time.
+- **After a Measurement:** the instruments keep showing its values until the next Take resets them.
+
 **Measurement playback.** Animation only, with no instant mode.
 
-- **What plays:** the integrator's charge climbs to the preset, the counter ticks up with a flash per hit, the beam clock runs, and the rate-high light shows when lit.
-- **Length:** grows with the simulated beam time, from about 2 s for quick Measurements to about 15 s for the slowest. That's just barely annoying, so students feel the cost of slow settings. The mockup tunes the exact curve.
+- **What plays:** the integrator's charge climbs to the preset, the counter ticks up with a flash per hit at the detector, the beam clock runs, and the rate-high light shows when lit.
+- **Flashes:** at most 25 per second of playback. Busier Measurements are thinned, while the counter still shows the full count.
+- **Length:** grows with the simulated beam time T, from 2 s to 15 s. That's just barely annoying, so students feel the cost of slow settings. The curve is an S-curve in log T: 2 s up to 1 min of beam time, 15 s from 3 h, and a smoothstep between (see Implementation Decisions).
+- **While it plays:** the Controls are locked, and Take becomes **Stop (discard)**. Stopping throws the Measurement away: no log row, so every row is a complete Measurement at its preset charge.
 - **When it ends:** the finished Measurement appends a row to the log.
 - **Randomness:** every Measurement draws fresh randomness, so repeats show real Poisson scatter.
 
-**Measurement log.** A table in the Controls column, one row per Measurement, as Muons does with Readings:
+**Measurement log.** A tab behind the chamber in the Display, full width, one row per Measurement, as Muons does with Readings:
 
-- **Columns:** number, machine, beam, K, foil element, foil thickness (µm), collimator, arm angle, preset charge, beam current, beam time, counts, and rate-high (yes/no: whether the light came on during it).
+- **Tab:** the tab's badge counts the rows and turns green when there are new ones. Take switches back to Chamber, so every Measurement plays in view.
+- **Columns:** number, machine, beam, K, foil element, foil thickness (µm), collimator, arm angle, preset charge, beam current, beam time, counts, and rate-high (yes/no: whether the light came on during it). All 13 fit at full width, with no sideways scrolling.
+- **Grouping:** a header row starts each new setup (beam, K, foil, collimator).
+- **Order:** newest at the bottom, the same order as the CSV. Rows that had the rate-high light on are marked in red.
 - **Deleting:** students can delete rows.
 - **Export:** **Download CSV** and **Copy CSV**.
+- **Plot:** above the table, counts ÷ beam charge against θ, with ±√N bars, a log/linear toggle and one colour per setup (beam, K, foil, collimator). Hollow points had the rate-high light on. Nothing else that sets the scattering is divided out: thickness, collimator, Z, z and K stay the students' job. No model curve is drawn.
 
 **Persistence.** Measurements live in memory (and in State) while the page is open and are lost on close; students keep their data by exporting the CSV, as in Muons. A share link carries only the Setup keys.
 
@@ -199,11 +227,13 @@ Accelerator internals (terminal voltage, stripping, RF) are hidden.
 50. As a student, I want the scale bar and the b range to follow the zoom, so that I always know what scale I'm looking at.
 51. As a student, I want the target to recoil on screen, so that I see momentum shared between projectile and target.
 52. As a student, I want to switch between the lab and centre-of-mass frames, so that I understand why a heavy beam can't backscatter off a light target.
-53. As a student on a narrow screen, I want the chamber, the Controls and the log still usable, so that I can work on a laptop.
+53. *(Moved to the framework tracker: [.scratch/framework-v1/issues/13-tool-grid-stacks-when-narrow.md](../framework-v1/issues/13-tool-grid-stacks-when-narrow.md).)*
 54. As an instructor, I want the Tool on the site index and in the README under PHY 2300, so that students can find it.
 55. As an instructor, I want the Counting data to come from a physics engine rather than hard-coded curves, so that the Tool answers "what if" questions honestly in lecture.
 56. As an instructor, I want the engine checked against published benchmarks, so that I can trust the breakdown and Mott results.
 57. As an instructor, I want a share link to open the Tool with a given Setup, so that I can hand out a starting point.
+58. As a student, I want a plot of my counts per beam charge against angle beside the log, so that I can watch my scan take shape and spot a bad row before I export.
+59. As a student, I want to stop a Measurement I started by mistake, so that a wrong setting doesn't cost me the full playback or leave a bad row.
 58. As an instructor, I want each Mode's State to publish its Setup, the Measurement log, the expected counts and the trajectory readouts, so that a later Activity can check students' work.
 59. As an instructor, I want b, θ and r_min to be Revealable layers, so that a later Activity can ask for a prediction before showing them.
 60. As an instructor, I want the Tool to support a surprise → model → test arc, so that I can build a history-ordered Activity later without changing the Tool.
@@ -245,10 +275,11 @@ There are two pure modules with no DOM, each its own test seam: the **nature eng
   - **Rate-high:** true if the recorded rate passed the light's threshold, about 5 kHz, set so losses are already a few % when the light comes on.
   - **Output:** recorded counts, beam time (charge ÷ current), the rate-high flag, and an ordered list of hit times for the animation, thinned to a drawable number when the rate is high.
   - **Randomness:** fresh for each Measurement in the Tool; injected and reproducible in tests.
-- **Playback length:** a function maps beam time to animation length: about 2 s minimum, rising with the logarithm of beam time to about 15 s for the slowest. The mockup tunes it.
+- **Playback length:** a function maps beam time T to animation length L, the mockup's S-curve: x = clamp(log₁₀(T / 60 s) / log₁₀ 180, 0, 1), L = 2 s + 13 s · x²(3 − 2x). So 2 s up to 1 min of beam time, 15 s from 3 h.
 - **CSV text:**
   - **Header block:** names the Tool and states that the data are relative (no solid angle or areal density given).
   - **Columns:** one row per Measurement, as a CSV header line: `measurement,machine,beam,K_MeV,foil,thickness_um,collimator,angle_deg,charge_uC,current_nA,beam_time_s,counts,rate_high`.
+  - **Beam names:** `p+`, `alpha2+`, `12C6+`, `16O8+`: ASCII, with the charge state, matching the on-screen names one to one.
 
 ### Classical model (Trajectories)
 
@@ -321,6 +352,7 @@ A good test checks behaviour through a public seam, not internals. There are thr
    - **Page:** both Mode tabs load, in order, and the title is right.
    - **Counting:**
      - A Measurement plays to the end and adds one log row with counts and beam time.
+     - Stop (discard) during a Measurement adds no row.
      - Deleting the row removes it.
      - Copy CSV gives text with the header and the row.
    - **Trajectories:** firing a single shot shows b, θ and r_min readouts, and State publishes them.
@@ -331,7 +363,8 @@ A good test checks behaviour through a public seam, not internals. There are thr
 ## Out of Scope
 
 - **Activities:** no guided Activity, Tasks, Conditions or Report for now. State publishes the values a later Activity needs, and the readouts are Revealable layers.
-- **Model overlays and plots in Counting:** no Rutherford or Thomson curves over the data, and no counts-versus-angle plot. Fitting happens outside the app.
+- **Model overlays in Counting:** no Rutherford or Thomson curves over the data. The log tab's plot shows only counts ÷ beam charge. Fitting happens outside the app.
+- **Narrow screens:** stacking the Controls above the Display on narrow frames is a framework change, tracked in framework-v1 issue 13, not here.
 - **Absolute cross-sections:** no solid angle and no areal density are given. Data are Relative only.
 - **Detector energy spectrum:** no pulse-height spectrum, energy gating or particle identification.
 - **Inelastic scattering and nuclear levels.**
