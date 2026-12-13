@@ -1,13 +1,16 @@
 // Rutherford Scattering Tool: the nature engine behind the Counting Mode (pure, no DOM; safe to
-// import from Node). Tested in tests/unit/rutherford/nature.test.js.
+// import from Node). Tested in tests/unit/rutherford/nature.test.js and partial-waves.test.js.
 //
 //   rutherford(z, Z, K, angle) -> fm²/sr     the analytic fixed-target formula, for reference
 //   cmCrossSection({ beam, foil, kin }, θcm) -> fm²/sr
-//       The CM cross-section for the beam to scatter to θcm (the target recoils to 180° − θcm).
-//       Point Coulomb for now, relativistic: (zZe² / 2 pCM βrel)² / sin⁴(θcm/2), which is
-//       (η/2k)²/sin⁴(θcm/2) with η = zZe²/ħv. kin is kinematics.js's for the beam at its energy.
-//       Ticket 06 replaces the body with the partial-wave sum (for ¹²C on ¹²C, symmetrised; see
-//       detectedParticles).
+//       The CM cross-section for the beam to scatter to θcm (the target recoils to 180° − θcm):
+//       |f(θcm)|², f the point-Coulomb amplitude plus a partial-wave sum with a smooth
+//       strong-absorption cutoff at the touching radius (see "The elastic amplitude" below); for
+//       identical nuclei (¹²C on C) symmetrised, counting both. Relativistic k and η: kin is
+//       kinematics.js's for the beam at its energy. Well below the barrier it is
+//       (η/2k)²/sin⁴(θcm/2), η = zZe²/ħv.
+//   coulombPhaseShift(ℓ, η) -> rad     σ_ℓ = arg Γ(ℓ + 1 + iη), not reduced mod 2π
+//   ABSORPTION_DIFFUSENESS_FM          δ, the absorption edge's width in closest approach, fm
 //   detectedParticles({ beam, foil, K, angle }) -> [{ particle, thetaCM, energy, sigma }]
 //       Every elastic particle that reaches a detector at lab angle `angle` (degrees) for a beam
 //       of lab energy K (MeV): particle 'beam' (one CM angle for a lighter beam, two branches for
@@ -15,7 +18,7 @@
 //       forward of 90° only). energy: its lab kinetic energy, MeV; sigma: its lab cross-section,
 //       fm²/sr (the CM cross-section × dΩcm/dΩlab). A particle slower than the detector's
 //       threshold, DETECTOR_MIN_MEV_PER_U, is not counted.
-//       Identical nuclei (¹²C on C) are summed classically, without interference, until ticket 06.
+//       Identical nuclei (¹²C on C): only 'beam', whose symmetrised cross-section counts both.
 //   crossSection({ beam, foil, K, angle }) -> fm²/sr     the detected particles' sum (the point value)
 //   solidAngle(collimator) -> sr                         the aperture's, internal, never shown
 //   windowCrossSection({ beam, foil, K, angle, collimator }) -> fm²/sr
@@ -31,7 +34,7 @@
 // so it isn't counted. Without it every foil's own slow recoils would swamp the forward angles;
 // every beam particle the Tool can send, and the recoils of the light foils, clear it.
 
-import { AVOGADRO, BEAMS, E2_MEV_FM, E_CHARGE_C, ELEMENTS } from './particles.js';
+import { AVOGADRO, BEAMS, E2_MEV_FM, E_CHARGE_C, ELEMENTS, HBAR_C_MEV_FM, touchingRadius } from './particles.js';
 import { COLLIMATORS } from './apparatus.js';
 import { kinematics } from './kinematics.js';
 import { meanEnergy } from './stopping.js';
@@ -45,9 +48,123 @@ export function rutherford(z, Z, K, angle) {
   return (z * Z * E2_MEV_FM / (4 * K)) ** 2 / Math.sin(rad(angle) / 2) ** 4;
 }
 
+// ── The Coulomb phase shifts ──
+// σ_ℓ = arg Γ(ℓ + 1 + iη). σ₀ comes from the complex log-gamma: shift z = 1 + iη up by N so that
+// |z + N| > 20, take Stirling's series there (its error below 1e-15 at that size), and come back
+// down with ln Γ(z) = ln Γ(z + N) − Σ ln(z + n). Higher ℓ by the recurrence σ_ℓ = σ_ℓ₋₁ + atan(η/ℓ).
+
+/** Im ln Γ(x + iy) for x > 0: arg Γ, continuous in y (not reduced mod 2π). */
+function argGamma(x, y) {
+  let shift = 0;
+  while (Math.hypot(x + shift, y) < 20) shift += 1;
+  let im = 0;
+  for (let n = 0; n < shift; n += 1) im -= Math.atan2(y, x + n);
+  const zx = x + shift;
+  const r2 = zx * zx + y * y;
+  const lnAbs = 0.5 * Math.log(r2);
+  const arg = Math.atan2(y, zx);
+  // Im[(z − ½) ln z − z] with ln z = lnAbs + i arg
+  im += (zx - 0.5) * arg + y * lnAbs - y;
+  // Stirling's series Σ B₂ₖ / (2k(2k − 1) z^(2k−1)): Im of 1/z^m = −sin(m·arg)/|z|^m
+  const B = [1 / 12, -1 / 360, 1 / 1260, -1 / 1680, 1 / 1188, -691 / 360360];
+  const absZ = Math.sqrt(r2);
+  B.forEach((c, k) => { const m = 2 * k + 1; im -= (c * Math.sin(m * arg)) / absZ ** m; });
+  return im;
+}
+
+/** The Coulomb phase shift σ_ℓ = arg Γ(ℓ + 1 + iη), radians (not reduced mod 2π). */
+export function coulombPhaseShift(l, eta) {
+  let sigma = argGamma(1, eta);
+  for (let n = 1; n <= l; n += 1) sigma += Math.atan(eta / n);
+  return sigma;
+}
+
+// ── The elastic amplitude ──
+// f(θ) = f_C(θ) + f_N(θ). The point-Coulomb amplitude is analytic (its partial-wave sum doesn't
+// converge):
+//   f_C(θ) = −η / (2k sin²(θ/2)) · exp(−iη ln sin²(θ/2) + 2iσ₀),
+// and the nuclear part is a partial-wave sum over the waves the nucleus absorbs:
+//   f_N(θ) = Σ (2ℓ + 1) e^{2iσ_ℓ} (S_ℓ − 1) P_ℓ(cos θ) / (2ik).
+// S_ℓ is real (pure absorption, no nuclear refraction), a smooth cutoff in the classical distance
+// of closest approach of the ℓ-th wave, r_ℓ = a + √(a² + (ℓ + ½)²/k²), a = η/k:
+//   S_ℓ = 1 / (1 + exp((R − r_ℓ)/δ)),
+// R the touching radius (particles.js touchingRadius, the one the classical model draws) and
+// δ = ABSORPTION_DIFFUSENESS_FM. Waves whose orbits reach inside R are absorbed; the grazing wave,
+// r_ℓ = R, has S = ½. Below the barrier every r_ℓ is far outside R and f_N vanishes. The edge's
+// 10–90 % width is 4.4 δ dℓ/dr: about 6 units of ℓ for α at 30 MeV on gold, more for heavy ions.
+// The waves (they don't depend on angle) are computed once per beam, foil and energy and cached.
+// For identical spin-0 nuclei (¹²C on C) the amplitude is symmetrised, f(θ) + f(π − θ), which
+// keeps only even ℓ, and counts both nuclei: the scattered one and the recoil.
+
+export const ABSORPTION_DIFFUSENESS_FM = 0.5;
+const NEGLIGIBLE = 36; // (r_ℓ − R)/δ past this, 1 − S_ℓ < 3e-16: the sum stops
+const CACHE_SIZE = 64;
+const waveCache = new Map();
+
+const identical = (beam, foil) => BEAMS[beam].z === ELEMENTS[foil].Z && BEAMS[beam].A === ELEMENTS[foil].A;
+
+/** The Setup's partial waves: { k, eta, sigma0, re, im }, re/im the nuclear sum's coefficients. */
+function partialWaves(beam, foil, kin) {
+  const key = `${beam}|${foil}|${kin.pCM}`;
+  let waves = waveCache.get(key);
+  if (waves) return waves;
+  const { k } = kin;
+  const eta = (BEAMS[beam].z * ELEMENTS[foil].Z * E2_MEV_FM) / (HBAR_C_MEV_FM * kin.betaRel);
+  const a = eta / k;
+  const R = touchingRadius(BEAMS[beam].A, ELEMENTS[foil].A);
+  const sigma0 = coulombPhaseShift(0, eta);
+  const re = []; const im = [];
+  let sigma = sigma0;
+  for (let l = 0; ; l += 1) {
+    if (l > 0) sigma += Math.atan(eta / l);
+    const lambda = (l + 0.5) / k;
+    const x = (a + Math.sqrt(a * a + lambda * lambda) - R) / ABSORPTION_DIFFUSENESS_FM;
+    if (x > NEGLIGIBLE) break;
+    // (2ℓ + 1)(S − 1) e^{2iσ} / (2ik), S − 1 = −1/(1 + e^x)
+    const m = -(2 * l + 1) / (2 * k * (1 + Math.exp(x)));
+    re.push(m * Math.sin(2 * sigma));
+    im.push(-m * Math.cos(2 * sigma));
+  }
+  waves = { k, eta, sigma0, re, im };
+  if (waveCache.size >= CACHE_SIZE) waveCache.delete(waveCache.keys().next().value);
+  waveCache.set(key, waves);
+  return waves;
+}
+
+/** f_C(θ) + f_N(θ), fm, as [re, im]; with `evenOnly`, f_N over even ℓ only, doubled. */
+function amplitude(waves, thetaCM, evenOnly = false) {
+  const { k, eta, sigma0, re, im } = waves;
+  const s2 = Math.sin(rad(thetaCM) / 2) ** 2;
+  const m = -eta / (2 * k * s2);
+  const phase = -eta * Math.log(s2) + 2 * sigma0;
+  let fr = m * Math.cos(phase);
+  let fi = m * Math.sin(phase);
+  const x = Math.cos(rad(thetaCM));
+  let p0 = 1; let p1 = x; // P_ℓ₋₁, P_ℓ (upward recurrence)
+  for (let l = 0; l < re.length; l += 1) {
+    let p;
+    if (l === 0) p = 1;
+    else if (l === 1) p = x;
+    else { p = ((2 * l - 1) * x * p1 - (l - 1) * p0) / l; p0 = p1; p1 = p; }
+    if (evenOnly) { if (l % 2 === 0) { fr += 2 * re[l] * p; fi += 2 * im[l] * p; } }
+    else { fr += re[l] * p; fi += im[l] * p; }
+  }
+  return [fr, fi];
+}
+
+/**
+ * The CM cross-section (fm²/sr) |f(θcm)|², symmetrised for identical nuclei:
+ * |f_C(θ) + f_C(π − θ) + f_N,even(θ)|², which counts both nuclei.
+ */
 export function cmCrossSection({ beam, foil, kin }, thetaCM) {
-  const a = (BEAMS[beam].z * ELEMENTS[foil].Z * E2_MEV_FM) / (2 * kin.pCM * kin.betaRel);
-  return a * a / Math.sin(rad(thetaCM) / 2) ** 4;
+  const waves = partialWaves(beam, foil, kin);
+  if (!identical(beam, foil)) {
+    const [fr, fi] = amplitude(waves, thetaCM);
+    return fr * fr + fi * fi;
+  }
+  const [ar, ai] = amplitude(waves, thetaCM, true);
+  const [br, bi] = amplitude({ ...waves, re: [], im: [] }, 180 - thetaCM);
+  return (ar + br) ** 2 + (ai + bi) ** 2;
 }
 
 export function detectedParticles({ beam, foil, K, angle }) {
@@ -55,7 +172,7 @@ export function detectedParticles({ beam, foil, K, angle }) {
   const system = { beam, foil, kin };
   const found = kin.toCm(angle).map((cm) => ({ particle: 'beam', thetaCM: cm, energy: kin.beamEnergy(cm),
     sigma: cmCrossSection(system, cm) * kin.jacobian(cm) }));
-  const recoil = kin.recoilCm(angle);
+  const recoil = identical(beam, foil) ? null : kin.recoilCm(angle);
   if (recoil !== null) found.push({ particle: 'recoil', thetaCM: recoil, energy: kin.recoilEnergy(recoil),
     sigma: cmCrossSection(system, recoil) * kin.recoilJacobian(recoil) });
   const nucleons = { beam: BEAMS[beam].A, recoil: ELEMENTS[foil].A };

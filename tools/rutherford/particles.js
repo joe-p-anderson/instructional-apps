@@ -18,7 +18,11 @@
 //       energy, MeV. Ids: 'Au', 'Ag', 'Cu', 'Al', 'C'.
 //   touchingRadius(beamA, targetA) -> fm   R = 1.2(A_beam^⅓ + A_target^⅓) + 2 fm: the two nuclear radii plus about
 //       2 fm for the strong force's reach. The classical model draws it; the nature engine's
-//       strong-absorption cutoff (ticket 06) takes its grazing ℓ from it.
+//       strong-absorption cutoff takes its grazing ℓ from it.
+//   TOUCHING_RADIUS    { r0: 1.2, reach: 2 } fm: R's tunable parameters, R = r0(A₁^⅓ + A₂^⅓) + reach.
+//       Pinned by the nature engine's benchmarks (tests/unit/rutherford/partial-waves.test.js:
+//       Farwell & Wegner's onset, the quarter point, diffraction spacing); the classical model
+//       draws the same R.
 //
 // Nuclear rest energies: the atomic mass (AME2020, M. Wang et al., Chin. Phys. C 45, 030003
 // (2021)) × 931.49410242 MeV/u, less Z electron masses (0.51099895 MeV), plus the electrons'
@@ -62,4 +66,5 @@ export const ELEMENTS = Object.freeze({
  * Closer than R, Rutherford scattering no longer applies. The classical model draws it and stops
  * a path there; the nature engine's strong-absorption cutoff takes its grazing ℓ from it.
  */
-export const touchingRadius = (beamA, targetA) => 1.2 * (Math.cbrt(beamA) + Math.cbrt(targetA)) + 2;
+export const TOUCHING_RADIUS = Object.freeze({ r0: 1.2, reach: 2 });
+export const touchingRadius = (beamA, targetA) => TOUCHING_RADIUS.r0 * (Math.cbrt(beamA) + Math.cbrt(targetA)) + TOUCHING_RADIUS.reach;
