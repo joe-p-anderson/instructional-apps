@@ -39,11 +39,14 @@ async function open(page, tool) {
   await page.waitForFunction(() => window.toolHost);
 }
 
-/** Every Mode tab of the Standalone page, or [null] for a page with one unlabelled panel. */
-const modeTabs = async (page) => {
-  const n = await page.getByRole('tab').count();
+/** Every tab in `tabs` (a locator), by index, or [null] for a page with one unlabelled panel. */
+const modeTabs = async (tabs) => {
+  const n = await tabs.count();
   return n ? [...Array(n).keys()] : [null];
 };
+
+/** The Standalone page's Mode tabs (the frame's tab row, not tabs inside a Display). */
+const toolModeTabs = (page) => page.locator('.fw-tabs').getByRole('tab');
 
 /** The visible Display area's overflow in px (scrollHeight − clientHeight); ≤ 0 means it fits. */
 const overflow = (page) => page.locator('.fw-displays:visible').evaluate((e) => e.scrollHeight - e.clientHeight);
@@ -59,10 +62,10 @@ async function setDisplayWidth(page, width) {
 for (const tool of TOOLS) {
   test(`${tool}: no Display scrolls inside itself and its text meets the floor`, async ({ page }) => {
     await open(page, tool);
-    for (const tab of await modeTabs(page)) {
+    for (const tab of await modeTabs(toolModeTabs(page))) {
       await page.setViewportSize({ width: 1366, height: 768 });
-      if (tab !== null) await page.getByRole('tab').nth(tab).click();
-      const mode = tab === null ? tool : `${tool} / ${await page.getByRole('tab').nth(tab).textContent()}`;
+      if (tab !== null) await toolModeTabs(page).nth(tab).click();
+      const mode = tab === null ? tool : `${tool} / ${await toolModeTabs(page).nth(tab).textContent()}`;
       await settle(page);
       expect(await overflow(page), `${mode} at 1366×768`).toBeLessThanOrEqual(0);
       expect(await smallText(page), `${mode}: Display text under ${TEXT_FLOOR} px`).toEqual([]);
@@ -96,7 +99,7 @@ for (const url of ACTIVITIES) {
     await page.waitForFunction(() => window.activityHost);
     await page.getByRole('textbox', { name: 'Your name' }).fill('Ada Lovelace');
     await page.getByRole('button', { name: 'Start' }).click();
-    for (const tab of await modeTabs(page)) {
+    for (const tab of await modeTabs(page.getByRole('tab'))) {
       if (tab !== null) await page.getByRole('tab').nth(tab).click();
       const part = tab === null ? url : `${url} / ${await page.getByRole('tab').nth(tab).textContent()}`;
       await settle(page);

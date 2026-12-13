@@ -13,6 +13,7 @@ export const TOOLS = Object.freeze([
   { id: 'muons', title: 'Muon Time Dilation' },
   { id: 'oscilloscope', title: 'Oscilloscope' },
   { id: 'phasors', title: 'Phasors and Impedance' },
+  { id: 'rutherford', title: 'Rutherford Scattering' },
   { id: 'semiconductors', title: 'Bands and Junctions' },
   { id: 'spacetime', title: 'Spacetime Diagrams' },
   { id: 'vernier', title: 'Vernier Caliper' },
