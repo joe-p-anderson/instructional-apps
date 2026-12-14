@@ -23,9 +23,9 @@
 //   ../layers.js). They follow b live while aiming (dragging or typing), then read the fired
 //   single shot (the same b); "—" for a sheet.
 //   On the view: 'zoom' (the + / − buttons; the scroll wheel or a pinch works too).
-//   The b handle on the view is mouse and touch only, not a Control of its own: it is part of
-//   'b' (locking or hiding 'b' locks or hides it). Dragging it sets b and updates the field live;
-//   releasing fires.
+//   The b handle on the view (the top tick of the b bracket) is mouse and touch only, not a
+//   Control of its own: it is part of 'b' (locking or hiding 'b' locks or hides it). Dragging it
+//   sets b and updates the field live; releasing fires.
 // Toolbar above the view, each a segmented Control: 'model' (Target model: Point nucleus /
 //   Thomson atom; switching animates the Thomson sphere collapsing to the nucleus, or back, and
 //   fires again), 'frame' (Frame: Lab / CM; the shot on the view redraws in the new frame) and
@@ -38,8 +38,8 @@
 //   top-right and the touching banner top-centre ("reaches the nucleus: Rutherford no longer
 //   applies"), shown when a fired shot touches: its path ends on R, the projectile a disk
 //   touching the nucleus disk. A sheet is SHEET_N projectiles evenly across the visible b range,
-//   flown as a wavefront leaving faint trails (about 4.2 s); one target stands fixed at the
-//   origin for all of them, with the note "each path is a separate nucleus; recoil shown in
+//   flown as a wavefront leaving faint trails (about 4.2 s); a zoom redraws it at once, finished,
+//   across the new range (mid-flight too). One target stands fixed at the origin for all of them, with the note "each path is a separate nucleus; recoil shown in
 //   Single shot". 'plot' (../theta-plot.js): θ against b over the visible half-height in the
 //   current frame and model, inset bottom-right, with the single shot as a dot.
 // A single shot stays drawn until b changes (then the view aims again, the readouts following b);
@@ -156,7 +156,7 @@ export function mount(container, setup = {}) {
     h('label', { class: 'rf-b-label' }, h('i', {}, 'b'), h('span', { class: 'fw-unit' }, ' (fm)'), field), fireBtn.el);
   const bCtl = createControl({ id: 'b', label: 'b (fm)', el: h('div', { class: 'rf-b-control' }, bRow), get: () => b,
     set: (v) => { const r = readB(v); if (r !== null) setB(r); },
-    onLock: (on) => view.lockHandle(on), onHide: (hidden) => view.showHandle(!hidden) });
+    onLock: (on) => { view.lockHandle(on); draw(); }, onHide: (hidden) => { view.showHandle(!hidden); draw(); } });
 
   const readout = (name, html) => {
     const value = h('span', { class: 'fw-metric-value', role: 'status', 'aria-label': name }, '—');
@@ -195,7 +195,7 @@ export function mount(container, setup = {}) {
     toolStylesheet(new URL('../rutherford.css', import.meta.url)),
     h('div', { class: 'fw-controls' },
       section('Projectile and target', beam.el, target.el, K.el),
-      section('Fire', bCtl.el, h('p', { class: 'fw-hint rf-b-hint' }, 'or drag the projectile on the view; releasing fires')),
+      section('Fire', bCtl.el, h('p', { class: 'fw-hint rf-b-hint' }, 'or drag the blue end of the b bracket on the view; releasing fires')),
       section('Readouts', thetaOut.el, rminOut.el)),
     h('div', { class: 'fw-displays rf-traj-displays' }, toolbar, view.el));
   container.append(root);
@@ -231,7 +231,8 @@ export function mount(container, setup = {}) {
   function setZoom(v) {
     zoom = clamp(v, ZOOM.min, ZOOM.max);
     if (b > zoom) { b = zoom; field.value = fieldText(b); if (fired?.kind === 'single') fired = null; }
-    if (fired?.kind === 'sheet') fired = null; // the sheet spans the old view: fire again for this one
+    // The sheet spans the view's b range: redraw it for this one, finished, with no wavefront.
+    if (fired?.kind === 'sheet') fired = { ...fired, t0: -Infinity };
     draw();
     emit();
   }

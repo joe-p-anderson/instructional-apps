@@ -148,10 +148,10 @@ Accelerator internals (terminal voltage, stripping, RF) are hidden.
 **Mockup verdict** (ticket 02, `prototype/rutherford-trajectories-mockup` at `dc672f4`):
 
 - **Toolbar** above the view: model (Point nucleus / Thomson atom), frame (Lab / CM) and shot (Single / Sheet). Switching the model animates the Thomson sphere collapsing to a point, and back.
-- **On the view:** + / − zoom buttons top-right, the touching banner top-centre, the scale bar bottom-centre, and the θ(b) inset bottom-right. The left edge stays clear for the drag handle.
+- **On the view:** + / − zoom buttons top-right, the touching banner top-centre, the scale bar bottom-centre, and the θ(b) inset bottom-right. The left edge stays clear for the b bracket and its handle.
 - **Controls column:** beam, target nucleus, K, the b field, Fire, and the θ and r_min readouts.
-- **Single shot:** drag the projectile on the view to set b; releasing fires. Or type b in the field: typing moves the handle, and Enter or Fire fires. Dragging updates the field live. The field and Fire are the keyboard route; the handle is mouse and touch only.
-- **Sheet:** an animated wavefront of particles, leaving faint trails.
+- **Single shot:** drag the handle (the blue top end of the b bracket at the view's left edge; ticket 09 replaced the projectile disk, since zoomed in the path has bent before it enters the view) to set b; releasing fires. Or type b in the field: typing moves the handle, and Enter or Fire fires. Dragging updates the field live. The field and Fire are the keyboard route; the handle is mouse and touch only.
+- **Sheet:** an animated wavefront of particles, leaving faint trails. A zoom redraws the sheet across the new range at once, finished (ticket 09).
 - **Touching:** a flag banner over the view, and the projectile drawn as a disk touching the nucleus disk where the path ends.
 
 **Controls.** Its own beam picker (p, α, ¹²C, ¹⁶O), target nucleus picker (Au, Ag, Cu, Al, C) and K control.

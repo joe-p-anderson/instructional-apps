@@ -303,11 +303,16 @@ test('typing b aims without firing, and θ and r_min follow it live; Enter fires
   await expect(thetaReadout(p)).toHaveText(labThetaText(s));
 });
 
-test('dragging the projectile on the view sets b live in the field, and releasing fires', async ({ page }) => {
+test('dragging the b bracket\'s handle on the view sets b live in the field, and releasing fires', async ({ page }) => {
   const p = await trajectories(page);
   const handle = p.locator('.rf-b-handle');
   // Mouse and touch only: the keyboard route is the b field and Fire.
   await expect(handle).toHaveAttribute('aria-hidden', 'true');
+  // An invisible touch target over the bracket's top tick, not a disk on the path.
+  const target = await handle.boundingBox();
+  expect(target.width).toBeGreaterThanOrEqual(44);
+  expect(target.height).toBeGreaterThanOrEqual(44);
+  expect(await handle.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   expect(await handle.getAttribute('tabindex')).toBeNull();
   const before = (await state(page, 'trajectories')).b;
   const box = await handle.boundingBox();
@@ -409,6 +414,28 @@ test('a sheet fires parallel projectiles across the view, with the separate-nucl
   await expect(p.getByText('each path is a separate nucleus; recoil shown in Single shot')).toBeVisible();
   await toolbarButton(p, 'Shot', 'Single').click();
   await expect(p.getByText('each path is a separate nucleus; recoil shown in Single shot')).toBeHidden();
+});
+
+/** How many pixels of the view's upper-left quarter are tinted blue (the sheet's faint trails). */
+const bluePixels = (p) => p.locator('.rf-view-canvas').evaluate((c) => {
+  const d = c.getContext('2d').getImageData(0, 0, c.width / 2, c.height / 2).data;
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 2] - d[i] > 6) n++; // bluer than the warm paper
+  return n;
+});
+
+test('zooming redraws a sheet across the new range at once, without firing again', async ({ page }) => {
+  const p = await trajectories(page);
+  await toolbarButton(p, 'Shot', 'Sheet').click();
+  await p.getByRole('button', { name: 'Zoom out' }).click(); // mid-flight: straight to the finished sheet
+  expect(await state(page, 'trajectories')).toMatchObject({ zoom: 200 });
+  // Read once, not polled: the finished sheet is drawn by the zoom itself. (About 16 000 then,
+  // about 1 000 early in a wavefront, about 600 for an empty view.)
+  expect(await bluePixels(p)).toBeGreaterThan(5000);
+  await p.getByRole('button', { name: 'Zoom in' }).click();
+  await p.getByRole('button', { name: 'Zoom in' }).click();
+  expect(await bluePixels(p)).toBeGreaterThan(5000);
+  await expect(p.getByText('each path is a separate nucleus; recoil shown in Single shot')).toBeVisible();
 });
 
 test('model and frame come back from a share link', async ({ page }) => {

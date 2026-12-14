@@ -5,13 +5,16 @@
 //
 //   createTrajectoryView({ onDrag(b), onRelease(), onZoom(factor) }) -> { el, canvas, zoomButtons,
 //       draw(scene, colors), lockHandle(on), showHandle(on) }
-//     The b handle (.rf-b-handle) is a DOM disk at the left edge, mouse and touch only (no
-//     tabindex, aria-hidden: the keyboard route is the b field and Fire). Dragging it calls
-//     onDrag(b) with b clamped to 0…zoom; releasing calls onRelease(). The scroll wheel (or a
+//     The b handle is the b bracket's top tick, drawn blue at height b at the left edge; its
+//     .rf-b-handle is an invisible 44 px touch target over the tick, mouse and touch only (no
+//     tabindex, aria-hidden: the keyboard route is the b field and Fire). There is no disk on
+//     the path: b is the offset far upstream, and zoomed in the path has bent before it enters
+//     the view. Dragging it calls onDrag(b) with b clamped to 0…zoom; releasing calls onRelease().
+//     Locked, the tick is dimmed; hidden (by the b Control), it is drawn as a plain ink end. The scroll wheel (or a
 //     trackpad pinch, which arrives as a wheel event) over the view calls onZoom(factor), and the
 //     + / − buttons top-right call onZoom(0.5) and onZoom(2): factor multiplies the half-height.
 //     scene: { zoom (fm), b (fm),
-//              aim (a single shot: the b bracket and the handle show, and with no path the dashed
+//              aim (a single shot: the b bracket and its handle show, and with no path the dashed
 //              aiming line),
 //              R (fm) the touching circle about the target, or 0 for none (Thomson),
 //              target: { x, y (fm), radius (the nucleus's drawn radius, fm), sphere (the drawn
@@ -32,6 +35,7 @@ import { fontOf, label, prepCanvas } from '../../framework/v1/canvas.js';
 import { lengthText, scaleBarLength } from './trajectory-format.js';
 
 const HANDLE_X = 34; // px from the left edge: the b bracket and the handle
+const TICK = 9; // px: the handle tick's half-length
 const WHEEL_RATE = 0.0015; // half-height × e^(deltaY × rate) per wheel event
 export const TOUCHING_FLAG = 'reaches the nucleus: Rutherford no longer applies';
 const INSIDE_SPHERE = 'inside the Thomson sphere: charge spread evenly, nothing concentrated';
@@ -48,6 +52,7 @@ export function createTrajectoryView({ onDrag, onRelease, onZoom }) {
   let scale = 1; // px per fm, of the last drawing
   let dragging = null; // the pointer id
   let handleHidden = false; // by the b Control
+  let handleLocked = false; // by the b Control
 
   zoomIn.addEventListener('click', () => onZoom(0.5));
   zoomOut.addEventListener('click', () => onZoom(2));
@@ -181,7 +186,18 @@ export function createTrajectoryView({ onDrag, onRelease, onZoom }) {
       ctx.beginPath();
       ctx.moveTo(HANDLE_X, cy); ctx.lineTo(HANDLE_X, Y(scene.b));
       ctx.moveTo(HANDLE_X - 5, cy); ctx.lineTo(HANDLE_X + 5, cy);
+      if (handleHidden) { ctx.moveTo(HANDLE_X - 5, Y(scene.b)); ctx.lineTo(HANDLE_X + 5, Y(scene.b)); }
       ctx.stroke();
+      if (!handleHidden) {
+        // the handle: a thick blue tick at the bracket's top end
+        ctx.strokeStyle = colors.blue;
+        ctx.globalAlpha = handleLocked ? 0.4 : 1;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(HANDLE_X - TICK, Y(scene.b)); ctx.lineTo(HANDLE_X + TICK, Y(scene.b)); ctx.stroke();
+        ctx.lineCap = 'butt';
+        ctx.globalAlpha = 1;
+      }
       if (cy - Y(scene.b) > 24) label(ctx, 'b', HANDLE_X + 10, (cy + Y(scene.b)) / 2, { color: colors.ink, font: `italic ${font}`, align: 'left', W });
       handle.style.left = `${HANDLE_X}px`;
       handle.style.top = `${Y(scene.b)}px`;
@@ -204,7 +220,7 @@ export function createTrajectoryView({ onDrag, onRelease, onZoom }) {
 
   return {
     el, canvas, zoomButtons, draw,
-    lockHandle(on) { handle.toggleAttribute('data-locked', on); },
+    lockHandle(on) { handleLocked = on; handle.toggleAttribute('data-locked', on); },
     showHandle(on) { handleHidden = !on; handle.hidden = !on; },
   };
 }

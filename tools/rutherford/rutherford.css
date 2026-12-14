@@ -106,11 +106,12 @@
 .rf-tool .rf-toolbar { flex: none; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; font-size: 14px; }
 .rf-tool .rf-view { position: relative; background: var(--fw-paper); touch-action: none; }
 .rf-tool .rf-view-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* The b handle: an invisible 44 px touch target over the b bracket's top tick (drawn on the canvas). */
 .rf-tool .rf-b-handle {
-  position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; z-index: 2;
-  background: var(--fw-blue); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--fw-blue-dk); cursor: ns-resize; touch-action: none;
+  position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; z-index: 2;
+  background: transparent; cursor: ns-resize; touch-action: none;
 }
-.rf-tool .rf-b-handle[data-locked] { cursor: not-allowed; opacity: 0.5; }
+.rf-tool .rf-b-handle[data-locked] { cursor: not-allowed; }
 .rf-tool .rf-b-handle[hidden] { display: none; }
 .rf-tool .rf-banner {
   position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 120px);
