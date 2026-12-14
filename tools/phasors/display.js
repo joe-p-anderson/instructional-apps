@@ -1,6 +1,7 @@
 // Phasors Tool: the Display plumbing both Modes share (DOM; the canvas drawing itself is
-// ./draw.js; prepCanvas, redrawOnResize and canvasSnapshot are framework v1's canvas.js). A Mode keeps its plot frames in a `frames` object, { [displayKey]: frame | null },
-// null until that canvas is laid out.
+// ./draw.js, and prepCanvas, redrawOnResize and canvasSnapshot are framework v1's canvas.js).
+// A Mode keeps its plot frames in a `frames` object, { [displayKey]: frame | null }, null until
+// that canvas is laid out.
 //
 //   screenMapper(cv, frames, key) -> toScreen(x, y)   the Display contract's toScreen: the client
 //       position of plot point (x, y) on canvas cv, or null until it is laid out at its size

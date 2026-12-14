@@ -1,5 +1,5 @@
 /* Muon Time Dilation Tool: styles on top of the v1 theme, linked inside each Mode's root
-   (draw.js); every rule is scoped to .mu-tool. */
+   (framework v1's toolStylesheet); every rule is scoped to .mu-tool. */
 
 .mu-tool .mu-canvas { display: block; width: 100%; height: 100%; }
 

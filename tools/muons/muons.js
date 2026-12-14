@@ -8,10 +8,10 @@
 //
 // Each Mode is its own module in ./modes/ exporting { id, title, setupKeys, mount(container,
 // setup) }, whose mount returns a v1 ToolInstance. To add a Mode, write its module and list it in
-// MODES. Shared pieces: engine.js (the pure physics, no DOM: the main test seam), draw.js (canvas
-// plumbing and the stylesheet link), plot.js (the setup plots), controls.js (the Controls both
-// Modes share), exposure.js (the Exposure generator, pure), face.js (the scope face and photos),
-// exposure-player.js (the Exposure animation clock), photo-card.js (an Exposure's photo with its
+// MODES. Shared pieces: engine.js (the pure physics, no DOM: the main test seam), plot.js (the
+// setup plots), controls.js (the Controls both Modes share), exposure.js (the Exposure generator,
+// pure), face.js (the scope face and photos), exposure-player.js (the Exposure animation clock),
+// photo-card.js (an Exposure's photo with its
 // graticule, and its Readings table), csv.js (the Readings as CSV, pure), live.js (the live view's
 // trace stream, pure), live-player.js (its real-time loop), signal-flow.js and schematic.js (the
 // apparatus after Fig. 2). See each Mode module's header for its Setup, State,

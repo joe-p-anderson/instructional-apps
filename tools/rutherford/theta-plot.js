@@ -8,7 +8,7 @@
 //              bTouch (fm, 0 if none), frame ('lab' | 'cm': the θ axis says which),
 //              thetaMax (rad: the largest lab angle, drawn as a dashed line, or null),
 //              note (text over the plot, or null), shot: { b, theta, touching } | null }
-//     colors: draw.js/plot-theme colours ({ background, grid, axis, text, traces, font }).
+//     colors: plot-theme colours ({ background, grid, axis, text, traces, font }).
 
 import { h } from '../../framework/v1/ui-kit.js';
 import { fontOf, label, prepCanvas } from '../../framework/v1/canvas.js';

@@ -1,5 +1,5 @@
 /* Rutherford Scattering Tool: styles on top of the v1 theme, linked inside each Mode's root
-   (draw.js); every rule is scoped to .rf-tool. */
+   (framework v1's toolStylesheet); every rule is scoped to .rf-tool. */
 
 /* Controls column: sections by apparatus, one Control per line, Take at the bottom. */
 .rf-tool .fw-controls .fw-section > * + * { margin-top: 8px; }

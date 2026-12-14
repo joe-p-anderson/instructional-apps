@@ -19,6 +19,8 @@
 //       position of plot point (x, y) on cv, or null until frames[key] is laid out at its size
 //   paintSwatches(root, colors)               colours each .dd-swatch[data-color=key] with colors[key]
 
+import { fontOf } from '../../framework/v1/canvas.js';
+
 const PAD = { l: 58, r: 14, t: 12, b: 44 };
 
 function niceStep(span, ticks = 5) {
@@ -33,7 +35,6 @@ const tickText = (v, step) => {
   return (Math.abs(v) < step * 1e-6 ? 0 : v).toFixed(d).replace('-', '−');
 };
 
-const fontOf = (colors) => `${colors.font.size}px ${colors.font.family}`;
 const TITLE_PX = 15;
 const SUB = { scale: 0.7, drop: 0.3 }; // a subscript's size and how far it drops, as fractions of the size
 

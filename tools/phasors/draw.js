@@ -26,6 +26,8 @@
 //   niceFine(x)                                       the smallest of 1, 1.25, 1.5, 2, 2.5, 3, 4, 5,
 //                                                     6, 8 × 10ⁿ that is ≥ x (a finer niceStep)
 
+import { fontOf } from '../../framework/v1/canvas.js';
+
 const PAD = { l: 54, r: 12, t: 12, b: 44 };
 
 export function niceStep(span, ticks = 5) {
@@ -52,7 +54,6 @@ const tickText = (v, step) => {
   return s.replace('-', '−');
 };
 
-const fontOf = (colors) => `${colors.font.size}px ${colors.font.family}`;
 
 export function plotFrame(ctx, rect, xr, yr, opts) {
   const { colors, xTitle, yTitle, xFormat, yFormat, equal = false, y2 = null } = opts;
