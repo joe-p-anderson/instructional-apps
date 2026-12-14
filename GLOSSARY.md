@@ -49,12 +49,16 @@ One of a row of tabs at the top of a single Display, each bringing forward a dif
 _Avoid_: cell tab, sub-tab, pane tab
 
 **Panel layout**:
-How the page arranges a Tool's Controls and Displays and an Activity's Tasks: `side`, `strip` or `banner`. Fixed per Tool; an Activity cannot change it. When the screen is too narrow for the Tool's Display, `side` moves its Tasks into the Task drawer.
+How the page arranges a Tool's Controls and Displays and an Activity's Tasks: `side`, `strip` or `banner`. Fixed per Tool; an Activity cannot change it. When the screen is too narrow for the Tool's Display, `side` first moves its Tasks into the Task drawer, then `side` and `strip` move the Controls into the Controls bar.
 _Avoid_: theme, skin, template
 
 **Task drawer**:
 The narrow-screen home of a `side` layout's Tasks: a bar above the Display with the current Task's title, Submit and last result, which opens over the Display to show the whole current Task.
 _Avoid_: tasks panel, sidebar
+
+**Controls bar**:
+The narrow-screen home of a Tool's Controls, in Standalone mode and in an Activity: a bar above the Display naming each group of Controls (e.g. Accelerator, Detector), which opens one, some or all of the groups over the top of the Display. What is open is not State and is not saved.
+_Avoid_: controls drawer, toolbar, menu
 
 **Revealable layer**:
 A part of a Display that a Task can hide while it asks the student for that quantity and a later Task shows again (e.g. the resultant phasor, or Z_total). It is a Control, so Task hide and show lists act on it; hiding it hides its drawing and its readouts, while State keeps publishing its values.
