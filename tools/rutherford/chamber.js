@@ -5,6 +5,7 @@
 // rotates about the centre to the arm angle over an angle scale with a tick every 5° and a label
 // every 30°, and a red bar marks the arm's 10° stop. A side-view inset of the ladder, top left,
 // shows every slot, one row per element with its thicknesses in µm, and fills the one in the beam;
+// the chamber's title sits under it (above, it met the detector label with the arm near 90°);
 // it is left out when, at the label floor, it would reach the chamber wall or the chamber's title
 // (a narrow Display): the Foil select and the "Target ladder" label still name the slot.
 // The upper half belongs to the arm and its "Silicon detector" label (the arm sweeps 10–170°);
@@ -28,7 +29,7 @@
 import { escapeHtml, h } from '../../framework/v1/ui-kit.js';
 import { rad } from './units.js';
 
-const GRID = { W: 640, H: 472, cx: 310, cy: 278, R: 168 };
+const GRID = { W: 640, H: 472, cx: 310, cy: 262, R: 168 };
 const FLOOR_PX = 13;
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -77,7 +78,7 @@ function textBox(x, y, size, body, anchor = 'start') {
 
 /** The drawing on the 640 × 472 grid, as SVG markup; fs(base) is a label's size in grid units. */
 function picture(scene, p, fs) {
-  const { W, cx, cy, R } = GRID;
+  const { W, H, cx, cy, R } = GRID;
   const pt = (r, a) => [cx + r * Math.cos(rad(a)), cy - r * Math.sin(rad(a))];
   const text = (x, y, size, body, attrs = '') => `<text x="${x}" y="${y}" font-size="${fs(size)}" ${attrs}>${escapeHtml(body)}</text>`;
   const a = scene.angle;
@@ -95,8 +96,10 @@ function picture(scene, p, fs) {
   // The chamber
   parts.push(`<circle cx="${cx}" cy="${cy}" r="${R}" fill="${p.paper}" stroke="${p.wall}" stroke-width="4"/>`);
   const TITLE = 'scattering chamber (vacuum), top view';
-  parts.push(text(cx, cy - R - 12, 12, TITLE, `text-anchor="middle" fill="${p.dim}" font-style="italic"`));
-  const titleBox = textBox(cx, cy - R - 12, fs(12), TITLE, 'middle');
+  // Under the chamber: the top is the detector label's when the arm is near 90°.
+  const titleY = Math.min(cy + R + 8 + 0.8 * fs(12), H - 0.25 * fs(12));
+  parts.push(text(cx, titleY, 12, TITLE, `text-anchor="middle" fill="${p.dim}" font-style="italic"`));
+  const titleBox = textBox(cx, titleY, fs(12), TITLE, 'middle');
 
   // Angle scale: a tick every 5°, a label every 30°
   for (let d = 0; d <= 180; d += 5) {
