@@ -44,6 +44,10 @@ _Avoid_: knob, widget, input
 A view that renders the simulation for the student (plot, diagram, canvas).
 _Avoid_: graph, panel, view
 
+**Display tab**:
+One of a row of tabs at the top of a single Display, each bringing forward a different view in that Display's space (e.g. Plot and Readings, or Chamber and Measurement log). It only changes what the student is looking at: it is not a Control, so Tasks and Setups cannot act on it, and it is neither State nor saved.
+_Avoid_: cell tab, sub-tab, pane tab
+
 **Panel layout**:
 How the page arranges a Tool's Controls and Displays and an Activity's Tasks: `side`, `strip` or `banner`. Fixed per Tool; an Activity cannot change it. When the screen is too narrow for the Tool's Display, `side` moves its Tasks into the Task drawer.
 _Avoid_: theme, skin, template
