@@ -1,0 +1,19 @@
+# 09: Trajectories: the sheet survives zoom, and b is set by dragging the bracket
+
+Spec: .scratch/rutherford/spec.md
+
+**Status:** ready-for-agent
+
+**Blocked by:** none
+
+**What to fix:**
+- Zooming wipes a fired sheet. `setZoom()` in `tools/rutherford/modes/trajectories.js` sets `fired = null` for a sheet because the sheet spans the old view's b range, and every wheel tick counts, so the smallest scroll clears it.
+- The b handle sits on a path that doesn't go through it. b is the asymptotic offset, so the path is at height b only far upstream. Once the view is zoomed in past about d (≈ 45 fm for 5 MeV α on Au), Coulomb bending has started before the projectile enters the view, and the path misses the blue disk at the left edge.
+
+**Decisions (grilling, 2026-12-14):**
+- [ ] **Sheet on zoom:** any zoom change (buttons, wheel, pinch, `zoom` set through the Control or restore) refires the sheet for the new −zoom…+zoom range and draws it already finished, with no wavefront animation. A zoom while the wavefront is still flying jumps straight to the finished sheet for the new range. The single-shot behaviour is unchanged. Thomson sheets are integrated numerically: if wheel zooming stutters, coalesce the recompute to one per animation frame, but don't debounce it to idle.
+- [ ] **b bracket is the handle:** remove the blue disk (`.rf-b-handle` styling). The bracket (the vertical bar at `HANDLE_X` from the axis to b) gets a short horizontal tick at its top end, and that tick is the drag target, with an invisible hit area of about 44 × 44 px (an absolutely positioned element, still `aria-hidden`, mouse and touch only). Dragging sets b and the field live; releasing fires; lock and hide through the `b` Control work as now (locked: `not-allowed` cursor, dimmed tick). The dashed aiming line stays. The "b" label stays beside the bar.
+- [ ] Update the header comments in `trajectories.js` and `trajectory-view.js` (handle description; "zooming clears the sheet" → refires), and ticket 08's note if it is quoted in the spec.
+- [ ] **Tests (e2e, `tests/e2e/rutherford-standalone.spec.js`):** the drag test at about line 308 uses `.rf-b-handle`: keep the class on the new hit area, or update the locator. Add: fire a sheet, zoom out, and the sheet is still drawn (a view snapshot differs from an empty view, or expose a test hook) without pressing Fire again.
+
+## Comments
