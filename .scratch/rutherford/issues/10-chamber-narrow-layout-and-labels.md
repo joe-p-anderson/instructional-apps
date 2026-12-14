@@ -2,7 +2,7 @@
 
 Spec: .scratch/rutherford/spec.md
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Blocked by:** none
 
@@ -11,9 +11,17 @@ Spec: .scratch/rutherford/spec.md
 - At high arm angles (about 150–170°) the end-anchored "Silicon detector / … collimator" label lands on the beam pipe text at the upper left ("Beam pipe" and the machine name sit above the pipe).
 
 **Decisions (grilling, 2026-12-14):**
-- [ ] **Ladder inset hides when it would overlap.** This is a geometric test in `picture()`, not a width threshold: using the inset box already computed from `fs` (x0 − 6, 12, boxW, height), leave the inset out when that box meets the chamber wall (the circle of radius R + 4 about (cx, cy)) or the "scattering chamber (vacuum), top view" title box. Nothing replaces it: the Foil select and the "Target ladder / Au 0.05 µm" label already name the slot in the beam. Rejected: rotating the apparatus 90° on portrait (the inset stays text-sized, the beam would stop matching the Trajectories view's left-to-right, and there would be two sets of label rules); moving the inset into the DOM.
-- [ ] **All beam pipe text goes below the pipe:** "Beam pipe", the machine name, then the beam/K line, stacked from cy + 12 down. The upper half then belongs to the arm and its label (the arm sweeps 10–170° only), and the lower half to the beam and ladder labels. Check at the floor scale (a narrow Display) that the beam text block clears the "Target ladder" label at the lower left (cx − 40, cy + 50 +). If they touch, push the ladder label down or right, never back above the pipe.
-- [ ] Update the `chamber.js` header comment (the inset hides when it would overlap; where the beam labels are).
-- [ ] **Tests (e2e):** at a narrow viewport (the 375 px mobile preset) the chamber SVG has no "ladder, side view" text, and at desktop width it has. At angle 170° the bounding boxes of the "Silicon detector" text and the "Beam pipe" text don't intersect (`getBBox` / `getBoundingClientRect` on the SVG text nodes), at both widths.
+- [x] **Ladder inset hides when it would overlap.** This is a geometric test in `picture()`, not a width threshold: using the inset box already computed from `fs` (x0 − 6, 12, boxW, height), leave the inset out when that box meets the chamber wall (the circle of radius R + 4 about (cx, cy)) or the "scattering chamber (vacuum), top view" title box. Nothing replaces it: the Foil select and the "Target ladder / Au 0.05 µm" label already name the slot in the beam. Rejected: rotating the apparatus 90° on portrait (the inset stays text-sized, the beam would stop matching the Trajectories view's left-to-right, and there would be two sets of label rules); moving the inset into the DOM.
+- [x] **All beam pipe text goes below the pipe:** "Beam pipe", the machine name, then the beam/K line, stacked from cy + 12 down. The upper half then belongs to the arm and its label (the arm sweeps 10–170° only), and the lower half to the beam and ladder labels. Check at the floor scale (a narrow Display) that the beam text block clears the "Target ladder" label at the lower left (cx − 40, cy + 50 +). If they touch, push the ladder label down or right, never back above the pipe.
+- [x] Update the `chamber.js` header comment (the inset hides when it would overlap; where the beam labels are).
+- [x] **Tests (e2e):** at a narrow viewport (the 375 px mobile preset) the chamber SVG has no "ladder, side view" text, and at desktop width it has. At angle 170° the bounding boxes of the "Silicon detector" text and the "Beam pipe" text don't intersect (`getBBox` / `getBoundingClientRect` on the SVG text nodes), at both widths.
 
 ## Comments
+
+Implemented on branch `rutherford-09-11-view-and-panel-fixes`.
+
+- **Inset:** `picture()` computes the inset's box (as before, from `fs`) and returns without drawing it when the box's nearest point to the centre is within R + 4 or it meets the title's box. Text boxes are estimated at 0.55 em a character (`textBox`), the same estimate the detector label already used. At 1366 × 768 the inset shows; at 700 × 700 it is left out.
+- **Beam labels:** "Beam pipe", the machine and the beam/K line now stack below the pipe from cy + 12. If the "Target ladder" label's box meets theirs, it moves down below them, with the leader line following.
+- **Detector label:** past 100° its first line is also capped at cy − 14 − one line, so the second line ("… collimator") stays above the pipe.
+- **Tests (e2e):** "the chamber at 1366 / 700 px …" set the arm to 170° and compare the SVG text nodes' client boxes: the inset title is present or absent; the detector and ladder labels don't meet "Beam pipe" or the machine name; and "Beam pipe" is below "Silicon detector". The ticket asked for 375 px, but at 375 px the Standalone page leaves the Display only about 65 px wide (the narrow Tool grid, framework ticket 16), so 700 px is used as the narrow case.
+- **Left as it was:** below about 600 px of window the Display is about 260 px wide, and at the 13 px label floor the detector label crowds the chamber wall and the angle labels at some angles. That is the same narrow-grid problem; revisit once framework ticket 16 lands.

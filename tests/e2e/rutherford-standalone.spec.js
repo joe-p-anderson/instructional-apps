@@ -142,6 +142,33 @@ test('the log tab\'s text meets the 13 px floor', async ({ page }) => {
   expect(small).toEqual([]);
 });
 
+/** The chamber drawing's text boxes, CSS px: { text: { x0, y0, x1, y1 } }, the first of each text. */
+const chamberTexts = (counting) => counting.locator('.rf-chamber-svg').evaluate((svg) => {
+  const out = {};
+  for (const t of svg.querySelectorAll('text')) {
+    const r = t.getBoundingClientRect();
+    out[t.textContent] ??= { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom };
+  }
+  return out;
+});
+const overlap = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+for (const [width, height, inset] of [[1366, 768, true], [700, 700, false]]) {
+  test(`the chamber at ${width} px: the ladder inset ${inset ? 'shows' : 'is left out'}, and no label lands on another at 170°`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const counting = panel(page, 'counting');
+    await counting.getByRole('slider', { name: 'Arm angle θ' }).fill('170');
+    const texts = await chamberTexts(counting);
+    expect(Object.hasOwn(texts, 'ladder, side view (µm)')).toBe(inset);
+    const beam = ['Beam pipe', 'RBS tandem'].map((t) => texts[t]);
+    for (const det of ['Silicon detector', 'Wide collimator']) for (const b of beam) expect(overlap(texts[det], b)).toBe(false);
+    for (const lad of ['Target ladder', 'Au 0.05 µm']) for (const b of beam) expect(overlap(texts[lad], b)).toBe(false);
+    // The beam labels sit below the pipe: the upper half is the arm's.
+    expect(texts['Beam pipe'].y0).toBeGreaterThan(texts['Silicon detector'].y1);
+  });
+}
+
 test('Stop (discard) ends a Measurement without adding a row', async ({ page }) => {
   await open(page);
   const counting = panel(page, 'counting');

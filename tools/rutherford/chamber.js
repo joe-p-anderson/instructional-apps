@@ -4,7 +4,12 @@
 // and the Faraday cup ("→ integrator"); the detector arm (collimator jaws and silicon detector)
 // rotates about the centre to the arm angle over an angle scale with a tick every 5° and a label
 // every 30°, and a red bar marks the arm's 10° stop. A side-view inset of the ladder, top left,
-// shows every slot, one row per element with its thicknesses in µm, and fills the one in the beam.
+// shows every slot, one row per element with its thicknesses in µm, and fills the one in the beam;
+// it is left out when, at the label floor, it would reach the chamber wall or the chamber's title
+// (a narrow Display): the Foil select and the "Target ladder" label still name the slot.
+// The upper half belongs to the arm and its "Silicon detector" label (the arm sweeps 10–170°);
+// the beam pipe's labels (Beam pipe, the machine, the beam and K) sit below the pipe, with the
+// "Target ladder" label moved down past them if they would meet.
 //
 //   createChamber() -> { el, draw(scene), flash(), setColors(colors) }
 //     el      a .rf-chamber box holding the <svg>; it fills its parent
@@ -61,6 +66,15 @@ export function createChamber() {
   return { el, draw, flash, setColors(c) { colors = c; } };
 }
 
+/** Whether boxes { x0, y0, x1, y1 } a and b overlap. */
+const meets = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+/** A text's box (grid units), its width estimated at 0.55 em a character; anchor 'start' | 'middle' | 'end'. */
+function textBox(x, y, size, body, anchor = 'start') {
+  const w = 0.55 * size * body.length;
+  const x0 = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
+  return { x0, y0: y - size, x1: x0 + w, y1: y + 0.25 * size };
+}
+
 /** The drawing on the 640 × 472 grid, as SVG markup; fs(base) is a label's size in grid units. */
 function picture(scene, p, fs) {
   const { W, cx, cy, R } = GRID;
@@ -80,7 +94,9 @@ function picture(scene, p, fs) {
 
   // The chamber
   parts.push(`<circle cx="${cx}" cy="${cy}" r="${R}" fill="${p.paper}" stroke="${p.wall}" stroke-width="4"/>`);
-  parts.push(text(cx, cy - R - 12, 12, 'scattering chamber (vacuum), top view', `text-anchor="middle" fill="${p.dim}" font-style="italic"`));
+  const TITLE = 'scattering chamber (vacuum), top view';
+  parts.push(text(cx, cy - R - 12, 12, TITLE, `text-anchor="middle" fill="${p.dim}" font-style="italic"`));
+  const titleBox = textBox(cx, cy - R - 12, fs(12), TITLE, 'middle');
 
   // Angle scale: a tick every 5°, a label every 30°
   for (let d = 0; d <= 180; d += 5) {
@@ -131,12 +147,21 @@ function picture(scene, p, fs) {
 
   // Labels
   const line = (size) => fs(size) + 3;
-  parts.push(text(10, cy - 14 - line(12), 13, 'Beam pipe', `fill="${p.ink}"`));
-  parts.push(text(10, cy - 14, 12, scene.machineName, `fill="${p.dim}"`));
-  parts.push(`<text x="10" y="${cy + 12 + fs(13)}" font-size="${fs(13)}" fill="${p.ink}"><tspan font-weight="bold">${escapeHtml(scene.beamName)}</tspan> ${escapeHtml(`${scene.K} MeV`)}</text>`);
+  // The beam pipe's labels, all below the pipe: the upper half is the arm's.
+  const by1 = cy + 12 + fs(13); const by2 = by1 + line(12); const by3 = by2 + line(13);
+  const beamLine = `${scene.beamName} ${scene.K} MeV`;
+  parts.push(text(10, by1, 13, 'Beam pipe', `fill="${p.ink}"`));
+  parts.push(text(10, by2, 12, scene.machineName, `fill="${p.dim}"`));
+  parts.push(`<text x="10" y="${by3}" font-size="${fs(13)}" fill="${p.ink}"><tspan font-weight="bold">${escapeHtml(scene.beamName)}</tspan> ${escapeHtml(`${scene.K} MeV`)}</text>`);
+  const union = (...bs) => ({ x0: Math.min(...bs.map((q) => q.x0)), y0: Math.min(...bs.map((q) => q.y0)),
+    x1: Math.max(...bs.map((q) => q.x1)), y1: Math.max(...bs.map((q) => q.y1)) });
+  const beamBox = union(textBox(10, by1, fs(13), 'Beam pipe'), textBox(10, by2, fs(12), scene.machineName), textBox(10, by3, fs(13), beamLine));
   {
-    const lx = cx - 40; const ly = cy + 50 + fs(13);
+    const lx = cx - 40;
     const inBeam = scene.slots.find((s) => s.inBeam);
+    const ladderBox = (y) => union(textBox(lx, y, fs(13), 'Target ladder', 'end'), textBox(lx, y + line(13), fs(13), inBeam?.name ?? '', 'end'));
+    let ly = cy + 50 + fs(13);
+    if (meets(ladderBox(ly), beamBox)) ly = beamBox.y1 + fs(13) + 6; // below the beam labels
     parts.push(`<line x1="${cx - 6}" y1="${cy + 12}" x2="${lx + 4}" y2="${ly - fs(13)}" stroke="${p.dim}" stroke-width="0.8"/>`);
     parts.push(text(lx, ly, 13, 'Target ladder', `text-anchor="end" fill="${p.ink}"`));
     if (inBeam) parts.push(text(lx, ly + line(13), 13, inBeam.name, `text-anchor="end" font-weight="bold" fill="${p.ink}"`));
@@ -146,6 +171,7 @@ function picture(scene, p, fs) {
     const yo = a >= 80 && a <= 100 ? -18 : a < 25 ? -26 : 0;
     const width = 0.55 * fs(13) * 'Silicon detector'.length;
     let [lx, ly] = pt(R + 22, a);
+    if (a > 100) ly = Math.min(ly, cy - 14 - line(12) - yo); // both lines clear of the beam pipe
     lx = anchor === 'start' ? Math.min(lx, W - 4 - width) : anchor === 'end' ? Math.max(lx, 4 + width) : clamp(lx, 4 + width / 2, W - 4 - width / 2);
     parts.push(text(lx, ly + yo, 13, 'Silicon detector', `text-anchor="${anchor}" fill="${p.ink}"`));
     parts.push(text(lx, ly + yo + line(12), 12, `${scene.collimatorName} collimator`, `text-anchor="${anchor}" fill="${p.dim}"`));
@@ -167,7 +193,12 @@ function picture(scene, p, fs) {
     const rowW = elW + Math.max(...rows.map((r) => r.slots.length)) * (chipW + 4);
     const title = 'ladder, side view (µm)';
     const boxW = Math.max(rowW, 0.55 * size * title.length) + 12;
-    parts.push(`<rect x="${x0 - 6}" y="12" width="${boxW}" height="${y0 - 12 + rows.length * rh + 4}" rx="4" fill="${p.paper}" stroke="${p.dim}" stroke-dasharray="3 2"/>`);
+    const boxH = y0 - 12 + rows.length * rh + 4;
+    const box = { x0: x0 - 6, y0: 12, x1: x0 - 6 + boxW, y1: 12 + boxH };
+    // Left out when it would reach the chamber wall (R + 4 about the centre) or the title.
+    const nx = clamp(cx, box.x0, box.x1); const ny = clamp(cy, box.y0, box.y1);
+    if (Math.hypot(cx - nx, cy - ny) < R + 4 || meets(box, titleBox)) return parts.join('');
+    parts.push(`<rect x="${x0 - 6}" y="12" width="${boxW}" height="${boxH}" rx="4" fill="${p.paper}" stroke="${p.dim}" stroke-dasharray="3 2"/>`);
     parts.push(text(x0, 12 + fs(11) + 2, 11, title, `fill="${p.dim}" font-style="italic"`));
     rows.forEach((r, i) => {
       const y = y0 + i * rh;

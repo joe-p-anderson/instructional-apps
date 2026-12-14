@@ -53,7 +53,8 @@ A new Tool, **Rutherford Scattering** (`rutherford`), with two Modes in history 
 **Mockup verdict** (ticket 01, `prototype/rutherford-counting-mockup` at `0e99904`):
 
 - **Drawing:** a line drawing in theme ink on white, like the other Tools' drawings.
-  - A side-view inset of the target ladder shows every slot, with the one in the beam marked.
+  - A side-view inset of the target ladder shows every slot, with the one in the beam marked. On a narrow Display, where at the label floor it would reach the chamber wall or title, it is left out (ticket 10).
+  - The upper half belongs to the detector arm and its label; the beam pipe's labels sit below the pipe (ticket 10).
   - The angle scale has a tick every 5° and a label every 30°.
   - The arm follows the angle Control, and a red bar marks the 10° stop.
 - **Controls column** (the framework's 250 px column), grouped by apparatus, with **Take measurement** at the bottom:
