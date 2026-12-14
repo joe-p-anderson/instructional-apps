@@ -1,7 +1,7 @@
 /* Rutherford Scattering Tool: styles on top of the v1 theme, linked inside each Mode's root
    (framework v1's toolStylesheet); every rule is scoped to .rf-tool. */
 
-/* Controls column: sections by apparatus, one Control per line, Take at the bottom. */
+/* Controls column: sections by apparatus, one Control per line (MEASURE is on the rack). */
 .rf-tool .fw-controls .fw-section > * + * { margin-top: 8px; }
 .rf-tool .fw-controls .fw-select { display: flex; align-items: center; gap: 8px; }
 .rf-tool .fw-controls .fw-select select { flex: 1; min-width: 0; }
@@ -27,8 +27,6 @@
 .rf-tool .rf-current-value { font-variant-numeric: tabular-nums; font-weight: 600; }
 .rf-tool .rf-current .fw-range { width: 100%; }
 .rf-tool .rf-current-scale { display: flex; justify-content: space-between; font-size: 13px; color: var(--fw-text-dim); }
-.rf-tool .rf-take { width: 100%; font-weight: 700; padding: 6px 10px; }
-.rf-tool .rf-take[hidden] { display: none; }
 
 /* The Display: one box with two Display tabs, Chamber and Measurement log (framework displayTabs).
    The log tab's badge counts the rows. */
@@ -47,12 +45,26 @@
 .rf-tool .rf-beam-on { stroke-dasharray: 6 6; animation: rf-dash 0.5s linear infinite; }
 @keyframes rf-dash { to { stroke-dashoffset: -12; } }
 
-/* The rack: instruments are objects, the same in every theme (amber and green readouts). */
+/* The rack: instruments are objects, the same in every theme (amber and green readouts). It sits
+   under both Display tabs. MEASURE / ABORT is the first instrument: a panel push button, green
+   when idle and red while a Measurement plays, sharing one slot. */
 .rf-tool .rf-rack { flex: none; background: #3a3d40; border-top: 2px solid #111; padding: 6px 8px; }
 .rf-tool .rf-instruments { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; font-family: system-ui, sans-serif; }
 .rf-tool .rf-instrument { background: #2a2c2e; color: #ddd; border: 1px solid #111; border-radius: 3px; padding: 3px 8px 4px; min-width: 0; }
 .rf-tool .rf-instrument-name { font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: #bbb; }
 .rf-tool .rf-instrument-lamp { display: flex; align-items: center; gap: 6px; }
+.rf-tool .rf-operate { display: flex; }
+.rf-tool .rf-operate-btn {
+  min-height: 44px; min-width: 8.5em; padding: 4px 12px; border: 1px solid #111; border-radius: 3px;
+  background: linear-gradient(#34373a, #222426); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 2px rgba(0, 0, 0, 0.5);
+  font: 700 15px system-ui, sans-serif; letter-spacing: 0.08em; cursor: pointer;
+}
+.rf-tool .rf-operate-btn[hidden] { display: none; }
+.rf-tool .rf-measure { color: #7ee07e; }
+.rf-tool .rf-abort { color: #ff6b5e; }
+.rf-tool .rf-operate-btn:hover:not(:disabled) { background: linear-gradient(#3d4044, #2a2c2e); color: #fff; }
+.rf-tool .rf-operate-btn:active:not(:disabled) { box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6); }
+.rf-tool .rf-operate-btn:focus-visible { outline: 2px solid #ffb347; outline-offset: 2px; }
 .rf-tool .rf-led {
   display: block; font: 700 17px ui-monospace, Consolas, monospace; color: #ffb347; letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums; white-space: pre;

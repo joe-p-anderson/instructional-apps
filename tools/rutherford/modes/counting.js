@@ -24,7 +24,7 @@
 //   no counter is kept outside the Log, as serialize() stays the Setup). Taking or deleting a Measurement fires log.onChange; log.restore() reads
 //   each entry with the Setup readers and skips one it can't read (or a repeated n). The framework
 //   saves and restores the Log, so the log, its plot and its numbering survive a reload.
-// Controls (sections of the side column, by apparatus, Take at the bottom):
+// Controls (sections of the side column, by apparatus; MEASURE and ABORT are on the rack):
 //   Accelerator: 'machine' (select), 'beam' (select), 'K' (slider, MeV; ../controls.js kControl:
 //     its range and step follow the machine and the beam, and a change of either carries K over,
 //     moved into the new range).
@@ -33,24 +33,26 @@
 //     'angle' (slider 'Arm angle θ', °), with the small-angle note only at the 10° stop.
 //   Beam charge: 'charge' (select 'Preset charge'), 'current' (log-step slider 'Beam current',
 //     ../controls.js currentControl).
-//   Measurement: 'take' (Take measurement) and 'stop' (Stop (discard)). Only one Measurement plays
-//     at a time: 'take' is hidden while one plays and 'stop' otherwise. While one plays the Setup
+//   On the rack, first in its row (ticket 11): 'take' (MEASURE, named 'Measure') and 'stop'
+//     (ABORT, named 'Abort'), in one slot. Only one Measurement plays at a time: 'take' is hidden
+//     while one plays and 'stop' otherwise. ABORT While one plays the Setup
 //     Controls and the log's × buttons are locked (a Control already locked, e.g. by an Activity,
-//     stays locked after). Stop (discard) throws the Measurement away: no log row.
+//     stays locked after) throws the Measurement away: no log row.
 //   On the log tab: 'logScale' (toggle 'Log scale', on at first; not State), 'download-csv'
 //     (Download CSV) and 'copy-csv' (Copy CSV), the log as ../csv.js measurementsCsv text.
-// Displays: one .fw-display with two Display tabs (framework displayTabs), Chamber first:
-//   'chamber': the chamber from above (../chamber.js), the arm at the angle, over the rack strip
-//     (../rack.js): integrator, counter, beam clock, rate-high light and the detector line. While a
+// Displays: one .fw-display with two Display tabs (framework displayTabs), Chamber first, over the
+//   rack strip (../rack.js), which shows under both tabs: MEASURE / ABORT, integrator, counter,
+//   beam clock, rate-high light and the detector line.
+//   'chamber': the chamber from above (../chamber.js), the arm at the angle. While a
 //     Measurement plays (../playback.js, for ../nature.js playbackLength of its beam time) the
 //     integrator's charge climbs to the preset, the clock runs, and the counter ticks with a flash
 //     at the detector per hit (at most 25 flashes per second of playback; a busier Measurement's
 //     counter runs pro rata). The rate-high light comes on early in a Measurement whose recorded
 //     rate passed the limit (nature's rateHigh; the counts lost to dead time are never shown) and
-//     stays on after it. The rack keeps the last Measurement's values until the next Take.
+//     stays on after it. The rack keeps the last Measurement's values until the next MEASURE.
 //   'log': the tab 'Measurement log' with a badge counting the rows, marked new (data-new) while
 //     rows have come in since the tab was last in view. The plot (../plot.js) over the table
-//     (../log.js) and the CSV buttons. Take brings the Chamber tab back, so every Measurement
+//     (../log.js) and the CSV buttons. MEASURE brings the Chamber tab back, so every Measurement
 //     plays in view.
 // serialize() is the Setup keys; restore() ignores what it can't read. The share link carries
 // only those.
@@ -170,10 +172,10 @@ export function mount(container, setup = {}) {
   const charge = select({ id: 'charge', name: 'Preset charge', options: CHARGES.map((q) => ({ value: q, label: chargeName(q) })),
     value: readCharge(setup?.charge) ?? DEFAULTS.charge, onChange: onSetup });
   const current = currentControl({ value: readCurrent(setup?.current) ?? DEFAULTS.current, onChange: onSetup });
-  const take = button({ id: 'take', name: 'Take measurement', onClick: () => start() });
-  const stop = button({ id: 'stop', name: 'Stop (discard)', title: 'Stop and discard this Measurement: no log row', onClick: () => discard() });
-  take.el.classList.add('rf-take');
-  stop.el.classList.add('rf-take');
+  const take = button({ id: 'take', name: 'Measure', label: 'MEASURE', title: 'Take a Measurement: the beam runs to the preset charge', onClick: () => start() });
+  const stop = button({ id: 'stop', name: 'Abort', label: 'ABORT', title: 'Abort and discard this Measurement: no log row', onClick: () => discard() });
+  take.el.classList.add('rf-operate-btn', 'rf-measure');
+  stop.el.classList.add('rf-operate-btn', 'rf-abort');
   const SETUP_CONTROLS = [machine, beam, K, slot, collimator, angle, charge, current];
 
   const logScale = toggle({ id: 'logScale', name: 'Log scale', value: true, onChange: () => draw() });
@@ -196,7 +198,7 @@ export function mount(container, setup = {}) {
 
   // ── Displays ──
   const chamber = createChamber();
-  const rack = createRack();
+  const rack = createRack({ operate: [take.el, stop.el] });
   const plot = createPlot();
   const log = createLog({ onDelete: (n) => {
     const i = measurements.findIndex((m) => m.n === n);
@@ -209,7 +211,7 @@ export function mount(container, setup = {}) {
   const logLabel = () => ['Measurement log',
     h('span', { class: 'rf-badge', 'data-new': unseen > 0 ? 'true' : null }, String(measurements.length))];
   const tabs = displayTabs({ name: 'Chamber or Measurement log', panes: [
-    { id: 'chamber', label: 'Chamber', el: h('div', { class: 'rf-chamber-pane', 'data-display': 'chamber' }, chamber.el, rack.el) },
+    { id: 'chamber', label: 'Chamber', el: h('div', { class: 'rf-chamber-pane', 'data-display': 'chamber' }, chamber.el) },
     { id: 'log', label: logLabel(), el: h('div', { class: 'rf-log-pane', 'data-display': 'log' },
       h('div', { class: 'rf-plot-bar' }, h('span', { class: 'rf-plot-title' }, 'Counts per beam charge'), logScale.el,
         h('span', { class: 'rf-plot-note' }, 'error bars ±√N')),
@@ -223,9 +225,8 @@ export function mount(container, setup = {}) {
       section('Accelerator', machine.el, beam.el, K.el),
       section('Target ladder', slot.el),
       section('Detector', collimator.el, angle.el, stopNote),
-      section('Beam charge', charge.el, current.el),
-      section('Measurement', take.el, stop.el)),
-    h('div', { class: 'fw-displays' }, h('div', { class: 'fw-display rf-main' }, tabs.el)));
+      section('Beam charge', charge.el, current.el)),
+    h('div', { class: 'fw-displays' }, h('div', { class: 'fw-display rf-main' }, tabs.el, rack.el)));
   container.append(root);
 
   // ── Drawing ──

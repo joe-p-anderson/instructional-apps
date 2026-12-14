@@ -57,12 +57,12 @@ A new Tool, **Rutherford Scattering** (`rutherford`), with two Modes in history 
   - The upper half belongs to the detector arm and its label; the beam pipe's labels sit below the pipe (ticket 10).
   - The angle scale has a tick every 5° and a label every 30°.
   - The arm follows the angle Control, and a red bar marks the 10° stop.
-- **Controls column** (the framework's 250 px column), grouped by apparatus, with **Take measurement** at the bottom:
+- **Controls column** (the framework's 250 px column), grouped by apparatus (**MEASURE** is on the rack, ticket 11):
   - **Accelerator:** machine, beam, K;
   - **Target ladder:** foil;
   - **Detector:** collimator, arm angle;
   - **Beam charge:** preset charge, beam current.
-- **Display:** two tabs, **Chamber** and **Measurement log** (see Measurement log). Below the chamber sits an electronics rack strip with the instruments and the one-line detector description.
+- **Display:** two tabs, **Chamber** and **Measurement log** (see Measurement log). Below them, under both tabs, sits an electronics rack strip: the **MEASURE** / **ABORT** panel button first, then the instruments and the one-line detector description (ticket 11).
 
 **Machines and beam energy.** Machine picker: **RBS tandem** or **Cyclotron**. Beam picker: **p⁺, α²⁺, ¹²C⁶⁺, ¹⁶O⁸⁺**. Each beam is fully stripped, and its charge state is shown as part of its name. The beam energy K (lab kinetic energy) is set by a control whose range depends on the machine and the beam:
 
@@ -128,7 +128,7 @@ Accelerator internals (terminal voltage, stripping, RF) are hidden.
 - **What plays:** the integrator's charge climbs to the preset, the counter ticks up with a flash per hit at the detector, the beam clock runs, and the rate-high light shows when lit.
 - **Flashes:** at most 25 per second of playback. Busier Measurements are thinned, while the counter still shows the full count.
 - **Length:** grows with the simulated beam time T, from 2 s to 15 s. That's just barely annoying, so students feel the cost of slow settings. The curve is an S-curve in log T: 2 s up to 1 min of beam time, 15 s from 3 h, and a smoothstep between (see Implementation Decisions).
-- **While it plays:** the Controls are locked, and Take becomes **Stop (discard)**. Stopping throws the Measurement away: no log row, so every row is a complete Measurement at its preset charge.
+- **While it plays:** the Controls are locked, and MEASURE becomes **ABORT**. Aborting throws the Measurement away: no log row, so every row is a complete Measurement at its preset charge.
 - **When it ends:** the finished Measurement appends a row to the log.
 - **Randomness:** every Measurement draws fresh randomness, so repeats show real Poisson scatter.
 

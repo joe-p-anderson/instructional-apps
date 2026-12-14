@@ -52,7 +52,7 @@ export function createLog({ onDelete }) {
         h('td', {}, h('button', { type: 'button', class: 'rf-delete', 'aria-label': `Delete Measurement ${m.n}`,
           title: 'Delete this Measurement', disabled: locked, onclick: () => onDelete(m.n) }, '×'))));
     }
-    if (!rows.length) rows.push(h('tr', { class: 'rf-empty' }, h('td', { colspan: String(COLUMNS.length + 1) }, 'No Measurements yet. Press Take measurement.')));
+    if (!rows.length) rows.push(h('tr', { class: 'rf-empty' }, h('td', { colspan: String(COLUMNS.length + 1) }, 'No Measurements yet. Press MEASURE.')));
     body.replaceChildren(...rows);
     el.scrollTop = el.scrollHeight;
   }

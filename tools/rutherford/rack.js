@@ -1,10 +1,12 @@
-// Rutherford Scattering Tool: the electronics rack strip under the chamber (DOM), after ticket
-// 01's verdict (instruments C): the integrator on the Faraday cup (charge climbing to the preset,
-// with a bar), the counter, the beam clock and the rate-high light, then the one-line detector
-// description. Every readout keeps one width through a Measurement (../format.js), so nothing in
-// the rack moves.
+// Rutherford Scattering Tool: the electronics rack strip under the Display tabs (DOM), after
+// ticket 01's verdict (instruments C): the operate buttons the Mode passes in (MEASURE / ABORT,
+// ticket 11), the integrator on the Faraday cup (charge climbing to the preset, with a bar), the
+// counter, the beam clock and the rate-high light, then the one-line detector description. Every
+// readout keeps one width through a Measurement (../format.js), so nothing in the rack moves.
 //
-//   createRack() -> { el, show({ q, preset, n, t, hours, lamp }) }
+//   createRack({ operate }) -> { el, show({ q, preset, n, t, hours, lamp }) }
+//     operate     elements put first in the instrument row, in one panel slot (.rf-operate); the
+//                 Mode shows one at a time
 //     q, preset   charge so far and the preset, µC (the integrator and its bar)
 //     n           the counter
 //     t, hours    the beam clock, s, its hours padded to `hours` digits
@@ -15,7 +17,7 @@
 import { h } from '../../framework/v1/ui-kit.js';
 import { beamClock, counter, integrator } from './format.js';
 
-export function createRack() {
+export function createRack({ operate = [] } = {}) {
   const readout = (name, cls = '') => h('span', { class: `rf-led ${cls}`, role: 'status', 'aria-label': name });
   const q = readout('Integrator', 'rf-led-green');
   const n = readout('Counter');
@@ -25,6 +27,7 @@ export function createRack() {
   const instrument = (name, ...body) => h('div', { class: 'rf-instrument' }, h('div', { class: 'rf-instrument-name' }, name), ...body);
   const el = h('div', { class: 'rf-rack' },
     h('div', { class: 'rf-instruments' },
+      h('div', { class: 'rf-operate' }, ...operate),
       instrument('Integrator (Faraday cup)', q, h('div', { class: 'rf-bar' }, bar)),
       instrument('Counter', n),
       instrument('Beam clock', t),

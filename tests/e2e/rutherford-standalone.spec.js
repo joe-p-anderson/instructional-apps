@@ -28,7 +28,7 @@ async function takeOne(page) {
   const counting = panel(page, 'counting');
   await counting.getByRole('combobox', { name: 'Preset charge' }).selectOption({ label: '1 nC' });
   const before = (await measurements(page)).length;
-  await counting.getByRole('button', { name: 'Take measurement' }).click();
+  await counting.getByRole('button', { name: 'Measure', exact: true }).click();
   await expect.poll(async () => (await measurements(page)).length, { timeout: 15_000 }).toBe(before + 1);
   return counting;
 }
@@ -52,16 +52,16 @@ test('a Measurement plays with the Controls locked, then adds one log row with i
   await open(page);
   const counting = panel(page, 'counting');
   await counting.getByRole('combobox', { name: 'Preset charge' }).selectOption({ label: '1 nC' });
-  await counting.getByRole('button', { name: 'Take measurement' }).click();
+  await counting.getByRole('button', { name: 'Measure', exact: true }).click();
 
-  // While it plays: one Measurement at a time, the Controls locked, Take become Stop (discard).
-  await expect(counting.getByRole('button', { name: 'Stop (discard)' })).toBeVisible();
-  await expect(counting.getByRole('button', { name: 'Take measurement' })).toBeHidden();
+  // While it plays: one Measurement at a time, the Controls locked, MEASURE becomes ABORT.
+  await expect(counting.getByRole('button', { name: 'Abort' })).toBeVisible();
+  await expect(counting.getByRole('button', { name: 'Measure', exact: true })).toBeHidden();
   await expect(counting.getByRole('combobox', { name: 'Preset charge' })).toBeDisabled();
   expect(await state(page, 'counting')).toMatchObject({ playing: true });
   expect(await measurements(page)).toEqual([]);
 
-  await expect(counting.getByRole('button', { name: 'Take measurement' })).toBeVisible({ timeout: 15_000 });
+  await expect(counting.getByRole('button', { name: 'Measure', exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(counting.getByRole('combobox', { name: 'Preset charge' })).toBeEnabled();
   const s = await state(page, 'counting');
   expect(s.playing).toBe(false);
@@ -89,10 +89,15 @@ test('a Measurement plays with the Controls locked, then adds one log row with i
   // The log fills the Display without scrolling it.
   expect(await counting.locator('.fw-displays').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
 
-  // Take switches back to the Chamber, so the next Measurement plays in view.
-  await counting.getByRole('button', { name: 'Take measurement' }).click();
+  // MEASURE, on the rack under both tabs, switches back to the Chamber, so the next Measurement plays in view.
+  const measure = counting.getByRole('button', { name: 'Measure', exact: true });
+  await expect(measure).toBeVisible();
+  expect(await measure.evaluate((e) => !!e.closest('.rf-rack'))).toBe(true);
+  expect((await measure.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await expect(counting.locator('.fw-controls').getByRole('button', { name: 'Measure', exact: true })).toHaveCount(0);
+  await measure.click();
   await expect(counting.getByRole('tab', { name: 'Chamber' })).toHaveAttribute('aria-selected', 'true');
-  await counting.getByRole('button', { name: 'Stop (discard)' }).click();
+  await counting.getByRole('button', { name: 'Abort' }).click();
 });
 
 test('the collimator and beam current Controls set the Setup, and a Measurement logs them with its beam time', async ({ page }) => {
@@ -169,12 +174,12 @@ for (const [width, height, inset] of [[1366, 768, true], [700, 700, false]]) {
   });
 }
 
-test('Stop (discard) ends a Measurement without adding a row', async ({ page }) => {
+test('ABORT ends a Measurement without adding a row', async ({ page }) => {
   await open(page);
   const counting = panel(page, 'counting');
-  await counting.getByRole('button', { name: 'Take measurement' }).click();
-  await counting.getByRole('button', { name: 'Stop (discard)' }).click();
-  await expect(counting.getByRole('button', { name: 'Take measurement' })).toBeVisible();
+  await counting.getByRole('button', { name: 'Measure', exact: true }).click();
+  await counting.getByRole('button', { name: 'Abort' }).click();
+  await expect(counting.getByRole('button', { name: 'Measure', exact: true })).toBeVisible();
   await expect(counting.getByRole('combobox', { name: 'Preset charge' })).toBeEnabled();
   expect(await state(page, 'counting')).toMatchObject({ playing: false });
   expect(await measurements(page)).toEqual([]);
