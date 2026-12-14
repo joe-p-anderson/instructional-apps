@@ -10,7 +10,8 @@
 //   starts at once under it and the gate is skipped; with neither, the gate appears.
 //   The header shows the Activity's title and course, the Part tabs, then the actions: the
 //   Run's name, the save status (tool-host.js saveStatus), Download Report and the ⋯ menu,
-//   which holds Start over (confirmed; discards this Activity's saved Run and reloads, starting
+//   which holds Download Report while the narrow header has folded it there (createFrame),
+//   Start over (confirmed; discards this Activity's saved Run and reloads, starting
 //   a new Run under the stored name), Print and "Not <name>? Sign out" (confirmed; forgets the stored name, discards this Activity's saved
 //   Run and reloads to the name gate; other Activities' Runs are kept).
 //   All judging, ordering and Control exposure come from the core; this layer only renders
@@ -102,9 +103,9 @@ export function mountActivity(definition, activity, root, options = {}) {
   const download = reportButton(host, 'fw-download');
   download.hidden = true;
   const completion = completionDialog();
-  frame.addAction(student);
+  frame.addAction(student, { fold: 'note' });
   if (autosaveOn) reportSave = saveStatus(frame);
-  frame.addAction(download);
+  frame.addAction(download, { fold: 'button', label: 'Download Report' });
   // Start over and sign-out both discard this Activity's saved Run and reload; on reload the
   // Run starts at once under the stored name, or the Name gate appears when none is stored.
   const names = nameStore(storage);

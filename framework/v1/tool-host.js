@@ -22,14 +22,33 @@ import { controlsBar } from './controls-bar.js';
 import { browserStorage, standaloneStore, shareHash, readShareHash, savedInstance, restoreInstance } from './persistence.js';
 
 /**
- * Single-row header + panel area, laid out by the Tool's panel layout (tool.js): .fw-app gets
- * the class fw-layout-<layout> and theme.css does the rest.
- * The header row holds, in order: the title, the course in dim text (optional), the tablist,
- * and the actions cluster, which ends with the ⋯ menu (ui-kit menuButton). The tablist wraps
- * onto more lines when its tabs don't fit; the title and actions never wrap.
- * Returns { app, header, tablist, panels, actions, addAction(el), menu, updateForm(), onFormChange(fn) }:
- *   addAction(el) puts el in the actions cluster, after earlier ones and before the ⋯ menu;
+ * Header + panel area, laid out by the Tool's panel layout (tool.js): .fw-app gets the class
+ * fw-layout-<layout> and theme.css does the rest.
+ * The header's top row holds, in order: the title, the course in dim text (optional), the tablist,
+ * and the actions cluster, which ends with the ⋯ menu (ui-kit menuButton).
+ * Returns { app, header, tablist, panels, actions, addAction(el, opts), menu, fit(), collapsibleTabs(on),
+ * updateForm(), onFormChange(fn) }:
+ *   addAction(el, { fold, label }) puts el in the actions cluster, after earlier ones and before the ⋯ menu.
+ *     fold: 'note' (a short note, such as the student's name or the save status) moves into the ⋯
+ *     menu's note at fold step 4; 'button' moves into ⋯ at step 5 as a menu item (named `label`,
+ *     default el's text) that clicks el and is hidden whenever el is.
  *   menu.add({ id, label, onSelect }) adds a ⋯ menu item.
+ *   fit() re-checks the header's fold (below); collapsibleTabs(on) lets step 1 collapse the tabs
+ *   (createTabs calls it for collapse: true).
+ *
+ * Narrow frames: the header folds, measured rather than at breakpoints, one step at a time while
+ * its contents don't fit (the title, course and actions on one line, and while the tabs share
+ * that line, the tabs on one line of their own). Widening undoes the steps in reverse:
+ *   1. collapsible tabs (createTabs collapse: true) collapse to numbers;
+ *   2. the tabs take their own row below the top row (data-tabs="own-row", else "row"), re-fitted
+ *      there: full titles if they fit on one line, collapsed if not; Mode tabs wrap there;
+ *   3. the course hides (data-course="hidden");
+ *   4. the fold: 'note' actions move into ⋯ (data-actions="compact"): a note at the top of the
+ *      menu mirrors them, and is the menu's description, never a menu item;
+ *   5. the fold: 'button' actions move into ⋯ too (data-actions="minimal");
+ *   6. the title truncates with an ellipsis, its full text as tooltip (data-title="truncated").
+ * The marks are on the header and theme.css restyles the same DOM. The fold is re-checked when the
+ * header's width changes, when anything in the tablist or the actions changes, and on fit().
  *
  * The frame decides, from the panel area's width, which form the Tasks and the Controls take, and
  * marks it on .fw-app (theme.css restyles the same DOM, so nothing is remounted):
@@ -54,10 +73,10 @@ export function createFrame(root, { title, course, layout = LAYOUTS[0], minDispl
   const panels = h('div', { class: 'fw-tabpanel-area', style: 'flex:1;min-height:0;display:flex;flex-direction:column' });
   const menu = menuButton();
   const actions = h('div', { class: 'fw-header-actions' }, menu.el);
+  const titleEl = h('h1', { class: 'fw-title' }, title);
+  const courseEl = course ? h('span', { class: 'fw-course' }, course) : null;
   const header = h('header', { class: 'fw-header' },
-    h('div', { class: 'fw-header-titles' },
-      h('h1', { class: 'fw-title' }, title),
-      course ? h('span', { class: 'fw-course' }, course) : null),
+    h('div', { class: 'fw-header-titles' }, titleEl, courseEl),
     tablist,
     actions);
   const app = h('div', { class: `fw-app fw-layout-${layout}` }, header, panels);
@@ -65,8 +84,22 @@ export function createFrame(root, { title, course, layout = LAYOUTS[0], minDispl
   root.replaceChildren(app);
 
   const listeners = new Set();
-  const addAction = (el) => { actions.insertBefore(el, menu.el); return el; };
-  const frame = { app, header, tablist, panels, actions, addAction, menu, updateForm() {}, onFormChange: (fn) => (listeners.add(fn), () => listeners.delete(fn)) };
+  const folded = []; // [{ el, item }] for fold: 'button' actions and their ⋯ items
+  const addAction = (el, { fold, label } = {}) => {
+    actions.insertBefore(el, menu.el);
+    if (fold) el.dataset.fold = fold;
+    if (fold === 'button') {
+      const item = menu.add({ id: `fold-${folded.length}`, label: label ?? el.textContent, onSelect: () => el.click() });
+      item.dataset.fold = 'button';
+      item.hidden = el.hidden;
+      folded.push({ el, item });
+    }
+    return el;
+  };
+  const headerFit = headerFold({ header, titleEl, courseEl, tablist, actions, menu, folded });
+  const frame = { app, header, tablist, panels, actions, addAction, menu, fit: headerFit.fit,
+    collapsibleTabs: headerFit.collapsibleTabs, updateForm() {},
+    onFormChange: (fn) => (listeners.add(fn), () => listeners.delete(fn)) };
   const sideTasks = layout === 'side' && tasks;
   const stacks = layout !== 'banner';
   if (!sideTasks && !stacks) return frame;
@@ -93,6 +126,102 @@ export function createFrame(root, { title, course, layout = LAYOUTS[0], minDispl
   return frame;
 }
 
+/** The header's fold sequence (createFrame's "Narrow frames"). */
+function headerFold({ header, titleEl, courseEl, tablist, actions, menu, folded }) {
+  let collapsible = false;
+  const note = h('div', { class: 'fw-menu-note', id: `${menu.menu.id}-note` });
+  menu.menu.prepend(note);
+
+  const setCollapsed = (on) => {
+    if (on && collapsible) tablist.dataset.collapsed = 'true';
+    else delete tablist.dataset.collapsed;
+    for (const tab of tablist.children) {
+      const text = tab.querySelector('.fw-tab-title')?.textContent;
+      if (on && collapsible && text) tab.title = text;
+      else tab.removeAttribute('title');
+    }
+  };
+  const apply = ({ tabs = 'row', collapsed = false, course = 'shown', actionsForm = 'full', title = 'full' }) => {
+    header.dataset.tabs = tabs;
+    if (courseEl) header.dataset.course = course;
+    header.dataset.actions = actionsForm;
+    header.dataset.title = title;
+    if (title === 'truncated') titleEl.title = titleEl.textContent;
+    else titleEl.removeAttribute('title');
+    setCollapsed(collapsed);
+  };
+  // The tabs sit on one line and don't overflow the tablist (true while they aren't shown).
+  const tabsFit = () => {
+    if (!tablist.offsetParent || !tablist.children.length) return true;
+    const bottoms = [...tablist.children].map((b) => Math.round(b.getBoundingClientRect().bottom));
+    return Math.max(...bottoms) - Math.min(...bottoms) <= 1 && tablist.scrollWidth <= tablist.clientWidth + 1;
+  };
+  // The actions share the title's line and end inside the header's padding.
+  const topFits = () => {
+    const t = titleEl.getBoundingClientRect();
+    const a = actions.getBoundingClientRect();
+    const right = header.getBoundingClientRect().right - parseFloat(getComputedStyle(header).paddingRight);
+    return a.top < t.bottom && a.right <= right + 1;
+  };
+
+  function fit() {
+    takeFirstFittingStep();
+    sync();
+  }
+  function takeFirstFittingStep() {
+    if (!header.getBoundingClientRect().width) return; // not laid out
+    apply({});
+    if (tabsFit() && topFits()) return;
+    if (collapsible) {
+      apply({ collapsed: true });
+      if (tabsFit() && topFits()) return;
+    }
+    apply({ tabs: 'own-row' });
+    const collapsed = !tabsFit();
+    const steps = [{}, { course: 'hidden' }, { course: 'hidden', actionsForm: 'compact' },
+      { course: 'hidden', actionsForm: 'minimal' }, { course: 'hidden', actionsForm: 'minimal', title: 'truncated' }];
+    for (const step of steps) {
+      apply({ tabs: 'own-row', collapsed, ...step });
+      if (topFits()) return;
+    }
+  }
+
+  // While they are folded, the ⋯ note mirrors the fold: 'note' actions (empty otherwise, so their
+  // text is never on the page twice); the ⋯ items of fold: 'button' actions follow their buttons'
+  // hidden. Changed only when they differ; changes inside the popup never re-trigger the fit.
+  function sync() {
+    const lines = header.dataset.actions === 'full' ? [] : [...actions.children]
+      .filter((el) => el.dataset.fold === 'note' && !el.hidden && el.textContent.trim())
+      .map((el) => [el.textContent, el.dataset.state ?? '']);
+    if (JSON.stringify(lines) !== note.dataset.lines) {
+      note.dataset.lines = JSON.stringify(lines);
+      note.replaceChildren(...lines.map(([text, state]) =>
+        h('div', { class: 'fw-menu-note-line', ...(state ? { 'data-state': state } : {}) }, text)));
+    }
+    // The note describes the menu only while it shows something.
+    if (lines.length) menu.menu.setAttribute('aria-describedby', note.id);
+    else menu.menu.removeAttribute('aria-describedby');
+    for (const { el, item } of folded) if (item.hidden !== el.hidden) item.hidden = el.hidden;
+  }
+
+  let width = 0;
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width === width) return; // only the header's width matters
+      width = entry.contentRect.width;
+      fit();
+    }).observe(header);
+  }
+  // Changes inside the ⋯ popup (opening it, the note, item visibility) never change the row.
+  new MutationObserver((records) => {
+    if (records.every((r) => menu.menu.contains(r.target))) return;
+    fit();
+  }).observe(header, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  document.fonts?.ready.then(fit);
+  if (document.readyState !== 'complete') addEventListener('load', fit, { once: true });
+  return { fit, collapsibleTabs(on) { collapsible = on; fit(); } };
+}
+
 /**
  * The save status in the header's actions cluster, shared by Standalone mode and the Activity
  * runner. saveStatus(frame, { warning }) returns report(ok): pass it each store.save() result
@@ -102,19 +231,25 @@ export function createFrame(root, { title, course, layout = LAYOUTS[0], minDispl
  *   passes "Not saved: copy the share link to keep your Setup") in the miss colour
  *   (data-state="failed"). The first failure is announced through an assertive live region;
  *   later ones are not.
+ * On a narrow frame the status moves into the ⋯ menu's note (createFrame fold step 4, as a
+ * fold: 'note' action); a failure then also shows a short "Not saved" on the top row, in the miss
+ * colour, while the full warning is in ⋯. "Saved hh:mm" shows only in ⋯.
  */
 export function saveStatus(frame, { warning = 'Not saved: download your Report' } = {}) {
-  const el = frame.addAction(h('span', { class: 'fw-save-status', role: 'note', 'aria-label': 'Save status' }));
+  const el = frame.addAction(h('span', { class: 'fw-save-status', role: 'note', 'aria-label': 'Save status' }), { fold: 'note' });
+  const short = frame.addAction(h('span', { class: 'fw-save-short' }, 'Not saved'));
   const alert = frame.addAction(h('span', { class: 'fw-sr-only', 'aria-live': 'assertive' }));
   return (ok) => {
     if (ok) {
       const now = new Date();
       el.textContent = `Saved ${pad(now.getHours())}:${pad(now.getMinutes())}`;
       delete el.dataset.state;
+      delete short.dataset.state;
       return;
     }
     el.textContent = warning;
     el.dataset.state = 'failed';
+    short.dataset.state = 'failed';
     if (!alert.textContent) alert.textContent = warning;
   };
 }
@@ -130,13 +265,15 @@ export function printItem() {
  * Build tabs. tabs: [{ id, title }]. onSelect(id, index) fires after the panel is shown.
  * Returns { panels: { [id]: HTMLElement }, buttons: { [id]: HTMLButtonElement }, select(id), fit() }.
  *
- * collapse: true (the Activity's Part tabs) collapses the tabs when their full titles don't fit
- * on one line of the header row: the tablist gets data-collapsed and every inactive tab shows
- * only its number (1, 2, …) while the active tab keeps its full title. The full title stays in
- * the tab, visually hidden, so the accessible name doesn't change; it is also the tab's title
- * tooltip while collapsed. The fit is measured with the full titles and re-checked on select,
- * when the header's width changes, and when anything inside the tablist changes (progress
- * badges, typeset math); call fit() after other changes. Tabs that fit look as before.
+ * collapse: true (the Activity's Part tabs) lets the header fold collapse the tabs (createFrame's
+ * "Narrow frames", steps 1 and 2) when their full titles don't fit on one line: the tablist gets
+ * data-collapsed and every inactive tab shows only its number (1, 2, …) while the active tab keeps
+ * its full title. The full title stays in the tab, visually hidden, so the accessible name doesn't
+ * change; it is also the tab's title tooltip while collapsed. The fit is measured with the full
+ * titles and re-checked on select, when the header's width changes, and when anything inside the
+ * tablist changes (progress badges, typeset math); fit() (the frame's) re-checks it after other
+ * changes. Tabs that fit look as before. Without collapse (Mode tabs) the tabs never collapse; when
+ * they don't fit they take their own row, and wrap there.
  */
 export function createTabs(frame, tabs, onSelect = () => {}, { collapse = false } = {}) {
   const buttons = {};
@@ -161,40 +298,11 @@ export function createTabs(frame, tabs, onSelect = () => {}, { collapse = false 
       buttons[t.id].setAttribute('aria-selected', String(on));
       panels[t.id].hidden = !on;
     }
-    fit();
+    frame.fit();
     onSelect(id, tabs.findIndex((t) => t.id === id));
   }
-
-  // Collapse when the full titles would wrap onto a second line or overflow the tablist.
-  function fit() {
-    if (!collapse || tabs.length < 2 || !tablist.offsetParent) return; // hidden: re-fit when shown
-    setCollapsed(false);
-    const bottoms = Object.values(buttons).map((b) => Math.round(b.getBoundingClientRect().bottom));
-    const fits = Math.max(...bottoms) - Math.min(...bottoms) <= 1 && tablist.scrollWidth <= tablist.clientWidth + 1;
-    setCollapsed(!fits);
-  }
-  function setCollapsed(on) {
-    if (on) tablist.dataset.collapsed = 'true';
-    else delete tablist.dataset.collapsed;
-    for (const t of tabs) {
-      if (on) buttons[t.id].title = buttons[t.id].querySelector('.fw-tab-title').textContent;
-      else buttons[t.id].removeAttribute('title');
-    }
-  }
-  if (collapse) {
-    // Only the header's width matters (collapsing changes the tablist's own size, so it isn't watched).
-    let width = 0;
-    if (typeof ResizeObserver === 'function') {
-      new ResizeObserver(([entry]) => {
-        if (entry.contentRect.width === width) return;
-        width = entry.contentRect.width;
-        fit();
-      }).observe(frame.header);
-    }
-    new MutationObserver(fit).observe(tablist, { childList: true, characterData: true, subtree: true });
-    document.fonts?.ready.then(fit);
-  }
-  return { panels, buttons, select, fit };
+  frame.collapsibleTabs(collapse && tabs.length >= 2);
+  return { panels, buttons, select, fit: frame.fit };
 }
 
 export function mountStandalone(definition, root, { setups = {}, storage } = {}) {

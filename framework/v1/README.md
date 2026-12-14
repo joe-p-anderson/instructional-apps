@@ -174,18 +174,19 @@ Tools keep no global state; mount the same Tool as many times as needed. Example
 ### Frame and header
 
 `createFrame` (in `tool-host.js`) builds the page frame shared by Standalone mode and the Activity runner: a
-single-row header above the panel area. The header row holds, in order, the title, the course in dim text, the
-tablist (Modes or Parts), and the actions cluster, which ends with the ⋯ menu. When the row is tight the course
-truncates with an ellipsis first, then the tabs wrap onto more lines in their own column; the title and the
-actions never wrap.
+header above the panel area. Its top row holds, in order, the title, the course in dim text, the tablist (Modes
+or Parts), and the actions cluster, which ends with the ⋯ menu. When the row is tight the course truncates with
+an ellipsis first.
 
 | | Title | Course | Actions | ⋯ menu |
 | --- | --- | --- | --- | --- |
 | Activity | `activity.title` (never the Tool's name) | `activity.course` | student's name (the Run's), save status, Download Report | Start over, Print, Not <name>? Sign out |
 | Standalone | the Tool's title | none | save status ("Link copied" note) | Copy share link, Print |
 
-The frame returns `addAction(el)`, which adds to the actions cluster before the ⋯ menu, and `menu`, whose
-`add({ id, label, onSelect }, { before })` adds a menu item. The ⋯ menu opens with Enter, Space or the arrow
+The frame returns `addAction(el, { fold, label })`, which adds to the actions cluster before the ⋯ menu, and
+`menu`, whose `add({ id, label, onSelect }, { before })` adds a menu item. `fold: 'note'` (the student's name,
+the save status) and `fold: 'button'` (Download Report, shown in ⋯ as an item named `label`) say how an action
+gives way on a narrow frame. The ⋯ menu opens with Enter, Space or the arrow
 keys, moves with the arrow keys, Home and End, and closes with Escape, returning focus to its button.
 
 **Collapsed Part tabs.** When an Activity's Part tabs, with their full titles, would wrap onto a second line or
@@ -195,7 +196,7 @@ when the window (the header's width) changes, when the Part changes, and when an
 (progress badges, typeset math), so Activities whose tabs fit look exactly as before. A collapsed tab keeps its
 full title in the tab, visually hidden, so its accessible name is unchanged ("Part 2: … (0 of 3 Tasks done)"),
 and shows the title as a tooltip; the tabs stay ordinary buttons in the Tab order. If even the collapsed tabs
-don't fit, they wrap as before. The tablist carries `data-collapsed` while collapsed. It is
+don't fit, they take their own row (below). The tablist carries `data-collapsed` while collapsed. It is
 `createTabs(frame, tabs, onSelect, { collapse: true })` in `tool-host.js`, used by the Activity runner only;
 Standalone Mode tabs never collapse. Header text, the badges included, is at least 13 px.
 
@@ -206,6 +207,27 @@ link to keep your Setup" in Standalone mode, which has no Report (`saveStatus(fr
 note named "Save status". Successes are silent; the first failure is announced once
 through an assertive live region. The short notes in the actions (the name, the save status, "Link copied")
 stack two to a column so they don't widen the row. Passing `storage: null` turns autosave and its status off.
+
+**Narrow frames.** The header folds in a fixed order, measured rather than at breakpoints: each step is taken
+only while the header's contents still don't fit (the title, course and actions on one line, and the tabs on
+one line), and widening undoes them in reverse. It is re-checked when the header's width changes, when a tab is
+selected, and when the tablist's or the actions' contents change; `frame.fit()` re-checks it by hand, and
+`frame.collapsibleTabs(on)` (which `createTabs` calls for `collapse: true`) turns step 1 on.
+
+1. Collapsible Part tabs collapse to numbers (above). Mode tabs skip this step.
+2. The tabs take their own row inside the header, below the top row, flush left and styled as before, with no
+   rule between the rows; Part tabs re-fit there (full titles if they fit on one line), and Mode tabs keep
+   their full names and wrap if even their own row is too narrow.
+3. The course hides.
+4. The student's name and the save status move into ⋯: a note at the top of the menu (not a menu item, so the
+   keyboard skips it; it is the menu's description) shows them, followed by a rule. A failed save then
+   shows a short "Not saved" on the top row in the miss colour, with the full warning in ⋯.
+5. Download Report moves into ⋯, as its first item.
+6. The title truncates with an ellipsis, its full text as tooltip.
+
+The steps are marked on `.fw-header` (`data-tabs="row|own-row"`, `data-course="shown|hidden"`,
+`data-actions="full|compact|minimal"`, `data-title="full|truncated"`) and `theme.css` restyles the same DOM.
+"Link copied" stays on the top row. Both rows always show; the header never hides on scroll.
 
 ### Display tabs
 

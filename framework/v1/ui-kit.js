@@ -306,7 +306,8 @@ let menuCount = 0;
  *   items: [{ id, label, onSelect }]. Add more later with add(item, { before }), where before is
  *   the id of an item to insert ahead of (default: at the end).
  *   Returns { el, button, menu, add(item, opts) -> menuitem element, item(id) -> element, open(), close() }.
- *   Hide an item with item(id).hidden = true; the keyboard skips hidden items.
+ *   Hide an item with item(id).hidden = true; the keyboard skips hidden items, items CSS doesn't
+ *   show, and anything in the menu that is not a menu item (such as the header's ⋯ note).
  * Keys: Enter, Space or ArrowDown on the button open it on the first item, ArrowUp on the last;
  * ArrowDown/ArrowUp (wrapping), Home and End move; Escape closes it and returns focus to the
  * button; Tab closes it. Choosing an item closes the menu and returns focus to the button before
@@ -320,7 +321,8 @@ export function menuButton({ label = '⋯', name = 'More actions', items = [] } 
   const el = h('div', { class: 'fw-menu-wrap' }, button, menu);
   const byId = {};
 
-  const visible = () => [...menu.children].filter((i) => !i.hidden);
+  // Menu items only (not a note), and only those shown: hidden, or display: none from CSS.
+  const visible = () => [...menu.children].filter((i) => i.getAttribute('role') === 'menuitem' && !i.hidden && i.getClientRects().length);
   const focusAt = (i) => { const list = visible(); if (list.length) list[(i + list.length) % list.length].focus(); };
   const isOpen = () => !menu.hidden;
 

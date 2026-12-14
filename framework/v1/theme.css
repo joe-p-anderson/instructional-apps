@@ -91,9 +91,12 @@ html.fw-root, html.fw-root body {
   overflow: hidden;
 }
 
-/* One row: title, course | tabs | actions. When the row is tight the course truncates with an
-   ellipsis first (its flex-shrink dwarfs the tabs'), then the tabs wrap onto more lines inside
-   their own column. The title and the actions never shrink or wrap. */
+/* The top row: title, course | tabs | actions. When the row is tight the course truncates with an
+   ellipsis first (its flex-shrink dwarfs the tabs'). On narrower frames the header folds
+   (tool-host.js createFrame, "Narrow frames"), marked on .fw-header: data-tabs="own-row" (the tabs
+   take a row of their own below, flush left, with no rule between the rows), data-course="hidden",
+   data-actions="compact" (the name and save status in ⋯) or "minimal" (Download Report too), and
+   data-title="truncated". Until data-title="truncated" the title and the actions never shrink. */
 .fw-header {
   border-bottom: 2px solid var(--fw-border-dk);
   padding: 0 16px 0 20px;
@@ -133,10 +136,36 @@ html.fw-root, html.fw-root body {
   column-gap: 10px;
   white-space: nowrap;
 }
-.fw-header-actions > :not(.fw-student, .fw-save-status, .fw-share-status) { grid-row: 1 / span 2; }
-.fw-header-actions > .fw-student, .fw-header-actions > .fw-save-status, .fw-header-actions > .fw-share-status { line-height: 1.2; }
+.fw-header-actions > :not(.fw-student, .fw-save-status, .fw-save-short, .fw-share-status) { grid-row: 1 / span 2; }
+.fw-header-actions > .fw-student, .fw-header-actions > .fw-save-status, .fw-header-actions > .fw-save-short, .fw-header-actions > .fw-share-status { line-height: 1.2; }
 .fw-header .fw-button { font-size: 14px; letter-spacing: 0.04em; padding: 3px 8px; }
 .fw-header .fw-student { font-size: 15px; }
+
+/* The fold steps. In the own-row form the header wraps, so whatever may shrink on the top row
+   (the course, then the truncated title) has a zero flex basis, capped at its own width, so that it
+   shrinks rather than wrapping the actions. */
+.fw-header[data-tabs="own-row"] { flex-wrap: wrap; }
+.fw-header[data-tabs="own-row"] .fw-tabs { order: 1; flex: 0 0 100%; }
+.fw-header[data-tabs="own-row"] .fw-course { flex: 1 1 0; max-width: max-content; }
+.fw-header[data-course="hidden"] .fw-course { display: none; }
+.fw-header[data-title="truncated"] .fw-title {
+  flex: 1 1 0; min-width: 0; max-width: max-content; overflow: hidden; text-overflow: ellipsis;
+}
+.fw-header[data-actions="compact"] .fw-header-actions > [data-fold="note"],
+.fw-header[data-actions="minimal"] .fw-header-actions > [data-fold] { display: none; }
+/* A ⋯ item standing in for a folded button shows only while the button is in ⋯. */
+.fw-menu-item[data-fold="button"] { display: none; }
+.fw-header[data-actions="minimal"] .fw-menu-item[data-fold="button"]:not([hidden]) { display: block; }
+/* A failed save stays on the row as "Not saved" while the save status is in ⋯. */
+.fw-save-short { display: none; }
+.fw-header:is([data-actions="compact"], [data-actions="minimal"]) .fw-save-short[data-state="failed"] { display: inline; }
+/* The ⋯ note: the folded name and save status at the top of the menu, then a rule. Not a menu item. */
+.fw-menu-note { display: none; }
+.fw-header:is([data-actions="compact"], [data-actions="minimal"]) .fw-menu-note:not(:empty) {
+  display: block; padding: 4px 16px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--fw-border);
+  white-space: nowrap;
+}
+.fw-menu-note-line { font-size: 14px; line-height: 1.4; color: var(--fw-text-dim); }
 
 /* ── ⋯ menu (ui-kit menuButton) ── */
 .fw-menu-wrap { position: relative; }
@@ -402,7 +431,8 @@ html.fw-root, html.fw-root body {
 /* Header save status (tool-host.js saveStatus): muted "Saved hh:mm", or the warning in the miss colour */
 .fw-save-status { font-size: 13px; color: var(--fw-text-dim); white-space: nowrap; }
 .fw-save-status:empty { display: none; }
-.fw-save-status[data-state="failed"] { color: var(--fw-red); font-weight: 600; }
+.fw-save-status[data-state="failed"], .fw-save-short[data-state="failed"], .fw-menu-note-line[data-state="failed"] { color: var(--fw-red); font-weight: 600; }
+.fw-save-short { font-size: 13px; white-space: nowrap; }
 
 /* ── Activity runner UI: name gate, Task cards, Part progress ── */
 .fw-app .fw-tabs[hidden], .fw-app .fw-tabpanel-area[hidden], .fw-student[hidden], .fw-download[hidden], .fw-task-hint[hidden] { display: none !important; }
