@@ -673,4 +673,7 @@ html.fw-root:has(.fw-viewer), html.fw-root:has(.fw-viewer) body { height: auto; 
   .fw-viewer-chrome { display: none !important; }
   .fw-report-task { background: #fff; }
   .fw-report-log-table { background: #fff; }
+  /* A closed Log at Submit still prints its table. */
+  .fw-report-log-copy::details-content { content-visibility: visible; display: block; }
+  .fw-report-log-copy summary { list-style: none; }
 }

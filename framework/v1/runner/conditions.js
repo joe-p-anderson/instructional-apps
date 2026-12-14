@@ -80,7 +80,7 @@ const VALUE_SLOTS = ['state', 'target', 'equals', 'above', 'below'];
 export function validateCondition(c, fail, path = []) {
   if (Array.isArray(c)) return c.forEach((component, i) => validateCondition(component, fail, [...path, i]));
   if (!c || typeof c !== 'object') return;
-  const type = c.type ?? ('equals' in c ? 'equals' : 'tolerance');
+  const type = typeOf(c);
   if (type === 'anyOf') {
     return Array.isArray(c.conditions)
       && c.conditions.forEach((component, i) => validateCondition(component, fail, [...path, 'conditions', i]));
@@ -125,13 +125,16 @@ export function evaluateCondition(condition, state, { info = {}, registry = buil
 export function readsLog(condition, registry = builtinConditionTypes) {
   if (Array.isArray(condition)) return condition.some((c) => readsLog(c, registry));
   if (!condition || typeof condition !== 'object') return false;
-  const type = condition.type ?? ('equals' in condition ? 'equals' : 'tolerance');
+  const type = typeOf(condition);
   if (type === 'anyOf') return Array.isArray(condition.conditions) && condition.conditions.some((c) => readsLog(c, registry));
   return registry[type]?.readsLog === true;
 }
 
+// A Condition's type: its own, or the built-in form its keys imply.
+const typeOf = (c) => c.type ?? ('equals' in c ? 'equals' : 'tolerance');
+
 function evaluator(c, registry) {
-  const type = c.type ?? ('equals' in c ? 'equals' : 'tolerance');
+  const type = typeOf(c);
   const fn = registry[type];
   if (typeof fn !== 'function') throw new Error(`Unknown Condition type "${type}".`);
   return fn;

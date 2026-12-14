@@ -111,6 +111,11 @@ test('a Part with a Log shows a labelled table, and an Attempt with a Log copy e
   await expect(copy.getByRole('row')).toHaveCount(3);
   await expect(view.getByRole('region', { name: 'Task 1.2' })).not.toContainText('Log at Submit');
 
+  // Printed, every Log at Submit shows its table, opened or not.
+  await page.emulateMedia({ media: 'print' });
+  await expect(task.getByRole('table', { name: 'Log at Submit, Attempt 1' })).toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
+
   await page.goto(VIEWER);
   await open(await sampleReport());
   await expect(page.getByRole('article', { name: 'Report' })).toContainText('Ada Lovelace');

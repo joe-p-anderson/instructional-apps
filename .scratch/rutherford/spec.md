@@ -141,7 +141,7 @@ Accelerator internals (terminal voltage, stripping, RF) are hidden.
 - **Export:** **Download CSV** and **Copy CSV**.
 - **Plot:** above the table, counts ÷ beam charge against θ, with ±√N bars, a log/linear toggle and one colour per setup (beam, K, foil, collimator). Hollow points had the rate-high light on. Nothing else that sets the scattering is divided out: thickness, collimator, Z, z and K stay the students' job. No model curve is drawn.
 
-**Persistence.** The Measurement log is the Mode's Log (framework ADR 0006, ticket 23), so the framework autosaves it and a reload brings back the log, its plot and its numbering. A share link carries only the Setup keys. (Changed 2026-12-13: the log used to live in memory only.)
+**Persistence.** The Measurement log is the Mode's Log (framework ADR 0006, ticket 23), so the framework autosaves it and a reload brings back the log, its plot and its numbering. Numbering carries on past the highest number left in the log, so a newest row deleted just before a reload gives its number back (no counter is kept outside the Log, because the saved Setup must stay the Setup alone). A share link carries only the Setup keys. (Changed 2026-12-13: the log used to live in memory only.)
 
 ### Trajectories Mode
 

@@ -225,7 +225,7 @@ export function createRunner(definition, options = {}) {
           earned: scored.parts[p].earned,
           possible: scored.parts[p].possible,
           // The Part's Log as it stands at download, once (not per Attempt).
-          ...(tools[part.id].log ? { log: { fields: tools[part.id].log.describe(), entries: tools[part.id].log.entries() } } : {}),
+          ...partLog(tools[part.id].log),
           tasks: part.tasks.map((task, t) => ({
             id: task.id,
             title: task.title ?? '',
@@ -323,6 +323,9 @@ export function createRunner(definition, options = {}) {
     },
   };
 }
+
+// A Report Part's log field: { log: { fields, entries } } for a Tool with a Log, else nothing.
+const partLog = (log) => (log ? { log: { fields: log.describe(), entries: log.entries() } } : {});
 
 export const UNCHANGED_FEEDBACK = 'Nothing changed since your last try';
 

@@ -20,7 +20,8 @@
 //   rateHigh }, each stamped with its Setup, its beam time (s), its counts and whether the
 //   rate-high light came on (LOG_INFO describes them). n numbers them in the order taken; a deleted
 //   number is not reused while the page is open, and after log.restore() numbering carries on past
-//   the highest n restored. Taking or deleting a Measurement fires log.onChange; restore() reads
+//   the highest n restored (so the number of a newest row deleted just before a reload comes back:
+//   no counter is kept outside the Log, as serialize() stays the Setup). Taking or deleting a Measurement fires log.onChange; log.restore() reads
 //   each entry with the Setup readers and skips one it can't read (or a repeated n). The framework
 //   saves and restores the Log, so the log, its plot and its numbering survive a reload.
 // Controls (sections of the side column, by apparatus, Take at the bottom):

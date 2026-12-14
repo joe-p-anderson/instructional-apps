@@ -1,9 +1,9 @@
 // Muon Time Dilation Tool: one Exposure as the student reads it (DOM): its photo with the reading
 // graticule over it and its stamp, and its Readings table.
 //
-//   makeExposure(generated, id, seed) -> { id, seed, site, layers, minutes, counter, events, gratY, readings }
-//     the Mode's own Exposure, from exposure.js generateExposure's result (made with
-//     seededRandom(seed)): the graticule at GRATICULE.y and no Readings yet
+//   makeExposure(generated, id) -> { id, site, layers, minutes, counter, events, gratY, readings }
+//     the Mode's own Exposure, from exposure.js generateExposure's result: the graticule at
+//     GRATICULE.y and no Readings yet
 //   photoCard(ex, { caption, font, onChange }) -> { el, readings, draw() }
 //     ex        an Exposure from makeExposure; the card writes the student's graticule offset
 //               (ex.gratY, divisions down the face) and Readings (ex.readings: µs, null for a
@@ -30,8 +30,8 @@ import { button, h } from '../../framework/v1/ui-kit.js';
 import { SWEEP_US } from './exposure.js';
 import { GRATICULE, drawFace, drawGraticule, prepFace } from './face.js';
 
-export const makeExposure = ({ site, layers, minutes, counter, events }, id, seed) => (
-  { id, seed, site, layers, minutes, counter, events, gratY: GRATICULE.y, readings: [] });
+export const makeExposure = ({ site, layers, minutes, counter, events }, id) => (
+  { id, site, layers, minutes, counter, events, gratY: GRATICULE.y, readings: [] });
 const MAX_ZOOM = 8;
 const GRAB_PX = 12; // how near the ruler (CSS px) a press grabs it rather than panning
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));

@@ -137,14 +137,14 @@ export function openClass(uploads) {
 // Format version 1: the schema in ../report.js.
 function readV1(report) {
   const parts = (report.parts ?? []).map((part, p) => {
+    const fields = logFields(part.log?.fields);
     const tasks = (part.tasks ?? []).map((task, t) => ({
       id: task.id,
       number: `${p + 1}.${t + 1}`,
       title: task.title ?? task.id,
       ...rescoreTaskV1(task),
-      attempts: (task.attempts ?? []).map((a, i) => readAttemptV1(a, i, logFields(part.log?.fields))),
+      attempts: (task.attempts ?? []).map((a, i) => readAttemptV1(a, i, fields)),
     }));
-    const fields = logFields(part.log?.fields);
     const log = Array.isArray(part.log?.entries) && part.log.entries.length ? logTable(fields, part.log.entries) : null;
     return { id: part.id, title: part.title ?? part.id, ...totals(tasks), log, tasks };
   });

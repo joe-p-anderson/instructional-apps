@@ -7,7 +7,7 @@
 // Brightspace bulk download) or many Reports open as the class table; clicking a
 // student opens their student view, with Back to class. A Part with a Log shows it as a
 // table under its Tasks, and an Attempt with a Log copy has a "Log at Submit: N entries" line
-// that expands to the same table. Report content is
+// that expands to the same table (always shown open in print). Report content is
 // untrusted, so it is only ever inserted as text (h() children), never as HTML.
 import { h } from '../ui-kit.js';
 import { typeset } from '../vendor.js';

@@ -6,15 +6,15 @@
 // State: mode ('scope'), site, layers, exposureMinutes, playing (an Exposure is playing) and mask
 //   (the live view's Mask on toggle). Single values only: the Exposures are the Log.
 // Log (instance.log, ADR 0006): the Exposures, oldest first, one entry each:
-//   { id, site, layers, minutes, counter, gratY, readings, seed } (LOG_INFO describes them): the
-//   Site, iron and length in force when it was taken, its counter total, its graticule offset
-//   (divisions down the face), the student's Readings (µs, a list of numbers; a blank row is left
-//   out) and the seed its events were generated from (../exposure.js seededRandom). The simulated
-//   events stay out of the Log: log.restore() generates them again from the seed, so a restored
-//   Exposure has the same photo and its Readings stay editable. A finished Exposure, a Reading
-//   typed or deleted and the graticule moved fire log.onChange. Changing the Site or iron keeps
-//   the Exposures. restore() skips an entry it can't read (or a repeated id). The framework saves
-//   and restores the Log, so the Exposures survive a reload.
+//   { id, site, layers, minutes, counter, gratY, readings } (LOG_INFO describes them): the Site,
+//   iron and length in force when it was taken, its counter total, its graticule offset (divisions
+//   down the face) and the student's Readings (µs, a list of numbers; a blank row is left out).
+//   The simulated events stay out of the Log, so an Exposure brought back by log.restore() has no
+//   photo: its card shows an empty face with the graticule, its stamp says the photo wasn't kept,
+//   and its Readings stay editable. A finished Exposure, a Reading typed or deleted and the
+//   graticule moved fire log.onChange. Changing the Site or iron keeps the Exposures.
+//   log.restore() skips an entry it can't read (or a repeated id). The framework saves and
+//   restores the Log, so the Exposures and their Readings survive a reload.
 // Controls (sections of the side column; ../controls.js):
 //   Detector: a hint sending the student to Detector setup for the iron, 'site', 'layers' (the
 //     iron stepper) and the 'Iron thickness' readout.
@@ -51,7 +51,7 @@ import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, section, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { SITES, THROUGH_RATE, ironOf, readLayers, readSite } from '../engine.js';
-import { EXPOSURE_MINUTES, generateExposure, randomSeed, seededRandom } from '../exposure.js';
+import { EXPOSURE_MINUTES, generateExposure } from '../exposure.js';
 import { ironStepper, restoreSetup, segmented, siteSelect, thicknessReadout } from '../controls.js';
 import { GRATICULE, drawFace, drawLiveFace, prepFace } from '../face.js';
 import { makeExposure, photoCard } from '../photo-card.js';
@@ -83,16 +83,15 @@ const LOG_INFO = {
   counter: { label: 'Counter total', unit: '' },
   gratY: { label: 'Graticule offset', unit: 'div' },
   readings: { label: 'Readings', unit: 'µs' },
-  seed: { label: 'Photo seed', unit: '' },
 };
 
 /** An Exposure as the Log holds it: no events, and only the typed Readings. */
 const entryOf = (ex) => ({ id: ex.id, site: ex.site, layers: ex.layers, minutes: ex.minutes, counter: ex.counter,
-  gratY: ex.gratY, readings: ex.readings.filter(Number.isFinite), seed: ex.seed });
+  gratY: ex.gratY, readings: ex.readings.filter(Number.isFinite) });
 
 const readMinutes = (v) => (EXPOSURE_MINUTES.includes(Number(v)) ? Number(v) : null);
 
-/** A saved Exposure, its events generated again from its seed; null if any field can't be read. */
+/** A saved Exposure, with no events (its photo isn't kept); null if any field can't be read. */
 function readExposure(e) {
   if (!e || typeof e !== 'object') return null;
   const site = readSite(e.site);
@@ -101,11 +100,10 @@ function readExposure(e) {
   const ok = Number.isInteger(e.id) && e.id > 0 && site !== null && layers !== null && minutes !== null
     && Number.isInteger(e.counter) && e.counter >= 0
     && Number.isFinite(e.gratY) && e.gratY >= GRATICULE.min && e.gratY <= GRATICULE.max
-    && Array.isArray(e.readings) && e.readings.every(Number.isFinite)
-    && Number.isInteger(e.seed) && e.seed >= 0 && e.seed < 2 ** 32;
+    && Array.isArray(e.readings) && e.readings.every(Number.isFinite);
   if (!ok) return null;
-  const ex = makeExposure(generateExposure({ site, layers, minutes, random: seededRandom(e.seed) }), e.id, e.seed);
-  return { ...ex, counter: e.counter, gratY: e.gratY, readings: [...e.readings] };
+  const ex = makeExposure({ site, layers, minutes, counter: e.counter, events: [] }, e.id);
+  return { ...ex, gratY: e.gratY, readings: [...e.readings], photoKept: false };
 }
 const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const register = (n) => String(n).padStart(5, '0');
@@ -265,7 +263,8 @@ export function mount(container, setup = {}) {
   // A Reading typed or deleted, or the graticule moved: the Log changed.
   const onCardChange = () => logChanges.emit();
   const addCard = (exposure) => cards.set(exposure.id,
-    photoCard(exposure, { caption: stampOf(exposure), font: () => fontFamily, onChange: onCardChange }));
+    photoCard(exposure, { caption: exposure.photoKept === false ? `${stampOf(exposure)} · photo not kept after a reload` : stampOf(exposure),
+      font: () => fontFamily, onChange: onCardChange }));
 
   // ── Exposures ──
   function refreshPlaying() {
@@ -280,9 +279,8 @@ export function mount(container, setup = {}) {
     if (playing) return;
     view.set(LIVE);
     stopLive();
-    const seed = randomSeed();
-    const exposure = makeExposure(generateExposure({ site: site.get(), layers: layers.get(), minutes: minutes.get(), random: seededRandom(seed) }),
-      exposures.reduce((m, e) => Math.max(m, e.id), 0) + 1, seed);
+    const exposure = makeExposure(generateExposure({ site: site.get(), layers: layers.get(), minutes: minutes.get(), random: Math.random }),
+      exposures.reduce((m, e) => Math.max(m, e.id), 0) + 1);
     playing = { exposure, sim: 0, shown: 0 };
     playing.player = playExposure(exposure, {
       onFrame(sim, shown) {

@@ -69,7 +69,7 @@ A Tool's ordered record of what the student has measured, one entry per measurem
 _Avoid_: history, dataset, records
 
 **Condition**:
-A test on the State that a task requires to pass; it judges what the student did in the simulation, not what they wrote.
+A test on the State that a task requires to pass; it judges what the student did in the simulation, not what they wrote. A registered Condition type may also declare that it reads the Log.
 _Avoid_: check, goal
 
 **Question**:

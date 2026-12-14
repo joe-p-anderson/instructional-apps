@@ -160,7 +160,7 @@ test('a share link carries only the Setup keys, never the Exposures', async ({ p
   expect(Object.keys(shared.state).sort()).toEqual(['exposureMinutes', 'layers', 'site']);
 });
 
-test('after a reload the Exposures come back with their photos and Readings, still editable', async ({ page }) => {
+test('after a reload the Exposures come back with their Readings, still editable, but not their photos', async ({ page }) => {
   await open(page);
   const { table, photo } = await takeOneMinute(page);
   await table.getByRole('button', { name: 'Add a Reading' }).click();
@@ -169,8 +169,6 @@ test('after a reload the Exposures come back with their photos and Readings, sti
   await page.keyboard.press('ArrowDown');
   const before = await exposures(page);
   expect(before[0].readings).toEqual([3.15]);
-  const pixels = (locator) => locator.locator('.mu-photo-canvas').evaluate((cv) => cv.toDataURL());
-  const print = await pixels(photo);
 
   await page.reload();
   await page.waitForFunction(() => window.toolHost);
@@ -181,8 +179,7 @@ test('after a reload the Exposures come back with their photos and Readings, sti
   const again = scope.locator('.mu-exposure');
   await expect(again).toBeVisible();
   await expect(again.locator('figcaption')).toContainText(`counter ${before[0].counter}`);
-  // The same photo, regenerated from the Exposure's seed, with the graticule where it was left.
-  await expect.poll(() => pixels(again)).toBe(print);
+  await expect(again.locator('figcaption')).toContainText('photo not kept after a reload');
   const rows = scope.locator('.mu-readings');
   await expect(rows.getByRole('spinbutton', { name: 'Reading 1 (µs)' })).toHaveValue('3.15');
   await rows.getByRole('button', { name: 'Add a Reading' }).click();
