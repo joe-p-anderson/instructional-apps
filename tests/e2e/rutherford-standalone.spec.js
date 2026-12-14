@@ -158,12 +158,14 @@ const chamberTexts = (counting) => counting.locator('.rf-chamber-svg').evaluate(
 });
 const overlap = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
-for (const [width, height, inset] of [[1366, 768, true], [700, 700, false]]) {
+for (const [width, height, inset] of [[1366, 768, true], [375, 812, false]]) {
   test(`the chamber at ${width} px: the ladder inset ${inset ? 'shows' : 'is left out'}, and no label lands on another at 170° or 90°`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page);
     const counting = panel(page, 'counting');
-    await counting.getByRole('slider', { name: 'Arm angle θ' }).fill('170');
+    // Through the Control: at 375 px the slider is in the closed Controls bar.
+    const setAngle = (a) => page.evaluate((v) => window.toolHost.instances[0].controls.get('angle').set(v), a);
+    await setAngle(170);
     const texts = await chamberTexts(counting);
     expect(Object.hasOwn(texts, 'ladder, side view (µm)')).toBe(inset);
     const beam = ['Beam pipe', 'RBS tandem'].map((t) => texts[t]);
@@ -172,7 +174,7 @@ for (const [width, height, inset] of [[1366, 768, true], [700, 700, false]]) {
     // The beam labels sit below the pipe: the upper half is the arm's.
     expect(texts['Beam pipe'].y0).toBeGreaterThan(texts['Silicon detector'].y1);
     // The chamber's title sits under it, clear of the detector label with the arm straight up.
-    await counting.getByRole('slider', { name: 'Arm angle θ' }).fill('90');
+    await setAngle(90);
     const up = await chamberTexts(counting);
     const title = up['scattering chamber (vacuum), top view'];
     for (const t of ['Silicon detector', 'Wide collimator', 'Target ladder', 'Au 0.05 µm']) expect(overlap(title, up[t])).toBe(false);
