@@ -51,14 +51,14 @@
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { button, h, section, select, slider, themeVars } from '../../../framework/v1/ui-kit.js';
+import { button, h, section, select, slider, themeVars, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { ATOMIC_RADIUS_FM, BEAMS, ELEMENTS as TARGETS, LARGEST_ATOMIC_RADIUS_FM } from '../particles.js';
 import { classicalModel, nucleusRadius } from '../classical.js';
 import { angleText, lengthText } from '../trajectory-format.js';
 import { createTrajectoryView } from '../trajectory-view.js';
 import { createThetaPlot } from '../theta-plot.js';
-import { canvasSnapshot, redrawOnResize, toolStyles } from '../draw.js';
 import { optionsOf, segmented } from '../controls.js';
 import { deg, numberIn, oneOf } from '../units.js';
 
@@ -192,7 +192,7 @@ export function mount(container, setup = {}) {
   const toolbar = h('div', { class: 'rf-toolbar' }, modelCtl.el, frameCtl.el, shotCtl.el);
 
   const root = h('div', { class: 'fw-tool rf-tool', 'data-tool': 'rutherford', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../rutherford.css', import.meta.url)),
     h('div', { class: 'fw-controls' },
       section('Projectile and target', beam.el, target.el, K.el),
       section('Fire', bCtl.el, h('p', { class: 'fw-hint rf-b-hint' }, 'or drag the projectile on the view; releasing fires')),

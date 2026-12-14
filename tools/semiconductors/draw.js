@@ -1,8 +1,8 @@
 // Semiconductors Tool: canvas drawing and Display plumbing shared by the Modes. Everything is
 // drawn in CSS px on a canvas scaled for the device pixel ratio, so text sizes are what they say
-// (the plot-theme font size, 13 px, and up).
+// (the plot-theme font size, 13 px, and up). The canvas plumbing (prepCanvas, redrawOnResize,
+// canvasSnapshot) is framework v1's canvas.js.
 //
-//   prepCanvas(cv, colors) -> { ctx, W, H, laidOut }   sizes the canvas to its box and clears it
 //   frame(rect, xr, yr) -> { X(v), Y(v), ix(px), iy(px), rect: { L, R, T, B } }
 //       maps plot units ↔ canvas px inside rect { L, R, T, B } (canvas px)
 //   energyAxis(ctx, f, colors, title)   the energy ticks and title down the left of frame f
@@ -12,27 +12,10 @@
 //   line(ctx, a, b, color, { width, dashed })                    a line between canvas points
 //   screenMapper(cv, get) -> toScreen(x, y)  the Display contract's toScreen for the frame get()
 //       returns (null until the canvas is laid out at its size)
-//   snapshotOf(cv, draw) -> async () => PNG data URL           redraws, then captures cv
-//   redrawOnResize(root, draw) -> disconnect()                 redraws whenever root resizes
 //   readsAsNumber(v) -> boolean   whether a Setup or saved value reads as a finite number (a
 //       number or a numeric string; not null or '')
 
 export const readsAsNumber = (v) => v !== null && v !== '' && Number.isFinite(Number(v));
-
-export function prepCanvas(cv, colors) {
-  const r = cv.getBoundingClientRect();
-  const dpr = globalThis.devicePixelRatio || 1;
-  const W = r.width || 640; const H = r.height || 400; // a fallback size while hidden, for snapshots
-  const w = Math.round(W * dpr); const hgt = Math.round(H * dpr);
-  if (cv.width !== w || cv.height !== hgt) { cv.width = w; cv.height = hgt; }
-  const ctx = cv.getContext('2d');
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, cv.width, cv.height);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = colors.background;
-  ctx.fillRect(0, 0, W, H);
-  return { ctx, W, H, laidOut: r.width > 0 };
-}
 
 export function frame(rect, [x0, x1], [y0, y1]) {
   const { L, R, T, B } = rect;
@@ -107,11 +90,3 @@ export const screenMapper = (cv, get) => (x, y) => {
   if (Math.abs(r.width - cv.width / (globalThis.devicePixelRatio || 1)) > 1) return null;
   return { x: r.left + f.X(x), y: r.top + f.Y(y) };
 };
-
-export const snapshotOf = (cv, draw) => async () => { draw(); return cv.toDataURL('image/png'); };
-
-export function redrawOnResize(root, draw) {
-  const observer = new ResizeObserver(() => draw());
-  observer.observe(root);
-  return () => observer.disconnect();
-}

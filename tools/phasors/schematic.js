@@ -7,7 +7,7 @@
 //       (ink, text, font, vin, R, L, C).
 //   schematicName(include)  the accessible name, e.g. 'Series loop: the source, R and C'
 
-import { prepCanvas } from './draw.js';
+import { prepCanvas } from '../../framework/v1/canvas.js';
 import { prefix } from './format.js';
 
 const ELEMENTS = ['R', 'L', 'C'];
@@ -69,7 +69,7 @@ function textLines(ctx, colors, lines, at, align) {
 }
 
 export function drawSchematic(cv, { colors, include, values }) {
-  const { ctx, W, H } = prepCanvas(cv, colors);
+  const { ctx, W, H } = prepCanvas(cv, colors.background);
   const has = (k) => include.includes(k);
   cv.setAttribute('aria-label', schematicName(include));
   const w = Math.min(W - 48, 360); const hgt = Math.max(60, Math.min(H - 76, 200));

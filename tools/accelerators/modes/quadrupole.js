@@ -29,12 +29,13 @@
 
 import { createControl, controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h, metric, section, slider, themeVars } from '../../../framework/v1/ui-kit.js';
+import { h, metric, section, slider, themeVars, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, fontOf, label, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { QUAD_BEAM, particleOf, quadCloud, quadForce, quadTimeline, quadTransport, quadrupole, readParticle } from '../engine.js';
 import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { formatEnergy, formatNumber } from '../format.js';
-import { fontOf, label, prepCanvas, readoutLines, redrawOnResize, snapshotOf, textPng, toolStyles } from '../draw.js';
+import { readoutLines, textPng } from '../draw.js';
 
 export const id = 'quadrupole';
 export const title = 'Quadrupole';
@@ -201,7 +202,7 @@ export function mount(container, setup = {}) {
   const strip = h('div', { class: 'fw-display acc-quad-strip', 'data-display': 'focal-check', 'aria-live': 'polite' });
   const dWrap = h('div', {}, d.el);
   const root = h('div', { class: 'fw-tool acc-tool', 'data-tool': 'accelerators', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../accelerators.css', import.meta.url)),
     h('div', { class: 'fw-controls' },
       section('Beam', particle.el, relativity.el, K.el, pReadout.el, beam.el),
       section('Quadrupole', g.el, l.el, h('div', { class: 'acc-beam' }, fReadout.el, fTotalReadout.el)),
@@ -596,9 +597,9 @@ export function mount(container, setup = {}) {
     },
     controls: controlRegistry(controls),
     displays: [
-      { id: 'side', label: 'Side view along z', snapshot: snapshotOf(sideCv, draw) },
-      { id: 'entrance', label: 'Cross-section at the entrance', snapshot: snapshotOf(entranceCv, draw) },
-      { id: 'cursor', label: 'Cross-section at the cursor', snapshot: snapshotOf(cursorCv, draw) },
+      { id: 'side', label: 'Side view along z', snapshot: canvasSnapshot(sideCv, draw) },
+      { id: 'entrance', label: 'Cross-section at the entrance', snapshot: canvasSnapshot(entranceCv, draw) },
+      { id: 'cursor', label: 'Cross-section at the cursor', snapshot: canvasSnapshot(cursorCv, draw) },
       { id: 'focal-check', label: 'Focal check', snapshot: async () => { if (!colors) readColors(); return textPng(readoutLines(strip, ':scope > span'), colors); } },
     ],
     serialize: () => Object.fromEntries(READERS.map(([key, control]) => [key, control.get()])),

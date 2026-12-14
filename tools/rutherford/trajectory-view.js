@@ -28,7 +28,7 @@
 //   The θ(b) inset (theta-plot.js) is appended into el by the Mode.
 
 import { h } from '../../framework/v1/ui-kit.js';
-import { fontOf, label, prepCanvas } from './draw.js';
+import { fontOf, label, prepCanvas } from '../../framework/v1/canvas.js';
 import { lengthText, scaleBarLength } from './trajectory-format.js';
 
 const HANDLE_X = 34; // px from the left edge: the b bracket and the handle
@@ -74,7 +74,7 @@ export function createTrajectoryView({ onDrag, onRelease, onZoom }) {
   handle.addEventListener('pointercancel', (e) => { if (dragging === e.pointerId) dragging = null; });
 
   function draw(scene, colors) {
-    const { ctx, W, H } = prepCanvas(canvas, colors.paper);
+    const { ctx, W, H } = prepCanvas(canvas, colors.paper, { fallback: [480, 300] });
     const font = fontOf(colors);
     const s = H / 2 / scene.zoom;
     scale = s;

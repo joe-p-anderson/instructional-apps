@@ -25,7 +25,7 @@
 
 import { MAX_LAYERS } from './engine.js';
 import { flowAt, makeRoom, pointAlong, schedule } from './signal-flow.js';
-import { label, prepCanvas } from './draw.js';
+import { label, prepCanvas } from '../../framework/v1/canvas.js';
 
 // The figure's own coordinates.
 const BOX = { w: 440, h: 480 };

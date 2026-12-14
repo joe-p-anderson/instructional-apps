@@ -13,7 +13,7 @@
 //   legend(ctx, frame, entries, { colors, font, lineH, corner })   a boxed key in the plot's
 //       top-left (corner 'tl') or top-right ('tr') corner; entries [{ label, color, dash }]
 
-import { label } from './draw.js';
+import { label } from '../../framework/v1/canvas.js';
 import { STYLE } from './styles.js';
 
 export const MODEL_STYLE = STYLE.model;

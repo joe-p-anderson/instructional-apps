@@ -54,16 +54,16 @@
 // ../display.js.
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h, metric, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
+import { h, metric, section, slider, themeVars, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { add, evaluate, fromPolar, mul, omega0, omegaC, solve, toPolar } from '../engine.js';
-import { angleArc, arrow, curve, dot, label, line, niceFine, plotFrame, prepCanvas, sideLabel, tipLabel } from '../draw.js';
-import { attachTimeCursor, drawTimeCursor, paintSwatches, redrawOnResize, screenMapper, snapshotOf, timeAxis } from '../display.js';
+import { angleArc, arrow, curve, dot, label, line, niceFine, plotFrame, sideLabel, tipLabel } from '../draw.js';
+import { attachTimeCursor, drawTimeCursor, paintSwatches, screenMapper, timeAxis } from '../display.js';
 import { num, prefix, siPolarText, siRectText } from '../format.js';
 import { LAYERS } from '../layers.js';
 import { clamp, DEG, finite } from '../numbers.js';
 import { drawSchematic } from '../schematic.js';
-import { toolStyles } from '../styles.js';
 import { OMEGA_MAX, OMEGA_MIN, TIME_STATE_INFO, timeControls } from '../time-controls.js';
 
 export const id = 'circuit';
@@ -262,7 +262,7 @@ export function mount(container, setup = {}) {
   const phasorCv = h('canvas', { class: 'ph-canvas' });
   const timeCv = h('canvas', { class: 'ph-canvas' });
   const root = h('div', { class: 'fw-tool ph-tool', 'data-tool': 'phasors', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../phasors.css', import.meta.url)),
     h('aside', { class: 'fw-controls' },
       section('Circuit',
         h('div', { class: 'ph-formula', html: 'v<sub>in</sub> = V<sub>0</sub> cos(ωt), in series with' }),
@@ -344,7 +344,7 @@ export function mount(container, setup = {}) {
   }
 
   function drawImpedancePlane() {
-    const { ctx, W, H, laidOut } = prepCanvas(impedanceCv, colors);
+    const { ctx, W, H, laidOut } = prepCanvas(impedanceCv, colors.background);
     const c = solved();
     const { S, xr, yr } = impedanceRanges(c);
     const { prefix: p, scale } = prefix(S);
@@ -397,7 +397,7 @@ export function mount(container, setup = {}) {
   }
 
   function drawPhasorPlane() {
-    const { ctx, W, H, laidOut } = prepCanvas(phasorCv, colors);
+    const { ctx, W, H, laidOut } = prepCanvas(phasorCv, colors.background);
     const c = solved();
     const R = voltScale(c);
     const f = plotFrame(ctx, { x: 0, y: 0, w: W, h: H }, [-R, R], [-R, R],
@@ -426,7 +426,7 @@ export function mount(container, setup = {}) {
 
   // ── Time plot ──
   function drawTime() {
-    const { ctx, W, H, laidOut } = prepCanvas(timeCv, colors);
+    const { ctx, W, H, laidOut } = prepCanvas(timeCv, colors.background);
     const c = solved();
     const omega = time.omega();
     const T = time.period();
@@ -490,7 +490,7 @@ export function mount(container, setup = {}) {
   }
 
   const stopResizing = redrawOnResize(root, draw);
-  const snap = (cv) => snapshotOf(cv, draw);
+  const snap = (cv) => canvasSnapshot(cv, draw);
   attachTimeCursor(time, timeCv, frames);
 
   readColors();

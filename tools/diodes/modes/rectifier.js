@@ -65,15 +65,15 @@
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { button, h, handle, metric, section, select, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
+import { button, h, handle, metric, section, select, slider, themeVars, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { CIRCUITS, assumeAndVerify, trueSolution, waveform } from '../rectifier-engine.js';
 import { DIODE_KEYS, DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
 import { diodeRect, diodeValue, drawFlow, drawSchematic, flowSpeed, ohms, volts } from '../schematic.js';
-import { dot, paintSwatches, plotFrame, polyline, prepCanvas, prepOverlay, redrawOnResize, screenMapper, snapshotOf } from '../draw.js';
+import { dot, paintSwatches, plotFrame, polyline, prepOverlay, screenMapper } from '../draw.js';
 import { createFlow } from '../flow.js';
 import { LAYERS } from '../layers.js';
-import { toolStyles } from '../styles.js';
 import { finite, fixed, legendRow, swatch } from '../format.js';
 
 export const id = 'rectifier';
@@ -301,7 +301,7 @@ export function mount(container, setup = {}) {
 
   const offRow = legendRow('off', 'All diodes off', 'dd-block'); // shown with the waveform
   const root = h('div', { class: 'fw-tool dd-tool', 'data-tool': 'diodes', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../diodes.css', import.meta.url)),
     h('aside', { class: 'fw-controls' },
       section('Circuit',
         ctl.circuit.el,
@@ -341,7 +341,7 @@ export function mount(container, setup = {}) {
     return waveCache.w;
   }
   function drawStrip() {
-    const { ctx, W, H, laidOut } = prepCanvas(stripCv, colors);
+    const { ctx, W, H, laidOut } = prepCanvas(stripCv, colors.background);
     const top = Math.max(1, Math.ceil(ctl.V_p.get() * 2.1) / 2); // a little headroom over V_p
     const f = plotFrame(ctx, { x: 0, y: 0, w: W, h: H }, [0, 360], [-top, top],
       { colors, xTitle: 'θ (°)', yTitle: 'Voltage (V)', xStep: 90 });
@@ -390,7 +390,7 @@ export function mount(container, setup = {}) {
   function draw() {
     if (!colors) readColors();
     drawStrip();
-    const { ctx, W, H, laidOut } = prepCanvas(cv, colors);
+    const { ctx, W, H, laidOut } = prepCanvas(cv, colors.background);
     const { result, status } = solution();
     const ok = status === 'consistent';
     const flagged = result?.flagged ?? [];
@@ -444,9 +444,9 @@ export function mount(container, setup = {}) {
       onChange: (fn) => changes.on(fn),
     },
     controls: controlRegistry({ ...ctl, ...diode.controls, ...diodeCtl, check: checkBtn, values, [WAVE_LAYER]: wave }),
-    displays: [{ id: 'schematic', label: 'Schematic', snapshot: snapshotOf(cv, draw),
+    displays: [{ id: 'schematic', label: 'Schematic', snapshot: canvasSnapshot(cv, draw),
       toScreen: screenMapper(cv, frames, 'schematic') },
-      { id: 'vout', label: 'Signal plot (V_in and V_out against θ)', snapshot: snapshotOf(stripCv, draw),
+      { id: 'vout', label: 'Signal plot (V_in and V_out against θ)', snapshot: canvasSnapshot(stripCv, draw),
         toScreen: stripToScreen }],
     serialize: () => ({ circuit: circuit(), V_p: ctl.V_p.get(), R: ctl.R.get(), phase: ctl.phase.get(),
       ...diode.serialize(), ...Object.fromEntries(CIRCUITS[circuit()].diodes.map(({ id: d }) => [d, assumed[d]])),

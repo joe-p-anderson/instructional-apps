@@ -51,11 +51,12 @@
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h, metric, section, slider } from '../../../framework/v1/ui-kit.js';
+import { h, metric, section, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { BIAS_MAX, BIAS_MIN, JUNCTION_N, joinProfile, junctionProfile, pnJunction } from '../engine.js';
 import { batteryScene, drawBattery } from '../battery.js';
-import { energyAxis, frame, prepCanvas, readsAsNumber, redrawOnResize, screenMapper, snapshotOf, text, textWidth } from '../draw.js';
+import { energyAxis, frame, readsAsNumber, screenMapper, text, textWidth } from '../draw.js';
 import { drawGuides, drawJunction, drawPlot, JUNCTION_E_RANGE, junctionGeometry, junctionScene, plotScene } from '../junction-draw.js';
 import { drawBandEdgeLabels } from '../slab-draw.js';
 import { drawRow, drawRowLegend, rowGeometry, rowLegendLines, rowScene } from '../real-space-row.js';
@@ -63,7 +64,6 @@ import { lookOf } from '../water-style.js';
 import { viewControls, VIEW_STATE_INFO } from '../view-controls.js';
 import { ambientLoop } from '../ambient.js';
 import { joinControls, JOIN_STATE_INFO } from '../join-controls.js';
-import { toolStyles } from '../styles.js';
 
 export const id = 'junction';
 export const title = 'Junction';
@@ -187,7 +187,7 @@ export function mount(container, setup = {}) {
   const fieldCv = h('canvas', { class: 'sc-canvas' });
   const rowEl = h('div', { class: 'fw-display sc-row', 'data-display': 'row' }, rowCv);
   const root = h('div', { class: 'fw-tool sc-tool', 'data-tool': 'semiconductors', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../semiconductors.css', import.meta.url)),
     h('aside', { class: 'fw-controls' },
       section('Junction',
         h('p', { class: 'fw-hint' }, 'A symmetric p–n junction: the same doping on both sides, every dopant ionized, at room temperature. A battery across its contacts sets the bias.'),
@@ -233,7 +233,7 @@ export function mount(container, setup = {}) {
 
   function drawBand() {
     if (!colors) readColors();
-    const { ctx, W, H, laidOut } = prepCanvas(bandCv, colors);
+    const { ctx, W, H, laidOut } = prepCanvas(bandCv, colors.background, { fallback: [640, 400] });
     const profile = currentProfile();
     const look = lookOf(colors, views.view());
     const rect = { ...xSpan(W), T: 32, B: H - 6 };
@@ -253,7 +253,7 @@ export function mount(container, setup = {}) {
   const LINE = 20; const ROW_H = 112; const CIRCUIT = 36;
   function drawRowDisplay() {
     if (!colors) readColors();
-    const { ctx, W, H } = prepCanvas(rowCv, colors);
+    const { ctx, W, H } = prepCanvas(rowCv, colors.background, { fallback: [640, 400] });
     const look = lookOf(colors, views.view());
     const { L, R } = xSpan(W);
     const maxX = W - 4;
@@ -293,7 +293,7 @@ export function mount(container, setup = {}) {
 
   function drawProfilePlot(cv, key, fn, yr, name, axisTitle) {
     if (!colors) readColors();
-    const { ctx, W, H } = prepCanvas(cv, colors);
+    const { ctx, W, H } = prepCanvas(cv, colors.background, { fallback: [640, 400] });
     const look = lookOf(colors, views.view());
     const rect = { ...xSpan(W), T: 6, B: H - (axisTitle ? 24 : 6) };
     const f = frame(rect, [0, 1], yr);
@@ -342,7 +342,7 @@ export function mount(container, setup = {}) {
   readColors();
   update();
 
-  const display = (did, label, cv, draw) => ({ id: did, label, snapshot: snapshotOf(cv, draw),
+  const display = (did, label, cv, draw) => ({ id: did, label, snapshot: canvasSnapshot(cv, draw),
     geometry: () => structuredClone(geoms[did]) });
   return {
     state: {

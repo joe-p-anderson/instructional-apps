@@ -61,7 +61,8 @@
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { button, displayTabs, h, section, select, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
+import { button, displayTabs, h, section, select, themeVars, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, redrawOnResize, svgSnapshot } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { copyText, downloadText } from '../../../framework/v1/export.js';
 import { BEAMS } from '../particles.js';
@@ -78,7 +79,6 @@ import { createRack } from '../rack.js';
 import { createLog } from '../log.js';
 import { createPlot } from '../plot.js';
 import { playMeasurement } from '../playback.js';
-import { canvasSnapshot, redrawOnResize, svgSnapshot, toolStyles } from '../draw.js';
 
 export const id = 'counting';
 export const title = 'Counting';
@@ -218,7 +218,7 @@ export function mount(container, setup = {}) {
   ], onShow: (tab) => { if (tab === 'log') { unseen = 0; refreshLog(); } else draw(); } });
 
   const root = h('div', { class: 'fw-tool rf-tool', 'data-tool': 'rutherford', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../rutherford.css', import.meta.url)),
     h('div', { class: 'fw-controls' },
       section('Accelerator', machine.el, beam.el, K.el),
       section('Target ladder', slot.el),

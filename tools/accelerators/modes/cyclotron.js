@@ -19,11 +19,12 @@
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { button, displayTabs, h, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
+import { button, displayTabs, h, section, slider, themeVars, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { cyclotronFc, kinematics, readParticle, runCyclotron } from '../engine.js';
 import { particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
-import { redrawOnResize, snapshotOf, textPng, toolStyles } from '../draw.js';
+import { textPng } from '../draw.js';
 import { formatEnergy, formatNumber } from '../format.js';
 import { drawDees, drawEnergy, drawFrequency, drawGapVoltage, drawPhase, prefixed, si } from './cyclotron-draw.js';
 
@@ -245,7 +246,7 @@ export function mount(container, setup = {}) {
     readout('fRF', 'f_RF', 'acc-cyc-frf-ro'), readout('fOrbit', 'f_orbit', 'acc-cyc-forb-ro'), badge);
 
   const root = h('div', { class: 'fw-tool acc-tool acc-cyc', 'data-tool': 'accelerators', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../accelerators.css', import.meta.url)),
     h('link', { rel: 'stylesheet', href: new URL('./cyclotron.css', import.meta.url).href }),
     h('div', { class: 'fw-controls' },
       section('Beam', particle.el, relativity.el),
@@ -371,11 +372,11 @@ export function mount(container, setup = {}) {
     },
     controls: controlRegistry(controls),
     displays: [
-      { id: 'dees', label: 'Dees and spiral', snapshot: snapshotOf(cvDees, drawDeesCell) },
-      { id: 'energy', label: 'K vs turn', snapshot: snapshotOf(cvEnergy, drawEnergyCell) },
-      { id: 'gapVoltage', label: 'Gap voltage', snapshot: snapshotOf(cvGapVoltage, drawPane.gapVoltage) },
-      { id: 'phaseAtGap', label: 'φ at gap', snapshot: snapshotOf(cvPhase, drawPane.phaseAtGap) },
-      { id: 'frequency', label: 'Frequency', snapshot: snapshotOf(cvFrequency, drawPane.frequency) },
+      { id: 'dees', label: 'Dees and spiral', snapshot: canvasSnapshot(cvDees, drawDeesCell) },
+      { id: 'energy', label: 'K vs turn', snapshot: canvasSnapshot(cvEnergy, drawEnergyCell) },
+      { id: 'gapVoltage', label: 'Gap voltage', snapshot: canvasSnapshot(cvGapVoltage, drawPane.gapVoltage) },
+      { id: 'phaseAtGap', label: 'φ at gap', snapshot: canvasSnapshot(cvPhase, drawPane.phaseAtGap) },
+      { id: 'frequency', label: 'Frequency', snapshot: canvasSnapshot(cvFrequency, drawPane.frequency) },
       { id: 'readouts', label: 'Readouts', snapshot: async () => textPng(readoutLines(readoutsEl), colors) },
     ],
     serialize: () => Object.fromEntries(Object.entries(PARAMS).map(([k, c]) => [k, c.get()])),

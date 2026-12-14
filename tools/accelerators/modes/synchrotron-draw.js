@@ -20,8 +20,9 @@
 //   volts), Vrange [lo, hi], ended (the play head is at the end), outcomeText,
 //   layers: { neededB, neededF, noLosses, bMaxLine, ceilingDot }, colors: { K, B, f, U, ok } }
 
+import { fontOf, label, prepCanvas } from '../../../framework/v1/canvas.js';
 import { N_ARCS, PARTICLES, PARTICLE_IDS, STRAIGHT_PER_RHO, PIPE_HALF_WIDTH, circumference, radiationLoss } from '../engine.js';
-import { fontOf, label, niceTicks, prepCanvas } from '../draw.js';
+import { niceTicks } from '../draw.js';
 
 const PREFIX = { '-15': 'f', '-12': 'p', '-9': 'n', '-6': 'µ', '-3': 'm', 0: '', 3: 'k', 6: 'M', 9: 'G', 12: 'T', 15: 'P', 18: 'E' };
 

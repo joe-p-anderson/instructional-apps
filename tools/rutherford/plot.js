@@ -9,7 +9,7 @@
 //   On a log axis a Measurement with no counts has no point.
 
 import { h } from '../../framework/v1/ui-kit.js';
-import { fontOf, label, prepCanvas } from './draw.js';
+import { fontOf, label, prepCanvas } from '../../framework/v1/canvas.js';
 import { setupOf } from './log.js';
 
 const M = { l: 70, r: 14, t: 12, b: 44 };
@@ -33,7 +33,7 @@ export function createPlot() {
   const el = h('div', { class: 'rf-plot' }, canvas, legend);
 
   function draw(measurements, { logY, colors }) {
-    const { ctx, W, H } = prepCanvas(canvas, colors.background);
+    const { ctx, W, H } = prepCanvas(canvas, colors.background, { fallback: [480, 300] });
     const font = fontOf(colors);
     const x0 = M.l; const x1 = W - M.r; const y0 = H - M.b; const y1 = M.t;
     const X = (th) => x0 + (th / 180) * (x1 - x0);

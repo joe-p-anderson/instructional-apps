@@ -34,8 +34,8 @@
 // hides the baseline and the whole start pulse (the first 0.5 µs), so only the tips show. No
 // slit: the paper's slit S only positioned the trace (the mockup's verdict).
 
+import { prepCanvas } from '../../framework/v1/canvas.js';
 import { MASK_US, SWEEP_US } from './exposure.js';
-import { prepCanvas } from './draw.js';
 
 export const FACE = Object.freeze({ cols: 10, rows: 8, t0: 1, base: 0.6, edge: 0.85, pulseUs: 0.2 });
 export const xOf = (t, k) => (FACE.t0 + t) * k;

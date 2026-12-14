@@ -22,10 +22,11 @@
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { button, displayTabs, h, metric, numberBox, resetButton, section, slider, toggle } from '../../../framework/v1/ui-kit.js';
+import { button, displayTabs, h, metric, numberBox, resetButton, section, slider, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { PARTICLES, buildLinac, kinematics, linacAt, readParticle, runLinac } from '../engine.js';
 import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
-import { readoutLines, redrawOnResize, snapshotOf, textPng, toolStyles } from '../draw.js';
+import { readoutLines, textPng } from '../draw.js';
 import { formatSI } from '../format.js';
 import { drawGapVoltage, drawK, drawPhi, drawTable, drawTubes, formatLength, linacColors, renderTable } from './linac-displays.js';
 
@@ -247,7 +248,7 @@ export function mount(container, setup = {}) {
     h('div', { class: 'fw-display acc-panel acc-right' }, rightTabs.el));
 
   const root = h('div', { class: 'fw-tool acc-tool', 'data-tool': 'accelerators', 'data-mode': id },
-    toolStyles(), h('link', { rel: 'stylesheet', href: new URL('./linac.css', import.meta.url).href }),
+    toolStylesheet(new URL('../accelerators.css', import.meta.url)), toolStylesheet(new URL('./linac.css', import.meta.url)),
     h('div', { class: 'fw-controls' },
       section('Beam', particle.el, relativity.el),
       section('Design', design.V0.el, design.f0.el, design.N.el, design.Kinj.el, h('div', { class: 'acc-build-row' }, buildBtn.el, buildNote), buildWarn),
@@ -438,7 +439,7 @@ export function mount(container, setup = {}) {
     emit();
   }
 
-  const snap = (canvasEl, fn) => snapshotOf(canvasEl, () => { if (!colors) readColors(); return fn(canvasEl, viewOf(atNow())); });
+  const snap = (canvasEl, fn) => canvasSnapshot(canvasEl, () => { if (!colors) readColors(); return fn(canvasEl, viewOf(atNow())); });
   const stopResizing = redrawOnResize(root, () => draw());
   const onMotion = () => draw();
   media?.addEventListener?.('change', onMotion);

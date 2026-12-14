@@ -11,7 +11,7 @@
 //     colors: draw.js/plot-theme colours ({ background, grid, axis, text, traces, font }).
 
 import { h } from '../../framework/v1/ui-kit.js';
-import { fontOf, label, prepCanvas } from './draw.js';
+import { fontOf, label, prepCanvas } from '../../framework/v1/canvas.js';
 
 const UNITS = [[1e5, 'Å'], [1000, 'pm'], [1, 'fm']];
 const unitFor = (fm) => UNITS.find(([f]) => fm >= f) ?? UNITS[2];
@@ -44,7 +44,7 @@ export function createThetaPlot() {
   function draw(scene, colors) {
     last = [scene, colors];
     if (!open || el.hidden) return;
-    const { ctx, W, H } = prepCanvas(canvas, colors.background);
+    const { ctx, W, H } = prepCanvas(canvas, colors.background, { fallback: [480, 300] });
     const font = fontOf(colors);
     const m = { l: 46, r: 30, t: 12, b: 38 };
     const x0 = m.l; const x1 = W - m.r; const y0 = m.t; const y1 = H - m.b;

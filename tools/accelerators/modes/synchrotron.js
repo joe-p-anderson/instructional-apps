@@ -27,11 +27,12 @@
 
 import { createControl, controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { displayTabs, h, metric, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
+import { displayTabs, h, metric, section, slider, themeVars, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { C, circumference, readParticle, runSynchrotron, synchrotronAt } from '../engine.js';
 import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
-import { readoutLines, redrawOnResize, snapshotOf, textPng, toolStyles } from '../draw.js';
+import { readoutLines, textPng } from '../draw.js';
 import { drawLoss, drawPipe, drawRamps, drawRing, si } from './synchrotron-draw.js';
 
 export const id = 'synchrotron';
@@ -150,7 +151,7 @@ export function mount(container, setup = {}) {
   ], onShow: () => draw() });
 
   const root = h('div', { class: 'fw-tool acc-tool', 'data-tool': 'accelerators', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../accelerators.css', import.meta.url)),
     h('link', { rel: 'stylesheet', href: new URL('./synchrotron.css', import.meta.url).href }),
     h('div', { class: 'fw-controls' },
       section('Beam', particle.el, relativity.el, beam.el),
@@ -289,10 +290,10 @@ export function mount(container, setup = {}) {
     },
     controls: controlRegistry([...sharedControls, ...Object.values(layers)]),
     displays: [
-      { id: 'ring', label: 'Ring', snapshot: snapshotOf(cvRing, draw) },
-      { id: 'pipe', label: 'Pipe strip', snapshot: snapshotOf(cvPipe, draw) },
-      { id: 'ramps', label: 'Ramps', snapshot: snapshotOf(cvRamps, () => drawRamps(cvRamps, colors, view())) },
-      { id: 'loss', label: 'Loss vs gain', snapshot: snapshotOf(cvLoss, () => drawLoss(cvLoss, colors, view())) },
+      { id: 'ring', label: 'Ring', snapshot: canvasSnapshot(cvRing, draw) },
+      { id: 'pipe', label: 'Pipe strip', snapshot: canvasSnapshot(cvPipe, draw) },
+      { id: 'ramps', label: 'Ramps', snapshot: canvasSnapshot(cvRamps, () => drawRamps(cvRamps, colors, view())) },
+      { id: 'loss', label: 'Loss vs gain', snapshot: canvasSnapshot(cvLoss, () => drawLoss(cvLoss, colors, view())) },
       { id: 'readouts', label: 'Readouts', snapshot: async () => { if (!colors) readColors(); return textPng(readoutLines(readoutsEl), colors); } },
     ],
     serialize: () => Object.fromEntries(Object.entries(restorable).map(([k, c]) => [k, c.get()])),

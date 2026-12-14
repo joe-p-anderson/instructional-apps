@@ -53,12 +53,13 @@
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h, metric, section, select, slider } from '../../../framework/v1/ui-kit.js';
+import { h, metric, section, select, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { BAND_WIDTH, bulkStatistics, EG_DEFAULT, EG_INSULATOR, EG_MAX, EG_MIN, gapClass, MATERIALS, T_MAX, T_MIN,
   T_ROOM } from '../engine.js';
 import { DOPING_TYPES, N_DEFAULT, N_MAX, N_MIN } from '../engine.js';
-import { energyAxis, frame, prepCanvas, readsAsNumber, redrawOnResize, screenMapper, snapshotOf, text, textWidth } from '../draw.js';
+import { energyAxis, frame, readsAsNumber, screenMapper, text, textWidth } from '../draw.js';
 import { drawOccupancy, drawSlab, drawWaterTable, geometryOf, slabScene } from '../slab-draw.js';
 import { drawDopantLevels } from '../slab-draw.js';
 import { drawRow, drawRowLegend, rowGeometry, rowLegendLines, rowScene, uniformRow } from '../real-space-row.js';
@@ -68,7 +69,6 @@ import { currentIndicators, drawBandEdgeLabels, drawCurrentIndicators, drawWater
 import { lookOf } from '../water-style.js';
 import { viewControls, VIEW_STATE_INFO } from '../view-controls.js';
 import { ambientLoop } from '../ambient.js';
-import { toolStyles } from '../styles.js';
 
 export const id = 'bulk';
 export const title = 'Bulk';
@@ -232,7 +232,7 @@ export function mount(container, setup = {}) {
   const rowCv = h('canvas', { class: 'sc-canvas' });
   const rowEl = h('div', { class: 'fw-display sc-row', 'data-display': 'row' }, rowCv);
   const root = h('div', { class: 'fw-tool sc-tool', 'data-tool': 'semiconductors', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../semiconductors.css', import.meta.url)),
     h('aside', { class: 'fw-controls' },
       section('Material', ctl.material.el, gapBox),
       section('Temperature', tBox, roomHint),
@@ -270,7 +270,7 @@ export function mount(container, setup = {}) {
 
   function draw() {
     if (!colors) readColors();
-    const { ctx, W, H, laidOut } = prepCanvas(cv, colors);
+    const { ctx, W, H, laidOut } = prepCanvas(cv, colors.background, { fallback: [640, 400] });
     const s = tilt.apply(stats()); // the tilt slopes the bands (s.shift) and sets each band's drift
     const look = lookOf(colors, views.view());
     const { slab, strip } = layout(W, H);
@@ -305,7 +305,7 @@ export function mount(container, setup = {}) {
   const LINE = 20; const ROW_H = 150;
   function drawRowDisplay() {
     if (!colors) readColors();
-    const { ctx, W, H } = prepCanvas(rowCv, colors);
+    const { ctx, W, H } = prepCanvas(rowCv, colors.background, { fallback: [640, 400] });
     const look = lookOf(colors, views.view());
     const { slab } = layout(W, H);
     const circuitH = 36;
@@ -370,9 +370,9 @@ export function mount(container, setup = {}) {
       onChange: (fn) => changes.on(fn),
     },
     controls: controlRegistry({ ...ctl, tilt: tilt.ctl, ...views.controls }),
-    displays: [{ id: 'bulk', label: 'Slab band diagram and f(E)', snapshot: snapshotOf(cv, draw), toScreen,
+    displays: [{ id: 'bulk', label: 'Slab band diagram and f(E)', snapshot: canvasSnapshot(cv, draw), toScreen,
       geometry: () => structuredClone(geometry) },
-    { id: 'row', label: 'Real-space row: host lattice, dopant ions, carrier wash and the battery across the slab', snapshot: snapshotOf(rowCv, drawRowDisplay),
+    { id: 'row', label: 'Real-space row: host lattice, dopant ions, carrier wash and the battery across the slab', snapshot: canvasSnapshot(rowCv, drawRowDisplay),
       geometry: () => structuredClone(rowGeom) }],
     serialize: () => ({ material: ctl.material.get(), Eg: ctl.Eg.get(), T: ctl.T.get(), doping: ctl.doping.get(),
       N: ctl.N.get(), ...tilt.serialize(), ...views.serialize() }),

@@ -48,7 +48,8 @@
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { button, h, section, toggle } from '../../../framework/v1/ui-kit.js';
+import { button, h, section, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { copyText, downloadText } from '../../../framework/v1/export.js';
 import { SITES, THROUGH_RATE, ironOf, readLayers, readSite } from '../engine.js';
@@ -60,7 +61,6 @@ import { readingsCsv } from '../csv.js';
 import { playExposure } from '../exposure-player.js';
 import { PERSIST_S, playLive } from '../live-player.js';
 import { createSchematic } from '../schematic.js';
-import { redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
 
 export const id = 'scope';
 export const title = 'Oscilloscope';
@@ -186,7 +186,7 @@ export function mount(container, setup = {}) {
         h('span', {}, 'clock ', clockOut), faceNote, h('span', {}, 'counter ', counterOut))),
     h('div', { class: 'fw-display mu-schematic', 'data-display': 'schematic' }, schematicCv));
   const root = h('div', { class: 'fw-tool mu-tool', 'data-tool': 'muons', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../muons.css', import.meta.url)),
     h('div', { class: 'fw-controls' },
       section('Detector',
         h('p', { class: 'fw-hint mu-hint' }, 'Work out the iron in Detector setup first, then set the same Site and iron here.'),
@@ -313,8 +313,8 @@ export function mount(container, setup = {}) {
     state: { snapshot: getState, describe: () => structuredClone(STATE_INFO), onChange: (fn) => changes.on(fn) },
     controls: controlRegistry([site, layers, mask, minutes, take, stop, view, downloadCsv, copyCsv]),
     displays: [
-      { id: 'face', label: 'Scope face', snapshot: snapshotOf(faceCv, draw) },
-      { id: 'schematic', label: 'Apparatus schematic', snapshot: snapshotOf(schematicCv, draw) },
+      { id: 'face', label: 'Scope face', snapshot: canvasSnapshot(faceCv, draw) },
+      { id: 'schematic', label: 'Apparatus schematic', snapshot: canvasSnapshot(schematicCv, draw) },
       { id: 'photo', label: 'Exposure photo', snapshot: async () => { draw(); return photoView.querySelector('canvas')?.toDataURL('image/png') ?? ''; } },
     ],
     log: {

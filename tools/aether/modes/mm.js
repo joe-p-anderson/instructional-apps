@@ -56,7 +56,8 @@
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { button, h, section, slider } from '../../../framework/v1/ui-kit.js';
+import { button, h, section, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { MM, MODELS, fringeSpacing, mmCsv, mmPeakToPeak, mmShift, noisyReading } from '../engine.js';
 import { createEyepiece } from '../eyepiece.js';
@@ -67,10 +68,9 @@ import { copyButton, recordedReadings } from '../readings.js';
 import { LAYERS } from '../layers.js';
 import { PREDICTIONS, mmCurvePoints, predictedOf, predictionEntries, restorePredictions, savedPredictions }
   from '../predictions.js';
-import { prepCanvas, readsAsNumber, redrawOnResize, snapshotOf, textOf } from '../draw.js';
+import { readsAsNumber, textOf } from '../draw.js';
 import { controlValues, drawModelsAndPredictions, lambdaSlider, layerControls, modelLayers, restoreControls,
   setupFrom, sigmaSlider, toolState } from '../experiment.js';
-import { toolStyles } from '../styles.js';
 
 export const id = 'mm';
 export const title = 'Michelson–Morley';
@@ -193,7 +193,7 @@ export function mount(container, setup = {}) {
   const eyepiece = createEyepiece({ draw: () => draw() });
   eyepiece.el.append(ctl.reading.el);
   const root = h('div', { class: 'fw-tool ae-tool', 'data-tool': 'aether', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../aether.css', import.meta.url)),
     h('aside', { class: 'fw-controls' },
       section('Your predictions: normalized M–M shift', ...predictions.map((p) => p.ctl.el)),
       section('Slab', ctl.rotate.el, ctl.record.el, ctl.copy.row),
@@ -304,9 +304,9 @@ export function mount(container, setup = {}) {
     controls: controlRegistry([ctl.rotate, ctl.reading, ctl.record, ctl.copy, ...layers.map(({ layer }) => layer),
       ...predictions.map((p) => p.ctl), ...Object.values(apparatus ?? {})]),
     displays: [
-      { id: 'slab', label: 'Interferometer on its slab', snapshot: snapshotOf(slabCv, draw) },
+      { id: 'slab', label: 'Interferometer on its slab', snapshot: canvasSnapshot(slabCv, draw) },
       eyepiece.display,
-      { id: 'plot', label: 'Fringe reading against slab angle', snapshot: snapshotOf(plotCv, draw) },
+      { id: 'plot', label: 'Fringe reading against slab angle', snapshot: canvasSnapshot(plotCv, draw) },
     ],
     serialize: () => ({ mark, reading: ctl.reading.get(), predictions: savedPredictions(predictions),
       ...(apparatus ? { apparatus: controlValues(apparatus) } : {}) }),

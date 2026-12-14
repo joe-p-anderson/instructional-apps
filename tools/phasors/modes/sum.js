@@ -31,16 +31,16 @@
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h, handle, metric, section, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
+import { h, handle, metric, section, themeVars, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { crest, evaluate, fromCrest, fromPolar, rotate, sum, toPolar, wrapDeg } from '../engine.js';
-import { angleArc, arrow, curve, dot, line, niceFine, plotFrame, prepCanvas, tipLabel } from '../draw.js';
-import { attachTimeCursor, drawTimeCursor, paintSwatches, redrawOnResize, screenMapper, snapshotOf, timeAxis } from '../display.js';
+import { angleArc, arrow, curve, dot, line, niceFine, plotFrame, tipLabel } from '../draw.js';
+import { attachTimeCursor, drawTimeCursor, paintSwatches, screenMapper, timeAxis } from '../display.js';
 import { num, polarText, rectText, timeUnit } from '../format.js';
 import { LAYERS } from '../layers.js';
 import { numberInput } from '../number-input.js';
 import { DEG, finite } from '../numbers.js';
-import { toolStyles } from '../styles.js';
 import { TIME_STATE_INFO, timeControls } from '../time-controls.js';
 
 export const id = 'sum';
@@ -199,7 +199,7 @@ export function mount(container, setup = {}) {
   const sumBlock = phasorBlock('sum', 'v<sub>1</sub> + v<sub>2</sub>');
 
   const root = h('div', { class: 'fw-tool ph-tool', 'data-tool': 'phasors', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../phasors.css', import.meta.url)),
     h('aside', { class: 'fw-controls' },
       section('First sinusoid', h('div', { class: 'ph-formula', html: 'v<sub>1</sub> = A<sub>1</sub> cos(ωt + φ<sub>1</sub>)' }),
         h('div', { class: 'ph-pair' }, ctl.A1.el, ctl.phi1.el)),
@@ -242,7 +242,7 @@ export function mount(container, setup = {}) {
   const frames = { plane: null, time: null };
 
   function drawPlane() {
-    const { ctx, W, H, laidOut } = prepCanvas(planeCv, colors);
+    const { ctx, W, H, laidOut } = prepCanvas(planeCv, colors.background);
     const R = scale();
     const f = plotFrame(ctx, { x: 0, y: 0, w: W, h: H }, [-R, R], [-R, R],
       { colors, xTitle: 'Re (V)', yTitle: 'Im (V)', equal: true });
@@ -285,7 +285,7 @@ export function mount(container, setup = {}) {
   }
 
   function drawTime() {
-    const { ctx, W, H, laidOut } = prepCanvas(timeCv, colors);
+    const { ctx, W, H, laidOut } = prepCanvas(timeCv, colors.background);
     const omega = time.omega();
     const T = time.period();
     const R = scale();
@@ -337,7 +337,7 @@ export function mount(container, setup = {}) {
   // Display contract: the client position of a plot point, or null until laid out.
   const planeToScreen = screenMapper(planeCv, frames, 'plane');
   const timeToScreen = screenMapper(timeCv, frames, 'time');
-  const snap = (cv) => snapshotOf(cv, draw);
+  const snap = (cv) => canvasSnapshot(cv, draw);
   attachTimeCursor(time, timeCv, frames);
 
   readColors();

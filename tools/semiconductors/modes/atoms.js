@@ -25,12 +25,12 @@
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h, metric, section, slider } from '../../../framework/v1/ui-kit.js';
+import { h, metric, section, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { A_CRYSTAL, A_MAX, A_MIN, MANY, splitLevels, wellPotential } from '../engine.js';
-import { energyAxis, frame, line, prepCanvas, readsAsNumber, redrawOnResize, screenMapper, snapshotOf, text } from '../draw.js';
+import { energyAxis, frame, line, readsAsNumber, screenMapper, text } from '../draw.js';
 import { countSlider } from '../count-slider.js';
-import { toolStyles } from '../styles.js';
 
 export const id = 'atoms';
 export const title = 'Atoms';
@@ -87,7 +87,7 @@ export function mount(container, setup = {}) {
   // ── Layout ──
   const cv = h('canvas', { class: 'sc-canvas' });
   const root = h('div', { class: 'fw-tool sc-tool', 'data-tool': 'semiconductors', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../semiconductors.css', import.meta.url)),
     h('aside', { class: 'fw-controls' },
       section('Atoms', ctl.N.el, ctl.spacing.el,
         h('p', { class: 'fw-hint' }, 'The dashed line marks the real crystal spacing.')),
@@ -236,7 +236,7 @@ export function mount(container, setup = {}) {
 
   function draw() {
     if (!colors) readColors();
-    const { ctx, W, H, laidOut } = prepCanvas(cv, colors);
+    const { ctx, W, H, laidOut } = prepCanvas(cv, colors.background, { fallback: [640, 400] });
     const r = result();
     const lay = layout(W, H);
     const f = drawWells(ctx, lay.wells, r);
@@ -265,7 +265,7 @@ export function mount(container, setup = {}) {
       onChange: (fn) => changes.on(fn),
     },
     controls: controlRegistry(ctl),
-    displays: [{ id: 'atoms', label: 'Atoms and their levels', snapshot: snapshotOf(cv, draw), toScreen }],
+    displays: [{ id: 'atoms', label: 'Atoms and their levels', snapshot: canvasSnapshot(cv, draw), toScreen }],
     serialize: () => ({ N: ctl.N.get(), spacing: ctl.spacing.get() }),
     restore(saved = {}) {
       quiet = true;

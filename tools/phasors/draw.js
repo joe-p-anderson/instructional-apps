@@ -1,8 +1,8 @@
 // Phasors Tool: canvas drawing shared by the Modes' Displays (the complex planes, the time plot).
 // Everything is drawn in CSS px on a canvas scaled for the device pixel ratio, so text sizes are
-// what they say (13 px and up, the plot-theme font size).
+// what they say (13 px and up, the plot-theme font size). The canvas plumbing (prepCanvas) is
+// framework v1's canvas.js.
 //
-//   prepCanvas(cv, colors) -> { ctx, W, H, laidOut }  sizes the canvas to its box and clears it
 //   plotFrame(ctx, rect, xr, yr, opts) -> frame       draws grid, ticks, zero axes and titles;
 //       frame = { X(v), Y(v), ix(px), iy(px), rect, step: { x, y } } maps plot units ↔ canvas
 //       px; step is the grid spacing in plot units.
@@ -51,21 +51,6 @@ const tickText = (v, step) => {
   const s = (Math.abs(v) < step * 1e-6 ? 0 : v).toFixed(d);
   return s.replace('-', '−');
 };
-
-export function prepCanvas(cv, colors) {
-  const r = cv.getBoundingClientRect();
-  const dpr = globalThis.devicePixelRatio || 1;
-  const W = r.width || 480; const H = r.height || 360; // a fallback size while hidden, for snapshots
-  const w = Math.round(W * dpr); const hgt = Math.round(H * dpr);
-  if (cv.width !== w || cv.height !== hgt) { cv.width = w; cv.height = hgt; }
-  const ctx = cv.getContext('2d');
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, cv.width, cv.height);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = colors.background;
-  ctx.fillRect(0, 0, W, H);
-  return { ctx, W, H, laidOut: r.width > 0 };
-}
 
 const fontOf = (colors) => `${colors.font.size}px ${colors.font.family}`;
 

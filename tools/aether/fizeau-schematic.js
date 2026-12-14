@@ -15,7 +15,7 @@
 // along the lower arm (rightward), the orange one the other way, so under flow + the green beam
 // runs with the flow in both arms. The figure scales to fit; its text stays at the font's size.
 
-import { label } from './draw.js';
+import { label } from '../../framework/v1/canvas.js';
 import { STYLE } from './styles.js';
 
 const { beams: BEAMS, glass: GLASS, metal: METAL, lamp: LAMP } = STYLE;

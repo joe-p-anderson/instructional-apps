@@ -44,8 +44,8 @@
 //           holds as many fringes as the magnified view's field (2R px at PX_PER_MM) does.
 
 import { h } from '../../framework/v1/ui-kit.js';
+import { canvasSnapshot, prepCanvas } from '../../framework/v1/canvas.js';
 import { fringeIntensity, fringeSpacing } from './engine.js';
-import { prepCanvas, snapshotOf } from './draw.js';
 import { STYLE } from './styles.js';
 
 export const PX_PER_MM = 400;
@@ -127,7 +127,7 @@ export function createEyepiece({ id = 'eyepiece', label = 'Eyepiece', draw } = {
     el,
     canvas,
     render,
-    display: { id, label, snapshot: snapshotOf(canvas, draw ?? (() => render())), toScreen },
+    display: { id, label, snapshot: canvasSnapshot(canvas, draw ?? (() => render())), toScreen },
   };
 }
 

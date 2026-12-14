@@ -11,7 +11,8 @@
 //   value), Rext (m) }
 // colors: plotTheme() plus { green, red, plus, minus, odd, even }.
 
-import { fontOf, label, prepCanvas, roundStep } from '../draw.js';
+import { fontOf, label, prepCanvas } from '../../../framework/v1/canvas.js';
+import { roundStep } from '../draw.js';
 import { formatEnergy, minus, prefixed as prefixedIn, si as siIn } from '../format.js';
 
 export const ARRIVALS = 40;

@@ -50,7 +50,8 @@
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { button, h, section, slider } from '../../../framework/v1/ui-kit.js';
+import { button, h, section, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { FIZEAU, MODELS, fizeauCsv, fizeauLine, fizeauShift, fringeSpacing, noisyReading } from '../engine.js';
 import { createEyepiece } from '../eyepiece.js';
@@ -61,10 +62,9 @@ import { copyButton, recordedReadings } from '../readings.js';
 import { LAYERS } from '../layers.js';
 import { PREDICTIONS, fizeauLinePoints, predictedOf, predictionEntries, restorePredictions, savedPredictions }
   from '../predictions.js';
-import { prepCanvas, readsAsNumber, redrawOnResize, snapshotOf, textOf } from '../draw.js';
+import { readsAsNumber, textOf } from '../draw.js';
 import { controlValues, drawModelsAndPredictions, lambdaSlider, layerControls, modelLayers, restoreControls,
   setupFrom, sigmaSlider, toolState } from '../experiment.js';
-import { toolStyles } from '../styles.js';
 
 export const id = 'fizeau';
 export const title = 'Fizeau';
@@ -228,7 +228,7 @@ export function mount(container, setup = {}) {
   const eyepiece = createEyepiece({ draw: () => draw() });
   eyepiece.el.append(ctl.reading.el);
   const root = h('div', { class: 'fw-tool ae-tool', 'data-tool': 'aether', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../aether.css', import.meta.url)),
     h('aside', { class: 'fw-controls' },
       section('Your predictions: drag coefficient f', ...predictions.map((p) => p.ctl.el)),
       section('Water', ctl.v.el, ctl.reverse.el, ctl.record.el, ctl.copy.row),
@@ -306,9 +306,9 @@ export function mount(container, setup = {}) {
     controls: controlRegistry([ctl.v, ctl.reverse, ctl.reading, ctl.record, ctl.copy, ...layers.map(({ layer }) => layer),
       ...predictions.map((p) => p.ctl), ...Object.values(apparatus ?? {})]),
     displays: [
-      { id: 'apparatus', label: 'Apparatus', snapshot: snapshotOf(schematicCv, draw) },
+      { id: 'apparatus', label: 'Apparatus', snapshot: canvasSnapshot(schematicCv, draw) },
       eyepiece.display,
-      { id: 'plot', label: 'Reversal shift against water speed', snapshot: snapshotOf(plotCv, draw) },
+      { id: 'plot', label: 'Reversal shift against water speed', snapshot: canvasSnapshot(plotCv, draw) },
     ],
     serialize: () => ({ v: ctl.v.get(), flow, reading: ctl.reading.get(), predictions: savedPredictions(predictions),
       ...(apparatus ? { apparatus: controlValues(apparatus) } : {}) }),

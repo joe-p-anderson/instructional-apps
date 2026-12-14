@@ -20,6 +20,12 @@ export function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+/**
+ * The <link rel="stylesheet"> to a Tool's own stylesheet, for its Mode roots to carry; url is a URL
+ * or string, e.g. toolStylesheet(new URL('./muons.css', import.meta.url)).
+ */
+export const toolStylesheet = (url) => h('link', { rel: 'stylesheet', href: String(url) });
+
 function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 
 function nameLabel(name, label, unit) {

@@ -1,12 +1,10 @@
 // Phasors Tool: the Display plumbing both Modes share (DOM; the canvas drawing itself is
-// ./draw.js). A Mode keeps its plot frames in a `frames` object, { [displayKey]: frame | null },
+// ./draw.js; prepCanvas, redrawOnResize and canvasSnapshot are framework v1's canvas.js). A Mode keeps its plot frames in a `frames` object, { [displayKey]: frame | null },
 // null until that canvas is laid out.
 //
 //   screenMapper(cv, frames, key) -> toScreen(x, y)   the Display contract's toScreen: the client
 //       position of plot point (x, y) on canvas cv, or null until it is laid out at its size
-//   snapshotOf(cv, draw) -> async () => PNG data URL  redraws, then captures cv
 //   paintSwatches(root, colors)       colours each .ph-swatch[data-color=key] in root with colors[key]
-//   redrawOnResize(root, draw) -> disconnect()        redraws whenever root changes size
 //   timeAxis(T) -> { xTitle, xFormat }                the time plot's t axis, in s, ms or µs by T
 //   drawTimeCursor(ctx, f, t, colors, dots, r)        the time cursor at t: a line down the plot,
 //       a marker on its top edge, and a dot for each { v, color } (each curve's value at t)
@@ -24,16 +22,8 @@ export const screenMapper = (cv, frames, key) => (x, y) => {
   return { x: r.left + f.X(x), y: r.top + f.Y(y) };
 };
 
-export const snapshotOf = (cv, draw) => async () => { draw(); return cv.toDataURL('image/png'); };
-
 export function paintSwatches(root, colors) {
   for (const el of root.querySelectorAll('.ph-swatch')) el.style.background = colors[el.dataset.color];
-}
-
-export function redrawOnResize(root, draw) {
-  const observer = new ResizeObserver(() => draw());
-  observer.observe(root);
-  return () => observer.disconnect();
 }
 
 export function timeAxis(T) {

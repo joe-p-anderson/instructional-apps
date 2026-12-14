@@ -57,13 +57,14 @@
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h, section, slider } from '../../../framework/v1/ui-kit.js';
+import { h, section, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, fontOf, label, lineHeightOf, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { C, FIZEAU, MODELS, aetherDrift, earthVelocity, labSpeed } from '../engine.js';
 import { MODEL_STYLE } from '../plot.js';
-import { clamp, fontOf, label, lineHeightOf, prepCanvas, readsAsNumber, redrawOnResize, snapshotOf, wrap } from '../draw.js';
+import { clamp, readsAsNumber, wrap } from '../draw.js';
 import { dragControl } from '../drag-control.js';
-import { STYLE, toolStyles } from '../styles.js';
+import { STYLE } from '../styles.js';
 
 export const id = 'medium';
 export const title = 'Moving medium';
@@ -257,7 +258,7 @@ export function mount(container, setup = {}) {
   });
   const grid = h('div', { class: 'ae-displays ae-medium' }, ...panels.map((p) => p.el));
   const root = h('div', { class: 'fw-tool ae-tool', 'data-tool': 'aether', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../aether.css', import.meta.url)),
     h('aside', { class: 'fw-controls' },
       section('Show Models', togglesEl),
       section('Water', speed.el, h('div', { class: 'ae-reverse-row' }, reverseBtn), direction, n.el,
@@ -464,7 +465,7 @@ export function mount(container, setup = {}) {
       onChange: (fn) => changes.on(fn),
     },
     controls: controlRegistry(ctl),
-    displays: panels.map((p) => ({ id: p.model.id, label: p.model.label, snapshot: snapshotOf(p.cv, draw) })),
+    displays: panels.map((p) => ({ id: p.model.id, label: p.model.label, snapshot: canvasSnapshot(p.cv, draw) })),
     serialize: () => ({ v: signedV(), n: n.get(), shown: shownText(), reverse: reversed, wind: windOn, windAngle: psi }),
     restore(saved = {}) {
       quiet = true;

@@ -53,14 +53,14 @@
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { button, h, handle, metric, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
+import { button, h, handle, metric, section, slider, themeVars, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { diodeCurve, loadLine, operatingPoint, transferCurve } from '../engine.js';
 import { DIODE_KEYS, DIODE_STATE_INFO, diodeControls } from '../diode-controls.js';
-import { dot, paintSwatches, plotFrame, plotText, polyline, prepCanvas, prepOverlay, redrawOnResize, screenMapper, snapshotOf } from '../draw.js';
+import { dot, paintSwatches, plotFrame, plotText, polyline, prepOverlay, screenMapper } from '../draw.js';
 import { drawFlow, drawSchematic, flowSpeed, ohms, volts } from '../schematic.js';
 import { createFlow } from '../flow.js';
-import { toolStyles } from '../styles.js';
 import { finite, fixed, legendRow, swatch } from '../format.js';
 import { LAYERS } from '../layers.js';
 
@@ -233,7 +233,7 @@ export function mount(container, setup = {}) {
   const trDisplay = h('div', { class: 'fw-display dd-sq', 'data-display': 'transfer' }, h('div', { class: 'dd-square' }, trCv));
   const ckDisplay = h('div', { class: 'fw-display', 'data-display': 'circuit' }, ckCv, ckFlowCv);
   const root = h('div', { class: 'fw-tool dd-tool', 'data-tool': 'diodes', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../diodes.css', import.meta.url)),
     h('aside', { class: 'fw-controls' },
       circuitSection,
       diode.el,
@@ -277,7 +277,7 @@ export function mount(container, setup = {}) {
 
   // ── Drawing ──
   function drawIV() {
-    const { ctx, W, H, laidOut } = prepCanvas(ivCv, colors);
+    const { ctx, W, H, laidOut } = prepCanvas(ivCv, colors.background);
     const f = plotFrame(ctx, { x: 0, y: 0, w: W, h: H }, V_RANGE, I_RANGE_MA,
       { colors, xTitle: 'V_d (V)', yTitle: 'I_d (mA)' });
     const mA = (pts) => pts.map((p) => ({ x: p.v, y: p.i * 1e3 }));
@@ -311,7 +311,7 @@ export function mount(container, setup = {}) {
   }
 
   function drawTransfer() {
-    const { ctx, W, H, laidOut } = prepCanvas(trCv, colors);
+    const { ctx, W, H, laidOut } = prepCanvas(trCv, colors.background);
     const f = plotFrame(ctx, { x: 0, y: 0, w: W, h: H }, V_RANGE, VR_RANGE,
       { colors, xTitle: 'V_in (V)', yTitle: 'V_R (V)' });
     // The reference V_R = V_in (no diode drop), labelled above its upper end, clear of the curve below it.
@@ -330,7 +330,7 @@ export function mount(container, setup = {}) {
   const flow = createFlow(() => drawFlowLayer());
   const current = () => (pointShown() ? op().Id : 0);
   function drawCircuit() {
-    const { ctx, W, H, laidOut } = prepCanvas(ckCv, colors);
+    const { ctx, W, H, laidOut } = prepCanvas(ckCv, colors.background);
     const p = op(); const showPoint = pointShown();
     const f = drawSchematic(ctx, { W, H }, 'half', {
       diodes: { D1: { look: 'plain', value: showPoint ? `I = ${fixed(p.Id * 1e3, 2)} mA` : null } },
@@ -391,9 +391,9 @@ export function mount(container, setup = {}) {
     },
     controls: controlRegistry({ ...ctl, ...diode.controls, ...layers, clearDots: clearBtn }),
     displays: [
-      { id: 'circuit', label: 'Circuit', snapshot: snapshotOf(ckCv, draw), toScreen: screenMapper(ckCv, frames, 'circuit') },
-      { id: 'iv', label: 'I–V plot', snapshot: snapshotOf(ivCv, draw), toScreen: ivToScreen },
-      { id: 'transfer', label: 'Transfer plot (V_R against V_in)', snapshot: snapshotOf(trCv, draw), toScreen: trToScreen },
+      { id: 'circuit', label: 'Circuit', snapshot: canvasSnapshot(ckCv, draw), toScreen: screenMapper(ckCv, frames, 'circuit') },
+      { id: 'iv', label: 'I–V plot', snapshot: canvasSnapshot(ivCv, draw), toScreen: ivToScreen },
+      { id: 'transfer', label: 'Transfer plot (V_R against V_in)', snapshot: canvasSnapshot(trCv, draw), toScreen: trToScreen },
     ],
     serialize: () => ({ V_in: ctl.V_in.get(), R: ctl.R.get(), ...diode.serialize(), dots: [...dots] }),
     restore(saved = {}) {

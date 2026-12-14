@@ -21,8 +21,9 @@
 //   Fizeau's locked first placement.
 
 import { h } from '../../framework/v1/ui-kit.js';
+import { prepCanvas } from '../../framework/v1/canvas.js';
 import { PX_PER_MM } from './eyepiece.js';
-import { clamp, prepCanvas, tidy } from './draw.js';
+import { clamp, tidy } from './draw.js';
 import { dragControl } from './drag-control.js';
 import { STYLE } from './styles.js';
 

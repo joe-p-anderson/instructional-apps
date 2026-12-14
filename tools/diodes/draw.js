@@ -1,8 +1,8 @@
-// Diodes Tool: canvas drawing shared by the Modes' Displays and their Display plumbing. Drawn in
+// Diodes Tool: canvas drawing shared by the Modes' Displays (the canvas plumbing, prepCanvas,
+// redrawOnResize and canvasSnapshot, is framework v1's canvas.js). Drawn in
 // CSS px on a canvas scaled for the device pixel ratio, so tick labels are the plot-theme font size
 // (13 px) and axis titles TITLE_PX.
 //
-//   prepCanvas(cv, colors) -> { ctx, W, H, laidOut }  sizes the canvas to its box and clears it
 //   prepOverlay(cv) -> ctx                     the same for a transparent overlay canvas
 //   plotFrame(ctx, rect, xr, yr, { colors, xTitle, yTitle, xStep }) -> frame   grid, ticks, zero axes and
 //       titles for fixed ranges xr, yr (xStep: a fixed x tick spacing, e.g. 90 for θ in degrees); frame = { X(v), Y(v), ix(px), iy(px), rect: { L, R, T, B } }
@@ -17,8 +17,6 @@
 //   centredText(ctx, text, at, colors)         a line of plot-font text centred on a canvas point
 //   screenMapper(cv, frames, key) -> toScreen(x, y)   the Display contract's toScreen: the client
 //       position of plot point (x, y) on cv, or null until frames[key] is laid out at its size
-//   snapshotOf(cv, draw) -> async () => PNG data URL   redraws, then captures cv
-//   redrawOnResize(root, draw) -> disconnect()         redraws whenever root changes size
 //   paintSwatches(root, colors)               colours each .dd-swatch[data-color=key] with colors[key]
 
 const PAD = { l: 58, r: 14, t: 12, b: 44 };
@@ -63,21 +61,6 @@ export function subText(ctx, str, x, y, { size, family, color, align = 'left', b
 
 export const plotText = (ctx, str, at, colors, { align = 'center', baseline = 'middle', color = colors.text } = {}) =>
   subText(ctx, str, at.x, at.y, { size: colors.font.size, family: colors.font.family, color, align, baseline });
-
-export function prepCanvas(cv, colors) {
-  const r = cv.getBoundingClientRect();
-  const dpr = globalThis.devicePixelRatio || 1;
-  const W = r.width || 480; const H = r.height || 360; // a fallback size while hidden, for snapshots
-  const w = Math.round(W * dpr); const hgt = Math.round(H * dpr);
-  if (cv.width !== w || cv.height !== hgt) { cv.width = w; cv.height = hgt; }
-  const ctx = cv.getContext('2d');
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, cv.width, cv.height);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = colors.background;
-  ctx.fillRect(0, 0, W, H);
-  return { ctx, W, H, laidOut: r.width > 0 };
-}
 
 /** Sizes an overlay canvas to its box and clears it to transparent, for drawing in CSS px. */
 export function prepOverlay(cv) {
@@ -167,14 +150,6 @@ export const screenMapper = (cv, frames, key) => (x, y) => {
   if (Math.abs(r.width - cv.width / (globalThis.devicePixelRatio || 1)) > 1) return null;
   return { x: r.left + f.X(x), y: r.top + f.Y(y) };
 };
-
-export const snapshotOf = (cv, draw) => async () => { draw(); return cv.toDataURL('image/png'); };
-
-export function redrawOnResize(root, draw) {
-  const observer = new ResizeObserver(() => draw());
-  observer.observe(root);
-  return () => observer.disconnect();
-}
 
 export function paintSwatches(root, colors) {
   for (const el of root.querySelectorAll('.dd-swatch')) {

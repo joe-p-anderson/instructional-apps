@@ -19,9 +19,10 @@
 // Every Display draws a prompt until the linac is built. The gap axes run 1 … N from Build.
 
 import { themeVars } from '../../../framework/v1/ui-kit.js';
+import { fontOf, label, lineHeightOf, prepCanvas } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { PARTICLES, gapVoltage, rfPhase } from '../engine.js';
-import { fontOf, label, lineHeightOf, niceStep, niceTicks, prepCanvas } from '../draw.js';
+import { niceStep, niceTicks } from '../draw.js';
 import { SI_PREFIXES, formatSI, minus } from '../format.js';
 
 const FIXED = { plus: '#E2B3A6', minus: '#AFC2D6', odd: '#0E7C86', even: '#7A3E9D' };

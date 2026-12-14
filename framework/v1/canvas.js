@@ -1,23 +1,28 @@
-// Rutherford Scattering Tool: drawing plumbing the Displays share (DOM).
+// Framework v1: canvas plumbing for a Tool's Displays, and their snapshots (DOM). A Tool's own
+// drawing (its plot frames, ticks, text with subscripts) stays in the Tool.
 //
-//   prepCanvas(cv, background) -> { ctx, W, H }   sizes cv to its box at the device pixel ratio,
-//       clears it to `background`, and returns a context in CSS px; a hidden canvas draws at a
-//       fallback size so a snapshot still has a picture
+//   prepCanvas(cv, background, { fallback = [480, 360] }) -> { ctx, W, H, laidOut }   sizes cv to
+//       its box at the device pixel ratio, clears it, fills `background` and returns a context in
+//       CSS px (W × H). A hidden canvas (a zero-size box) draws at `fallback` so a snapshot still
+//       has a picture; laidOut says whether it had a box of its own.
+//   redrawOnResize(el, draw) -> disconnect()   calls draw() whenever el changes size
+//   fontOf(colors) -> CSS font string          the plot font (colors from plotTheme), never below
+//       the 13 px Display text floor
+//   lineHeightOf(colors) -> px                 that font's line height
 //   label(ctx, text, x, y, { color, font, align, baseline, W, pad })   fillText kept inside
-//       [pad, W − pad] horizontally
-//   fontOf(colors)                     the plot font (≥ 13 px, the Display text floor)
-//   redrawOnResize(el, draw) -> disconnect()
-//   canvasSnapshot(cv, draw) -> async () => PNG data URL
-//   svgSnapshot(svg, draw, background) -> async () => PNG data URL of an SVG drawn with literal
-//       colours (no CSS variables), rendered through an <img>
-//   toolStyles() -> the <link> to rutherford.css (every rule in it is scoped to .rf-tool)
+//       [pad, W − pad] horizontally, so a label near an edge slides in instead of clipping; align
+//       'left' | 'center' | 'right' places it about x
+//   canvasSnapshot(cv, draw) -> async () => PNG data URL   redraws, then captures cv: a
+//       Display's snapshot()
+//   svgSnapshot(svg, draw, background) -> async () => PNG data URL   the same for an SVG drawn
+//       with literal colours (no CSS variables), rendered through an <img> at twice its size
 
-import { h } from '../../framework/v1/ui-kit.js';
+const TEXT_FLOOR = 13; // px: no Display text is smaller
 
-export function prepCanvas(cv, background) {
+export function prepCanvas(cv, background, { fallback = [480, 360] } = {}) {
   const r = cv.getBoundingClientRect();
   const dpr = globalThis.devicePixelRatio || 1;
-  const W = r.width || 480; const H = r.height || 300;
+  const W = r.width || fallback[0]; const H = r.height || fallback[1];
   const w = Math.round(W * dpr); const hgt = Math.round(H * dpr);
   if (cv.width !== w || cv.height !== hgt) { cv.width = w; cv.height = hgt; }
   const ctx = cv.getContext('2d');
@@ -26,10 +31,17 @@ export function prepCanvas(cv, background) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, W, H);
-  return { ctx, W, H };
+  return { ctx, W, H, laidOut: r.width > 0 };
 }
 
-export const fontOf = (colors) => `${Math.max(13, colors.font.size)}px ${colors.font.family}`;
+export function redrawOnResize(el, draw) {
+  const observer = new ResizeObserver(() => draw());
+  observer.observe(el);
+  return () => observer.disconnect();
+}
+
+export const fontOf = (colors) => `${Math.max(TEXT_FLOOR, colors.font.size)}px ${colors.font.family}`;
+export const lineHeightOf = (colors) => Math.max(TEXT_FLOOR, colors.font.size) * 1.3;
 
 export function label(ctx, text, x, y, { color, font, align = 'center', baseline = 'middle', W = Infinity, pad = 4 } = {}) {
   ctx.save();
@@ -42,12 +54,6 @@ export function label(ctx, text, x, y, { color, font, align = 'center', baseline
   ctx.textAlign = 'left';
   ctx.fillText(text, left, y);
   ctx.restore();
-}
-
-export function redrawOnResize(el, draw) {
-  const observer = new ResizeObserver(() => draw());
-  observer.observe(el);
-  return () => observer.disconnect();
 }
 
 export const canvasSnapshot = (cv, draw) => async () => { draw(); return cv.toDataURL('image/png'); };
@@ -76,5 +82,3 @@ export const svgSnapshot = (svg, draw, background) => async () => {
     URL.revokeObjectURL(url);
   }
 };
-
-export const toolStyles = () => h('link', { rel: 'stylesheet', href: new URL('./rutherford.css', import.meta.url).href });

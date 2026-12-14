@@ -1,5 +1,5 @@
-// Aether Tool: every fixed drawing colour in one place, and the stylesheet link each Mode's root
-// carries (every rule in aether.css is scoped to .ae-tool).
+// Aether Tool: every fixed drawing colour in one place. (Each Mode's root links aether.css, whose
+// rules are all scoped to .ae-tool, with framework v1's toolStylesheet.)
 //
 // The theme-following colours (background, grid, axis, text, ink) come from plotTheme(root) at
 // mount (framework/v1 themeVars). STYLE holds the colours that stay the same in every theme: the
@@ -11,9 +11,6 @@
 //   STYLE.beams      -> { green, orange } the two beams, Fizeau's figure and the M–M slab alike
 //   STYLE.glass, STYLE.metal    the optics' fills (each figure keeps its own edge colour)
 //   STYLE.fizeau, STYLE.slab, STYLE.drum, STYLE.eyepiece, STYLE.medium   one figure's own colours
-//   toolStyles() -> the <link> to aether.css
-
-import { h } from '../../framework/v1/ui-kit.js';
 
 const freeze = (o) => Object.freeze(Object.fromEntries(Object.entries(o).map(([k, v]) =>
   [k, v && typeof v === 'object' && !Array.isArray(v) ? freeze(v) : v])));
@@ -45,5 +42,3 @@ export const STYLE = freeze({
   // dial, Earth's motion (the wind is drawn in the aether's colour).
   medium: { water: 'rgba(56, 140, 220, 0.16)', waterArrow: '#0e7490', aether: '#9333ea', earth: '#b45309' },
 });
-
-export const toolStyles = () => h('link', { rel: 'stylesheet', href: new URL('./aether.css', import.meta.url).href });

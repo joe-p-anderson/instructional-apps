@@ -19,7 +19,8 @@
 // reflections to 11 m). Arm 1's beam is green and arm 2's orange (STYLE.beams, as in Fizeau's figure).
 // The figure scales to fit; its text stays at the font's size.
 
-import { label, wrap } from './draw.js';
+import { label } from '../../framework/v1/canvas.js';
+import { wrap } from './draw.js';
 import { STYLE } from './styles.js';
 
 const { beams: BEAMS, glass: GLASS, metal: METAL, lamp: LAMP } = STYLE;

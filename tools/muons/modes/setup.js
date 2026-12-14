@@ -23,13 +23,13 @@
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { ironStepper, restoreSetup, segmented, siteSelect, thicknessReadout } from '../controls.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h, section, themeVars } from '../../../framework/v1/ui-kit.js';
+import { h, section, themeVars, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, fontOf, label, lineHeightOf, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import {
   AIR_COLUMN_GCM2, LAYER, MAX_LAYERS, MU_JOULES, PLASTIC_GCM2, energyBand, gammaOf, ironOf,
   rangeInIron, readLayers, readSite, speedOf,
 } from '../engine.js';
-import { fontOf, label, lineHeightOf, prepCanvas, redrawOnResize, snapshotOf, toolStyles } from '../draw.js';
 import { drawPlot, speedAxis } from '../plot.js';
 
 export const id = 'setup';
@@ -79,7 +79,7 @@ export function mount(container, setup = {}) {
   const sideCv = h('canvas', { class: 'mu-canvas', role: 'img', 'aria-label': 'Side view of the iron pile over the scintillator' });
   const plotCv = h('canvas', { class: 'mu-canvas', role: 'img', 'aria-label': 'Plot' });
   const root = h('div', { class: 'fw-tool mu-tool', 'data-tool': 'muons', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../muons.css', import.meta.url)),
     h('div', { class: 'fw-controls' },
       section('Detector', site.el, layers.el, thickness.el),
       section('Plot', plot.el)),
@@ -226,8 +226,8 @@ export function mount(container, setup = {}) {
     },
     controls: controlRegistry([site, layers, plot]),
     displays: [
-      { id: 'side', label: 'Side view', snapshot: snapshotOf(sideCv, draw) },
-      { id: 'plot', label: 'Plot', snapshot: snapshotOf(plotCv, draw) },
+      { id: 'side', label: 'Side view', snapshot: canvasSnapshot(sideCv, draw) },
+      { id: 'plot', label: 'Plot', snapshot: canvasSnapshot(plotCv, draw) },
     ],
     serialize: () => ({ site: site.get(), layers: layers.get() }),
     restore(saved = {}) {

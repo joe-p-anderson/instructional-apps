@@ -39,14 +39,14 @@
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h, metric, section, slider, toggle } from '../../../framework/v1/ui-kit.js';
+import { h, metric, section, slider, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot, fontOf, label, lineHeightOf, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { fringeIntensity, mirrorFringes, timeFringes, WHITE_LIGHT } from '../engine.js';
 import { createEyepiece, wavelengthColor } from '../eyepiece.js';
 import { mirrorHandle } from '../mirror-handle.js';
 import { micrometerDrum } from '../drum.js';
-import { fontOf, label, lineHeightOf, prepCanvas, readsAsNumber, redrawOnResize, snapshotOf } from '../draw.js';
-import { toolStyles } from '../styles.js';
+import { readsAsNumber } from '../draw.js';
 
 export const id = 'interference';
 export const title = 'Interference';
@@ -127,7 +127,7 @@ export function mount(container, setup = {}) {
   const schematicCv = h('canvas', { class: 'ae-canvas', role: 'img', 'aria-label': 'Michelson interferometer' });
   const eyepiece = createEyepiece({ draw: () => draw() });
   const root = h('div', { class: 'fw-tool ae-tool', 'data-tool': 'aether', 'data-mode': id },
-    toolStyles(),
+    toolStylesheet(new URL('../aether.css', import.meta.url)),
     h('aside', { class: 'fw-controls' },
       section('Movable mirror', ddReadout.el,
         h('p', { class: 'ae-hint' }, 'Drag the movable mirror in the interferometer, or click it and use the arrow keys.')),
@@ -245,7 +245,7 @@ export function mount(container, setup = {}) {
     },
     controls: controlRegistry(white ? { ...ctl, white } : ctl),
     displays: [
-      { id: 'interferometer', label: 'Interferometer', snapshot: snapshotOf(schematicCv, draw) },
+      { id: 'interferometer', label: 'Interferometer', snapshot: canvasSnapshot(schematicCv, draw) },
       eyepiece.display,
     ],
     serialize: () => ({

@@ -13,7 +13,7 @@
 //       so the band's edges read off to about 0.0001; never past v/c = 1; a band wider than half
 //       the axis gets the whole 0–1
 
-import { label } from './draw.js';
+import { label } from '../../framework/v1/canvas.js';
 
 const SPEED_STEPS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.25];
 
