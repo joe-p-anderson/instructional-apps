@@ -25,7 +25,8 @@ import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { cyclotronFc, kinematics, readParticle, runCyclotron } from '../engine.js';
 import { particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { textPng } from '../draw.js';
-import { formatEnergy, formatNumber } from '../format.js';
+import { formatEnergy } from '../format.js';
+import { sig } from '../../../framework/v1/format.js';
 import { drawDees, drawEnergy, drawFrequency, drawGapVoltage, drawPhase, prefixed, si } from './cyclotron-draw.js';
 
 export const id = 'cyclotron';
@@ -119,7 +120,7 @@ function rfControl({ value, fcOf, onChange, onLock }) {
   function render() {
     range.value = String(current);
     range.setAttribute('aria-valuetext', `${detText(current)} from f_c`);
-    const [t, u, s] = prefixed(fcOf() * (1 + current / 100), 'Hz', 6);
+    const [t, u, s] = prefixed(fcOf() * (1 + current / 100), 'Hz', 6, { trim: true });
     text.value = t; shown = t; scale = s; unit.textContent = u;
     text.removeAttribute('aria-invalid'); text.classList.remove('fw-invalid');
   }
@@ -306,10 +307,10 @@ export function mount(container, setup = {}) {
     }
     const s = getState();
     ro.turn.textContent = String(s.turns);
-    ro.K.textContent = formatEnergy(s.K); ro.KSub.textContent = `${formatNumber(s.K_mc2)} mc²`;
-    ro.beta.textContent = formatNumber(s.beta); ro.betaSub.textContent = relativity.get() ? `γ = ${formatNumber(s.gamma)}` : 'Newtonian';
+    ro.K.textContent = formatEnergy(s.K); ro.KSub.textContent = `${sig(s.K_mc2, 3)} mc²`;
+    ro.beta.textContent = sig(s.beta, 3); ro.betaSub.textContent = relativity.get() ? `γ = ${sig(s.gamma, 3)}` : 'Newtonian';
     ro.beta.dataset.ftl = String(s.fasterThanLight); badge.hidden = !s.fasterThanLight;
-    ro.Kpeak.textContent = formatEnergy(s.Kpeak); ro.KpeakSub.textContent = `${formatNumber(s.Kpeak_mc2)} mc²`;
+    ro.Kpeak.textContent = formatEnergy(s.Kpeak); ro.KpeakSub.textContent = `${sig(s.Kpeak_mc2, 3)} mc²`;
     ro.KmaxSub.textContent = `reached ${((100 * s.Kpeak) / s.Kmax).toFixed(1)} %`;
     ro.outcome.textContent = { running: 'running', extracted: 'extracted at R_ext', stalled: 'stalled', limit: 'turn limit reached' }[s.outcome];
     ro.outcome.dataset.outcome = s.outcome;

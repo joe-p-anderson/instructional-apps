@@ -37,7 +37,8 @@ import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { crest, evaluate, fromCrest, fromPolar, rotate, sum, toPolar, wrapDeg } from '../engine.js';
 import { angleArc, arrow, curve, dot, line, niceFine, plotFrame, tipLabel } from '../draw.js';
 import { attachTimeCursor, drawTimeCursor, paintSwatches, screenMapper, timeAxis } from '../display.js';
-import { num, polarText, rectText, timeUnit } from '../format.js';
+import { polarText, rectText, timeUnit } from '../format.js';
+import { fixed } from '../../../framework/v1/format.js';
 import { LAYERS } from '../layers.js';
 import { numberInput } from '../number-input.js';
 import { DEG, finite } from '../numbers.js';
@@ -158,7 +159,7 @@ export function mount(container, setup = {}) {
       format: () => {
         const c = crest(pOf(n), omega());
         const { unit, scale: k } = timeUnit(time.period());
-        return `t = ${num(c.t * k, 3)} ${unit}, A = ${num(c.A)} V (φ${SUB[n]} = ${num(pOf(n).phi, 1)}°)`;
+        return `t = ${fixed(c.t * k, 3)} ${unit}, A = ${fixed(c.A, 2)} V (φ${SUB[n]} = ${fixed(pOf(n).phi, 1)}°)`;
       },
       toScreen: (v) => timeToScreen(v.x / DEG / omega(), v.y),
       fromScreen: (cx, cy) => {

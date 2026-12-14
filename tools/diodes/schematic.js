@@ -51,7 +51,7 @@
 //       in canvas CSS px
 
 import { subText } from './draw.js';
-import { fixed } from './format.js';
+import { fixed } from '../../framework/v1/format.js';
 
 const DIODE = { len: 12, half: 5.5 }; // triangle length and half-width, in units
 const SPACING = 12; // units between current dots

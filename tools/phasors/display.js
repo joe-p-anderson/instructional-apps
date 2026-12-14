@@ -13,7 +13,8 @@
 //       the time plot (frames.time on canvas cv): it rides the plot's top edge at t
 
 import { dot, line, niceStep } from './draw.js';
-import { num, timeUnit } from './format.js';
+import { timeUnit } from './format.js';
+import { fixed } from '../../framework/v1/format.js';
 
 export const screenMapper = (cv, frames, key) => (x, y) => {
   const f = frames[key];
@@ -30,7 +31,7 @@ export function paintSwatches(root, colors) {
 export function timeAxis(T) {
   const { unit, scale: k } = timeUnit(T);
   const decimals = Math.max(0, -Math.floor(Math.log10(niceStep(2 * T * k, 4))));
-  return { xTitle: `t (${unit})`, xFormat: (v) => num(v * k, decimals) };
+  return { xTitle: `t (${unit})`, xFormat: (v) => fixed(v * k, decimals) };
 }
 
 export function drawTimeCursor(ctx, f, t, colors, dots = [], r = 5) {

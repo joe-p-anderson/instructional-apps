@@ -12,6 +12,7 @@ Split out of ticket 20 during its triage (2026-12-13).
 
 Known sites today, from `grep "'−'"` (check again once 20 lands):
 
+- Accelerators: `modes/synchrotron-draw.js` keeps its own `si` (prefixes f … E, which its loss axis needs; left by ticket 20)
 - Æther: `modes/mm.js`, `plot.js`
 - Fourier: `coefficient-table.js` (its own `minus`)
 - Least-squares: `fit.js`, `least-squares.js`

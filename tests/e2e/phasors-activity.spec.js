@@ -128,7 +128,7 @@ test('in Part 2, submitting Z reveals Z_total and submitting I reveals I', async
 
   await submit(p2, '2.1', { 'Re Z (Ω)': '300', 'Im Z (Ω)': '-400', '|Z| (Ω)': '500', '∠Z (°)': '306.87' });
   await expect(zTotal).toBeVisible();
-  await expect(zTotal).toHaveText(/∠−53\.1° Ω$/);
+  await expect(zTotal).toHaveText(/∠−53\.1°\u202FΩ$/);
   await expect(current).toBeHidden();
 
   await submit(p2, '2.2', { '|I| (mA)': '20', '∠I (°)': '53.13' });

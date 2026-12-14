@@ -34,7 +34,8 @@ import { canvasSnapshot, fontOf, label, prepCanvas, redrawOnResize } from '../..
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { QUAD_BEAM, particleOf, quadCloud, quadForce, quadTimeline, quadTransport, quadrupole, readParticle } from '../engine.js';
 import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
-import { formatEnergy, formatNumber } from '../format.js';
+import { formatEnergy } from '../format.js';
+import { sig as sigFigs } from '../../../framework/v1/format.js';
 import { readoutLines, textPng } from '../draw.js';
 
 export const id = 'quadrupole';
@@ -90,11 +91,12 @@ const readType = (v) => (v === 'F' || v === 'D' ? v : null);
 function formatLength(m) {
   if (m == null || !Number.isFinite(m)) return '—';
   const a = Math.abs(m);
-  if (a >= 1) return `${formatNumber(m)} m`;
-  if (a >= 0.01) return `${formatNumber(m * 100)} cm`;
-  return `${formatNumber(m * 1000)} mm`;
+  if (a >= 1) return `${sigFigs(m, 3)} m`;
+  if (a >= 0.01) return `${sigFigs(m * 100, 3)} cm`;
+  return `${sigFigs(m * 1000, 3)} mm`;
 }
-const sig = (v, n = 3) => String(Number(v.toPrecision(n)));
+/** n significant figures, trailing zeros dropped (framework sig): positions, foci and ticks. */
+const sig = (v, n = 3) => sigFigs(v, n, { trim: true });
 
 /** One of a few buttons pressed (aria-pressed). show(v) changes what is pressed without onChange. */
 function segmented({ id, label, options, value, read, onChange }) {

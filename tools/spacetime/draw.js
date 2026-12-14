@@ -2,7 +2,8 @@
 
 import { byId, convert, eventK, eventsOf, isSpacelike, rodInfo, toFrame, worldlinesOf, worldlineSegments } from './physics.js';
 import { escapeHtml as esc, themeVars } from '../../framework/v1/ui-kit.js';
-import { SYM, eqLine, eqRod, fmt, other } from './format.js';
+import { SYM, eqLine, eqRod, other } from './format.js';
+import { fixed } from '../../framework/v1/format.js';
 
 // The v1 theme variables the diagram is drawn with (theme.css): ink for K, blue for K′, orange
 // for the selection. Read them with themeVars(el, COLOR_VARS) and pass them as ui.colors.
@@ -90,8 +91,8 @@ export function drawPanel(P, D, w, h, ui = {}) {
           const p = [o[0] + n * ls * dir[0], o[1] + n * ls * dir[1]];
           const px = X(p[0]), py = Y(p[1]);
           if (!inView(px, py, 10)) continue;
-          if (isX) text(px, py + 14, fmt(n * ls), `text-anchor="middle" fill="${col}"`);
-          else text(px - 5, py + 4, fmt(n * ls), `text-anchor="end" fill="${col}"`);
+          if (isX) text(px, py + 14, fixed(n * ls, 2, { trim: true }), `text-anchor="middle" fill="${col}"`);
+          else text(px - 5, py + 4, fixed(n * ls, 2, { trim: true }), `text-anchor="end" fill="${col}"`);
         }
       }
       const end = [o[0] + c[1] * dir[0], o[1] + c[1] * dir[1]];
@@ -123,7 +124,7 @@ export function drawPanel(P, D, w, h, ui = {}) {
     out.push(`<line ${L} stroke="#000" stroke-opacity="0" stroke-width="14" pointer-events="stroke" data-id="${r.id}" data-role="rod"/>`);
     [[ax, ay], [bx, by]].forEach(([x, y], i) => out.push(`<circle cx="${f(x)}" cy="${f(y)}" r="5" fill="${COLORS.paper}" stroke="${r.color}" stroke-width="2" data-id="${r.id}" data-role="rodend" data-i="${i}"/>`));
     let t = r.label;
-    if (r.showEq) t += (t ? ': ' : '') + eqRod(P, r, info, v) + (P === r.frame ? `, L = ${fmt(info.LF)}` : '');
+    if (r.showEq) t += (t ? ': ' : '') + eqRod(P, r, info, v) + (P === r.frame ? `, L = ${fixed(info.LF, 2, { trim: true })}` : '');
     if (t) labels.push([(ax + bx) / 2, (ay + by) / 2 - 10, t, r.color, 'middle']);
   }
   // Worldlines
@@ -161,7 +162,7 @@ export function drawPanel(P, D, w, h, ui = {}) {
     if (connectIds.includes(e.id)) out.push(`<circle cx="${f(px)}" cy="${f(py)}" r="10" fill="none" stroke="${COLORS.sel}" stroke-width="2.5" pointer-events="none"/>`);
     out.push(`<circle cx="${f(px)}" cy="${f(py)}" r="6.5" fill="${e.color}" stroke="${COLORS.paper}" stroke-width="1.5" data-id="${e.id}" data-role="event"/>`);
     let t = e.label;
-    if (e.showCoords) t += ` (${fmt(p[0])}, ${fmt(p[1])})`;
+    if (e.showCoords) t += ` (${fixed(p[0], 2, { trim: true })}, ${fixed(p[1], 2, { trim: true })})`;
     if (t.trim()) labels.push([px + 9, py - 9, t.trim(), e.color, 'start']);
   }
   // Join-tool polyline

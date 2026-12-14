@@ -74,7 +74,8 @@ import { diodeRect, diodeValue, drawFlow, drawSchematic, flowSpeed, ohms, volts 
 import { dot, paintSwatches, plotFrame, polyline, prepOverlay, screenMapper } from '../draw.js';
 import { createFlow } from '../flow.js';
 import { LAYERS } from '../layers.js';
-import { finite, fixed, legendRow, swatch } from '../format.js';
+import { finite, legendRow, swatch } from '../format.js';
+import { fixed } from '../../../framework/v1/format.js';
 
 export const id = 'rectifier';
 export const title = 'Rectifier';

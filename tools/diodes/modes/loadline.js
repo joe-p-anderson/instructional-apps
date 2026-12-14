@@ -61,7 +61,8 @@ import { DIODE_KEYS, DIODE_STATE_INFO, diodeControls } from '../diode-controls.j
 import { dot, paintSwatches, plotFrame, plotText, polyline, prepOverlay, screenMapper } from '../draw.js';
 import { drawFlow, drawSchematic, flowSpeed, ohms, volts } from '../schematic.js';
 import { createFlow } from '../flow.js';
-import { finite, fixed, legendRow, swatch } from '../format.js';
+import { finite, legendRow, swatch } from '../format.js';
+import { fixed } from '../../../framework/v1/format.js';
 import { LAYERS } from '../layers.js';
 
 export const id = 'loadline';

@@ -27,7 +27,7 @@ import { canvasSnapshot, redrawOnResize } from '../../../framework/v1/canvas.js'
 import { PARTICLES, buildLinac, kinematics, linacAt, readParticle, runLinac } from '../engine.js';
 import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { readoutLines, textPng } from '../draw.js';
-import { formatSI } from '../format.js';
+import { si } from '../../../framework/v1/format.js';
 import { drawGapVoltage, drawK, drawPhi, drawTable, drawTubes, formatLength, linacColors, renderTable } from './linac-displays.js';
 
 export const id = 'linac';
@@ -209,12 +209,12 @@ export function mount(container, setup = {}) {
 
   // ── Readouts (the strip on top of the Displays) ──
   const beam = beamReadout();
-  const totalKq = metric({ name: 'Total K/q', label: 'Total <i>K</i>/<i>q</i>', format: (v) => (v == null ? '…' : formatSI(v, 'V')) });
-  const V0read = metric({ name: 'V₀', label: '<i>V</i>₀', format: (v) => formatSI(v, 'V') });
+  const totalKq = metric({ name: 'Total K/q', label: 'Total <i>K</i>/<i>q</i>', format: (v) => (v == null ? '…' : si(v, 'V')) });
+  const V0read = metric({ name: 'V₀', label: '<i>V</i>₀', format: (v) => si(v, 'V') });
   const length = metric({ name: 'Total length', label: 'Length', format: (v) => (v == null ? 'hidden with the table' : formatLength(v)) });
-  const rfF = metric({ name: 'f', label: '<i>f</i>', format: (v) => formatSI(v, 'Hz') });
-  const period = metric({ name: 'Period', label: 'Period', format: (v) => formatSI(v, 's') });
-  const gapV = metric({ name: 'Gap V', label: 'Gap <i>V</i>', format: (v) => formatSI(v, 'V') });
+  const rfF = metric({ name: 'f', label: '<i>f</i>', format: (v) => si(v, 'Hz') });
+  const period = metric({ name: 'Period', label: 'Period', format: (v) => si(v, 's') });
+  const gapV = metric({ name: 'Gap V', label: 'Gap <i>V</i>', format: (v) => si(v, 'V') });
   const stoppedBadge = h('span', { class: 'acc-stopped-badge', hidden: true });
   const beamGroup = h('div', { class: 'acc-readout-group' }, beam.el, totalKq.el, V0read.el);
   const rfGroup = h('div', { class: 'acc-readout-group', hidden: true }, h('span', { class: 'acc-note' }, 'No particle injected'), rfF.el, period.el, gapV.el);

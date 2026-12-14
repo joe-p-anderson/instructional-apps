@@ -8,14 +8,13 @@
 //   schematicName(include)  the accessible name, e.g. 'Series loop: the source, R and C'
 
 import { prepCanvas } from '../../framework/v1/canvas.js';
-import { prefix } from './format.js';
+import { SI_RANGE } from './format.js';
+import { si } from '../../framework/v1/format.js';
 
 const ELEMENTS = ['R', 'L', 'C'];
 
-const valueText = (v, unit) => {
-  const { prefix: p, scale } = prefix(v);
-  return `${Number((v * scale).toPrecision(3))} ${p}${unit}`;
-};
+// Component values are nominal, not measured: written as 4.7 kΩ, not 4.70 kΩ.
+const valueText = (v, unit) => si(v, unit, 3, SI_RANGE, { trim: true });
 
 export function schematicName(include) {
   const els = ELEMENTS.filter((k) => include.includes(k));

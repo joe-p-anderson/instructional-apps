@@ -39,7 +39,8 @@ import {
   interval, isSpacelike, normalize, properTime, rodEnd, rodInfo, segmentProperTime, toFrame,
   velocityIn, worldlineCut, worldlinesOf, worldlineSegments,
 } from './physics.js';
-import { FRAMES, SYM, eqLine, fmt, fmtIn, parseNum } from './format.js';
+import { FRAMES, SYM, eqLine, fmtIn, parseNum } from './format.js';
+import { fixed } from '../../framework/v1/format.js';
 import { COLOR_VARS, drawPanel, panelGeometry } from './draw.js';
 import { conditionTypes, diagramState } from './conditions.js';
 
@@ -486,7 +487,7 @@ function mount(container, modeId = 'diagram', setup = {}) {
       });
       ctx.fillStyle = ink.text;
       ctx.font = '600 15px Georgia, serif';
-      ctx.fillText(`${SYM[P].tag} · ${S.names[P]}${i === frames.length - 1 ? `   (v = ${fmt(S.v, 3)}c, γ = ${fmt(gamma(S.v), 3)})` : ''}`, x, y + 21);
+      ctx.fillText(`${SYM[P].tag} · ${S.names[P]}${i === frames.length - 1 ? `   (v = ${fixed(S.v, 3, { trim: true })}c, γ = ${fixed(gamma(S.v), 3, { trim: true })})` : ''}`, x, y + 21);
       ctx.drawImage(img, x, y + head, w, hh);
       ctx.strokeStyle = ink.frame;
       ctx.strokeRect(x + 0.5, y + head + 0.5, w - 1, hh - 1);
@@ -504,8 +505,8 @@ function mount(container, modeId = 'diagram', setup = {}) {
 
   function summary(o, primed) {
     if (o.kind === 'event') {
-      if (!primed && o.home === 'Kp') { const p = evK(o); return `K: (${fmt(p[0])}, ${fmt(p[1])})`; }
-      return `${SYM[o.home].tag}: (${fmt(o.x)}, ${fmt(o.t)})`;
+      if (!primed && o.home === 'Kp') { const p = evK(o); return `K: (${fixed(p[0], 2, { trim: true })}, ${fixed(p[1], 2, { trim: true })})`; }
+      return `${SYM[o.home].tag}: (${fixed(o.x, 2, { trim: true })}, ${fixed(o.t, 2, { trim: true })})`;
     }
     if (o.kind === 'wl') {
       if (o.mode === 'param') { const sg = worldlineSegments(o, S)[0]; return eqLine(primed ? o.frame : 'K', sg.p, sg.d, S.v); }
@@ -514,7 +515,7 @@ function mount(container, modeId = 'diagram', setup = {}) {
     if (o.kind === 'rod') {
       if (!primed && o.frame === 'Kp') return '';
       const i = rodInfo(o, S);
-      return `${SYM[o.frame].t} = ${fmt(o.T)}, L = ${fmt(i.LF)}`;
+      return `${SYM[o.frame].t} = ${fixed(o.T, 2, { trim: true })}, L = ${fixed(i.LF, 2, { trim: true })}`;
     }
     return '';
   }
@@ -542,7 +543,7 @@ function mount(container, modeId = 'diagram', setup = {}) {
         hh += `<div class="note">${SYM[F].x} = u${SYM[F].t} + ${SYM[F].x}₀, with |u| ≤ 1.</div>`;
         hh += `<div class="f">Through point <label class="num"><span>${SYM[F].x}</span><input type="text" aria-label="${SYM[F].x} of point" data-keep data-fk="${id}:thx" inputmode="decimal"></label><label class="num"><span>${SYM[F].t}</span><input type="text" aria-label="${SYM[F].t} of point" data-keep data-fk="${id}:tht" inputmode="decimal"></label><button data-act="through" data-id="${id}">Apply</button></div>`;
       }
-      for (const P of primed ? FRAMES : ['K']) hh += `<div class="ro">${fname(P)}: <span class="m">${esc(eqLine(P, sg.p, sg.d, S.v))}</span>, velocity ${fmt(velocityIn(P, sg.d, S.v))}c</div>`;
+      for (const P of primed ? FRAMES : ['K']) hh += `<div class="ro">${fname(P)}: <span class="m">${esc(eqLine(P, sg.p, sg.d, S.v))}</span>, velocity ${fixed(velocityIn(P, sg.d, S.v), 2, { trim: true })}c</div>`;
       hh += `<div class="f">${chk(id, 'showEq', o.showEq, 'Show equation on diagram')}</div>`;
     } else if (o.kind === 'wl') {
       const segs = worldlineSegments(o, S);
@@ -551,10 +552,10 @@ function mount(container, modeId = 'diagram', setup = {}) {
       segs.forEach((sg) => {
         const bad = isSpacelike(sg.d);
         tau += segmentProperTime(sg.d);
-        hh += `<div class="ro"><b>${esc(sg.a.label)}→${esc(sg.b.label)}</b>: <span class="m">${esc(eqLine('K', sg.p, sg.d, S.v))}</span>${primed ? ` | <span class="m">${esc(eqLine('Kp', sg.p, sg.d, S.v))}</span>` : ''}${bad ? '' : `, Δτ = ${fmt(segmentProperTime(sg.d))}`}</div>`;
+        hh += `<div class="ro"><b>${esc(sg.a.label)}→${esc(sg.b.label)}</b>: <span class="m">${esc(eqLine('K', sg.p, sg.d, S.v))}</span>${primed ? ` | <span class="m">${esc(eqLine('Kp', sg.p, sg.d, S.v))}</span>` : ''}${bad ? '' : `, Δτ = ${fixed(segmentProperTime(sg.d), 2, { trim: true })}`}</div>`;
         if (bad) hh += `<div class="warn">${esc(sg.a.label)}→${esc(sg.b.label)} is spacelike, so nothing can travel it. Move an event, or use a rod for a spacelike line.</div>`;
       });
-      if (segs.length > 1 || !o.extend) hh += `<div class="ro">Total proper time <span class="m">Δτ</span> = <b>${fmt(tau)}</b></div>`;
+      if (segs.length > 1 || !o.extend) hh += `<div class="ro">Total proper time <span class="m">Δτ</span> = <b>${fixed(tau, 2, { trim: true })}</b></div>`;
       hh += `<div class="f">${segs.length === 1 ? chk(id, 'extend', o.extend, 'Extend past the events') + ' ' : ''}${chk(id, 'showEq', o.showEq, 'Show equation on diagram')}</div>`;
     } else if (o.kind === 'rod') {
       const info = rodInfo(o, S), F = o.frame;
@@ -564,14 +565,14 @@ function mount(container, modeId = 'diagram', setup = {}) {
         const end = o.ends[i], E = i ? info.B : info.A;
         const xF = toF(F, E.pt)[0];
         hh += `<div class="f">End ${i + 1}: <select aria-label="End ${i + 1}" data-id="${id}" data-k="end${i}" data-fk="${id}:end${i}" data-val="${end.wl == null ? 'free' : end.wl}"><option value="free">free</option>${wlList().map((w) => `<option value="${w.id}">on ${esc(w.label || 'worldline')}</option>`).join('')}</select> ${coords ? numIn(id, 'ex' + i, xF, SYM[F].x, end.wl != null) : ''}</div>`;
-        if (end.wl != null && !E.ok) hh += `<div class="warn">${esc(E.wl.label)} doesn’t reach ${coords ? `${SYM[F].t} = ${fmt(o.T)}` : 'the rod'}, so this end uses its free position.</div>`;
+        if (end.wl != null && !E.ok) hh += `<div class="warn">${esc(E.wl.label)} doesn’t reach ${coords ? `${SYM[F].t} = ${fixed(o.T, 2, { trim: true })}` : 'the rod'}, so this end uses its free position.</div>`;
       });
-      if (coords) hh += `<div class="ro">Length in ${fname(F)}: <b>L = ${fmt(info.LF)}</b></div>`;
+      if (coords) hh += `<div class="ro">Length in ${fname(F)}: <b>L = ${fixed(info.LF, 2, { trim: true })}</b></div>`;
       if (info.parallel) {
         const p = info.parallel;
-        hh += `<div class="ro">Ends move at ${fmt(p.u.K)}c in ${fname('K')}${primed ? `, ${fmt(p.u.Kp)}c in ${fname('Kp')}` : ''}.</div>`;
-        hh += `<div class="ro">Proper length (rest frame of the ends): <b><span class="m">L</span>₀ = ${fmt(p.L0)}</b></div>`;
-        hh += `<div class="ro">Measured in ${fname('K')}: ${fmt(p.L.K)}${primed ? `; in ${fname('Kp')}: ${fmt(p.L.Kp)}` : ''}</div>`;
+        hh += `<div class="ro">Ends move at ${fixed(p.u.K, 2, { trim: true })}c in ${fname('K')}${primed ? `, ${fixed(p.u.Kp, 2, { trim: true })}c in ${fname('Kp')}` : ''}.</div>`;
+        hh += `<div class="ro">Proper length (rest frame of the ends): <b><span class="m">L</span>₀ = ${fixed(p.L0, 2, { trim: true })}</b></div>`;
+        hh += `<div class="ro">Measured in ${fname('K')}: ${fixed(p.L.K, 2, { trim: true })}${primed ? `; in ${fname('Kp')}: ${fixed(p.L.Kp, 2, { trim: true })}` : ''}</div>`;
       } else if (info.nonparallel) hh += '<div class="note">The two end worldlines move at different velocities, so the rod has no single rest frame or proper length.</div>';
       else hh += '<div class="note">Attach both ends to worldlines that move together to see the proper length.</div>';
       hh += `<div class="f">${chk(id, 'showEq', o.showEq, 'Show equation and length on diagram')}</div>`;
@@ -585,19 +586,19 @@ function mount(container, modeId = 'diagram', setup = {}) {
       const a = find(m.a), b = find(m.b);
       const iv = interval(evK(a), evK(b), S.v);
       hh += `<b>Interval ${esc(a.label)} → ${esc(b.label)}</b>`;
-      hh += `<div class="ro">${fname('K')}: <span class="m">Δx</span> = ${fmt(iv.dK[0])}, <span class="m">Δt</span> = ${fmt(iv.dK[1])}</div>`;
-      if (primed) hh += `<div class="ro">${fname('Kp')}: <span class="m">Δx′</span> = ${fmt(iv.dKp[0])}, <span class="m">Δt′</span> = ${fmt(iv.dKp[1])}</div>`;
-      hh += `<div class="ro"><span class="m">s</span>² = Δt² − Δx² = <b>${fmt(iv.s2)}</b> (the same in both frames)</div>`;
+      hh += `<div class="ro">${fname('K')}: <span class="m">Δx</span> = ${fixed(iv.dK[0], 2, { trim: true })}, <span class="m">Δt</span> = ${fixed(iv.dK[1], 2, { trim: true })}</div>`;
+      if (primed) hh += `<div class="ro">${fname('Kp')}: <span class="m">Δx′</span> = ${fixed(iv.dKp[0], 2, { trim: true })}, <span class="m">Δt′</span> = ${fixed(iv.dKp[1], 2, { trim: true })}</div>`;
+      hh += `<div class="ro"><span class="m">s</span>² = Δt² − Δx² = <b>${fixed(iv.s2, 2, { trim: true })}</b> (the same in both frames)</div>`;
       if (iv.kind === 'lightlike') hh += '<div class="ro">Lightlike: only a light signal could connect them.</div>';
-      else if (iv.kind === 'timelike') hh += `<div class="ro">Timelike: proper time between them <span class="m">Δτ</span> = ${fmt(iv.tau)}</div>`;
-      else hh += `<div class="ro">Spacelike: proper distance = ${fmt(iv.distance)}. No signal can connect them.</div>`;
+      else if (iv.kind === 'timelike') hh += `<div class="ro">Timelike: proper time between them <span class="m">Δτ</span> = ${fixed(iv.tau, 2, { trim: true })}</div>`;
+      else hh += `<div class="ro">Spacelike: proper distance = ${fixed(iv.distance, 2, { trim: true })}. No signal can connect them.</div>`;
     } else {
       const w = find(m.wl);
       const r = properTime(w, S, m.frame, m.t1, m.t2);
       const T = SYM[m.frame].t;
       const coords = primed || m.frame === 'K';
       hh += `<b>Proper time on ${esc(w.label || 'worldline')}</b><div class="mform"><span>in ${frameSel(m.id, 'frame', m.frame)}</span> ${coords ? `${numIn(m.id, 't1', m.t1, T + '₁')} ${numIn(m.id, 't2', m.t2, T + '₂')}` : ''}</div>`;
-      hh += `<div class="ro">${coords ? `Coordinate time ${fmt(Math.abs(m.t2 - m.t1))}, p` : 'P'}roper time <b><span class="m">Δτ</span> = ${fmt(r.tau)}</b></div>`;
+      hh += `<div class="ro">${coords ? `Coordinate time ${fixed(Math.abs(m.t2 - m.t1), 2, { trim: true })}, p` : 'P'}roper time <b><span class="m">Δτ</span> = ${fixed(r.tau, 2, { trim: true })}</b></div>`;
       if (r.partial) hh += '<div class="warn">The worldline covers only part of this time range, so Δτ counts only that part.</div>';
       if (r.spacelike) hh += '<div class="warn">Part of this worldline is spacelike and adds no proper time.</div>';
     }
@@ -608,7 +609,7 @@ function mount(container, modeId = 'diagram', setup = {}) {
     const primed = showPrimed();
     const ev = evList(), wl = wlList();
     let hh = `<h2>Frames</h2><div class="row"><label>K <input type="text" aria-label="Name of frame K" data-id="frames" data-k="nameK" data-fk="frames:nameK" value="${esc(S.names.K)}" style="width:90px"></label><label>K′ <input type="text" aria-label="Name of frame K′" data-id="frames" data-k="nameKp" data-fk="frames:nameKp" value="${esc(S.names.Kp)}" style="width:90px"></label></div>`;
-    hh += `<div class="note">K′ moves at <i>v</i> = ${fmt(S.v, 3)}c relative to K; <i>γ</i> = ${fmt(gamma(S.v), 3)}. Units have c = 1.</div>`;
+    hh += `<div class="note">K′ moves at <i>v</i> = ${fixed(S.v, 3, { trim: true })}c relative to K; <i>γ</i> = ${fixed(gamma(S.v), 3, { trim: true })}. Units have c = 1.</div>`;
     const addBtn = (key, act, label) => {
       const c = toolControl(key);
       return c.isHidden() ? '' : `<button data-act="${act}" ${c.isLocked() ? 'disabled' : ''}>${label}</button>`;

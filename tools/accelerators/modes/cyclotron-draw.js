@@ -13,16 +13,17 @@
 
 import { fontOf, label, prepCanvas } from '../../../framework/v1/canvas.js';
 import { roundStep } from '../draw.js';
-import { formatEnergy, minus, prefixed as prefixedIn, si as siIn } from '../format.js';
+import { formatEnergy } from '../format.js';
+import { fixed, prefixed as prefixedIn, si as siIn, sig } from '../../../framework/v1/format.js';
 
 export const ARRIVALS = 40;
 export const EXTRACT = 0.8; // R_ext / R: the dees are drawn at R = R_ext / 0.8
 const NONE = 'no particle injected';
 
 const RANGE = { max: 1e9, min: 1e-9 }; // the Cyclotron's prefixes: G … n
-/** [value text, prefixed unit, scale] at `digits` significant figures (format.js, G … n). */
-export const prefixed = (x, unit, digits = 3) => prefixedIn(x, unit, digits, RANGE);
-export const si = (x, unit, digits = 3) => siIn(x, unit, digits, RANGE);
+/** [value text, prefixed unit, scale] at `digits` significant figures (framework format.js, G … n). */
+export const prefixed = (x, unit, digits = 3, opts) => prefixedIn(x, unit, digits, RANGE, opts);
+export const si = (x, unit, digits = 3, opts) => siIn(x, unit, digits, RANGE, opts);
 
 // Text sizes follow the plot theme's font size (13 px, the floor for Display text): titles one
 // px larger, the dees' + / − half as large again.
@@ -67,7 +68,7 @@ function plot(cv, colors, o) {
   })();
   for (const v of ys) {
     ctx.strokeStyle = colors.grid; ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke();
-    label(ctx, minus(o.yFmt(v)), L - 6, Y(v), { color: colors.text, font, align: 'right', W });
+    label(ctx, o.yFmt(v), L - 6, Y(v), { color: colors.text, font, align: 'right', W });
   }
   const xs = roundStep(o.xMax, Math.max(2, Math.floor(pw / 90)));
   for (let v = 0; v <= o.xMax + 1e-9; v += xs) {
@@ -116,7 +117,7 @@ export function drawEnergy(cv, colors, view) {
       ? [`now ${formatEnergy(run.K[cur])} · peak ${formatEnergy(peakNow)} · dashed: all on crest`,
         `now ${formatEnergy(run.K[cur])} · dashed: all on crest`, 'dashed: all on crest']
       : NONE,
-    xMax: xMaxAt(view, cur), yMin: 0, yMax: top / scale, yFmt: (v) => String(Number(v.toPrecision(4))),
+    xMax: xMaxAt(view, cur), yMin: 0, yMax: top / scale, yFmt: (v) => sig(v, 4, { trim: true }),
     series: inject ? [crest, { ...samples(run, cur, (i) => run.K[i] / scale), color: colors.traces[0] }] : [],
     hlines: [{ y: run.Kmax / scale, color: colors.ink, label: 'K_max = q²B²R_ext²/2m' }],
   });
@@ -127,7 +128,7 @@ export function drawPhase(cv, colors, view) {
   const cur = current(view);
   plot(cv, colors, {
     title: 'φ at gap (°)', note: inject ? 'shaded: accelerating' : NONE,
-    xMax: xMaxAt(view, cur), yMin: -180, yMax: 180, yTicks: [-180, -90, 0, 90, 180], yFmt: String,
+    xMax: xMaxAt(view, cur), yMin: -180, yMax: 180, yTicks: [-180, -90, 0, 90, 180], yFmt: (v) => fixed(v, 0),
     band: { y0: 0, y1: 180, color: colors.green },
     series: inject ? [{ ...samples(run, cur, (i) => run.phi[i]), color: colors.traces[1], dots: true }] : [],
     hlines: [{ y: 90, color: colors.text, label: 'crest' }],
@@ -152,7 +153,7 @@ export function drawFrequency(cv, colors, view) {
     note: inject
       ? [`orange f_RF ${si(run.fRF[cur], 'Hz', 6)} · green f_orbit ${si(run.fOrbit[cur], 'Hz', 6)}`, 'orange f_RF · green f_orbit']
       : `f_RF ${si(view.fRF, 'Hz', 6)}`,
-    xMax: xMaxAt(view, cur), yMin: lo, yMax: hi, yFmt: (v) => v.toFixed(dec),
+    xMax: xMaxAt(view, cur), yMin: lo, yMax: hi, yFmt: (v) => fixed(v, dec),
     series: inject ? [{ ...a, color: colors.traces[2], lw: 4 }, { ...b, color: colors.green }] : [],
     hlines: [{ y: fc / scale, color: colors.text, label: 'f_c = qB/2πm' }],
   });
@@ -192,14 +193,14 @@ export function drawGapVoltage(cv, colors, view) {
   ctx.lineWidth = 1;
   for (const th of [-180, -90, 0, 90, 180]) {
     ctx.strokeStyle = colors.grid; ctx.beginPath(); ctx.moveTo(X(th), T); ctx.lineTo(X(th), T + ph); ctx.stroke();
-    label(ctx, `${minus(th)}°`, X(th), T + ph + 4, { color: colors.text, font, baseline: 'top', W });
+    label(ctx, `${fixed(th, 0)}°`, X(th), T + ph + 4, { color: colors.text, font, baseline: 'top', W });
     if (pw >= 300 || Math.abs(th) === 180) {
-      label(ctx, minus(si(th / 360 / f, 's')), X(th), T + ph + 21, { color: colors.text, font, baseline: 'top', W });
+      label(ctx, si(th / 360 / f, 's'), X(th), T + ph + 21, { color: colors.text, font, baseline: 'top', W });
     }
   }
   for (const v of [-top, -top / 2, 0, top / 2, top]) {
     ctx.strokeStyle = v ? colors.grid : colors.axis; ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke();
-    label(ctx, minus(Number(v.toPrecision(4))), L - 6, Y(v), { color: colors.text, font, align: 'right', W });
+    label(ctx, sig(v, 4, { trim: true }), L - 6, Y(v), { color: colors.text, font, align: 'right', W });
   }
   ctx.strokeStyle = colors.axis; ctx.strokeRect(L + 0.5, T + 0.5, pw, ph);
   for (const [odd, th] of [[1, 90], [0, -90]]) {

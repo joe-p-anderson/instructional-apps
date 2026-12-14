@@ -60,7 +60,8 @@ import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { add, evaluate, fromPolar, mul, omega0, omegaC, solve, toPolar } from '../engine.js';
 import { angleArc, arrow, curve, dot, label, line, niceFine, plotFrame, sideLabel, tipLabel } from '../draw.js';
 import { attachTimeCursor, drawTimeCursor, paintSwatches, screenMapper, timeAxis } from '../display.js';
-import { num, prefix, siPolarText, siRectText } from '../format.js';
+import { SI_RANGE, siPolarText, siRectText } from '../format.js';
+import { fixed, siScale } from '../../../framework/v1/format.js';
 import { LAYERS } from '../layers.js';
 import { clamp, DEG, finite } from '../numbers.js';
 import { drawSchematic } from '../schematic.js';
@@ -347,8 +348,8 @@ export function mount(container, setup = {}) {
     const { ctx, W, H, laidOut } = prepCanvas(impedanceCv, colors.background);
     const c = solved();
     const { S, xr, yr } = impedanceRanges(c);
-    const { prefix: p, scale } = prefix(S);
-    const fmt = (v, step) => num(v * scale, Math.max(0, -Math.floor(Math.log10(step * scale) + 1e-9)));
+    const { prefix: p, scale } = siScale(S, 3, SI_RANGE);
+    const fmt = (v, step) => fixed(v / scale, Math.max(0, -Math.floor(Math.log10(step / scale) + 1e-9)));
     const f = plotFrame(ctx, { x: 0, y: 0, w: W, h: H }, xr, yr,
       { colors, xTitle: `Re (${p}Ω)`, yTitle: `Im (${p}Ω)`, xFormat: fmt, yFormat: fmt, equal: true });
     const at = (z) => ({ x: f.X(z.re), y: f.Y(z.im) });
@@ -391,8 +392,8 @@ export function mount(container, setup = {}) {
   function drawCurrentScale(ctx, f, kI) {
     const step = f.step.y;
     const amps = step * kI;
-    const { prefix: p, scale } = prefix(amps);
-    label(ctx, `I scale: ${num(step, step < 1 ? 1 : 0)} V ↔ ${num(amps * scale, amps * scale < 10 ? 1 : 0)} ${p}A`,
+    const { prefix: p, scale } = siScale(amps, 3, SI_RANGE);
+    label(ctx, `I scale: ${fixed(step, step < 1 ? 1 : 0)} V ↔ ${fixed(amps / scale, amps / scale < 10 ? 1 : 0)} ${p}A`,
       { x: f.rect.L + 6, y: f.rect.T + 12 }, colors.I, colors);
   }
 
@@ -432,11 +433,11 @@ export function mount(container, setup = {}) {
     const T = time.period();
     const R = voltScale(c);
     const kI = currentScale(c);
-    const amp = prefix(R * kI);
-    const ampDecimals = (step) => Math.max(0, -Math.floor(Math.log10(step * kI * amp.scale) + 1e-9));
+    const amp = siScale(R * kI, 3, SI_RANGE);
+    const ampDecimals = (step) => Math.max(0, -Math.floor(Math.log10((step * kI) / amp.scale) + 1e-9));
     const f = plotFrame(ctx, { x: 0, y: 0, w: W, h: H }, [-T, T], [-R, R], {
       colors, yTitle: 'v (V)', ...timeAxis(T),
-      y2: c.I && shown('I') ? { title: `i (${amp.prefix}A)`, format: (v, step) => num(v * kI * amp.scale, ampDecimals(step)) } : null,
+      y2: c.I && shown('I') ? { title: `i (${amp.prefix}A)`, format: (v, step) => fixed((v * kI) / amp.scale, ampDecimals(step)) } : null,
     });
     const signals = timeSignals(c, kI);
     for (const s of signals) curve(ctx, f, -T, T, (t) => evaluate(s.p, omega, t), s.color, s.width, { dashed: s.dashed });
@@ -478,8 +479,8 @@ export function mount(container, setup = {}) {
     const w0 = resonance(); const wc = corner();
     w0Readout.el.hidden = w0 === null;
     wcReadout.el.hidden = wc === null;
-    if (w0 !== null) w0Readout.update(`${num(w0, 0)} rad/s`);
-    if (wc !== null) wcReadout.update(`${num(wc, 0)} rad/s`);
+    if (w0 !== null) w0Readout.update(`${fixed(w0, 0)} rad/s`);
+    if (wc !== null) wcReadout.update(`${fixed(wc, 0)} rad/s`);
     const showPhasor = (key, z, unit, none) => phasorReadouts[key].show(
       z ? siRectText(z, unit) : none, z ? siPolarText(toPolar(z), unit) : none);
     showPhasor('vin', c.Vin, 'V');

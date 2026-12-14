@@ -6,7 +6,7 @@ Spec: docs/specs/0001-framework-v1.md (vocabulary from GLOSSARY.md; respects ADR
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Found in a cross-Tool review of `tools/` (2026-12-13). Triaged with a grilling session (2026-12-13). The inline `'−'` replacements in other Tools were split out into ticket 24, and the restore finite check into ticket 25.
 
@@ -66,12 +66,12 @@ Four Tools each carry their own number helpers, and the copies have drifted apar
 - `fixed(v, d, opts?)`, `sig(v, n, opts?)`, `sci(v, n, opts?)`, `SI_PREFIXES`, `siScale(x, digits?, range?)`, `prefixed(x, unit, digits?, range?, opts?)`, `si(x, unit, digits?, range?, opts?)`.
 
 **Acceptance criteria:**
-- [ ] `framework/v1/format.js` exists with the helpers above, has no DOM, and is listed in the README module table.
-- [ ] `tests/unit/framework/format.test.js` covers: true minus; no `−0` (`fixed(-0.001, 2)` → `'0.00'`); trailing zeros kept and trimmed; `'—'` for NaN, ±Infinity, null and undefined; `sig` switching to `sci` at both ends of its window; `sci` exponents with superscript minus; SI round-first at digits 2, 3 and 4 (`si(995, 'Hz', 2)` is `1.0 kHz`, `si(999.96, 'Hz')` is `1.00 kHz`); range limits; negative SI values; U+202F before the unit.
-- [ ] Accelerators, Diodes, Phasors and Spacetime import from `framework/v1/format.js`, and their duplicate helpers are deleted.
-- [ ] Those Tools' existing unit and e2e tests pass, with expected strings updated only for the U+202F unit space, consistent trailing zeros, and hyphens that become true minus.
-- [ ] No CSV or Report code calls `format.js`.
-- [ ] Libre Baskerville or its fallback renders U+2212, U+202F, U+00D7 and the superscript digits on canvas without tofu (checked by eye in one screenshot per migrated Tool).
+- [x] `framework/v1/format.js` exists with the helpers above, has no DOM, and is listed in the README module table.
+- [x] `tests/unit/framework/format.test.js` covers: true minus; no `−0` (`fixed(-0.001, 2)` → `'0.00'`); trailing zeros kept and trimmed; `'—'` for NaN, ±Infinity, null and undefined; `sig` switching to `sci` at both ends of its window; `sci` exponents with superscript minus; SI round-first at digits 2, 3 and 4 (`si(995, 'Hz', 2)` is `1.0 kHz`, `si(999.96, 'Hz')` is `1.00 kHz`); range limits; negative SI values; U+202F before the unit.
+- [x] Accelerators, Diodes, Phasors and Spacetime import from `framework/v1/format.js`, and their duplicate helpers are deleted.
+- [x] Those Tools' existing unit and e2e tests pass, with expected strings updated only for the U+202F unit space, consistent trailing zeros, and hyphens that become true minus.
+- [x] No CSV or Report code calls `format.js`.
+- [x] Libre Baskerville or its fallback renders U+2212, U+202F, U+00D7 and the superscript digits on canvas without tofu (checked by eye in one screenshot per migrated Tool).
 - [ ] Aria text built from these strings is checked by ear once (NVDA or VoiceOver). Any problem goes in a comment here, not fixed in this ticket.
 
 **Out of scope:**
@@ -80,3 +80,15 @@ Four Tools each carry their own number helpers, and the copies have drifted apar
 - Bench-scope's instrument-style `si`, Rutherford's instrument formats, Phasors' complex-number formats and Spacetime's equations (they stay in the Tools).
 - KaTeX, or typesetting readouts with MathJax.
 - Parsing typed numbers (Spacetime's `parseNum`).
+
+## Done (2026-12-13)
+
+- **`framework/v1/format.js`** has `fixed`, `sig`, `sci`, `SI_PREFIXES`, `siScale`, `prefixed` and `si` as briefed, with 23 tests in `tests/unit/framework/format.test.js`. Code review found one extra case, now covered: a magnitude past 10²¹, or one needing more than 20 decimals, goes to `sci` instead of throwing a `RangeError` or showing `1e+21`. `siScale` gives `{ scale: 1, prefix: '' }` for non-finite input, since it returns no text.
+- **Accelerators:** `format.js` keeps only `formatEnergy` (`si` with a meV floor). Above about 10⁴ TeV it now reads `12000 TeV` instead of `1.20 × 10⁴ TeV`; no run gets near that. The Cyclotron's f_RF text box fills from `prefixed(…, { trim: true })`, so it stays compact digits (always positive). Quadrupole's local `sig` is now a thin wrapper over the shared one.
+- **Phasors:** `num` became `fixed`, and `prefix` became `siScale` with the Tool's M … n `SI_RANGE`. `timeUnit` stays as a thin wrapper for its s/ms/µs cap. `withUnit` now uses U+202F, to match the schematic's `si` labels; `phasors-activity.spec.js` was updated for that one string. Schematic component values use `{ trim: true }` (`4.7 kΩ`, as nominal values are written).
+- **Diodes:** `fixed` comes from the framework. **Spacetime:** `fmt(n, dp)` became `fixed(n, dp, { trim: true })` at every call site.
+- **Checked:** the unit suite and the whole e2e suite pass, apart from two Diodes `display-fit` text-floor failures that fail on HEAD too (not from this change). The glyphs were checked by eye in a canvas strip in Libre Baskerville and one screenshot per Tool: no tofu.
+- **Not done here:**
+  - The aria check by ear (the last box above) needs a person with NVDA or VoiceOver.
+  - Accelerators' `modes/synchrotron-draw.js` keeps its own `si`. Its prefix table runs f … E, because the loss axis goes down to 10⁻²⁰ of the gain, so moving it onto the shared T … p table would change what students see. It belongs with ticket 24.
+  - Inline unit strings that don't go through `si` (`${fixed(v, 2)} V` in Diodes, `rad/s` and `Hz` in Phasors, `mc²` and `formatLength` in Accelerators) still use an ordinary space.

@@ -25,7 +25,8 @@
 import { createControl } from '../../framework/v1/control.js';
 import { button, h, metric, select, slider, toggle } from '../../framework/v1/ui-kit.js';
 import { PARTICLES, PARTICLE_IDS } from './engine.js';
-import { formatEnergy, formatNumber } from './format.js';
+import { formatEnergy } from './format.js';
+import { sig } from '../../framework/v1/format.js';
 
 /** The particle picker. */
 export function particlePicker({ value, onChange }) {
@@ -105,9 +106,9 @@ export function playback(tick, { maxDt = 0.1 } = {}) {
 /** K, K/mc², v/c and γ, with the v > c badge. */
 export function beamReadout() {
   const K = metric({ name: 'K', label: '<i>K</i>', format: formatEnergy });
-  const Kmc2 = metric({ name: 'K/mc²', label: '<i>K</i>/<i>mc</i>²', format: formatNumber });
-  const beta = metric({ name: 'v/c', label: '<i>v</i>/<i>c</i>', format: formatNumber });
-  const gamma = metric({ name: 'γ', label: 'γ', format: formatNumber });
+  const Kmc2 = metric({ name: 'K/mc²', label: '<i>K</i>/<i>mc</i>²', format: (x) => sig(x, 3) });
+  const beta = metric({ name: 'v/c', label: '<i>v</i>/<i>c</i>', format: (x) => sig(x, 3) });
+  const gamma = metric({ name: 'γ', label: 'γ', format: (x) => sig(x, 3) });
   const betaValue = beta.el.querySelector('.fw-metric-value');
   const badge = h('div', { class: 'acc-ftl-badge', hidden: true }, 'v > c: Newtonian model invalid');
   const el = h('div', { class: 'acc-beam' }, K.el, Kmc2.el, beta.el, gamma.el, badge);

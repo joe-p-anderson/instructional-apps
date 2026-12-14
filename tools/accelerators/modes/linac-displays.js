@@ -11,7 +11,7 @@
 //                              the sweeping cursor
 //   renderTable(host, view, { page, onPage, onShow }) -> page   the paged tube table (DOM)
 //   drawTable(cv, view)        the tube table on a canvas, for the Display's snapshot
-//   formatLength(m), formatDegrees(deg)   (formatSI is format.js's)
+//   formatLength(m), formatDegrees(deg)   (si and the rest are framework format.js's)
 //
 // view: { colors, linac, run, at (linacAt now, or null with no particle), t, inject, zoom,
 //   still (hide what flips every half period: reduced motion while playing), flash ({ n, k } or
@@ -23,7 +23,7 @@ import { fontOf, label, lineHeightOf, prepCanvas } from '../../../framework/v1/c
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { PARTICLES, gapVoltage, rfPhase } from '../engine.js';
 import { niceStep, niceTicks } from '../draw.js';
-import { SI_PREFIXES, formatSI, minus } from '../format.js';
+import { fixed, si, sig, siScale } from '../../../framework/v1/format.js';
 
 const FIXED = { plus: '#E2B3A6', minus: '#AFC2D6', odd: '#0E7C86', even: '#7A3E9D' };
 
@@ -45,7 +45,7 @@ export function formatLength(m) {
   return `${+(m * 1000).toPrecision(3)} mm`;
 }
 
-export const formatDegrees = (deg) => `${minus(Math.round(deg))}°`;
+export const formatDegrees = (deg) => `${fixed(deg, 0)}°`;
 
 // ── Shared drawing pieces ──
 
@@ -66,7 +66,7 @@ function gapTicks(N, width, first = 1) {
 }
 
 /** A plot frame: grid, ticks and axis titles. Returns the data → pixel maps. */
-function axes(ctx, W, H, colors, { x, y, xLabel, yLabel, xTick = String, yTick = (v) => minus(+v.toPrecision(4)), m }) {
+function axes(ctx, W, H, colors, { x, y, xLabel, yLabel, xTick = String, yTick = (v) => sig(v, 4, { trim: true }), m }) {
   const font = fontOf(colors);
   const X = (v) => m.l + ((v - x.lo) / (x.hi - x.lo)) * (W - m.l - m.r);
   const Y = (v) => m.t + ((y.hi - v) / (y.hi - y.lo)) * (H - m.t - m.b);
@@ -229,18 +229,18 @@ export function drawTubes(cv, view) {
   const last = at && crossed ? run.gaps[crossed - 1] : null;
   let caption; let capColor = colors.text;
   if (!at) {
-    const half = formatSI(1 / (2 * run.f), 's');
+    const half = si(1 / (2 * run.f), 's');
     caption = [`No particle injected: the tubes swap polarity every ${half}, and the field in every gap reverses with them`,
       `No particle: the tubes swap polarity every ${half}`, 'No particle: the RF alone'];
   } else if (last) {
     const kind = arrivalKind(last);
-    const dK = `${last.dK >= 0 ? '+' : ''}${formatSI(last.dK, 'eV')}`;
+    const dK = `${last.dK >= 0 ? '+' : ''}${si(last.dK, 'eV')}`;
     const stop = run.stoppedAt === last.n ? `; stopped at gap ${last.n}` : '';
     caption = [`Gap ${last.n} (${last.n % 2 ? 'odd' : 'even'}): arrived at φ = ${formatDegrees(last.phi)}, ${kind}, ΔK = ${dK}${stop}`,
       `Gap ${last.n}: φ = ${formatDegrees(last.phi)}, ${kind}, ΔK = ${dK}${stop}`, `Gap ${last.n}: φ = ${formatDegrees(last.phi)}, ${kind}`];
     if (kind === 'decelerated') capColor = colors.brake;
   } else {
-    caption = [`Injected at ${formatSI(linac.Kinj, 'eV')}: press Play or Step ▶`, `Injected at ${formatSI(linac.Kinj, 'eV')}`];
+    caption = [`Injected at ${si(linac.Kinj, 'eV')}: press Play or Step ▶`, `Injected at ${si(linac.Kinj, 'eV')}`];
   }
   label(ctx, fitting(ctx, font, caption, W - 12), 6, capY, { color: capColor, font, align: 'left', W });
 
@@ -288,7 +288,7 @@ export function drawK(cv, view) {
   const lineH = lineHeightOf(colors);
   const shown = run.gaps.slice(0, at ? at.crossed : 0);
   const top = Math.max(linac.designK.at(-1), ...run.gaps.map((g) => g.K));
-  const [scale, prefix] = SI_PREFIXES.find(([s]) => top >= s) ?? [1, ''];
+  const { scale, prefix } = siScale(top);
   const yt = ticks(0, (top / scale) * 1.05, Math.max(2, Math.floor((H - 60) / 40)));
   const m = { l: 62, r: 14, t: 10, b: lineH * 2 + 8 };
   const { X, Y } = axes(ctx, W, H, colors, {
@@ -376,13 +376,13 @@ export function drawGapVoltage(cv, view) {
   const { X, Y } = axes(ctx, W, H, colors, {
     x: { lo: -180, hi: 180, ticks: [-180, -90, 0, 90, 180] },
     y: { lo: -yEdge, hi: yEdge, ticks: yt },
-    xTick: (v) => `${minus(v)}°`,
-    xLabel: `RF phase (period ${formatSI(T, 's')})`, yLabel: 'V_gap (kV)', m,
+    xTick: (v) => `${fixed(v, 0)}°`,
+    xLabel: `RF phase (period ${si(T, 's')})`, yLabel: 'V_gap (kV)', m,
   });
   // Time within the period under the phase ticks.
   for (const th of [-180, -90, 0, 90, 180]) {
     if (W < 360 && Math.abs(th) === 90) continue;
-    label(ctx, formatSI((th / 360) * T, 's'), X(th), H - m.b + lineH * 1.6, { color: colors.text, font, W });
+    label(ctx, si((th / 360) * T, 's'), X(th), H - m.b + lineH * 1.6, { color: colors.text, font, W });
   }
   const Vg = (odd, th) => (odd ? 1 : -1) * (run.V / 1e3) * Math.sin((th * Math.PI) / 180);
   // The half of each curve that accelerates this particle, shaded (it flips for a negative one).
@@ -462,7 +462,7 @@ function tableRows(view) {
       L: formatLength(tube.L),
       v: view.tableSpeed === 'beta' ? tube.beta.toPrecision(3) : String(+(tube.v / 1e6).toPrecision(3)),
       fasterThanLight: tube.beta > 1,
-      K: formatSI(tube.K, 'eV'),
+      K: si(tube.K, 'eV'),
       wrong: Boolean(g && tube.n <= crossed && g.dK < 0),
       current: Boolean(inside && tube.n === crossed + 1),
     };

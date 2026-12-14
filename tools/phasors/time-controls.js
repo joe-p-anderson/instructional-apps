@@ -33,7 +33,8 @@
 
 import { createControl } from '../../framework/v1/control.js';
 import { h, handle, metric, section, slider } from '../../framework/v1/ui-kit.js';
-import { num, timeUnit } from './format.js';
+import { timeUnit } from './format.js';
+import { fixed } from '../../framework/v1/format.js';
 import { clamp, DEG, finite } from './numbers.js';
 
 export const OMEGA_MIN = 100; // rad/s
@@ -77,17 +78,17 @@ export function timeControls({ omega: start = TIME_DEFAULTS.omega, onChange = ()
   let cursorScreen = null; let cursorFrom = null;
   const cursor = handle({ id: 'cursor', name: 'Time cursor', min: 0, max: 360, step: 5, coarse: 45,
     value: 0, decimals: 0,
-    format: (v) => `t = ${timeText(v / DEG / omega())}, ωt = ${num(v, 0)}°`,
+    format: (v) => `t = ${timeText(v / DEG / omega())}, ωt = ${fixed(v, 0)}°`,
     toScreen: (v) => cursorScreen?.(v / DEG / omega()) ?? null,
     fromScreen: (cx, cy) => (cursorFrom ? wrapPhase(cursorFrom(cx, cy) * omega() * DEG) : phase),
     onChange: (v) => { pause(); setPhase(v); } });
 
   function timeText(s) {
     const { unit, scale } = timeUnit(period());
-    return `${num(s * scale, 3)} ${unit}`;
+    return `${fixed(s * scale, 3)} ${unit}`;
   }
   function showTime() {
-    fReadout.update(`${num(omega() / (2 * Math.PI), 1)} Hz`);
+    fReadout.update(`${fixed(omega() / (2 * Math.PI), 1)} Hz`);
     tReadout.update(timeText(t()));
     cursor.update(phase);
   }
