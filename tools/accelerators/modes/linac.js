@@ -229,12 +229,12 @@ export function mount(container, setup = {}) {
   // redraws; a pane draws when it comes forward. The Tube table pane carries its own tools (Speed
   // column, Show) above the table.
   const redraw = () => draw();
-  const leftTabs = displayTabs({ name: 'Left cell', onShow: redraw, panes: [
+  const leftTabs = displayTabs({ name: 'K vs gap or Tube table', onShow: redraw, panes: [
     { id: 'k', label: 'K vs gap', el: display('kVsGap', cv.k) },
     { id: 'table', label: 'Tube table', el: h('div', { class: 'acc-table-pane' },
       h('div', { class: 'acc-table-tools' }, tableSpeed.el, showTable.el), display('table', tableHost)) },
   ] });
-  const rightTabs = displayTabs({ name: 'Right cell', onShow: redraw, panes: [
+  const rightTabs = displayTabs({ name: 'Gap voltage or φ vs gap', onShow: redraw, panes: [
     { id: 'gapv', label: 'Gap voltage', el: display('gapVoltage', cv.gapv) },
     { id: 'phi', label: 'φ vs gap', el: display('phiVsGap', cv.phi) },
   ] });
