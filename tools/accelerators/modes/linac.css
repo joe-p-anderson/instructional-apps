@@ -56,13 +56,17 @@
 }
 .acc-tool[data-mode="linac"] .acc-panel-title { letter-spacing: 0.1em; text-transform: uppercase; padding-bottom: 3px; }
 .acc-tool[data-mode="linac"] .acc-panel-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; padding-bottom: 3px; }
-.acc-tool[data-mode="linac"] .acc-panel-tools[hidden] { display: none; }
-.acc-tool[data-mode="linac"] .acc-panel-tools .fw-toggle { font-size: 13px; }
 .acc-tool[data-mode="linac"] .acc-body { flex: 1; min-height: 0; position: relative; }
-.acc-tool[data-mode="linac"] .acc-body[hidden] { display: none; }
+/* The Tube table pane: its tools (Speed column, Show) above the table. */
+.acc-tool[data-mode="linac"] .acc-table-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.acc-tool[data-mode="linac"] .acc-table-tools {
+  flex: none; display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 3px 6px;
+  border-bottom: 1px solid var(--fw-border); font-size: 13px; color: var(--fw-text-dim);
+}
+.acc-tool[data-mode="linac"] .acc-table-tools .fw-toggle { font-size: 13px; }
 .acc-tool[data-mode="linac"] .acc-body > canvas { position: absolute; inset: 0; }
 
-/* Segmented buttons (zoom, m/µs | β). The cell tabs are styled in accelerators.css. */
+/* Segmented buttons (zoom, m/µs | β). */
 .acc-tool[data-mode="linac"] .acc-seg { display: flex; }
 .acc-tool[data-mode="linac"] .acc-seg button {
   font: 13px var(--fw-font); background: var(--fw-bg); border: 1px solid var(--fw-border-dk); color: var(--fw-text-dim);

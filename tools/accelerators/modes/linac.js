@@ -22,9 +22,9 @@
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { button, h, metric, numberBox, resetButton, section, slider, toggle } from '../../../framework/v1/ui-kit.js';
+import { button, displayTabs, h, metric, numberBox, resetButton, section, slider, toggle } from '../../../framework/v1/ui-kit.js';
 import { PARTICLES, buildLinac, kinematics, linacAt, readParticle, runLinac } from '../engine.js';
-import { beamReadout, cellTabs, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
+import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { readoutLines, redrawOnResize, snapshotOf, textPng, toolStyles } from '../draw.js';
 import { formatSI } from '../format.js';
 import { drawGapVoltage, drawK, drawPhi, drawTable, drawTubes, formatLength, linacColors, renderTable } from './linac-displays.js';
@@ -167,7 +167,7 @@ export function mount(container, setup = {}) {
 
   let linac = null; let run = null; let builtDesign = null;
   let t = 0; let lastCrossed = 0; let flash = null; let tablePage = null;
-  let leftTab = 'k'; let rightTab = 'gapv';
+  let drawing = false; // set once the Mode is built, so the Display tabs' first onShow draws nothing
 
   // ── Controls ──
   const particle = particlePicker({ value: initial.particle, onChange: () => { if (!quiet) beamChanged(); } });
@@ -206,10 +206,6 @@ export function mount(container, setup = {}) {
     onChange: () => { if (!quiet) { tablePage = null; update(); } }, onLock: () => update() });
   const tableSpeed = segmented({ id: 'tableSpeed', name: 'Speed column', value: 'mps', onChange: () => { if (!quiet) { draw(); emit(); } },
     options: [{ value: 'mps', label: 'm/µs', name: 'm/µs' }, { value: 'beta', label: 'β', name: 'β' }] });
-  const leftTabs = cellTabs({ name: 'Left cell', value: leftTab, cls: 'acc-tabs', tabs: [['k', 'K vs gap'], ['table', 'Tube table']],
-    onChange: (v) => { leftTab = v; layoutTabs(); draw(); } });
-  const rightTabs = cellTabs({ name: 'Right cell', value: rightTab, cls: 'acc-tabs', tabs: [['gapv', 'Gap voltage'], ['phi', 'φ vs gap']],
-    onChange: (v) => { rightTab = v; layoutTabs(); draw(); } });
 
   // ── Readouts (the strip on top of the Displays) ──
   const beam = beamReadout();
@@ -229,19 +225,27 @@ export function mount(container, setup = {}) {
   const cv = { tubes: canvas('Drift tubes to scale'), k: canvas('K vs gap'), phi: canvas('φ vs gap'), gapv: canvas('Gap voltage over one RF period') };
   const tableHost = h('div', { class: 'acc-table-host' });
   const tableCanvas = h('canvas');
-  const tableTools = h('span', { class: 'acc-panel-tools' }, tableSpeed.el, showTable.el);
   const display = (displayId, ...children) => h('div', { class: 'acc-body', 'data-display': displayId }, ...children);
-  const kBody = display('kVsGap', cv.k);
-  const tableBody = display('table', tableHost);
-  const gapvBody = display('gapVoltage', cv.gapv);
-  const phiBody = display('phiVsGap', cv.phi);
+  // The two tabbed cells (framework displayTabs). Only the shown pane of each redraws; a pane draws
+  // when it comes forward. The Tube table pane carries its own tools (Speed column, Show) above
+  // the table.
+  const redraw = () => { if (drawing) draw(); };
+  const leftTabs = displayTabs({ name: 'Left cell', onShow: redraw, panes: [
+    { id: 'k', label: 'K vs gap', el: display('kVsGap', cv.k) },
+    { id: 'table', label: 'Tube table', el: h('div', { class: 'acc-table-pane' },
+      h('div', { class: 'acc-table-tools' }, tableSpeed.el, showTable.el), display('table', tableHost)) },
+  ] });
+  const rightTabs = displayTabs({ name: 'Right cell', onShow: redraw, panes: [
+    { id: 'gapv', label: 'Gap voltage', el: display('gapVoltage', cv.gapv) },
+    { id: 'phi', label: 'φ vs gap', el: display('phiVsGap', cv.phi) },
+  ] });
   const grid = h('div', { class: 'acc-linac' },
     h('div', { class: 'fw-display acc-readout-strip', 'data-display': 'readouts' }, readouts),
     h('div', { class: 'fw-display acc-panel acc-tubes' },
       h('div', { class: 'acc-panel-head' }, h('span', { class: 'acc-panel-title' }, 'Drift tubes, to scale'), h('span', { class: 'acc-panel-tools' }, zoom.el)),
       display('tubes', cv.tubes)),
-    h('div', { class: 'fw-display acc-panel acc-left' }, h('div', { class: 'acc-panel-head' }, leftTabs.el, tableTools), kBody, tableBody),
-    h('div', { class: 'fw-display acc-panel acc-right' }, h('div', { class: 'acc-panel-head' }, rightTabs.el), gapvBody, phiBody));
+    h('div', { class: 'fw-display acc-panel acc-left' }, leftTabs.el),
+    h('div', { class: 'fw-display acc-panel acc-right' }, rightTabs.el));
 
   const root = h('div', { class: 'fw-tool acc-tool', 'data-tool': 'accelerators', 'data-mode': id },
     toolStyles(), h('link', { rel: 'stylesheet', href: new URL('./linac.css', import.meta.url).href }),
@@ -399,14 +403,10 @@ export function mount(container, setup = {}) {
     if (stopped) stoppedBadge.textContent = `Stopped at gap ${run.stoppedAt}`;
   }
 
-  function layoutTabs() {
-    kBody.hidden = leftTab !== 'k';
-    tableBody.hidden = leftTab !== 'table';
-    tableTools.hidden = leftTab !== 'table';
-    gapvBody.hidden = rightTab !== 'gapv';
-    phiBody.hidden = rightTab !== 'phi';
-    const locked = showTable.isLocked() && !showTable.get();
-    leftTabs.button('table').textContent = locked ? 'Tube table 🔒' : 'Tube table';
+  let tableLabel = 'Tube table';
+  function syncTableLabel() {
+    const text = showTable.isLocked() && !showTable.get() ? 'Tube table 🔒' : 'Tube table';
+    if (text !== tableLabel) leftTabs.label('table', (tableLabel = text));
   }
 
   function viewOf(at, now = performance.now()) {
@@ -425,16 +425,16 @@ export function mount(container, setup = {}) {
     const view = viewOf(at);
     syncReadouts(at);
     drawTubes(cv.tubes, view);
-    if (leftTab === 'k') cv.k.dataset.points = String(drawK(cv.k, view));
+    if (leftTabs.current() === 'k') cv.k.dataset.points = String(drawK(cv.k, view));
     else tablePage = renderTable(tableHost, view, { page: time.playing() ? null : tablePage,
       onPage: (p) => { tablePage = p; stop(); draw(); }, onShow: () => showTable.set(true) });
-    if (rightTab === 'gapv') drawGapVoltage(cv.gapv, view);
+    if (rightTabs.current() === 'gapv') drawGapVoltage(cv.gapv, view);
     else cv.phi.dataset.points = String(drawPhi(cv.phi, view));
   }
 
   function update() {
     syncControls();
-    layoutTabs();
+    syncTableLabel();
     draw();
     emit();
   }
@@ -444,7 +444,7 @@ export function mount(container, setup = {}) {
   const onMotion = () => draw();
   media?.addEventListener?.('change', onMotion);
   readColors();
-  layoutTabs();
+  drawing = true;
   update();
 
   const controls = [particle, relativity, design.V0, design.f0, design.N, design.Kinj, buildBtn, V, f,

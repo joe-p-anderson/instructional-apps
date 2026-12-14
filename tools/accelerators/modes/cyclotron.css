@@ -16,12 +16,9 @@
 .acc-cyc .acc-cyc-readouts { grid-area: readouts; }
 .acc-cyc .acc-cyc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
-/* The tabs of the cell under K vs turn. */
-.acc-cyc .acc-cyc-tabs {
-  position: absolute; left: 0; right: 0; top: 0; height: 29px; align-items: flex-end;
-  border-bottom: 1px solid var(--fw-border-dk); background: var(--fw-surface); z-index: 1;
-}
-.acc-cyc .acc-cyc-phase .acc-cyc-canvas { top: 29px; height: calc(100% - 29px); }
+/* The Display tabs under K vs turn (framework displayTabs): each pane holds its own canvas. */
+.acc-cyc .acc-cyc-phase { display: flex; flex-direction: column; }
+.acc-cyc .acc-cyc-pane { flex: 1; min-height: 0; position: relative; }
 
 /* Readouts. */
 .acc-cyc .acc-cyc-readouts {

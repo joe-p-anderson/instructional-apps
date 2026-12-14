@@ -86,7 +86,7 @@ test('a long locked-phase run (B = 2 T, R_ext = 1 m, V = 0.1 kV) still extracts 
 test('the Displays and their tabs', async ({ page }) => {
   const p = await open(page);
   const ids = await page.evaluate((i) => window.toolHost.instances[i].displays.map((d) => d.id), INDEX);
-  expect(ids).toEqual(['dees', 'energy', 'phase', 'readouts']);
+  expect(ids).toEqual(['dees', 'energy', 'gapVoltage', 'phaseAtGap', 'frequency', 'readouts']);
   const shots = await page.evaluate((i) => Promise.all(window.toolHost.instances[i].displays.map((d) => d.snapshot())), INDEX);
   for (const png of shots) expect(png).toMatch(/^data:image\/png;base64,/);
   const tabs = p.getByRole('tab');

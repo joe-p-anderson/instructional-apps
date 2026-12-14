@@ -1,6 +1,6 @@
 // Particle Accelerators Tool, Cyclotron Mode (spec: Cyclotron Mode; mockup variant A): the dees
-// and the spiral on the left at full height, K vs turn, a tabbed cell (Gap voltage | φ at gap |
-// Frequency) and the readouts on the right. The physics is the engine's runCyclotron
+// and the spiral on the left at full height, K vs turn, a Display with three Display tabs (Gap
+// voltage | φ at gap | Frequency, framework displayTabs) and the readouts on the right. The physics is the engine's runCyclotron
 // (../cyclotron.js); this module holds the Controls, replays the run, and publishes the State.
 // Drawing is in cyclotron-draw.js, styles in cyclotron.css.
 //
@@ -10,7 +10,8 @@
 //   a frequency or a %), 'matchFc' (button: detuning 0), 'track' (Track f_RF, the synchrocyclotron:
 //   f_RF follows f_orbit; it disables the slider and Match f_c, which keep their setting); 'inject', 'play', 'reset', 'speed'
 //   (turns/s, or RF cycles/s with no particle), 'runToEnd'.
-// Displays: 'dees', 'energy' (K vs turn), 'phase' (the tabbed cell), 'readouts'.
+// Displays: 'dees', 'energy' (K vs turn), 'gapVoltage', 'phaseAtGap', 'frequency' (the three tabbed panes,
+//   each its own canvas, so no snapshot depends on the chosen tab), 'readouts'.
 // State: see STATE_INFO. The derived values are at the replay's current crossing; the run's own
 //   (outcome, K_peak, turns) read 'running' and so far until the replay reaches the end.
 // Changing any parameter recomputes the run and sends time back to injection (speed is not a
@@ -18,10 +19,10 @@
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { button, h, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
+import { button, displayTabs, h, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { cyclotronFc, kinematics, readParticle, runCyclotron } from '../engine.js';
-import { cellTabs, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
+import { particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { redrawOnResize, snapshotOf, textPng, toolStyles } from '../draw.js';
 import { formatEnergy, formatNumber } from '../format.js';
 import { drawDees, drawEnergy, drawFrequency, drawGapVoltage, drawPhase, prefixed, si } from './cyclotron-draw.js';
@@ -42,7 +43,6 @@ const DEFAULTS = { particle: 'proton', relativity: false, B: 1, Rext: 0.4, V: 20
 const SPEED = { min: 1, max: 200, value: 20 }; // turns/s
 const RF_SPEED = 1; // RF cycles/s with no particle, until the student moves it
 const FAST_RF = 2; // RF cycles/s past which what flips every half cycle is hidden
-const TABS = [['gapVoltage', 'Gap voltage'], ['phase', 'φ at gap'], ['frequency', 'Frequency']];
 
 const STATE_INFO = {
   mode: { label: 'Mode', unit: '' },
@@ -220,12 +220,18 @@ export function mount(container, setup = {}) {
   const canvas = (name) => h('canvas', { class: 'acc-cyc-canvas', role: 'img', 'aria-label': name });
   const cvDees = canvas('Top-down view of the dees and the spiral');
   const cvEnergy = canvas('K vs turn');
-  const cvPhase = canvas('Gap voltage, φ at gap or frequency');
-  let tab = 'gapVoltage';
-  const syncTabs = () => cvPhase.setAttribute('aria-label', TABS.find(([k]) => k === tab)[1]);
-  const phaseTabs = cellTabs({ name: 'Phase plots', tabs: TABS, value: tab, cls: 'acc-cyc-tabs',
-    onChange: (key) => { tab = key; syncTabs(); render(); } });
-  syncTabs();
+  // The tabbed cell: one canvas per pane. Only the shown pane redraws with the run; a pane draws
+  // when it comes forward, and each snapshot draws its own canvas.
+  const cvGapVoltage = canvas('Gap voltage');
+  const cvPhase = canvas('φ at gap');
+  const cvFrequency = canvas('Frequency');
+  let drawing = false; // set once the run is computed, so the first onShow (at build) draws nothing
+  const pane = (display, cv) => h('div', { class: 'acc-cyc-pane', 'data-display': display }, cv);
+  const phaseTabs = displayTabs({ name: 'Phase plots', panes: [
+    { id: 'gapVoltage', label: 'Gap voltage', el: pane('gapVoltage', cvGapVoltage) },
+    { id: 'phaseAtGap', label: 'φ at gap', el: pane('phaseAtGap', cvPhase) },
+    { id: 'frequency', label: 'Frequency', el: pane('frequency', cvFrequency) },
+  ], onShow: () => { if (drawing) render(); } });
 
   const ro = {};
   const readout = (key, name, cls = '') => {
@@ -251,8 +257,7 @@ export function mount(container, setup = {}) {
       h('div', { class: 'acc-cyc-grid' },
         h('div', { class: 'fw-display acc-cyc-dees', 'data-display': 'dees' }, cvDees),
         h('div', { class: 'fw-display acc-cyc-energy', 'data-display': 'energy' }, cvEnergy),
-        h('div', { class: 'fw-display acc-cyc-phase', 'data-display': 'phase' },
-          phaseTabs.el, cvPhase),
+        h('div', { class: 'fw-display acc-cyc-phase' }, phaseTabs.el),
         readoutsEl)));
   container.append(root);
   const detNote = root.querySelector('.acc-cyc-det');
@@ -271,14 +276,16 @@ export function mount(container, setup = {}) {
     return { run, pos: anim.pos, rf: anim.rf, inject: inject.get(), calm: calm(), sign: p.q > 0 ? 1 : -1, symbol: p.symbol,
       V: V.get() * 1e3, fRF: run.fRFset, Rext: Rext.get() };
   };
-  const drawPhaseCell = () => {
-    if (!colors) readColors();
-    ({ gapVoltage: drawGapVoltage, phase: drawPhase, frequency: drawFrequency })[tab](cvPhase, colors, view());
+  const cellDrawer = (draw, cv) => () => { if (!colors) readColors(); draw(cv, colors, view()); };
+  const drawPane = {
+    gapVoltage: cellDrawer(drawGapVoltage, cvGapVoltage),
+    phaseAtGap: cellDrawer(drawPhase, cvPhase),
+    frequency: cellDrawer(drawFrequency, cvFrequency),
   };
   const drawDeesCell = () => { if (!colors) readColors(); drawDees(cvDees, colors, view()); };
   const drawEnergyCell = () => { if (!colors) readColors(); drawEnergy(cvEnergy, colors, view()); };
   function render() {
-    drawDeesCell(); drawEnergyCell(); drawPhaseCell();
+    drawDeesCell(); drawEnergyCell(); drawPane[phaseTabs.current()]();
     renderReadouts();
   }
 
@@ -353,6 +360,7 @@ export function mount(container, setup = {}) {
   const stopResizing = redrawOnResize(root, render);
   readColors();
   recompute();
+  drawing = true;
   update();
 
   const controls = [particle, relativity, B, Rext, V, detuning, matchFc, track, inject, ...time.controls];
@@ -367,7 +375,9 @@ export function mount(container, setup = {}) {
     displays: [
       { id: 'dees', label: 'Dees and spiral', snapshot: snapshotOf(cvDees, drawDeesCell) },
       { id: 'energy', label: 'K vs turn', snapshot: snapshotOf(cvEnergy, drawEnergyCell) },
-      { id: 'phase', label: 'Gap voltage | φ at gap | Frequency', snapshot: snapshotOf(cvPhase, drawPhaseCell) },
+      { id: 'gapVoltage', label: 'Gap voltage', snapshot: snapshotOf(cvGapVoltage, drawPane.gapVoltage) },
+      { id: 'phaseAtGap', label: 'φ at gap', snapshot: snapshotOf(cvPhase, drawPane.phaseAtGap) },
+      { id: 'frequency', label: 'Frequency', snapshot: snapshotOf(cvFrequency, drawPane.frequency) },
       { id: 'readouts', label: 'Readouts', snapshot: async () => textPng(readoutLines(readoutsEl), colors) },
     ],
     serialize: () => Object.fromEntries(Object.entries(PARAMS).map(([k, c]) => [k, c.get()])),

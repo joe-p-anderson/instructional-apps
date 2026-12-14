@@ -24,9 +24,8 @@
 .acc-tool[data-mode="synchrotron"] .acc-sy-cell > .fw-display { position: relative; min-height: 0; }
 .acc-tool[data-mode="synchrotron"] .acc-sy-ring { flex: 1; }
 .acc-tool[data-mode="synchrotron"] .acc-sy-pipe { flex: 0 0 76px; border-top: none; }
-.acc-tool[data-mode="synchrotron"] .acc-sy-plot { flex: 1; border-top: none; }
-.acc-tool[data-mode="synchrotron"] .acc-sy-plot[hidden] { display: none; }
-.acc-tool[data-mode="synchrotron"] .acc-sy-tabs { flex: 0 0 auto; display: flex; border: 1.5px solid var(--fw-border-dk); border-bottom: 1px solid var(--fw-border-dk); background: var(--fw-surface); }
+.acc-tool[data-mode="synchrotron"] .acc-sy-plots { flex: 1; display: flex; flex-direction: column; }
+.acc-tool[data-mode="synchrotron"] .acc-sy-pane { flex: 1; min-height: 0; position: relative; }
 .acc-tool[data-mode="synchrotron"] .acc-canvas { position: absolute; inset: 0; }
 .acc-tool[data-mode="synchrotron"] .acc-sy-note { font-size: 13px; color: var(--fw-text-dim); font-style: italic; line-height: 1.35; margin: 4px 0 0; }
 /* The outcome has its own line, so the strip keeps one height as the run ends. */

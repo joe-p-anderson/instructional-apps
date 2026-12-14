@@ -21,16 +21,16 @@
 //   callout and readout), 'neededF' (the same for f_RF), 'noLosses' (K's dotted line), 'bMaxLine'
 //   (the dashed B_max line on Loss vs gain), 'ceilingDot' (the labelled radiation-ceiling dot).
 // Displays: 'ring' (the ring from above), 'pipe' (the true-scale pipe strip), 'ramps' (the
-//   Ramps tab: B(t), f_RF(t), K(t)), 'loss' (the Loss vs gain tab: loss and gain per turn against
+//   Ramps Display tab: B(t), f_RF(t), K(t)), 'loss' (the Loss vs gain Display tab, framework displayTabs: loss and gain per turn against
 //   K, log-log, with the other particles' loss curves faint); 'readouts', the strip above them
 //   (its snapshot is the readouts as text lines).
 
 import { createControl, controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { h, metric, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
+import { displayTabs, h, metric, section, slider, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { C, circumference, readParticle, runSynchrotron, synchrotronAt } from '../engine.js';
-import { beamReadout, cellTabs, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
+import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { readoutLines, redrawOnResize, snapshotOf, textPng, toolStyles } from '../draw.js';
 import { drawLoss, drawPipe, drawRamps, drawRing, si } from './synchrotron-draw.js';
 
@@ -141,15 +141,14 @@ export function mount(container, setup = {}) {
     outcome: metric({ name: 'Outcome', label: 'Outcome' }),
   };
   const readoutsEl = h('div', { class: 'acc-sy-readouts', 'data-display': 'readouts' }, ...Object.values(readouts).map((m) => m.el));
-  const panes = {
-    ramps: h('div', { class: 'fw-display acc-sy-plot', 'data-display': 'ramps', role: 'tabpanel' }, cvRamps),
-    loss: h('div', { class: 'fw-display acc-sy-plot', 'data-display': 'loss', role: 'tabpanel', hidden: '' }, cvLoss),
-  };
-  const plotTabs = cellTabs({ name: 'Plots', tabs: [['ramps', 'Ramps'], ['loss', 'Loss vs gain']], value: 'ramps', cls: 'acc-sy-tabs',
-    onChange: (key) => {
-      for (const [k, pane] of Object.entries(panes)) pane.hidden = k !== key;
-      draw();
-    } });
+  // Only the shown plot redraws with the run; a pane draws when it comes forward (once the run is
+  // computed: `drawing`), and each snapshot draws its own canvas.
+  let drawing = false;
+  const pane = (display, cv) => h('div', { class: 'acc-sy-pane', 'data-display': display }, cv);
+  const plotTabs = displayTabs({ name: 'Plots', panes: [
+    { id: 'ramps', label: 'Ramps', el: pane('ramps', cvRamps) },
+    { id: 'loss', label: 'Loss vs gain', el: pane('loss', cvLoss) },
+  ], onShow: () => { if (drawing) draw(); } });
 
   const root = h('div', { class: 'fw-tool acc-tool', 'data-tool': 'accelerators', 'data-mode': id },
     toolStyles(),
@@ -165,8 +164,7 @@ export function mount(container, setup = {}) {
           h('div', { class: 'fw-display acc-sy-ring', 'data-display': 'ring' }, cvRing),
           h('div', { class: 'fw-display acc-sy-pipe', 'data-display': 'pipe' }, cvPipe)),
         h('div', { class: 'acc-sy-cell' },
-          plotTabs.el,
-          panes.ramps, panes.loss))));
+          h('div', { class: 'fw-display acc-sy-plots' }, plotTabs.el)))));
   container.append(root);
   readouts.outcome.el.classList.add('acc-sy-outcome');
 
@@ -229,8 +227,8 @@ export function mount(container, setup = {}) {
     const v = view();
     drawRing(cvRing, colors, v);
     drawPipe(cvPipe, colors, v);
-    if (!panes.ramps.hidden) drawRamps(cvRamps, colors, v);
-    if (!panes.loss.hidden) drawLoss(cvLoss, colors, v);
+    if (plotTabs.current() === 'ramps') drawRamps(cvRamps, colors, v);
+    else drawLoss(cvLoss, colors, v);
   }
 
   function renderReadouts() {
@@ -280,6 +278,7 @@ export function mount(container, setup = {}) {
   const stopResizing = redrawOnResize(root, () => draw());
   readColors();
   run = runSynchrotron(params());
+  drawing = true;
   render(true);
 
   const sharedControls = [particle, relativity, rho, Kinj, V, Bmax, rampB, rampF, ...time.controls];
