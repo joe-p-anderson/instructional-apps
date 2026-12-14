@@ -46,11 +46,15 @@ import { conditionTypes, diagramState } from './conditions.js';
 
 const CSS = `
 .st-tool { grid-template-columns: 230px minmax(0, 1fr) 290px; position: relative; outline: none; }
+/* Controls + objects panel: the width createFrame (tool-host.js) leaves beside the Display when it
+   decides whether the Controls move into the Controls bar (README, "Panel layouts"). */
+.st-tool { --fw-controls-column: 520px; } /* 230 + 290: the two side columns above; createFrame reads a plain length */
 .st-tool .fw-controls { font-size: 15px; }
 /* In an Activity's side layout (README, "Panel layouts") the Task column takes 330 px, so the
    objects panel moves under the Controls and the diagram keeps the middle width. */
 .fw-layout-side .fw-tabpanel:has(> .fw-part-tasks) .st-tool {
   grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  --fw-controls-column: 250px;
 }
 .fw-layout-side .fw-tabpanel:has(> .fw-part-tasks) .st-tool > .fw-controls { grid-column: 1; grid-row: 1; border-bottom: 2px solid var(--fw-border-dk); }
 .fw-layout-side .fw-tabpanel:has(> .fw-part-tasks) .st-tool > .fw-displays { grid-column: 2; grid-row: 1 / span 2; }
@@ -139,12 +143,14 @@ const CSS = `
 .st-side .mitem .x { position: absolute; top: 2px; right: 3px; }
 .st-side .foot { color: var(--fw-text-muted); font-size: 12px; margin-top: 12px; border-top: 1px solid var(--fw-border); padding-top: 6px; }
 .st-side .fw-control[hidden] { display: none; }
-/* Narrower than 1000 px, Controls + objects panel (520 px) would leave the Display under 480 px. */
-@media (max-width: 999.98px) {
-  .st-tool { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
-  .st-tool .fw-controls, .st-side { border: none; overflow: visible; }
-  .st-panels { grid-template-columns: minmax(0, 1fr); }
-  .st-panel .st-svgwrap { flex: none; aspect-ratio: 1 / 1; }
+/* Controls bar form (data-tool-form="stacked", theme.css): the Controls are in the bar over the
+   Display, and the objects panel is a strip below the diagrams, with its own scroll. The selectors
+   carry .fw-tabpanel and .fw-tool to outrank the Activity column rules above. */
+.fw-app[data-tool-form="stacked"] .fw-tabpanel .st-tool.fw-tool { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+.fw-app[data-tool-form="stacked"] .fw-tabpanel .st-tool.fw-tool > .fw-displays { grid-area: 2 / 1; }
+.fw-app[data-tool-form="stacked"] .fw-tabpanel .st-tool.fw-tool > .fw-controls { grid-area: 2 / 1; border-bottom: 2px solid var(--fw-border-dk); }
+.fw-app[data-tool-form="stacked"] .fw-tabpanel .st-tool.fw-tool > .st-side {
+  grid-area: 3 / 1; max-height: 30vh; border: none; border-top: 2px solid var(--fw-border-dk);
 }
 `;
 

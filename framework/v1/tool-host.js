@@ -18,6 +18,7 @@
 import { defineTool, DEFAULT_MIN_DISPLAY_WIDTH, LAYOUTS } from './tool.js';
 import { copyText } from './export.js';
 import { h, menuButton } from './ui-kit.js';
+import { controlsBar } from './controls-bar.js';
 import { browserStorage, standaloneStore, shareHash, readShareHash, savedInstance, restoreInstance } from './persistence.js';
 
 /**
@@ -30,12 +31,19 @@ import { browserStorage, standaloneStore, shareHash, readShareHash, savedInstanc
  *   addAction(el) puts el in the actions cluster, after earlier ones and before the ⋯ menu;
  *   menu.add({ id, label, onSelect }) adds a ⋯ menu item.
  *
- * tasks: true when the panels hold Task columns (the Activity runner). In the `side` layout the
- * frame then decides which form the Tasks take and marks it on .fw-app as data-side-form:
- * "column" (the 330 px Tasks column) or "drawer" (the Task drawer), the latter whenever the
- * Tasks column would leave the shown Display narrower than minDisplayWidth. It is recomputed
- * when the panel area resizes and on updateForm() (call it after showing another panel), and
- * onFormChange(fn) hears fn(form) on each switch. Nothing is remounted: theme.css restyles.
+ * The frame decides, from the panel area's width, which form the Tasks and the Controls take, and
+ * marks it on .fw-app (theme.css restyles the same DOM, so nothing is remounted):
+ *   data-side-form, only in the `side` layout with tasks: true (the Activity runner, whose panels
+ *     hold Task columns): "column" (the 330 px Tasks column) or "drawer" (the Task drawer), the
+ *     latter when width − Tasks column − Controls column < minDisplayWidth.
+ *   data-tool-form, in every layout but `banner`, Standalone mode and Activities alike: "beside"
+ *     (the Controls column) or "stacked" (the Controls bar, controls-bar.js), the latter when
+ *     width − (the Tasks column, while it is shown) − Controls column < minDisplayWidth. So in
+ *     `side` with Tasks the Tasks column goes first, then the Controls.
+ * Both column widths are read from CSS (--fw-tasks-column on .fw-app, --fw-controls-column as the
+ * shown Tool sees it), never measured, so they don't change between forms. The forms are
+ * recomputed when the panel area resizes and on updateForm() (call it after showing another
+ * panel); onFormChange(fn) hears fn({ side, tool }) on each switch of either.
  *
  * The frame fills the window. maxDisplayWidth (optional, CSS px) caps the Display's width in
  * every layout, as --fw-display-max on .fw-app; past it theme.css centres the Display in its region.
@@ -59,23 +67,29 @@ export function createFrame(root, { title, course, layout = LAYOUTS[0], minDispl
   const listeners = new Set();
   const addAction = (el) => { actions.insertBefore(el, menu.el); return el; };
   const frame = { app, header, tablist, panels, actions, addAction, menu, updateForm() {}, onFormChange: (fn) => (listeners.add(fn), () => listeners.delete(fn)) };
-  if (layout !== 'side' || !tasks) return frame;
-
-  app.dataset.sideForm = 'column';
+  const sideTasks = layout === 'side' && tasks;
+  const stacks = layout !== 'banner';
+  if (!sideTasks && !stacks) return frame;
+  if (sideTasks) app.dataset.sideForm = 'column';
+  if (stacks) app.dataset.toolForm = 'beside';
+  const px = (el, name) => parseFloat(getComputedStyle(el).getPropertyValue(name)) || 0;
   frame.updateForm = () => {
-    const shown = panels.querySelector(':scope > .fw-tabpanel:not([hidden]) .fw-displays');
-    const width = shown?.getBoundingClientRect().width ?? 0;
-    if (!width) return; // nothing laid out yet (name gate, hidden panels)
-    // The Display's width with the Tasks column shown: in drawer form the Tool spans the
-    // column's width as well, and the Display is the Tool's flexible part.
-    const column = parseFloat(getComputedStyle(app).getPropertyValue('--fw-tasks-column')) || 0;
-    const withColumn = app.dataset.sideForm === 'drawer' ? width - column : width;
-    const form = withColumn < minDisplayWidth ? 'drawer' : 'column';
-    if (form === app.dataset.sideForm) return;
-    app.dataset.sideForm = form;
-    for (const fn of [...listeners]) fn(form);
+    const width = panels.getBoundingClientRect().width;
+    if (!width) return; // nothing laid out yet (name gate)
+    const shownTool = panels.querySelector(':scope > .fw-tabpanel:not([hidden]) .fw-tool');
+    const controls = px(shownTool ?? app, '--fw-controls-column');
+    const tasksColumn = sideTasks ? px(app, '--fw-tasks-column') : 0;
+    const side = sideTasks ? (width - tasksColumn - controls < minDisplayWidth ? 'drawer' : 'column') : undefined;
+    const tasksBeside = side === 'column' ? tasksColumn : 0; // the Tasks column's width while it is shown
+    const toolForm = stacks ? (width - tasksBeside - controls < minDisplayWidth ? 'stacked' : 'beside') : undefined;
+    if (side === app.dataset.sideForm && toolForm === app.dataset.toolForm) return;
+    if (side) app.dataset.sideForm = side;
+    if (toolForm) app.dataset.toolForm = toolForm;
+    for (const fn of [...listeners]) fn({ side, tool: toolForm });
   };
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => frame.updateForm()).observe(panels);
+  // A Tool's own stylesheet (which may set --fw-controls-column) can arrive after the first layout.
+  if (document.readyState !== 'complete') addEventListener('load', () => frame.updateForm(), { once: true });
   return frame;
 }
 
@@ -186,7 +200,8 @@ export function createTabs(frame, tabs, onSelect = () => {}, { collapse = false 
 export function mountStandalone(definition, root, { setups = {}, storage } = {}) {
   const tool = defineTool(definition);
   if (!document.title) document.title = tool.title;
-  const frame = createFrame(root, { title: tool.title, layout: tool.layout, maxDisplayWidth: tool.maxDisplayWidth });
+  const frame = createFrame(root, { title: tool.title, layout: tool.layout,
+    minDisplayWidth: tool.minDisplayWidth, maxDisplayWidth: tool.maxDisplayWidth });
   // storage: null turns autosave (and its status) off; left out, it is localStorage, and a
   // browser without one gets the "Not saved" warning.
   const report = storage === null ? () => {}
@@ -201,11 +216,15 @@ export function mountStandalone(definition, root, { setups = {}, storage } = {})
 
   const tabs = createTabs(frame, tool.modes, (id, i) => {
     host.activeMode = id;
+    frame.updateForm();
     host.instances[i]?.resize?.();
   });
+  // The Controls column or the Controls bar (createFrame decides): the Display changes size.
+  frame.onFormChange(() => host.instances[tool.modes.findIndex((m) => m.id === host.activeMode)]?.resize?.());
 
   for (const mode of tool.modes) {
     const instance = tool.mount(tabs.panels[mode.id], mode.id, setups[mode.id]);
+    controlsBar(tabs.panels[mode.id]);
     for (const id of instance.controls.ids()) { const c = instance.controls.get(id); c.show(); c.unlock(); }
     const store = standaloneStore(tool.id, mode.id, storage);
     const fromLink = shared?.mode === mode.id;

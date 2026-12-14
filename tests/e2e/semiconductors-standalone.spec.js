@@ -601,10 +601,10 @@ test('Bulk: a battery across the slab drives the tilt; its + terminal is where t
 });
 
 // ── Bulk on a narrow screen ──
-// The Standalone page keeps Controls | Display at every width (the framework has no phone-width
-// form), so a 560 px window leaves the Display about 310 px and a 390 px one about 140 px. The
-// drawing degrades: the f(E) strip narrows to a floor, the labels de-collide, and nothing leaves
-// its canvas. At 390 px there is no room for a useful slab; the drawing only stays tidy.
+// Below 730 px the Controls move into the Controls bar (ticket 16), so the Display takes the whole
+// width less its padding; the Controls are set through the bar, then closed again. Phone widths are
+// not polished: the drawing degrades, the f(E) strip narrows to a floor, the labels de-collide, and
+// nothing leaves its canvas. At 390 px the drawing only stays tidy.
 
 // Overlapping by more than a pixel: a symbol's subscript may kiss its letter's ink.
 const overlaps = (a, b) => a.L < b.R - 1 && b.L < a.R - 1 && a.T < b.B - 1 && b.T < a.B - 1;
@@ -615,11 +615,15 @@ const outside = ({ boxes, W, H }) => boxes.filter((b) => b.L < -0.5 || b.T < -0.
 
 /** n-doped near the top of the slider (E_F just under E_c) with a battery across the slab. */
 async function heavyNWithBattery(page) {
+  const bar = page.getByRole('group', { name: 'Controls', exact: true });
+  const stacked = await bar.isVisible();
+  if (stacked) await bar.getByRole('button', { name: /^Controls/ }).click(); // open every group
   await dopingType(page).selectOption('n');
   await concentration(page).focus();
   await page.keyboard.press('End');
   await tiltSlider(page).focus();
   for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+  if (stacked) await page.keyboard.press('Escape'); // close the groups off the Display
   expect((await state(page, BULK)).V).toBeGreaterThan(0);
   await settle(page);
 }

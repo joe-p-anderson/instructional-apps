@@ -219,3 +219,175 @@ for (const layout of LAYOUTS) {
     await expect(badge('3/3')).toHaveCSS('background-color', 'rgb(42, 110, 42)');
   });
 }
+
+// ── The Controls bar: on a narrow frame a Tool's Controls move into a bar above its Display
+// (ticket 16), whenever the Display beside the Controls column would be narrower than the
+// Tool's minDisplayWidth. Every layout but banner. ──
+
+const NARROW = { width: 683, height: 768 };
+const controlsBar = (scope) => scope.getByRole('group', { name: 'Controls', exact: true });
+const allToggle = (scope) => controlsBar(scope).getByRole('button', { name: /^Controls/ });
+const groupToggle = (scope, name) => controlsBar(scope).getByRole('button', { name, exact: true });
+const bar = (scope) => scope.getByRole('group', { name: 'Current Task' }); // the Task drawer's bar
+const shownSections = (scope) => scope.locator('.fw-controls > .fw-section:visible');
+
+test('side in Standalone mode: at 683 px the Controls move into the Controls bar; at 1366 the column is unchanged', async ({ page }) => {
+  await page.setViewportSize(NARROW);
+  await openStandalone(page, fixture('side', 'standalone'));
+  const panel = page.getByRole('tabpanel');
+  await expect(page.locator('.fw-app')).toHaveAttribute('data-tool-form', 'stacked');
+  await expect(controlsBar(panel)).toBeVisible();
+  await expect(allToggle(panel)).toHaveAttribute('aria-expanded', 'false');
+  await expect(shownSections(panel)).toHaveCount(0);
+  // The bar sits above the Display, which takes the whole width.
+  const d = await box(display(panel));
+  expect((await box(controlsBar(panel))).bottom).toBeLessThanOrEqual(d.top);
+  expect(d.width).toBeGreaterThan(NARROW.width - 40);
+
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(page.locator('.fw-app')).toHaveAttribute('data-tool-form', 'beside');
+  await expect(controlsBar(panel)).toBeHidden();
+  expect((await box(controls(panel))).width).toBe(250);
+  expect((await box(controls(panel))).right).toBeLessThanOrEqual((await box(display(panel))).left);
+});
+
+test('the Controls bar opens one group, some or all; Escape closes them, a click on the Display does not', async ({ page }) => {
+  await page.setViewportSize(NARROW);
+  await openStandalone(page, fixture('side', 'standalone'));
+  const panel = page.getByRole('tabpanel');
+  const groups = ['Parameters', 'Live Metrics', 'Legend'];
+  for (const name of groups) await expect(groupToggle(panel, name)).toHaveAttribute('aria-pressed', 'false');
+
+  // One group: only it is shown, over the top of the Display, which keeps its size.
+  const before = await box(display(panel));
+  await groupToggle(panel, 'Parameters').click();
+  await expect(groupToggle(panel, 'Parameters')).toHaveAttribute('aria-pressed', 'true');
+  await expect(shownSections(panel)).toHaveCount(1);
+  await expect(panel.getByRole('spinbutton', { name: 'Δt (s)', exact: true })).toBeVisible();
+  await expect(allToggle(panel)).toHaveAttribute('aria-expanded', 'true');
+  await expect(allToggle(panel)).toHaveText(/1 of 3/);
+  expect(await box(display(panel))).toEqual(before);
+  expect((await box(controls(panel))).top).toBeGreaterThanOrEqual((await box(controlsBar(panel))).bottom);
+
+  // Two groups, in their usual order.
+  await groupToggle(panel, 'Legend').click();
+  await expect(shownSections(panel)).toHaveCount(2);
+  await expect(shownSections(panel).first()).toContainText('Parameters');
+  await expect(allToggle(panel)).toHaveText(/2 of 3/);
+
+  // A click on the Display closes nothing; Escape closes every group.
+  await display(panel).click({ position: { x: 20, y: (await box(display(panel))).height - 20 } });
+  await expect(shownSections(panel)).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(shownSections(panel)).toHaveCount(0);
+  await expect(allToggle(panel)).toHaveAttribute('aria-expanded', 'false');
+  await expect(allToggle(panel)).toHaveText(/^\W*Controls$/);
+
+  // "Controls" opens every group, then closes them all.
+  await allToggle(panel).click();
+  await expect(shownSections(panel)).toHaveCount(3);
+  for (const name of groups) await expect(groupToggle(panel, name)).toHaveAttribute('aria-pressed', 'true');
+  await allToggle(panel).click();
+  await expect(shownSections(panel)).toHaveCount(0);
+
+  // Escape from inside an open group puts focus back on the bar.
+  await groupToggle(panel, 'Parameters').click();
+  await panel.getByRole('spinbutton', { name: 'Δt (s)', exact: true }).focus();
+  await page.keyboard.press('Escape');
+  await expect(shownSections(panel)).toHaveCount(0);
+  await expect(groupToggle(panel, 'Parameters')).toBeFocused();
+});
+
+test('side with Tasks: narrowing goes Tasks column → Task drawer → Controls bar, and widening reverses it; no Tool is remounted', async ({ page }) => {
+  await openActivity(page, fixture('side'));
+  const app = page.locator('.fw-app');
+  const p1 = part(page, 1);
+  const forms = async () => [await app.getAttribute('data-side-form'), await app.getAttribute('data-tool-form')];
+  const steps = [
+    [1366, ['column', 'beside']], // 1366 − 330 − 250 ≥ 480
+    [900, ['drawer', 'beside']], // 900 − 330 − 250 < 480, 900 − 250 ≥ 480
+    [683, ['drawer', 'stacked']], // 683 − 250 < 480
+  ];
+  // A typed value in a Control, not yet committed, survives every switch.
+  const dt = p1.getByRole('spinbutton', { name: 'Δt (s)', exact: true });
+  await dt.fill('0.37');
+  for (const [width, expected] of [...steps, ...steps.slice(0, -1).reverse()]) {
+    await page.setViewportSize({ width, height: 768 });
+    await expect.poll(forms, `at ${width} px`).toEqual(expected);
+    await expect(controlsBar(p1)).toBeVisible({ visible: expected[1] === 'stacked' });
+    if (expected[1] === 'stacked') {
+      // The Task drawer bar first, then the Controls bar, then the Display.
+      expect((await box(bar(p1))).bottom).toBeLessThanOrEqual((await box(controlsBar(p1))).top);
+      expect((await box(controlsBar(p1))).bottom).toBeLessThanOrEqual((await box(display(p1))).top);
+      await groupToggle(p1, 'Parameters').click();
+    }
+    await expect(dt).toHaveValue('0.37');
+  }
+});
+
+test('the open groups are kept per Part while the page is open, and all closed after a reload', async ({ page }) => {
+  await page.setViewportSize(NARROW);
+  await openActivity(page, fixture('side'));
+  const p1 = part(page, 1);
+  await groupToggle(p1, 'Legend').click();
+  await page.getByRole('tab', { name: /Part 2/ }).click();
+  const p2 = part(page, 2);
+  await expect(groupToggle(p2, 'Legend')).toHaveAttribute('aria-pressed', 'false');
+  await groupToggle(p2, 'Parameters').click();
+  await page.getByRole('tab', { name: /Part 1/ }).click();
+  await expect(groupToggle(p1, 'Legend')).toHaveAttribute('aria-pressed', 'true');
+  await expect(groupToggle(p1, 'Parameters')).toHaveAttribute('aria-pressed', 'false');
+  await expect(shownSections(p1)).toHaveCount(1);
+
+  await page.reload();
+  await openActivity(page, fixture('side'));
+  await expect(controlsBar(part(page, 1))).toBeVisible();
+  await expect(shownSections(part(page, 1))).toHaveCount(0);
+  await expect(groupToggle(part(page, 1), 'Legend')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a Task that hides every Control in a group takes that group out of the Controls bar until a Task shows them', async ({ page }) => {
+  await page.setViewportSize(NARROW);
+  await openActivity(page, fixture('side') + '&hide=Va,f,Dt');
+  const p1 = part(page, 1);
+  await expect(controlsBar(p1)).toBeVisible();
+  await expect(groupToggle(p1, 'Parameters')).toBeHidden();
+  // Live Metrics keeps T and Pk-pk though Task 1.1 hides φ and Δt / T.
+  await expect(groupToggle(p1, 'Live Metrics')).toBeVisible();
+  await allToggle(p1).click();
+  await expect(shownSections(p1)).toHaveCount(2);
+
+  // Task 1.2 shows them again.
+  await page.evaluate(() => window.activityHost.instances.phase.controls.get('Dt').set(0.5));
+  await bar(p1).getByRole('button', { name: 'Submit Task 1.1' }).click();
+  await expect(groupToggle(p1, 'Parameters')).toBeVisible();
+  await expect(groupToggle(p1, 'Parameters')).toHaveAttribute('aria-pressed', 'false');
+  await expect(allToggle(p1)).toHaveText(/2 of 3/);
+});
+
+test('strip: at 683 px the Controls move into the Controls bar and the Tasks row stays at the bottom', async ({ page }) => {
+  await page.setViewportSize(NARROW);
+  await openActivity(page, fixture('strip'));
+  const p1 = part(page, 1);
+  await expect(page.locator('.fw-app')).toHaveAttribute('data-tool-form', 'stacked');
+  await expect(controlsBar(p1)).toBeVisible();
+  const d = await box(display(p1));
+  expect((await box(controlsBar(p1))).bottom).toBeLessThanOrEqual(d.top);
+  expect((await box(tasks(p1))).top).toBeGreaterThanOrEqual(d.bottom);
+  await expect(card(p1, '1.1')).toBeVisible();
+
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(page.locator('.fw-app')).toHaveAttribute('data-tool-form', 'beside');
+  await expect(controlsBar(p1)).toBeHidden();
+});
+
+test('banner is unchanged at every width: no Controls bar, the Controls strip below a full-width Display', async ({ page }) => {
+  await openActivity(page, fixture('banner'));
+  const p1 = part(page, 1);
+  for (const width of [1366, 900, 683, 600]) {
+    await page.setViewportSize({ width, height: 768 });
+    await expect(page.locator('.fw-app')).not.toHaveAttribute('data-tool-form', /./);
+    await expect(p1.locator('.fw-controls-bar')).toHaveCount(0);
+    await expectBannerTool(p1);
+  }
+});
