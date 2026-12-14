@@ -3,13 +3,18 @@
 //
 // Setup: { site, layers, exposureMinutes } (any; DEFAULTS below). site and layers as in Detector
 //   setup (each Mode keeps its own State); exposureMinutes is 1, 2, 5 or 10.
-// State: mode ('scope'), site, layers, exposureMinutes, playing (an Exposure is playing), mask (the
-//   live view's Mask on toggle), and
-//   exposures: [{ id, site, layers, minutes, counter, events, gratY, readings }] (../photo-card.js
-//   makeExposure), oldest first, each stamped with the Site, iron and length in force when it was
-//   taken, with its graticule offset (divisions down the face) and the student's Readings (µs;
-//   null for a blank row). Changing the Site or iron keeps them. They live in memory only: the
-//   student keeps them by exporting the CSV.
+// State: mode ('scope'), site, layers, exposureMinutes, playing (an Exposure is playing) and mask
+//   (the live view's Mask on toggle). Single values only: the Exposures are the Log.
+// Log (instance.log, ADR 0006): the Exposures, oldest first, one entry each:
+//   { id, site, layers, minutes, counter, gratY, readings, seed } (LOG_INFO describes them): the
+//   Site, iron and length in force when it was taken, its counter total, its graticule offset
+//   (divisions down the face), the student's Readings (µs, a list of numbers; a blank row is left
+//   out) and the seed its events were generated from (../exposure.js seededRandom). The simulated
+//   events stay out of the Log: log.restore() generates them again from the seed, so a restored
+//   Exposure has the same photo and its Readings stay editable. A finished Exposure, a Reading
+//   typed or deleted and the graticule moved fire log.onChange. Changing the Site or iron keeps
+//   the Exposures. restore() skips an entry it can't read (or a repeated id). The framework saves
+//   and restores the Log, so the Exposures survive a reload.
 // Controls (sections of the side column; ../controls.js):
 //   Detector: a hint sending the student to Detector setup for the iron, 'site', 'layers' (the
 //     iron stepper) and the 'Iron thickness' readout.
@@ -46,9 +51,9 @@ import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, section, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { SITES, THROUGH_RATE, ironOf, readLayers, readSite } from '../engine.js';
-import { EXPOSURE_MINUTES, generateExposure } from '../exposure.js';
+import { EXPOSURE_MINUTES, generateExposure, randomSeed, seededRandom } from '../exposure.js';
 import { ironStepper, restoreSetup, segmented, siteSelect, thicknessReadout } from '../controls.js';
-import { drawFace, drawLiveFace, prepFace } from '../face.js';
+import { GRATICULE, drawFace, drawLiveFace, prepFace } from '../face.js';
 import { makeExposure, photoCard } from '../photo-card.js';
 import { readingsCsv } from '../csv.js';
 import { playExposure } from '../exposure-player.js';
@@ -68,10 +73,40 @@ const STATE_INFO = {
   exposureMinutes: { label: 'Exposure length', unit: 'min' },
   playing: { label: 'An Exposure is playing', unit: '' },
   mask: { label: 'Mask on in the live view', unit: '' },
-  exposures: { label: 'Exposures (each with its graticule offset gratY, divisions, and Readings, µs)', unit: '' },
 };
 
+const LOG_INFO = {
+  id: { label: 'Exposure', unit: '' },
+  site: { label: 'Site', unit: '' },
+  layers: { label: 'Iron layers (3 in each)', unit: '' },
+  minutes: { label: 'Exposure length', unit: 'min' },
+  counter: { label: 'Counter total', unit: '' },
+  gratY: { label: 'Graticule offset', unit: 'div' },
+  readings: { label: 'Readings', unit: 'µs' },
+  seed: { label: 'Photo seed', unit: '' },
+};
+
+/** An Exposure as the Log holds it: no events, and only the typed Readings. */
+const entryOf = (ex) => ({ id: ex.id, site: ex.site, layers: ex.layers, minutes: ex.minutes, counter: ex.counter,
+  gratY: ex.gratY, readings: ex.readings.filter(Number.isFinite), seed: ex.seed });
+
 const readMinutes = (v) => (EXPOSURE_MINUTES.includes(Number(v)) ? Number(v) : null);
+
+/** A saved Exposure, its events generated again from its seed; null if any field can't be read. */
+function readExposure(e) {
+  if (!e || typeof e !== 'object') return null;
+  const site = readSite(e.site);
+  const layers = readLayers(e.layers);
+  const minutes = typeof e.minutes === 'number' ? readMinutes(e.minutes) : null;
+  const ok = Number.isInteger(e.id) && e.id > 0 && site !== null && layers !== null && minutes !== null
+    && Number.isInteger(e.counter) && e.counter >= 0
+    && Number.isFinite(e.gratY) && e.gratY >= GRATICULE.min && e.gratY <= GRATICULE.max
+    && Array.isArray(e.readings) && e.readings.every(Number.isFinite)
+    && Number.isInteger(e.seed) && e.seed >= 0 && e.seed < 2 ** 32;
+  if (!ok) return null;
+  const ex = makeExposure(generateExposure({ site, layers, minutes, random: seededRandom(e.seed) }), e.id, e.seed);
+  return { ...ex, counter: e.counter, gratY: e.gratY, readings: [...e.readings] };
+}
 const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const register = (n) => String(n).padStart(5, '0');
 const LIVE = 'live';
@@ -128,6 +163,7 @@ function viewSelect({ onChange }) {
 
 export function mount(container, setup = {}) {
   const changes = createEmitter();
+  const logChanges = createEmitter();
   let quiet = false;
   const emit = () => { if (!quiet) changes.emit(getState()); };
   const exposures = [];
@@ -151,11 +187,9 @@ export function mount(container, setup = {}) {
   const copyCsv = button({ id: 'copy-csv', name: 'Copy CSV', title: 'Copy every Reading of every Exposure, to paste into a spreadsheet',
     onClick: () => copy(readingsCsv(exposures), csvStatus) });
   const empty = h('p', { class: 'fw-hint mu-empty' }, 'No Exposures yet. Choose a length and press Take exposure.');
-  const keepNote = h('p', { class: 'fw-hint' }, 'Exposures are not saved: export the CSV before you close the page.');
 
   const getState = () => ({
     mode: id, site: site.get(), layers: layers.get(), exposureMinutes: minutes.get(), playing: Boolean(playing), mask: mask.get(),
-    exposures: exposures.map((e) => structuredClone(e)),
   });
 
   // ── Layout ──
@@ -186,7 +220,7 @@ export function mount(container, setup = {}) {
       section('Exposure', minutes.el, h('div', { class: 'mu-take-row' }, take.el, stop.el)),
       section('Exposures', view.el, empty),
       readingsSection,
-      section('Export', h('div', { class: 'mu-csv' }, downloadCsv.el, copyCsv.el, csvStatus), keepNote)),
+      section('Export', h('div', { class: 'mu-csv' }, downloadCsv.el, copyCsv.el, csvStatus))),
     h('div', { class: 'fw-displays' }, h('div', { class: 'mu-scope-displays' }, bench, photoView)));
   container.append(root);
 
@@ -228,8 +262,10 @@ export function mount(container, setup = {}) {
     if (card) { stopLive(); card.draw(); } else { draw(); if (!playing) livePlayer.start(); }
   }
 
-  // A Reading typed or the graticule moved: publish the State.
-  const onCardChange = () => emit();
+  // A Reading typed or deleted, or the graticule moved: the Log changed.
+  const onCardChange = () => logChanges.emit();
+  const addCard = (exposure) => cards.set(exposure.id,
+    photoCard(exposure, { caption: stampOf(exposure), font: () => fontFamily, onChange: onCardChange }));
 
   // ── Exposures ──
   function refreshPlaying() {
@@ -244,8 +280,9 @@ export function mount(container, setup = {}) {
     if (playing) return;
     view.set(LIVE);
     stopLive();
-    const exposure = makeExposure(generateExposure({ site: site.get(), layers: layers.get(), minutes: minutes.get(), random: Math.random }),
-      exposures.reduce((m, e) => Math.max(m, e.id), 0) + 1);
+    const seed = randomSeed();
+    const exposure = makeExposure(generateExposure({ site: site.get(), layers: layers.get(), minutes: minutes.get(), random: seededRandom(seed) }),
+      exposures.reduce((m, e) => Math.max(m, e.id), 0) + 1, seed);
     playing = { exposure, sim: 0, shown: 0 };
     playing.player = playExposure(exposure, {
       onFrame(sim, shown) {
@@ -258,12 +295,13 @@ export function mount(container, setup = {}) {
       },
       onDone() {
         exposures.push(exposure);
-        cards.set(exposure.id, photoCard(exposure, { caption: stampOf(exposure), font: () => fontFamily, onChange: onCardChange }));
+        addCard(exposure);
         playing = null;
         refreshPlaying();
         view.setOptions(exposures);
         view.set(String(exposure.id));
         emit();
+        logChanges.emit();
       },
     });
     clockOut.textContent = clock(0);
@@ -304,6 +342,24 @@ export function mount(container, setup = {}) {
       { id: 'schematic', label: 'Apparatus schematic', snapshot: snapshotOf(schematicCv, draw) },
       { id: 'photo', label: 'Exposure photo', snapshot: async () => { draw(); return photoView.querySelector('canvas')?.toDataURL('image/png') ?? ''; } },
     ],
+    log: {
+      entries: () => exposures.map(entryOf),
+      describe: () => structuredClone(LOG_INFO),
+      onChange: (fn) => logChanges.on(fn),
+      restore(entries) {
+        discard();
+        const seen = new Set();
+        const read = (Array.isArray(entries) ? entries : []).map(readExposure)
+          .filter((ex) => ex && !seen.has(ex.id) && seen.add(ex.id));
+        exposures.splice(0, exposures.length, ...read);
+        cards.clear();
+        read.forEach(addCard);
+        view.setOptions(exposures);
+        refreshPlaying();
+        showView();
+        logChanges.emit();
+      },
+    },
     serialize: () => ({ site: site.get(), layers: layers.get(), exposureMinutes: minutes.get() }),
     restore(saved = {}) {
       quiet = true;
@@ -323,6 +379,7 @@ export function mount(container, setup = {}) {
       schematic.destroy();
       stopResizing();
       changes.clear();
+      logChanges.clear();
       root.remove();
     },
   };

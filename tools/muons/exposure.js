@@ -17,6 +17,10 @@
 //       rate over the chance one gives a visible decay pulse)
 //   decayTime(random, captureFraction?) -> µs | null   one stopped muon's decay (null: captured)
 //   poisson(mean, random), pulseDepth(random)           shared with the live view (live.js)
+//   seededRandom(seed) -> () => [0, 1)   a repeatable random source (mulberry32) from a 32-bit
+//       seed: the Oscilloscope Mode generates each Exposure from its own seed, so the photo can be
+//       made again from the seed after a reload
+//   randomSeed() -> a fresh 32-bit unsigned seed (Math.random)
 
 import { CAPTURE_FRACTION, PLUS_TO_MINUS, TAU_PLUS_US, THROUGH_RATE, countRate } from './engine.js';
 
@@ -60,6 +64,19 @@ export function decayTime(random, captureFraction = CAPTURE_FRACTION) {
 }
 
 export { poisson, depth as pulseDepth };
+
+export function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
 
 export function generateExposure({ site, layers, minutes, random, captureFraction = CAPTURE_FRACTION }) {
   const secs = minutes * 60;

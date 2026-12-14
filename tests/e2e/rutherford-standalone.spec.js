@@ -16,6 +16,10 @@ async function open(page, url = PAGE) {
 }
 
 const state = (page, mode) => page.evaluate((i) => window.toolHost.instances[i].state.snapshot(), MODES.indexOf(mode));
+/** The Counting Mode's Log: its Measurements (ADR 0006). */
+const measurements = (page) => page.evaluate((i) => window.toolHost.instances[i].log.entries(), MODES.indexOf('counting'));
+/** What Standalone mode has saved for Counting: { serialized, log }. */
+const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('fw1:standalone:rutherford:counting')));
 const panel = (page, mode) => page.locator(`[data-mode="${mode}"]`);
 const modeTabs = (page) => page.locator('.fw-tabs').getByRole('tab');
 
@@ -23,9 +27,9 @@ const modeTabs = (page) => page.locator('.fw-tabs').getByRole('tab');
 async function takeOne(page) {
   const counting = panel(page, 'counting');
   await counting.getByRole('combobox', { name: 'Preset charge' }).selectOption({ label: '1 nC' });
-  const before = (await state(page, 'counting')).measurements.length;
+  const before = (await measurements(page)).length;
   await counting.getByRole('button', { name: 'Take measurement' }).click();
-  await expect.poll(async () => (await state(page, 'counting')).measurements.length, { timeout: 15_000 }).toBe(before + 1);
+  await expect.poll(async () => (await measurements(page)).length, { timeout: 15_000 }).toBe(before + 1);
   return counting;
 }
 
@@ -36,7 +40,8 @@ test('the Standalone page loads the Counting and Trajectories tabs in that order
   await expect(modeTabs(page).first()).toHaveAttribute('aria-selected', 'true');
   expect(await page.evaluate(() => window.toolHost.modes.map((m) => m.id))).toEqual(MODES);
   await expect(panel(page, 'counting').locator('[data-display="chamber"]')).toBeVisible();
-  expect(await state(page, 'counting')).toMatchObject({ mode: 'counting', machine: 'tandem', beam: 'alpha', foil: 'Au', measurements: [] });
+  expect(await state(page, 'counting')).toMatchObject({ mode: 'counting', machine: 'tandem', beam: 'alpha', foil: 'Au' });
+  expect(await measurements(page)).toEqual([]);
 
   await modeTabs(page).nth(1).click();
   await expect(panel(page, 'trajectories').locator('.fw-display').first()).toBeVisible();
@@ -53,14 +58,17 @@ test('a Measurement plays with the Controls locked, then adds one log row with i
   await expect(counting.getByRole('button', { name: 'Stop (discard)' })).toBeVisible();
   await expect(counting.getByRole('button', { name: 'Take measurement' })).toBeHidden();
   await expect(counting.getByRole('combobox', { name: 'Preset charge' })).toBeDisabled();
-  expect(await state(page, 'counting')).toMatchObject({ playing: true, measurements: [] });
+  expect(await state(page, 'counting')).toMatchObject({ playing: true });
+  expect(await measurements(page)).toEqual([]);
 
   await expect(counting.getByRole('button', { name: 'Take measurement' })).toBeVisible({ timeout: 15_000 });
   await expect(counting.getByRole('combobox', { name: 'Preset charge' })).toBeEnabled();
   const s = await state(page, 'counting');
   expect(s.playing).toBe(false);
-  expect(s.measurements).toHaveLength(1);
-  const [m] = s.measurements;
+  expect(s).not.toHaveProperty('measurements'); // a list is never State (ADR 0006)
+  const log = await measurements(page);
+  expect(log).toHaveLength(1);
+  const [m] = log;
   expect(m).toMatchObject({ n: 1, machine: 'tandem', beam: 'alpha', K: s.K, foil: 'Au', angle: s.angle, charge: 0.001, beamTime: 1 });
   expect(m.counts).toBeGreaterThan(0);
   // The instruments keep the finished Measurement's values.
@@ -102,7 +110,7 @@ test('the collimator and beam current Controls set the Setup, and a Measurement 
   expect(await state(page, 'counting')).toMatchObject({ collimator: 'narrow', current: 0.05 });
 
   await takeOne(page); // 1 nC at 50 pA: 20 s of beam
-  const [m] = (await state(page, 'counting')).measurements;
+  const [m] = await measurements(page);
   expect(m).toMatchObject({ collimator: 'narrow', current: 0.05, beamTime: 20, rateHigh: false });
   await expect(counting.getByRole('status', { name: 'Beam clock' })).toHaveText('0:00:20.0');
   await counting.getByRole('tab', { name: /Measurement log/ }).click();
@@ -117,7 +125,7 @@ test('too high a rate lights the rate-high light, which stays on after; the row 
   const counting = panel(page, 'counting');
   await counting.getByRole('slider', { name: 'Arm angle θ' }).fill('10'); // Wide at 10° and 1 nA: far past 5 kHz
   await takeOne(page);
-  const [m] = (await state(page, 'counting')).measurements;
+  const [m] = await measurements(page);
   expect(m.rateHigh).toBe(true);
   await expect(counting.getByRole('img', { name: 'Rate high light: on' })).toBeVisible();
   await counting.getByRole('tab', { name: /Measurement log/ }).click();
@@ -141,23 +149,26 @@ test('Stop (discard) ends a Measurement without adding a row', async ({ page }) 
   await counting.getByRole('button', { name: 'Stop (discard)' }).click();
   await expect(counting.getByRole('button', { name: 'Take measurement' })).toBeVisible();
   await expect(counting.getByRole('combobox', { name: 'Preset charge' })).toBeEnabled();
-  expect(await state(page, 'counting')).toMatchObject({ playing: false, measurements: [] });
+  expect(await state(page, 'counting')).toMatchObject({ playing: false });
+  expect(await measurements(page)).toEqual([]);
   await expect(counting.getByRole('tab', { name: /Measurement log/ })).toContainText('0');
 });
 
-test('deleting a row removes it from the log and from State', async ({ page }) => {
+test('deleting a row removes it from the log, from the Log and from the saved form', async ({ page }) => {
   await open(page);
   const counting = await takeOne(page);
+  expect((await saved(page)).log).toHaveLength(1);
   await counting.getByRole('tab', { name: /Measurement log/ }).click();
   await counting.getByRole('button', { name: 'Delete Measurement 1' }).click();
   await expect(counting.locator('.rf-log tbody tr.rf-row')).toHaveCount(0);
-  expect((await state(page, 'counting')).measurements).toEqual([]);
+  expect(await measurements(page)).toEqual([]);
+  expect((await saved(page)).log).toEqual([]);
 });
 
 test('Copy CSV gives the header block, the columns and one row per Measurement', async ({ page }) => {
   await open(page);
   const counting = await takeOne(page);
-  const [m] = (await state(page, 'counting')).measurements;
+  const [m] = await measurements(page);
   await counting.getByRole('tab', { name: /Measurement log/ }).click();
 
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -174,17 +185,42 @@ test('Copy CSV gives the header block, the columns and one row per Measurement',
   expect(download.suggestedFilename()).toMatch(/\.csv$/);
 });
 
-test('a share link carries only the Setup keys, and the Measurements live in memory only (students keep them as CSV)', async ({ page }) => {
+test('a share link carries only the Setup keys, never the Measurements', async ({ page }) => {
   await open(page);
   await takeOne(page);
   const url = await copyShareLink(page);
   const shared = JSON.parse(Buffer.from(url.split('#s=')[1], 'base64url').toString('utf8'));
   expect(Object.keys(shared.state).sort()).toEqual(SETUP_KEYS);
   expect(shared.state.charge).toBe(0.001);
+});
+
+test('the Measurement log, its plot and its numbering come back after a reload', async ({ page }) => {
+  await open(page);
+  let counting = await takeOne(page);
+  await takeOne(page);
+  await takeOne(page);
+  await counting.getByRole('tab', { name: /Measurement log/ }).click();
+  await counting.getByRole('button', { name: 'Delete Measurement 2' }).click();
+  const before = await measurements(page);
+  expect(before.map((m) => m.n)).toEqual([1, 3]);
+  // A Measurement holds only single values, each described.
+  const fields = await page.evaluate(() => window.toolHost.instances[0].log.describe());
+  for (const m of before) {
+    expect(Object.keys(m).sort()).toEqual(Object.keys(fields).sort());
+    for (const v of Object.values(m)) expect(['number', 'string', 'boolean']).toContain(typeof v);
+  }
 
   await page.reload();
   await page.waitForFunction(() => window.toolHost);
-  expect((await state(page, 'counting')).measurements).toEqual([]);
+  expect(await measurements(page)).toEqual(before);
+  counting = panel(page, 'counting');
+  await expect(counting.getByRole('tab', { name: /Measurement log/ })).toContainText('2');
+  await counting.getByRole('tab', { name: /Measurement log/ }).click();
+  await expect(counting.locator('.rf-log tbody tr.rf-row')).toHaveCount(2);
+  await expect(counting.getByRole('button', { name: 'Delete Measurement 3' })).toBeVisible();
+  // Numbering carries on past the highest number in the log; the deleted 2 is not reused.
+  await takeOne(page);
+  expect((await measurements(page)).map((m) => m.n)).toEqual([1, 3, 4]);
 });
 
 test('the machine, beam and foil pickers offer the whole beamline, and the K range follows the machine and the beam', async ({ page }) => {
@@ -211,7 +247,7 @@ test('the machine, beam and foil pickers offer the whole beamline, and the K ran
 
   // A Measurement there logs the machine and the beam by their real names.
   await takeOne(page);
-  const [m] = (await state(page, 'counting')).measurements;
+  const [m] = await measurements(page);
   expect(m).toMatchObject({ machine: 'cyclotron', beam: 'C12', K: 50 });
   await counting.getByRole('tab', { name: /Measurement log/ }).click();
   await expect(counting.locator('.rf-log tbody tr.rf-row').first()).toContainText('Cyclotron');

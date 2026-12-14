@@ -87,7 +87,6 @@
 .rf-tool .rf-csv { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .rf-tool .rf-csv-status { color: var(--fw-green); font-size: 13px; }
 .rf-tool .rf-csv-status:empty { display: none; }
-.rf-tool .rf-keep-note { color: var(--fw-text-dim); font-size: 13px; }
 
 /* Trajectories placeholder */
 .rf-tool .rf-placeholder { display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--fw-paper); }

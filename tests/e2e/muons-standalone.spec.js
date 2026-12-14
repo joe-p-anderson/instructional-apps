@@ -14,6 +14,8 @@ async function open(page, url = PAGE) {
 
 const state = (page, mode) => page.evaluate((i) => window.toolHost.instances[i].state.snapshot(), MODES.indexOf(mode));
 const panel = (page, mode) => page.locator(`[data-mode="${mode}"]`);
+/** The Oscilloscope Mode's Log: its Exposures (ADR 0006). */
+const exposures = (page) => page.evaluate((i) => window.toolHost.instances[i].log.entries(), MODES.indexOf('scope'));
 
 test('the Standalone page loads the two Mode tabs, opening on Detector setup', async ({ page }) => {
   await open(page);
@@ -80,17 +82,22 @@ test('a 1-min Exposure at the summit plays, then its photo comes into view with 
   // While it runs, only one Exposure can be going: Take exposure gives way to Stop.
   await expect(scope.getByRole('button', { name: 'Stop exposure' })).toBeVisible();
   await expect(scope.getByRole('button', { name: 'Take exposure' })).toBeHidden();
-  expect(await state(page, 'scope')).toMatchObject({ playing: true, exposureMinutes: 1, exposures: [] });
+  expect(await state(page, 'scope')).toMatchObject({ playing: true, exposureMinutes: 1 });
+  expect(await exposures(page)).toEqual([]);
 
   const photo = scope.locator('.mu-exposure');
   await expect(photo).toHaveCount(1, { timeout: 15_000 });
   await expect(scope.getByRole('button', { name: 'Take exposure' })).toBeVisible();
   const s = await state(page, 'scope');
   expect(s.playing).toBe(false);
-  expect(s.exposures).toHaveLength(1);
-  const [ex] = s.exposures;
-  expect(ex).toMatchObject({ id: 1, site: 'summit', layers: 10, minutes: 1 });
-  expect(ex.counter).toBe(ex.events.length);
+  expect(s).not.toHaveProperty('exposures'); // a list is never State (ADR 0006)
+  const log = await exposures(page);
+  expect(log).toHaveLength(1);
+  const [ex] = log;
+  expect(ex).toMatchObject({ id: 1, site: 'summit', layers: 10, minutes: 1, readings: [] });
+  expect(ex).not.toHaveProperty('events'); // the raw simulated events stay out of the Log
+  const fields = await page.evaluate(() => window.toolHost.instances[1].log.describe());
+  expect(Object.keys(ex).sort()).toEqual(Object.keys(fields).sort());
   await expect(photo.locator('figcaption')).toContainText(`counter ${ex.counter}`);
   await expect(photo.locator('figcaption')).toContainText('Mt. Washington');
   await expect(scope.getByText(`Readings 0 / counter ${ex.counter}`)).toBeVisible();
@@ -117,7 +124,7 @@ async function takeOneMinute(page) {
 test('typing two Readings counts them against the counter, and Copy CSV gives the header and two rows', async ({ page }) => {
   await open(page);
   const { scope, table } = await takeOneMinute(page);
-  const [{ counter }] = (await state(page, 'scope')).exposures;
+  const [{ counter }] = await exposures(page);
 
   await table.getByRole('button', { name: 'Add a Reading' }).click();
   await table.getByRole('spinbutton', { name: 'Reading 1 (µs)' }).fill('2.4');
@@ -127,7 +134,7 @@ test('typing two Readings counts them against the counter, and Copy CSV gives th
   // 9.3 µs is past the 8.5 µs sweep: kept, but its row is flagged.
   await expect(table.getByRole('spinbutton', { name: 'Reading 2 (µs)' })).toHaveAttribute('aria-invalid', 'true');
   await expect(table.getByRole('spinbutton', { name: 'Reading 1 (µs)' })).not.toHaveAttribute('aria-invalid', 'true');
-  expect((await state(page, 'scope')).exposures[0].readings).toEqual([2.4, 9.3]);
+  expect((await exposures(page))[0].readings).toEqual([2.4, 9.3]);
 
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await scope.getByRole('button', { name: 'Copy CSV' }).click();
@@ -142,7 +149,7 @@ test('typing two Readings counts them against the counter, and Copy CSV gives th
   expect(download.suggestedFilename()).toMatch(/\.csv$/);
 });
 
-test('a share link carries only the Setup keys, and the Exposures live in memory only (students keep them as CSV)', async ({ page }) => {
+test('a share link carries only the Setup keys, never the Exposures', async ({ page }) => {
   await open(page);
   const { table } = await takeOneMinute(page);
   await table.getByRole('button', { name: 'Add a Reading' }).click();
@@ -151,8 +158,34 @@ test('a share link carries only the Setup keys, and the Exposures live in memory
   const url = await copyShareLink(page);
   const shared = JSON.parse(Buffer.from(url.split('#s=')[1], 'base64url').toString('utf8'));
   expect(Object.keys(shared.state).sort()).toEqual(['exposureMinutes', 'layers', 'site']);
+});
+
+test('after a reload the Exposures come back with their photos and Readings, still editable', async ({ page }) => {
+  await open(page);
+  const { table, photo } = await takeOneMinute(page);
+  await table.getByRole('button', { name: 'Add a Reading' }).click();
+  await table.getByRole('spinbutton', { name: 'Reading 1 (µs)' }).fill('3.15');
+  await photo.locator('.mu-photo-canvas').focus();
+  await page.keyboard.press('ArrowDown');
+  const before = await exposures(page);
+  expect(before[0].readings).toEqual([3.15]);
+  const pixels = (locator) => locator.locator('.mu-photo-canvas').evaluate((cv) => cv.toDataURL());
+  const print = await pixels(photo);
 
   await page.reload();
   await page.waitForFunction(() => window.toolHost);
-  expect((await state(page, 'scope')).exposures).toEqual([]);
+  expect(await exposures(page)).toEqual(before);
+  await page.getByRole('tab', { name: 'Oscilloscope' }).click();
+  const scope = panel(page, 'scope');
+  await scope.getByRole('combobox', { name: 'View' }).selectOption('1');
+  const again = scope.locator('.mu-exposure');
+  await expect(again).toBeVisible();
+  await expect(again.locator('figcaption')).toContainText(`counter ${before[0].counter}`);
+  // The same photo, regenerated from the Exposure's seed, with the graticule where it was left.
+  await expect.poll(() => pixels(again)).toBe(print);
+  const rows = scope.locator('.mu-readings');
+  await expect(rows.getByRole('spinbutton', { name: 'Reading 1 (µs)' })).toHaveValue('3.15');
+  await rows.getByRole('button', { name: 'Add a Reading' }).click();
+  await rows.getByRole('spinbutton', { name: 'Reading 2 (µs)' }).fill('4.5');
+  await expect.poll(async () => (await exposures(page))[0].readings).toEqual([3.15, 4.5]);
 });

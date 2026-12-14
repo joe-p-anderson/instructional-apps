@@ -12,14 +12,17 @@
 //   ±0.25°); angle in degrees, 10–170 in 0.5° steps; charge the preset beam charge in µC (0.001,
 //   0.01, 0.1, 1 or 10); current the beam current in nA, on 1-2-5 log steps from 0.001 (1 pA) to
 //   100 (../apparatus.js CURRENTS).
-// State: mode ('counting'), the Setup keys, playing (a Measurement is playing), expectedCounts
+// State: mode ('counting'), the Setup keys, playing (a Measurement is playing) and expectedCounts
 //   (nature's mean count for the current Setup; never shown on the page, for a future Activity to
-//   grade against) and
-//   measurements: [{ n, machine, beam, K, foil, thickness, collimator, angle, charge, current,
-//   beamTime, counts, rateHigh }], oldest first: each stamped with its Setup, its beam time (s),
-//   its counts and whether the rate-high light came on. n numbers them in the order taken (a
-//   deleted number is not reused). They live in memory only: the student keeps them by exporting
-//   the CSV.
+//   grade against). Single values only: the Measurements are the Log.
+// Log (instance.log, ADR 0006): the Measurement log, oldest first, one entry per Measurement:
+//   { n, machine, beam, K, foil, thickness, collimator, angle, charge, current, beamTime, counts,
+//   rateHigh }, each stamped with its Setup, its beam time (s), its counts and whether the
+//   rate-high light came on (LOG_INFO describes them). n numbers them in the order taken; a deleted
+//   number is not reused while the page is open, and after log.restore() numbering carries on past
+//   the highest n restored. Taking or deleting a Measurement fires log.onChange; restore() reads
+//   each entry with the Setup readers and skips one it can't read (or a repeated n). The framework
+//   saves and restores the Log, so the log, its plot and its numbering survive a reload.
 // Controls (sections of the side column, by apparatus, Take at the bottom):
 //   Accelerator: 'machine' (select), 'beam' (select), 'K' (slider, MeV; ../controls.js kControl:
 //     its range and step follow the machine and the beam, and a change of either carries K over,
@@ -92,8 +95,41 @@ const STATE_INFO = {
   current: { label: 'Beam current', unit: 'nA' },
   playing: { label: 'A Measurement is playing', unit: '' },
   expectedCounts: { label: 'Expected counts for this Setup (not shown)', unit: '' },
-  measurements: { label: 'Measurements (each with its Setup, beam time in s, counts and rate-high flag)', unit: '' },
 };
+
+const LOG_INFO = {
+  n: { label: 'Measurement', unit: '' },
+  machine: { label: 'Machine', unit: '' },
+  beam: { label: 'Beam', unit: '' },
+  K: { label: 'Beam energy K (lab)', unit: 'MeV' },
+  foil: { label: 'Foil element', unit: '' },
+  thickness: { label: 'Foil thickness', unit: 'µm' },
+  collimator: { label: 'Collimator', unit: '' },
+  angle: { label: 'Arm angle θ (lab)', unit: '°' },
+  charge: { label: 'Preset beam charge', unit: 'µC' },
+  current: { label: 'Beam current', unit: 'nA' },
+  beamTime: { label: 'Beam time', unit: 's' },
+  counts: { label: 'Counts', unit: '' },
+  rateHigh: { label: 'Rate high', unit: '' },
+};
+
+/** A saved Measurement, read with the Setup readers; null if any field can't be read. */
+function readMeasurement(e) {
+  if (!e || typeof e !== 'object') return null;
+  const machine = readMachine(e.machine);
+  const beam = readBeam(e.beam);
+  const slot = readSlot({ foil: e.foil, thickness: e.thickness });
+  const m = {
+    n: Number.isInteger(e.n) && e.n > 0 ? e.n : null,
+    machine, beam, K: machine && beam ? readKOnMachine(e.K, machine, beam) : null,
+    foil: slot?.foil ?? null, thickness: slot?.thickness ?? null,
+    collimator: readCollimator(e.collimator), angle: readAngle(e.angle), charge: readCharge(e.charge), current: readCurrent(e.current),
+    beamTime: Number.isFinite(e.beamTime) && e.beamTime >= 0 ? e.beamTime : null,
+    counts: Number.isInteger(e.counts) && e.counts >= 0 ? e.counts : null,
+    rateHigh: typeof e.rateHigh === 'boolean' ? e.rateHigh : null,
+  };
+  return Object.values(m).includes(null) ? null : m;
+}
 
 const CSV_FILE = 'rutherford-measurements.csv';
 const STOP_NOTE = 'At the 10° stop: the beam pipe and the Faraday cup are in the way. Small-angle scattering is its own field, so the Tool doesn\'t go there.';
@@ -124,6 +160,7 @@ async function copy(text, status) {
 
 export function mount(container, setup = {}) {
   const changes = createEmitter();
+  const logChanges = createEmitter();
   let quiet = false;
   const emit = () => { if (!quiet) changes.emit(getState()); };
   const measurements = [];
@@ -177,7 +214,6 @@ export function mount(container, setup = {}) {
   const getState = () => ({
     mode: id, ...currentSetup(), playing: Boolean(playing),
     expectedCounts: expectedCounts(currentSetup()),
-    measurements: measurements.map((m) => ({ ...m })),
   });
 
   // ── Displays ──
@@ -189,7 +225,7 @@ export function mount(container, setup = {}) {
     if (i < 0 || playing) return;
     measurements.splice(i, 1);
     refreshLog();
-    emit();
+    logChanges.emit();
   } });
   // The log tab's label: the name and a badge counting the rows (set through tabs.label).
   const logLabel = () => ['Measurement log',
@@ -200,8 +236,7 @@ export function mount(container, setup = {}) {
       h('div', { class: 'rf-plot-bar' }, h('span', { class: 'rf-plot-title' }, 'Counts per beam charge'), logScale.el,
         h('span', { class: 'rf-plot-note' }, 'error bars ±√N')),
       plot.el, log.el,
-      h('div', { class: 'rf-csv' }, downloadCsv.el, copyCsv.el, csvStatus,
-        h('span', { class: 'rf-keep-note' }, 'Measurements are not saved: export the CSV before you close the page.'))) },
+      h('div', { class: 'rf-csv' }, downloadCsv.el, copyCsv.el, csvStatus)) },
   ], onShow: (tab) => { if (tab === 'log') { unseen = 0; refreshLog(); } else draw(); } });
 
   const root = h('div', { class: 'fw-tool rf-tool', 'data-tool': 'rutherford', 'data-mode': id },
@@ -294,6 +329,7 @@ export function mount(container, setup = {}) {
         refreshLog();
         refresh();
         emit();
+        logChanges.emit();
       },
     });
     rackShown = true;
@@ -325,6 +361,22 @@ export function mount(container, setup = {}) {
       { id: 'chamber', label: 'Scattering chamber', snapshot: () => svgSnapshot(chamber.el.querySelector('svg'), draw, colors.paper)() },
       { id: 'log', label: 'Counts per beam charge plot', snapshot: canvasSnapshot(plot.canvas, draw) },
     ],
+    log: {
+      entries: () => measurements.map((m) => ({ ...m })),
+      describe: () => structuredClone(LOG_INFO),
+      onChange: (fn) => logChanges.on(fn),
+      restore(entries) {
+        if (playing) discard();
+        const seen = new Set();
+        const read = (Array.isArray(entries) ? entries : []).map(readMeasurement)
+          .filter((m) => m && !seen.has(m.n) && seen.add(m.n));
+        measurements.splice(0, measurements.length, ...read);
+        nextN = read.reduce((top, m) => Math.max(top, m.n), 0) + 1;
+        unseen = 0;
+        refreshLog();
+        logChanges.emit();
+      },
+    },
     serialize: () => currentSetup(),
     restore(saved = {}) {
       quiet = true;
@@ -349,6 +401,7 @@ export function mount(container, setup = {}) {
       playing = null;
       stopResizing.forEach((off) => off());
       changes.clear();
+      logChanges.clear();
       root.remove();
     },
   };

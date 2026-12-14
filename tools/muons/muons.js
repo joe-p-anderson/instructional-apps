@@ -1,9 +1,9 @@
 // Muon Time Dilation Tool (framework v1), after Frisch and Smith, Am. J. Phys. 31, 342 (1963).
 // Detector setup Mode: choose the Site and the iron, and read the Energy band, v/c and γ off the
 // range–energy, speed and γ plots. Oscilloscope Mode ('scope'): a live view of the scope, and
-// Exposures of the masked scope face as sped-up animations, kept (in memory) as photos the student
-// reads each decay time off with a graticule, typing the Readings into a table and exporting them
-// as CSV. Both Modes use the standard side layout: Controls in the left column, the Display beside.
+// Exposures of the masked scope face as sped-up animations, kept in the Mode's Log (so they survive
+// a reload) as photos the student reads each decay time off with a graticule, typing the Readings
+// into a table and exporting them as CSV. Both Modes use the standard side layout: Controls in the left column, the Display beside.
 //
 // Each Mode is its own module in ./modes/ exporting { id, title, setupKeys, mount(container,
 // setup) }, whose mount returns a v1 ToolInstance. To add a Mode, write its module and list it in

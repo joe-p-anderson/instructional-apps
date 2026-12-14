@@ -141,7 +141,7 @@ Accelerator internals (terminal voltage, stripping, RF) are hidden.
 - **Export:** **Download CSV** and **Copy CSV**.
 - **Plot:** above the table, counts ÷ beam charge against θ, with ±√N bars, a log/linear toggle and one colour per setup (beam, K, foil, collimator). Hollow points had the rate-high light on. Nothing else that sets the scattering is divided out: thickness, collimator, Z, z and K stay the students' job. No model curve is drawn.
 
-**Persistence.** Measurements live in memory (and in State) while the page is open and are lost on close; students keep their data by exporting the CSV, as in Muons. A share link carries only the Setup keys.
+**Persistence.** The Measurement log is the Mode's Log (framework ADR 0006, ticket 23), so the framework autosaves it and a reload brings back the log, its plot and its numbering. A share link carries only the Setup keys. (Changed 2026-12-13: the log used to live in memory only.)
 
 ### Trajectories Mode
 
@@ -224,7 +224,7 @@ Accelerator internals (terminal voltage, stripping, RF) are hidden.
 38. As a student, I want a heavy beam on a light foil to send nothing past a maximum lab angle, so that I discover the kinematics of a heavy projectile.
 39. As a student, I want the detector to count only scattered beam particles, so that what I measure is the beam's own scattering, with no recoil counts to untangle. (Changed 2026-12-13 by the instructor's decision; it used to ask for recoil counts.)
 40. As a student, I want the thickest foils at low energy to stay close to linear, so that the thickness test isn't spoiled by energy loss.
-41. As a student, I want Measurements kept while the page is open, so that I can take a long scan in one sitting.
+41. As a student, I want Measurements kept while the page is open, and after a reload, so that I can take a long scan without losing it. (Changed 2026-12-13: the Measurement log is now saved as the Mode's Log.)
 42. As a student, I want to choose the beam, target nucleus and K in the Trajectories Mode, so that I can model any setting I measured.
 43. As a student, I want to drag the impact parameter b and fire one projectile, so that I see how b sets θ.
 44. As a student, I want to fire a sheet of parallel projectiles, so that I see how few come anywhere near the nucleus and scatter far.
@@ -243,7 +243,7 @@ Accelerator internals (terminal voltage, stripping, RF) are hidden.
 57. As an instructor, I want a share link to open the Tool with a given Setup, so that I can hand out a starting point.
 58. As a student, I want a plot of my counts per beam charge against angle beside the log, so that I can watch my scan take shape and spot a bad row before I export.
 59. As a student, I want to stop a Measurement I started by mistake, so that a wrong setting doesn't cost me the full playback or leave a bad row.
-58. As an instructor, I want each Mode's State to publish its Setup, the Measurement log, the expected counts and the trajectory readouts, so that a later Activity can check students' work.
+58. As an instructor, I want each Mode's State to publish its Setup, the expected counts and the trajectory readouts, and the Counting Mode to publish the Measurement log as its Log (not State), so that a later Activity can check students' work. (Changed 2026-12-13 by framework ADR 0006: State holds single values only.)
 59. As an instructor, I want θ and r_min to be Revealable layers, so that a later Activity can ask for a prediction before showing them.
 60. As an instructor, I want the Tool to support a surprise → model → test arc, so that I can build a history-ordered Activity later without changing the Tool.
 
@@ -306,13 +306,13 @@ There are two pure modules with no DOM, each its own test seam: the **nature eng
 - **Contract:** framework v1's, Tool id `rutherford`, title "Rutherford Scattering". Two Modes in this order: `counting` (title "Counting") and `trajectories` (title "Trajectories"). Panel layout `side`.
 - **Counting Mode State:**
   - **Setup keys:** `machine`, `beam`, `K`, `foil`, `thickness`, `collimator`, `angle`, `charge`, `current`.
-  - **Measurements:** published, a list. Each entry holds its Setup, counts, beam time and rate-high flag.
   - **Expected counts:** published as `expectedCounts`: nature's expected count for the current Setup, for a future Activity to grade against. It is never shown on the page.
+- **Counting Mode Log** (framework ADR 0006): the Measurement log, published as the Mode's `log`, not State. Each entry holds its number `n`, its Setup, counts, beam time and rate-high flag, all described. Taking or deleting a Measurement changes the Log.
 - **Trajectories Mode State:**
   - **Setup keys:** `beam`, `target`, `K`, `model` (`point` | `thomson`), `frame` (`lab` | `cm`), `b`, `zoom`.
   - **Published:** `theta`, `thetaCM`, `rmin`, `touching`.
 - **Revealable layers:** the θ and r_min readouts in Trajectories (b is shown by its input field).
-- **Persistence:** Measurements live in memory and in State only, not autosaved, as Muons keeps its Exposures. A share link carries only Setup keys.
+- **Persistence:** the framework autosaves and restores the Counting Log with the Setup. A share link carries only Setup keys.
 - **Listings:** add the Tool to the tool list, the site index and the README under PHY 2300.
 - **Framework changes:** none expected.
 
@@ -366,7 +366,7 @@ A good test checks behaviour through a public seam, not internals. There are thr
      - Deleting the row removes it.
      - Copy CSV gives text with the header and the row.
    - **Trajectories:** firing a single shot shows the θ and r_min readouts beside the b field, and State publishes b, θ and r_min.
-   - **Share link:** after a Measurement, a share link carries only Setup keys, and a reload leaves no Measurements.
+   - **Share link and reload:** after a Measurement, a share link carries only Setup keys, and a reload brings back the log, its plot and its numbering.
    - **Display fit and Tool contract:** add the Tool to the display-fit spec's list. The existing Setup-keys contract spec covers it automatically.
    - **E2e budget:** no e2e for physics values, the animation's timing, dead time or drawing. Those belong to the engines, or to the eye during the mockup.
 
@@ -386,7 +386,7 @@ A good test checks behaviour through a public seam, not internals. There are thr
 - **Sheet histogram in Trajectories.**
 - **Instant Measurements:** every Measurement animates.
 - **Beam-time budget.**
-- **Saving Measurements:** no autosave, no restore on reload, and Measurements are not carried in share links.
+- **Measurements in share links:** a share link never carries the log.
 - **Accelerator internals:** no terminal voltage, stripper or RF.
 - **Framework changes.**
 
