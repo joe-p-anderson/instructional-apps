@@ -1,6 +1,5 @@
 // Semiconductors Tool: the one ambient animation loop a Mode runs for its liquid shimmer and
-// ripples (after the Phasors and Fourier play loops: one requestAnimationFrame chain per
-// instance, cancelled on destroy).
+// ripples (one framework playLoop per instance, stopped on destroy).
 //
 //   prefersReducedMotion() -> boolean
 //   ambientLoop(onFrame) -> { time(), motion(), setPaused(on), watch(el), destroy() }
@@ -17,6 +16,8 @@
 //   frame. Hiding is not pausing: the clock resumes where it stopped. It follows changes to the
 //   reduced-motion preference.
 
+import { playLoop } from '../../framework/v1/play.js';
+
 const QUERY = '(prefers-reduced-motion: reduce)';
 export const prefersReducedMotion = () => Boolean(globalThis.matchMedia?.(QUERY).matches);
 
@@ -25,8 +26,6 @@ const laidOut = (el) => !el || el.getClientRects().length > 0;
 
 export function ambientLoop(onFrame) {
   let t = 0;
-  let frame = null;
-  let last = null;
   let paused = false;
   let destroyed = false;
   let reduced = prefersReducedMotion();
@@ -34,17 +33,11 @@ export function ambientLoop(onFrame) {
   let observer = null;
   const media = globalThis.matchMedia?.(QUERY);
 
-  function tick(ts) {
-    frame = requestAnimationFrame(tick);
-    const dt = last == null ? 0 : Math.min((ts - last) / 1000, 0.1);
-    last = ts;
-    t += dt;
-    onFrame(t);
-  }
+  const loop = playLoop((dt) => { t += dt; onFrame(t); });
   function sync() {
     const run = !paused && !destroyed && !reduced && !pageHidden() && laidOut(watched);
-    if (run && frame === null) { last = null; frame = requestAnimationFrame(tick); }
-    if (!run && frame !== null) { cancelAnimationFrame(frame); frame = null; }
+    if (run && !loop.running()) loop.start();
+    if (!run && loop.running()) loop.stop();
   }
   const onMedia = () => {
     reduced = media.matches;

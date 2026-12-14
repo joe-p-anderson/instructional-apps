@@ -7,25 +7,22 @@
 //       come out so far (the counter), then onDone once the clock reaches the Exposure's length.
 //       stop() ends it early without calling onDone (the caller discards a stopped Exposure).
 //
-// The clock runs off performance.now(), so a slow or hidden page doesn't change the Exposure,
-// only how smoothly it is shown.
+// The clock is the framework's playFor (wall-clock time), so a slow or hidden page doesn't change
+// the Exposure, only how smoothly it is shown.
+
+import { playFor } from '../../framework/v1/play.js';
 
 export const SPEEDUP = 24;
 
 export function playExposure(exposure, { onFrame, onDone }) {
   const length = exposure.minutes * 60;
-  const t0 = performance.now();
-  let frame = 0;
-  let stopped = false;
-  const tick = (now) => {
-    if (stopped) return;
-    const sim = Math.min(length, ((now - t0) / 1000) * SPEEDUP);
-    let shown = 0;
-    while (shown < exposure.events.length && exposure.events[shown].wall <= sim) shown += 1;
-    onFrame(sim, shown);
-    if (sim >= length) { stopped = true; onDone(); return; }
-    frame = requestAnimationFrame(tick);
-  };
-  frame = requestAnimationFrame(tick);
-  return { stop() { stopped = true; cancelAnimationFrame(frame); } };
+  return playFor(length / SPEEDUP, {
+    onFrame(f) {
+      const sim = f * length;
+      let shown = 0;
+      while (shown < exposure.events.length && exposure.events[shown].wall <= sim) shown += 1;
+      onFrame(sim, shown);
+    },
+    onDone,
+  });
 }

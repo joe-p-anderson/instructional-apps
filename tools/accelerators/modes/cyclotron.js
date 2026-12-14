@@ -22,8 +22,9 @@ import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, displayTabs, h, section, slider, themeVars, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
+import { playLoop } from '../../../framework/v1/play.js';
 import { cyclotronFc, kinematics, readParticle, runCyclotron } from '../engine.js';
-import { particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
+import { particlePicker, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { textPng } from '../draw.js';
 import { formatEnergy } from '../format.js';
 import { fixed, sig } from '../../../framework/v1/format.js';
@@ -345,7 +346,7 @@ export function mount(container, setup = {}) {
   }
 
   // ── Animation: replays the precomputed run (or, with no particle, runs the RF on its own) ──
-  const player = playback((dt) => {
+  const player = playLoop((dt) => {
     if (!anim.playing) return false;
     if (!inject.get()) {
       anim.rf = (anim.rf + dt * speed.get()) % 1;

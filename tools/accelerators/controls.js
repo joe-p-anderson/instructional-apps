@@ -12,9 +12,6 @@
 //       control(id) is one of the four by id. stop() shows Play again without calling onPlay.
 //       setUnit(unit) changes the speed slider's unit: its label and the accessible names of the
 //       slider, its number box and its reset button (the Cyclotron's turns/s ↔ RF cycles/s).
-//   playback(tick, { maxDt = 0.1 }) -> { start(), stop(), running() }   the play loop: once
-//       started, tick(dt, now) runs every animation frame (dt in s since the last frame, capped at
-//       maxDt; 0 on the first; now is the frame's timestamp) until it returns false or stop().
 //   beamReadout() -> { el, update(beam) }   K (eV, SI prefix), K/mc², v/c and γ of a beam state
 //       from the engine's kinematics; past c the v/c readout turns red (data-ftl="true") and the
 //       badge "v > c: Newtonian model invalid" shows.
@@ -82,24 +79,6 @@ export function timeControls({ unit, speed = { min: 1, max: 50, value: 5 }, onPl
       const resetEl = speedCtl.el.querySelector('.fw-reset');
       if (resetEl) { const r = `Reset to ${speed.value} ${u}`; resetEl.setAttribute('aria-label', r); resetEl.title = r; }
     },
-  };
-}
-
-/** The play loop: tick(dt, now) every animation frame until it returns false or stop(). */
-export function playback(tick, { maxDt = 0.1 } = {}) {
-  let frame = 0; let last = 0; let run = 0; // run: which start() the pending frame belongs to
-  const step = (now) => {
-    const mine = run;
-    const dt = last ? Math.min(maxDt, (now - last) / 1000) : 0;
-    last = now;
-    frame = 0;
-    const more = tick(dt, now) !== false;
-    if (more && mine === run) frame = requestAnimationFrame(step);
-  };
-  return {
-    start() { cancelAnimationFrame(frame); run += 1; last = 0; frame = requestAnimationFrame(step); },
-    stop() { cancelAnimationFrame(frame); run += 1; frame = 0; },
-    running: () => frame !== 0,
   };
 }
 

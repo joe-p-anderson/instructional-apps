@@ -24,8 +24,9 @@ import { controlRegistry, createControl } from '../../../framework/v1/control.js
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, displayTabs, h, metric, numberBox, resetButton, section, slider, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, redrawOnResize } from '../../../framework/v1/canvas.js';
+import { playLoop } from '../../../framework/v1/play.js';
 import { PARTICLES, buildLinac, kinematics, linacAt, readParticle, runLinac } from '../engine.js';
-import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
+import { beamReadout, particlePicker, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { readoutLines, textPng } from '../draw.js';
 import { fixed, si } from '../../../framework/v1/format.js';
 import { drawGapVoltage, drawK, drawPhi, drawTable, drawTubes, formatLength, linacColors, renderTable } from './linac-displays.js';
@@ -317,7 +318,7 @@ export function mount(container, setup = {}) {
   }
   function stop() { if (time.playing()) time.stop(); }
   // After a pause the loop runs on until the last crossing's flash has faded.
-  const player = playback(frame);
+  const player = playLoop(frame);
   function frame(dt, now) {
     let crossedChanged = false;
     if (time.playing() && run) {

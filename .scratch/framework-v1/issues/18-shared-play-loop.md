@@ -6,7 +6,7 @@ Spec: docs/specs/0001-framework-v1.md (vocabulary from GLOSSARY.md; respects ADR
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Found in a cross-Tool review of `tools/` (2026-12-13).
 
@@ -55,7 +55,18 @@ These aren't play loops of either shape. They stay as they are:
 
 ## Acceptance
 
-- [ ] `framework/v1/play.js` exists as above, with unit tests against a stubbed `requestAnimationFrame` and clock: the `dt` clamp, `0` on the first frame, `tick` returning `false` ends the loop, `stop()` / `running()`, restart while running, and `playFor` reaching `f = 1`, calling `onDone` once and never after `stop()`.
-- [ ] No Tool listed above keeps its own requestAnimationFrame timing chain or a copy of `playback`.
-- [ ] Behaviour doesn't change: the existing unit and e2e specs pass unchanged, including the reduced-motion specs for Diodes and Semiconductors.
-- [ ] Its own commit.
+- [x] `framework/v1/play.js` exists as above, with unit tests against a stubbed `requestAnimationFrame` and clock: the `dt` clamp, `0` on the first frame, `tick` returning `false` ends the loop, `stop()` / `running()`, restart while running, and `playFor` reaching `f = 1`, calling `onDone` once and never after `stop()`.
+- [x] No Tool listed above keeps its own requestAnimationFrame timing chain or a copy of `playback`.
+- [x] Behaviour doesn't change: the existing unit and e2e specs pass unchanged, including the reduced-motion specs for Diodes and Semiconductors.
+- [x] Its own commit.
+
+## Comments
+
+**Implemented (2026-12-14).** `framework/v1/play.js` with `playLoop` and `playFor`, and every loop listed above moved onto them. Two small departures from the Shape, both to keep behaviour unchanged:
+
+- Electrostatics uses `maxDt: 3 * FRAME_S` (`FRAME_S = 0.01667`) rather than `0.05`, so the clamp stays exactly 3 frames (0.05 would give 2.9994).
+- A `tick` that throws doesn't end `playLoop`: the error surfaces and the next frame still ticks. Phasors, Semiconductors and Electrostatics requested their next frame before ticking, so they ran on after a throw. Ending the loop would have left Phasors' and the Join timeline's button reading Pause.
+
+`running()` is true during `tick` (Phasors and Join report `playing` from inside it). Accelerators' old `playback` read false there, but no Mode called it.
+
+Pre-existing failures, not from this ticket: two Diodes `display-fit` e2e specs (schematic labels under the 12 px floor), which fail the same way on the baseline, and the Semiconductors junction solve's `< 5 ms` timing assertion, which is flaky when the full unit suite runs in parallel.

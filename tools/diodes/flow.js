@@ -10,21 +10,18 @@
 //     flow.destroy()
 //   redraw() is called on every frame while moving, and when reduced motion is switched.
 
+import { playLoop } from '../../framework/v1/play.js';
+
 export function createFlow(redraw) {
   const media = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-  let speed = 0; let offset = 0; let raf = null; let last = null;
+  let speed = 0; let offset = 0;
 
   const still = () => Boolean(media?.matches);
-  function tick(t) {
-    if (last != null) offset += (speed * Math.min(0.1, (t - last) / 1000));
-    last = t;
-    redraw();
-    raf = requestAnimationFrame(tick);
-  }
+  const loop = playLoop((dt) => { offset += speed * dt; redraw(); });
   function run() {
     const want = speed !== 0 && !still();
-    if (want && raf == null) { last = null; raf = requestAnimationFrame(tick); }
-    if (!want && raf != null) { cancelAnimationFrame(raf); raf = null; }
+    if (want && !loop.running()) loop.start();
+    if (!want && loop.running()) loop.stop();
   }
   const onMedia = () => { run(); redraw(); };
   media?.addEventListener?.('change', onMedia);

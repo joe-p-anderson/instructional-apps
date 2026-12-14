@@ -1,8 +1,8 @@
 // Semiconductors Tool, Junction Mode: the join timeline's Controls (ticket 07). The slabs start
 // apart or joined; Join brings them together (and, pressed again, separates them), which enables
 // the timeline: a play/pause button and a scrubber over the normalised time τ ∈ [0, 1] since the
-// join. The timeline's play loop is its own (one requestAnimationFrame chain per instance),
-// separate from the ambient ripple loop (ambient.js), and driven only by τ.
+// join. The timeline's play loop is its own (one framework playLoop per instance), separate
+// from the ambient ripple loop (ambient.js), and driven only by τ.
 //
 // Controls (ids):
 //   'join'   a toggle button named "Join" (aria-pressed). get() is whether the slabs are joined;
@@ -30,6 +30,7 @@
 
 import { createControl } from '../../framework/v1/control.js';
 import { h, section, slider } from '../../framework/v1/ui-kit.js';
+import { playLoop } from '../../framework/v1/play.js';
 import { prefersReducedMotion } from './ambient.js';
 
 export const PLAY_SECONDS = 8; // real seconds from τ = 0 to τ = 1
@@ -44,7 +45,6 @@ const isFiniteNumber = (v) => typeof v === 'number' && Number.isFinite(v); // a 
 export function joinControls({ joined: startJoined = true, tau: startTau, onChange = () => {} } = {}) {
   let joined = Boolean(startJoined);
   let tau = joined ? (isFiniteNumber(startTau) ? clamp01(startTau) : 1) : 0;
-  let frame = null; let last = null;
   let destroyed = false;
   let quiet = false; // while setting the scrubber from here, so its onChange does not echo
   let silent = false; // during restore
@@ -87,20 +87,17 @@ export function joinControls({ joined: startJoined = true, tau: startTau, onChan
 
   // ── Play ──
   const playBtn = h('button', { type: 'button', class: 'fw-button sc-play', 'aria-label': 'Play the join', 'aria-pressed': 'false' });
-  const playing = () => frame !== null;
-  const renderPlay = () => {
-    playBtn.setAttribute('aria-pressed', String(playing()));
-    playBtn.textContent = playing() ? '❚❚ Pause' : '▶ Play';
-  };
-  function tick(ts) {
-    frame = requestAnimationFrame(tick);
-    const dt = last == null ? 0 : Math.min((ts - last) / 1000, 0.1);
-    last = ts;
+  const loop = playLoop((dt) => {
     if (!(dt > 0)) return;
     setTauQuiet(tau + dt / PLAY_SECONDS);
     if (tau >= 1) stop();
     report();
-  }
+  });
+  const playing = () => loop.running();
+  const renderPlay = () => {
+    playBtn.setAttribute('aria-pressed', String(playing()));
+    playBtn.textContent = playing() ? '❚❚ Pause' : '▶ Play';
+  };
   function play() {
     if (destroyed || !joined || playing() || playCtl.isLocked()) return;
     if (prefersReducedMotion()) { // no animation: step to the next quarter
@@ -110,15 +107,13 @@ export function joinControls({ joined: startJoined = true, tau: startTau, onChan
     }
     if (tau >= 1) setTauQuiet(0);
     if (typeof document !== 'undefined' && document.hidden) return;
-    last = null;
-    frame = requestAnimationFrame(tick);
+    loop.start();
     renderPlay();
     report();
   }
   function stop() {
     if (!playing()) return false;
-    cancelAnimationFrame(frame);
-    frame = null;
+    loop.stop();
     renderPlay();
     return true;
   }

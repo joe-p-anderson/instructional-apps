@@ -30,8 +30,9 @@ import { createEmitter } from '../../../framework/v1/tool.js';
 import { displayTabs, h, metric, section, slider, themeVars, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
+import { playLoop } from '../../../framework/v1/play.js';
 import { C, circumference, readParticle, runSynchrotron, synchrotronAt } from '../engine.js';
-import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
+import { beamReadout, particlePicker, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { readoutLines, textPng } from '../draw.js';
 import { drawLoss, drawPipe, drawRamps, drawRing, si } from './synchrotron-draw.js';
 
@@ -257,7 +258,7 @@ export function mount(container, setup = {}) {
     if (announce) changes.emit(getState());
   }
 
-  const player = playback(frame);
+  const player = playLoop(frame);
   function frame(dt) {
     tHead = Math.min(run.tEnd, tHead + (dt * run.tEnd) / playSecs());
     sinceState += dt;

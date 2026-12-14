@@ -53,6 +53,7 @@ import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { button, h, section, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
+import { playLoop } from '../../../framework/v1/play.js';
 import { FIZEAU, MODELS, fizeauCsv, fizeauLine, fizeauShift, fringeSpacing, noisyReading } from '../engine.js';
 import { createEyepiece } from '../eyepiece.js';
 import { micrometerDrum } from '../drum.js';
@@ -150,8 +151,6 @@ export function mount(container, setup = {}) {
   let fringeAt = target(); // where the fringes are drawn now, in fringes right of the fiducial
   let slide = null; // { from, to, t0 } while the fringes move
   let phase = 0; // the water's dashes
-  let raf = 0;
-  let last = 0;
 
   // ── Readings: the first placement, locked by Reverse, and the recorded reversal shifts ──
   let firstPlacement = null; // { flow, reading } once Reverse has locked it
@@ -202,11 +201,10 @@ export function mount(container, setup = {}) {
     recorded.add({ v: ctl.v.get(), shift }); // redraws and reports
   }
 
-  // One animation loop: the water's dashes while v > 0, the fringes while they slide.
-  function tick(now) {
-    raf = 0;
-    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
-    last = now;
+  // One animation loop: the water's dashes while v > 0, the fringes while they slide. It ends
+  // itself once neither is moving (or the Mode is unmounted); animate() starts it again.
+  const moving = () => root.isConnected && (ctl.v.get() > 0 || Boolean(slide));
+  const loop = playLoop((dt, now) => {
     phase = (phase + ctl.v.get() * DASH_PX_PER_MPS * dt) % 1600;
     if (slide) {
       const k = Math.min(1, (now - slide.t0) / SLIDE_MS);
@@ -215,12 +213,10 @@ export function mount(container, setup = {}) {
       if (k >= 1) { slide = null; syncRecord(); }
     }
     if (schematicCv.offsetParent) drawApparatus();
-    animate();
-  }
+    return moving();
+  });
   function animate() {
-    if (raf || !root.isConnected) return;
-    if (ctl.v.get() > 0 || slide) raf = requestAnimationFrame(tick);
-    else last = 0;
+    if (!loop.running() && moving()) loop.start();
   }
 
   // ── Layout ──
@@ -329,8 +325,7 @@ export function mount(container, setup = {}) {
     },
     resize: () => { readColors(); draw(); },
     destroy() {
-      if (raf) cancelAnimationFrame(raf);
-      raf = 0;
+      loop.stop();
       stopResizing();
       changes.clear();
       root.remove();

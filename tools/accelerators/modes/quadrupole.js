@@ -32,8 +32,9 @@ import { createEmitter } from '../../../framework/v1/tool.js';
 import { h, metric, section, slider, themeVars, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, fontOf, label, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
+import { playLoop } from '../../../framework/v1/play.js';
 import { QUAD_BEAM, particleOf, quadCloud, quadForce, quadTimeline, quadTransport, quadrupole, readParticle } from '../engine.js';
-import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
+import { beamReadout, particlePicker, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { formatEnergy } from '../format.js';
 import { sig as sigFigs } from '../../../framework/v1/format.js';
 import { readoutLines, textPng } from '../draw.js';
@@ -541,7 +542,7 @@ export function mount(container, setup = {}) {
   }
 
   // ── Playback ──
-  const player = playback((dt) => {
+  const player = playLoop((dt) => {
     if (!time.playing()) return false;
     if (!dt) return true; // the first frame only starts the clock
     const next = timeline.zAt(timeline.tAt(z) + dt * speed.get());

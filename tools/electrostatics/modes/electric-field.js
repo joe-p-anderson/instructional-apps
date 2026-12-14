@@ -11,6 +11,7 @@
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { h, metric, section, slider, toggle } from '../../../framework/v1/ui-kit.js';
+import { playLoop } from '../../../framework/v1/play.js';
 import { createChargeOverlay, fieldGrid, polarE0, sigmaRing } from '../conductor.js';
 import { arcPicker, e0Joystick } from '../controls.js';
 import { PLOT_CONFIG, Plotly, conductorLayout, heatmapTrace, plotDisplay, quiverTrace, sigmaTrace, plotColors, toolStyles } from '../plot.js';
@@ -137,22 +138,20 @@ export function mount(container, setup = {}) {
   const plot = plotDisplay(plotDiv, { id: 'field', label: 'Electric field' });
 
   // ── Charge animation: only while this instance's plot is on screen, never after destroy ──
-  let frame = null;
-  let last = null;
+  // The overlay steps in frames of 16.67 ms, at most 3 a frame; the first frame steps 1.
+  const FRAME_S = 0.01667;
   let visible = false;
-  function tick(ts) {
-    frame = requestAnimationFrame(tick);
-    const frames = last == null ? 1 : Math.min((ts - last) / 16.67, 3);
-    last = ts;
+  const loop = playLoop((dt) => {
+    const frames = dt === 0 ? 1 : dt / FRAME_S;
     if (!p.showCharges || !plotDiv.data) return;
     overlay.step(frames, p);
     const f = overlay.frame(p);
     const n = plotDiv.data.length;
     Plotly.restyle(plotDiv, { x: [f.protons.x, f.electrons.x, f.surface.x], y: [f.protons.y, f.electrons.y, f.surface.y] },
       [n - 3, n - 2, n - 1]);
-  }
-  const startAnimation = () => { if (frame == null) { last = null; frame = requestAnimationFrame(tick); } };
-  const stopAnimation = () => { if (frame != null) cancelAnimationFrame(frame); frame = null; };
+  }, { maxDt: 3 * FRAME_S });
+  const startAnimation = () => { if (!loop.running()) loop.start(); };
+  const stopAnimation = () => loop.stop();
   const io = new IntersectionObserver((entries) => {
     visible = entries.at(-1).isIntersecting;
     if (visible) startAnimation(); else stopAnimation();

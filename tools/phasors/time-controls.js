@@ -35,6 +35,7 @@ import { createControl } from '../../framework/v1/control.js';
 import { h, handle, metric, section, slider } from '../../framework/v1/ui-kit.js';
 import { fixed } from '../../framework/v1/format.js';
 import { readsAsNumber } from '../../framework/v1/tool.js';
+import { playLoop } from '../../framework/v1/play.js';
 import { timeUnit } from './format.js';
 import { clamp, DEG } from './numbers.js';
 
@@ -54,8 +55,6 @@ const wrapPhase = (p) => ((p % 360) + 360) % 360;
 
 export function timeControls({ omega: start = TIME_DEFAULTS.omega, onChange = () => {} } = {}) {
   let phase = 0; // ωt in degrees, [0, 360]: the one source of truth for t
-  let frame = null; // play's animation frame, per instance
-  let last = null;
   let destroyed = false;
   let quiet = false; // set while a Control is set from here, so its onChange does not echo
   const report = () => { if (!destroyed) onChange(); };
@@ -104,28 +103,22 @@ export function timeControls({ omega: start = TIME_DEFAULTS.omega, onChange = ()
 
   // ── Play ──
   const playBtn = h('button', { type: 'button', class: 'fw-button', 'aria-label': 'Play', 'aria-pressed': 'false' });
-  const playing = () => frame !== null;
+  // Play advances t so that one period takes PERIOD_SECONDS of real time.
+  const loop = playLoop((dt) => { if (dt > 0) setPhase(wrapPhase(phase + (dt * 360) / PERIOD_SECONDS)); });
+  const playing = () => loop.running();
   function renderPlay() {
     playBtn.setAttribute('aria-pressed', String(playing()));
     playBtn.textContent = playing() ? '❚❚ Pause' : '▶ Play';
   }
-  function tick(ts) {
-    frame = requestAnimationFrame(tick);
-    const dt = last == null ? 0 : Math.min((ts - last) / 1000, 0.1);
-    last = ts;
-    if (dt > 0) setPhase(wrapPhase(phase + (dt * 360) / PERIOD_SECONDS));
-  }
   function play() {
     if (destroyed || playing() || playCtl.isLocked()) return;
-    last = null;
-    frame = requestAnimationFrame(tick);
+    loop.start();
     renderPlay();
     report();
   }
   function stop() {
     if (!playing()) return false;
-    cancelAnimationFrame(frame);
-    frame = null;
+    loop.stop();
     renderPlay();
     return true;
   }

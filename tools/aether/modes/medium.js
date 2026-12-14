@@ -60,6 +60,7 @@ import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { h, section, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, fontOf, label, lineHeightOf, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
+import { playLoop } from '../../../framework/v1/play.js';
 import { C, FIZEAU, MODELS, aetherDrift, earthVelocity, labSpeed } from '../engine.js';
 import { MODEL_STYLE } from '../plot.js';
 import { clamp, wrap } from '../draw.js';
@@ -284,13 +285,9 @@ export function mount(container, setup = {}) {
   const readColors = () => { colors = plotTheme(root); };
 
   // ── Animation: velocity × frame time, so a change of speed re-aims motion from now on ──
-  let raf = 0;
-  let last = 0;
-  function tick(now) {
-    raf = 0;
-    if (!root.isConnected) return;
-    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
-    last = now;
+  // It runs from mount until destroy, or until the Mode is unmounted.
+  const loop = playLoop((dt) => {
+    if (!root.isConnected) return false;
     const nn = n.get();
     const u = shownV();
     const E = earth();
@@ -302,8 +299,7 @@ export function mount(container, setup = {}) {
       p.phase += labSpeed(p.model, nn, u, E) * step;
     }
     if (root.offsetParent) draw();
-    raf = requestAnimationFrame(tick);
-  }
+  });
 
   // ── Drawing ──
   // An arrow from (x0, y0) to (x1, y1); its head scales down on a short arrow.
@@ -456,7 +452,7 @@ export function mount(container, setup = {}) {
   layout();
   readColors();
   update();
-  raf = requestAnimationFrame(tick);
+  loop.start();
 
   return {
     state: {
@@ -483,8 +479,7 @@ export function mount(container, setup = {}) {
     },
     resize: () => { readColors(); draw(); },
     destroy() {
-      if (raf) cancelAnimationFrame(raf);
-      raf = 0;
+      loop.stop();
       stopResizing();
       changes.clear();
       root.remove();

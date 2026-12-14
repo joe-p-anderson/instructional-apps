@@ -8,22 +8,18 @@
 //       and the number of hits come out so far (the flashes), then onDone once f reaches 1.
 //       stop() ends it early without calling onDone (the caller discards a stopped Measurement).
 //
-// The clock runs off performance.now(), so a slow or hidden page doesn't change the Measurement,
-// only how smoothly it is shown.
+// The clock is the framework's playFor (wall-clock time), so a slow or hidden page doesn't change
+// the Measurement, only how smoothly it is shown.
+
+import { playFor } from '../../framework/v1/play.js';
 
 export function playMeasurement({ length, beamTime, hits }, { onFrame, onDone }) {
-  const t0 = performance.now();
-  let frame = 0;
-  let stopped = false;
   let shown = 0;
-  const tick = (now) => {
-    if (stopped) return;
-    const f = Math.min(1, (now - t0) / (length * 1000));
-    while (shown < hits.length && hits[shown] <= f * beamTime) shown += 1;
-    onFrame(f, shown);
-    if (f >= 1) { stopped = true; onDone(); return; }
-    frame = requestAnimationFrame(tick);
-  };
-  frame = requestAnimationFrame(tick);
-  return { stop() { stopped = true; cancelAnimationFrame(frame); } };
+  return playFor(length, {
+    onFrame(f) {
+      while (shown < hits.length && hits[shown] <= f * beamTime) shown += 1;
+      onFrame(f, shown);
+    },
+    onDone,
+  });
 }
