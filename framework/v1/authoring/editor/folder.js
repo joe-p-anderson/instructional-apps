@@ -22,6 +22,8 @@
 // findActivities(folder) is the Open screen's scan: every tools/*/activities/*.json, with only
 // its header fields. No DOM is touched until a file-list folder downloads.
 
+import { downloadText } from '../../export.js';
+
 const notFound = (path) => new DOMException(`"${path}" was not found in the folder.`, 'NotFoundError');
 const split = (path) => path.split('/').filter(Boolean);
 const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
@@ -103,7 +105,7 @@ export function createMemoryFolder(files = {}, { name = 'memory' } = {}) {
 
 // files: the File objects of an <input type="file" webkitdirectory>, whose webkitRelativePath
 // starts with the chosen folder's name.
-export function createFileListFolder(files, { download = downloadText } = {}) {
+export function createFileListFolder(files, { download = (name, text) => downloadText(name, text, 'application/json') } = {}) {
   const entries = new Map();
   let name = '';
   for (const file of files) {
@@ -112,17 +114,6 @@ export function createFileListFolder(files, { download = downloadText } = {}) {
     if (rest.length) entries.set(rest.join('/'), async () => ({ text: await file.text(), lastModified: file.lastModified }));
   }
   return pathFolder(entries, { name, saves: 'download', write: async (path, text) => download(split(path).at(-1), text) });
-}
-
-export function downloadText(fileName, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // Every Activity file in the folder: [{ path, id, title, course, tool, version, lastModified,

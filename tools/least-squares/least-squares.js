@@ -22,6 +22,7 @@ import { controlRegistry, createControl } from '../../framework/v1/control.js';
 import { createEmitter, defineTool } from '../../framework/v1/tool.js';
 import { button, h, handle, metric, section, select, themeVars, toggle } from '../../framework/v1/ui-kit.js';
 import { typeset } from '../../framework/v1/vendor.js';
+import { copyText } from '../../framework/v1/export.js';
 import {
   DATASETS, DATASET_IDS, PI, TF, TF_ORDER, axisLabel, bestLine, coarseRange, ellPoint, feasible,
   feasibleM0, fineRange, fitMeasures, fmt, fmtTick, fmtUnit, generate, hits, interpret, lineUnits, niceStep,
@@ -126,7 +127,7 @@ function mount(container, modeId = 'fit', setup = {}) {
   } });
   ctl.optimize = button({ id: 'optimize', name: 'Optimize', onClick: optimize });
   const copyStatus = h('span', { class: 'ls-status', role: 'status' });
-  ctl['copy-csv'] = button({ id: 'copy-csv', name: 'Copy CSV', onClick: copyCsv });
+  ctl['copy-csv'] = button({ id: 'copy-csv', name: 'Copy CSV', onClick: () => copyText(toCsv(st.ds, st.raw), copyStatus) });
 
   ctl['show-residuals'] = toggle({ id: 'show-residuals', name: 'Show residuals', label: 'Residuals',
     onChange: (v) => { st.showRes = v; residualWrap.hidden = !v; commit(); } });
@@ -396,18 +397,6 @@ function mount(container, modeId = 'fit', setup = {}) {
       commit();
     };
     st.anim = requestAnimationFrame(step);
-  }
-
-  async function copyCsv() {
-    const text = toCsv(st.ds, st.raw);
-    try { await navigator.clipboard.writeText(text); copyStatus.textContent = 'Copied!'; }
-    catch {
-      const ta = h('textarea', { 'aria-label': 'CSV data' });
-      ta.value = text; root.append(ta); ta.select();
-      copyStatus.textContent = document.execCommand?.('copy') ? 'Copied!' : 'Copy failed';
-      ta.remove();
-    }
-    setTimeout(() => { copyStatus.textContent = ''; }, 1400);
   }
 
   // ── State ──

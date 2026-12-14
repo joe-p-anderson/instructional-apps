@@ -9,6 +9,7 @@
 // table under its Tasks, and an Attempt with a Log copy has a "Log at Submit: N entries" line
 // that expands to the same table (always shown open in print). Report content is
 // untrusted, so it is only ever inserted as text (h() children), never as HTML.
+import { downloadText } from '../export.js';
 import { h } from '../ui-kit.js';
 import { typeset } from '../vendor.js';
 import { openReport, readUploads, openClass, formatValue as fmt } from './core.js';
@@ -156,12 +157,7 @@ function classView(cls, onOpen) {
 // The grades CSV is built in the browser (./grades-csv.js) and saved as a local file; nothing is uploaded.
 function exportGrades(rows) {
   const item = rows[0]?.view.activity.title || 'Activity';
-  const url = URL.createObjectURL(new Blob([gradesCsv(rows, { item })], { type: 'text/csv' }));
-  const link = h('a', { href: url, download: `${item.replace(/[\\/:*?"<>|]/g, '_')} grades.csv` });
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  downloadText(`${item.replace(/[\\/:*?"<>|]/g, '_')} grades.csv`, gradesCsv(rows, { item }), 'text/csv');
 }
 
 function studentView(view) {

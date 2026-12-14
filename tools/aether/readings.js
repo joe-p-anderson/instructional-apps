@@ -16,9 +16,8 @@
 //     with Record).
 //   copyButton({ id = 'copy-csv', text }) -> a v1 button Control "Copy CSV", plus `row`
 //           (.ae-copy: the button and a status span; append row, not el). text() returns the
-//           CSV. copyText(text, root, status) is the copy itself. It copies with the
-//           least-squares Tool's pattern: navigator.clipboard.writeText, and on failure a
-//           textarea + execCommand('copy') fallback; the status says "Copied!" or "Copy failed".
+//           CSV; the copy itself and its "Copied!" / "Copy failed" status are framework v1's
+//           copyText (export.js).
 //
 // The two pieces recordedReadings is made of (not exported):
 //   readingsTable({ name, cols, onDelete(i), onClear() }) -> { el, set(rows), lock(locked) }
@@ -38,6 +37,7 @@
 //           Display tabs (displayTabs).
 
 import { button, displayTabs, h } from '../../framework/v1/ui-kit.js';
+import { copyText } from '../../framework/v1/export.js';
 
 const fmt = (x, digits) => {
   const t = Number(x).toFixed(digits);
@@ -118,22 +118,8 @@ export function recordedReadings({ plot, cols, row, onChange = () => {} }) {
   };
 }
 
-/** Copy text to the clipboard; status (an element) says how it went, then clears. */
-export async function copyText(text, root, status) {
-  try {
-    await navigator.clipboard.writeText(text);
-    status.textContent = 'Copied!';
-  } catch {
-    const ta = h('textarea', { 'aria-label': 'CSV data' });
-    ta.value = text; root.append(ta); ta.select();
-    status.textContent = document.execCommand?.('copy') ? 'Copied!' : 'Copy failed';
-    ta.remove();
-  }
-  setTimeout(() => { status.textContent = ''; }, 1400);
-}
-
 export function copyButton({ id = 'copy-csv', text }) {
   const status = h('span', { class: 'ae-copy-status', role: 'status' });
-  const ctl = button({ id, name: 'Copy CSV', onClick: () => copyText(text(), ctl.el.closest('.ae-tool') ?? document.body, status) });
+  const ctl = button({ id, name: 'Copy CSV', onClick: () => copyText(text(), status) });
   return Object.assign(ctl, { row: h('div', { class: 'ae-copy' }, ctl.el, status) });
 }

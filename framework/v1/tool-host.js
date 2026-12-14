@@ -16,6 +16,7 @@
 // look the same as Standalone Mode tabs.
 
 import { defineTool, DEFAULT_MIN_DISPLAY_WIDTH, LAYOUTS } from './tool.js';
+import { copyText } from './export.js';
 import { h, menuButton } from './ui-kit.js';
 import { browserStorage, standaloneStore, shareHash, readShareHash, savedInstance, restoreInstance } from './persistence.js';
 
@@ -244,9 +245,7 @@ function shareItem(frame, shareLink) {
   let timer;
   return { id: 'share', label: 'Copy share link', onSelect: async () => {
     const link = shareLink();
-    try {
-      await navigator.clipboard.writeText(link);
-    } catch {
+    if (!(await copyText(link))) {
       window.prompt('Copy this share link:', link);
       return;
     }

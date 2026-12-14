@@ -50,6 +50,7 @@ import { controlRegistry, createControl } from '../../../framework/v1/control.js
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, section, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
+import { copyText, downloadText } from '../../../framework/v1/export.js';
 import { SITES, THROUGH_RATE, ironOf, readLayers, readSite } from '../engine.js';
 import { EXPOSURE_MINUTES, generateExposure } from '../exposure.js';
 import { ironStepper, restoreSetup, segmented, siteSelect, thicknessReadout } from '../controls.js';
@@ -117,30 +118,6 @@ export const stampOf = (ex) => {
 
 const CSV_FILE = 'muon-readings.csv';
 
-/** Offer text as a file to save. */
-function download(text, name) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-  const a = h('a', { href: url, download: name, hidden: '' });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-/** Copy text to the clipboard; status says how it went, then clears. */
-async function copy(text, status) {
-  try {
-    await navigator.clipboard.writeText(text);
-    status.textContent = 'Copied!';
-  } catch {
-    const ta = h('textarea', { 'aria-label': 'CSV text' });
-    ta.value = text; document.body.append(ta); ta.select();
-    status.textContent = document.execCommand?.('copy') ? 'Copied!' : 'Copy failed: use Download CSV';
-    ta.remove();
-  }
-  setTimeout(() => { status.textContent = ''; }, 2500);
-}
-
 /** The view select: the live scope, or one Exposure's photo. Its options follow the Exposures. */
 function viewSelect({ onChange }) {
   const sel = h('select', { 'aria-label': 'View' });
@@ -181,9 +158,9 @@ export function mount(container, setup = {}) {
   const view = viewSelect({ onChange: () => showView() });
   const csvStatus = h('span', { class: 'fw-hint mu-csv-status', role: 'status' });
   const downloadCsv = button({ id: 'download-csv', name: 'Download CSV', title: 'Save every Reading of every Exposure as a .csv file',
-    onClick: () => download(readingsCsv(exposures), CSV_FILE) });
+    onClick: () => downloadText(CSV_FILE, readingsCsv(exposures), 'text/csv;charset=utf-8') });
   const copyCsv = button({ id: 'copy-csv', name: 'Copy CSV', title: 'Copy every Reading of every Exposure, to paste into a spreadsheet',
-    onClick: () => copy(readingsCsv(exposures), csvStatus) });
+    onClick: () => copyText(readingsCsv(exposures), csvStatus) });
   const empty = h('p', { class: 'fw-hint mu-empty' }, 'No Exposures yet. Choose a length and press Take exposure.');
 
   const getState = () => ({

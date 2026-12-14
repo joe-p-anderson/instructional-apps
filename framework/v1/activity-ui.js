@@ -28,6 +28,7 @@
 // contain \( \) math, typeset with MathJax.
 
 import { browserStorage, nameStore, runStore } from './persistence.js';
+import { downloadText } from './export.js';
 import { createRunner } from './runner/index.js';
 import { PREVIEW_START } from './runner/preview.js';
 import { reportFilename } from './report.js';
@@ -461,12 +462,7 @@ function reportButton(host, className) {
     button.disabled = true;
     try {
       const report = await host.runner.report();
-      const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
-      const link = h('a', { href: url, download: reportFilename(report), hidden: true });
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 0);
+      downloadText(reportFilename(report), JSON.stringify(report, null, 2), 'application/json');
     } finally {
       button.disabled = false;
     }

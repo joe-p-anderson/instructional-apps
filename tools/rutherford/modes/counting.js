@@ -63,6 +63,7 @@ import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, displayTabs, h, section, select, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
+import { copyText, downloadText } from '../../../framework/v1/export.js';
 import { BEAMS } from '../particles.js';
 import {
   ANGLE, CHARGES, COLLIMATORS, DEFAULTS, LADDER, MACHINES, SETUP_KEYS, SETUP_READERS, foilName,
@@ -135,30 +136,6 @@ function readMeasurement(e) {
 const CSV_FILE = 'rutherford-measurements.csv';
 const STOP_NOTE = 'At the 10° stop: the beam pipe and the Faraday cup are in the way. Small-angle scattering is its own field, so the Tool doesn\'t go there.';
 
-/** Offer text as a file to save. */
-function download(text, name) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-  const a = h('a', { href: url, download: name, hidden: '' });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-/** Copy text to the clipboard; status says how it went, then clears. */
-async function copy(text, status) {
-  try {
-    await navigator.clipboard.writeText(text);
-    status.textContent = 'Copied!';
-  } catch {
-    const ta = h('textarea', { 'aria-label': 'CSV text' });
-    ta.value = text; document.body.append(ta); ta.select();
-    status.textContent = document.execCommand?.('copy') ? 'Copied!' : 'Copy failed: use Download CSV';
-    ta.remove();
-  }
-  setTimeout(() => { status.textContent = ''; }, 2500);
-}
-
 export function mount(container, setup = {}) {
   const changes = createEmitter();
   const logChanges = createEmitter();
@@ -202,9 +179,9 @@ export function mount(container, setup = {}) {
   const logScale = toggle({ id: 'logScale', name: 'Log scale', value: true, onChange: () => draw() });
   const csvStatus = h('span', { class: 'rf-csv-status', role: 'status' });
   const downloadCsv = button({ id: 'download-csv', name: 'Download CSV', title: 'Save the Measurement log as a .csv file',
-    onClick: () => download(measurementsCsv(measurements), CSV_FILE) });
+    onClick: () => downloadText(CSV_FILE, measurementsCsv(measurements), 'text/csv;charset=utf-8') });
   const copyCsv = button({ id: 'copy-csv', name: 'Copy CSV', title: 'Copy the Measurement log, to paste into a spreadsheet',
-    onClick: () => copy(measurementsCsv(measurements), csvStatus) });
+    onClick: () => copyText(measurementsCsv(measurements), csvStatus) });
 
   // Each Setup key is the Control of that id, except foil and thickness: the ladder slot's.
   const setupControls = controlRegistry(SETUP_CONTROLS);

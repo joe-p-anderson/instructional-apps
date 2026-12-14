@@ -33,6 +33,7 @@
 import { controlRegistry, createControl } from '../../framework/v1/control.js';
 import { createEmitter, defineTool } from '../../framework/v1/tool.js';
 import { button, escapeHtml as esc, h, handle, section, slider, themeVars, toggle } from '../../framework/v1/ui-kit.js';
+import { downloadText } from '../../framework/v1/export.js';
 import {
   DEFAULT_VIEW, PALETTE, VMAX, blankDiagram, byId, convert, eventK, eventsOf, exportDiagram, gamma,
   interval, isSpacelike, normalize, properTime, rodEnd, rodInfo, segmentProperTime, toFrame,
@@ -440,20 +441,16 @@ function mount(container, modeId = 'diagram', setup = {}) {
     importDiagram(o);
     toast(`Imported ${name}. Ctrl+Z to undo.`);
   }
-  function download(href, filename) {
-    const a = h('a', { href, download: filename, hidden: true });
+  function exportJson() {
+    downloadText('spacetime-diagram.json', JSON.stringify(exportDiagram(S), null, 2), 'application/json');
+  }
+  async function savePng() {
+    let href;
+    try { href = await snapshotPng(); } catch { toast('Could not create the image in this browser.'); return; }
+    const a = h('a', { href, download: 'spacetime-diagram.png', hidden: true });
     root.append(a);
     a.click();
     a.remove();
-  }
-  function exportJson() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(exportDiagram(S), null, 2)], { type: 'application/json' }));
-    download(url, 'spacetime-diagram.json');
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-  }
-  async function savePng() {
-    try { download(await snapshotPng(), 'spacetime-diagram.png'); }
-    catch { toast('Could not create the image in this browser.'); }
   }
 
   /** PNG data URL of the visible diagrams (no selection or preview), each under a header line. */

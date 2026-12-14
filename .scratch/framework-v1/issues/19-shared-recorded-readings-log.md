@@ -4,7 +4,7 @@ Spec: docs/specs/0001-framework-v1.md (vocabulary from GLOSSARY.md; respects ADR
 
 **What to decide:** Should framework v1 provide a component for a list of readings the student records: a table with per-row delete and Clear all, a count, and CSV export?
 
-**Blocked by:** 14 (whether State may publish a list), 15 (the CSV download and copy helpers)
+**Blocked by:** 14 (whether State may publish a list); 15, the CSV download and copy helpers, is done
 
 **Status:** needs-triage
 
