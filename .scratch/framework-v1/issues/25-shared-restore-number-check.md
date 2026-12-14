@@ -6,7 +6,7 @@ Spec: docs/specs/0001-framework-v1.md (vocabulary from GLOSSARY.md; respects ADR
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Split out of ticket 20 during its triage (2026-12-13): this is restore validation, not formatting, so it stays out of `format.js`. Triaged 2026-12-13.
 
@@ -50,11 +50,18 @@ Split out of ticket 20 during its triage (2026-12-13): this is restore validatio
 - **Docs:** `tool.js`'s header comment and its README row name `readsAsNumber`.
 
 **Acceptance criteria:**
-- [ ] `tests/unit/framework/tool.test.js` covers `readsAsNumber`: numbers and numeric text pass; booleans, null, undefined, `''`, `'  '`, `'nope'`, NaN, Infinity, `[]`, `[2]` and `{}` fail. Move `tests/unit/phasors/numbers.test.js`'s cases here.
-- [ ] No Tool defines its own copy (`grep` for `finite =` and `readsAsNumber =` in `tools/`).
-- [ ] Each touched Tool's unit and e2e tests pass. Restore tests that relied on `true` → 1 or `'  '` → 0 in Æther or Semiconductors change to expect the value to be ignored.
+- [x] `tests/unit/framework/tool.test.js` covers `readsAsNumber`: numbers and numeric text pass; booleans, null, undefined, `''`, `'  '`, `'nope'`, NaN, Infinity, `[]`, `[2]` and `{}` fail. Move `tests/unit/phasors/numbers.test.js`'s cases here.
+- [x] No Tool defines its own copy (`grep` for `finite =` and `readsAsNumber =` in `tools/`).
+- [x] Each touched Tool's unit and e2e tests pass. Restore tests that relied on `true` → 1 or `'  '` → 0 in Æther or Semiconductors change to expect the value to be ignored.
 
 **Out of scope:**
 - Clamping or range checks (each Tool's Controls clamp).
 - Bench-scope's `clampNumber` and Semiconductors' `isFiniteNumber`.
 - Number formatting (tickets 20 and 24).
+
+## Done (2026-12-13)
+
+- `readsAsNumber(v)` is in `framework/v1/tool.js`. The Tool contract's `restore(saved)` line points at it, and so does the README row. Its tests in `tool.test.js` took over `tests/unit/phasors/numbers.test.js`'s cases; that file is gone.
+- Diodes `finite`, Phasors `finite`, and Æther's and Semiconductors' `readsAsNumber` copies are deleted. Their callers import from `tool.js`, including Diodes' `.filter(finite)` over saved dots and points.
+- `phasors/numbers.js` stays for `clamp` and `DEG`, and `diodes/format.js` for the swatch helpers.
+- Æther and Semiconductors now ignore a saved `true` or `'  '`, where they used to read 1 or 0. No existing test relied on that, and the unit suite and these four Tools' e2e tests pass unchanged.

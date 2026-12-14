@@ -53,7 +53,7 @@
 // All circuit maths is the engine's (../engine.js); drawing helpers are ../draw.js and
 // ../display.js.
 import { controlRegistry } from '../../../framework/v1/control.js';
-import { createEmitter } from '../../../framework/v1/tool.js';
+import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { h, metric, section, slider, themeVars, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
@@ -63,7 +63,7 @@ import { attachTimeCursor, drawTimeCursor, paintSwatches, screenMapper, timeAxis
 import { SI_RANGE, siPolarText, siRectText } from '../format.js';
 import { fixed, siScale } from '../../../framework/v1/format.js';
 import { LAYERS } from '../layers.js';
-import { clamp, DEG, finite } from '../numbers.js';
+import { clamp, DEG } from '../numbers.js';
 import { drawSchematic } from '../schematic.js';
 import { OMEGA_MAX, OMEGA_MIN, TIME_STATE_INFO, timeControls } from '../time-controls.js';
 
@@ -144,7 +144,7 @@ const centroid = (pts) => ({ re: pts.reduce((a, z) => a + z.re, 0) / pts.length,
 
 export function mount(container, setup = {}) {
   const start = { ...DEFAULTS };
-  for (const k of NUMBERS.concat('omega')) if (finite(setup[k])) start[k] = Number(setup[k]);
+  for (const k of NUMBERS.concat('omega')) if (readsAsNumber(setup[k])) start[k] = Number(setup[k]);
   for (const k of ELEMENTS) if (typeof setup[`include${k}`] === 'boolean') start[`include${k}`] = setup[`include${k}`];
   if (!ELEMENTS.some((k) => start[`include${k}`])) start.includeR = true;
   const changes = createEmitter();
@@ -529,7 +529,7 @@ export function mount(container, setup = {}) {
         const want = (k) => saved[`include${k}`];
         for (const k of ELEMENTS) if (want(k) === true) includes[k].set(true);
         for (const k of ELEMENTS) if (want(k) === false) includes[k].set(false);
-        for (const k of NUMBERS) if (finite(saved[k])) sliders[k].set(saved[k]);
+        for (const k of NUMBERS) if (readsAsNumber(saved[k])) sliders[k].set(saved[k]);
         for (const key of TOGGLE_IDS) {
           const v = saved[TOGGLES[key].state];
           if (typeof v === 'boolean') traces[key].set(v);
@@ -540,7 +540,7 @@ export function mount(container, setup = {}) {
       }
       // the saved swept range, if it is one; update() widens it to take in the restored ω
       const { omegaMin: lo, omegaMax: hi } = saved;
-      sweep = finite(lo) && finite(hi) && Number(lo) <= Number(hi) ? { min: omegaIn(lo), max: omegaIn(hi) } : null;
+      sweep = readsAsNumber(lo) && readsAsNumber(hi) && Number(lo) <= Number(hi) ? { min: omegaIn(lo), max: omegaIn(hi) } : null;
       update();
     },
     resize: () => { readColors(); draw(); },

@@ -12,10 +12,6 @@
 //   line(ctx, a, b, color, { width, dashed })                    a line between canvas points
 //   screenMapper(cv, get) -> toScreen(x, y)  the Display contract's toScreen for the frame get()
 //       returns (null until the canvas is laid out at its size)
-//   readsAsNumber(v) -> boolean   whether a Setup or saved value reads as a finite number (a
-//       number or a numeric string; not null or '')
-
-export const readsAsNumber = (v) => v !== null && v !== '' && Number.isFinite(Number(v));
 
 export function frame(rect, [x0, x1], [y0, y1]) {
   const { L, R, T, B } = rect;

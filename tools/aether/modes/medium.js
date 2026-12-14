@@ -56,13 +56,13 @@
 //   or null within 2 px of it.
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
-import { createEmitter } from '../../../framework/v1/tool.js';
+import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { h, section, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, fontOf, label, lineHeightOf, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { C, FIZEAU, MODELS, aetherDrift, earthVelocity, labSpeed } from '../engine.js';
 import { MODEL_STYLE } from '../plot.js';
-import { clamp, readsAsNumber, wrap } from '../draw.js';
+import { clamp, wrap } from '../draw.js';
 import { dragControl } from '../drag-control.js';
 import { STYLE } from '../styles.js';
 

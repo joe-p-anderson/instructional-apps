@@ -2,7 +2,7 @@
 // and its minimum Display width, default 480 px.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defineTool, modesOf } from '../../../framework/v1/tool.js';
+import { defineTool, modesOf, readsAsNumber } from '../../../framework/v1/tool.js';
 
 const tool = (extra = {}) => ({ id: 't', title: 'T', modes: [{ id: 'm' }], mount() {}, ...extra });
 
@@ -105,4 +105,15 @@ test('modesOf turns Mode modules into modes entries, keeping only what the defin
     { id: 'circuit', title: 'Circuit', setupKeys: ['R'], setupOptions: ['seed'] },
     { id: 'sum', title: 'Sum', setupKeys: ['A1'], setupOptions: undefined },
   ]);
+});
+
+// readsAsNumber: whether a Setup or saved value can be taken as a number (Phasors' rule).
+test('readsAsNumber accepts finite numbers and numeric text', () => {
+  for (const v of [0, -3.5, 1e6, '2', ' 4.5 ', '-1e3']) assert.equal(readsAsNumber(v), true, JSON.stringify(v));
+});
+
+test('readsAsNumber refuses what restore() must ignore: booleans, blank text and the rest', () => {
+  for (const v of [true, false, null, undefined, '', '  ', 'nope', NaN, Infinity, -Infinity, [], [2], {}]) {
+    assert.equal(readsAsNumber(v), false, String(v));
+  }
 });

@@ -52,14 +52,14 @@
 // All physics is the engine's (../engine.js).
 
 import { controlRegistry } from '../../../framework/v1/control.js';
-import { createEmitter } from '../../../framework/v1/tool.js';
+import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { h, metric, section, select, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { BAND_WIDTH, bulkStatistics, EG_DEFAULT, EG_INSULATOR, EG_MAX, EG_MIN, gapClass, MATERIALS, T_MAX, T_MIN,
   T_ROOM } from '../engine.js';
 import { DOPING_TYPES, N_DEFAULT, N_MAX, N_MIN } from '../engine.js';
-import { energyAxis, frame, readsAsNumber, screenMapper, text, textWidth } from '../draw.js';
+import { energyAxis, frame, screenMapper, text, textWidth } from '../draw.js';
 import { drawOccupancy, drawSlab, drawWaterTable, geometryOf, slabScene } from '../slab-draw.js';
 import { drawDopantLevels } from '../slab-draw.js';
 import { drawRow, drawRowLegend, rowGeometry, rowLegendLines, rowScene, uniformRow } from '../real-space-row.js';

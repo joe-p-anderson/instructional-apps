@@ -23,7 +23,7 @@
 import { createControl } from '../../framework/v1/control.js';
 import { h, metric, resetButton, section, select, slider } from '../../framework/v1/ui-kit.js';
 import { thermalVoltage } from './engine.js';
-import { finite } from './format.js';
+import { readsAsNumber } from '../../framework/v1/tool.js';
 
 export const DIODE_DEFAULTS = Object.freeze({ model: 'ideal', V_on: 0.7, n: 1, I0: 1e-14, T: 25 });
 export const DIODE_KEYS = Object.freeze(['model', 'V_on', 'n', 'I0', 'T']);
@@ -75,7 +75,7 @@ function decadeSlider({ id, name, label, unit, minExp, maxExp, value, reset, onC
 }
 
 export function diodeControls({ start = {}, onChange = () => {} } = {}) {
-  const at = (k) => (finite(start[k]) ? Number(start[k]) : DIODE_DEFAULTS[k]);
+  const at = (k) => (readsAsNumber(start[k]) ? Number(start[k]) : DIODE_DEFAULTS[k]);
   const changed = () => { sync(); onChange(); };
 
   const model = select({ id: 'model', name: 'Diode model', options: [
@@ -117,7 +117,7 @@ export function diodeControls({ start = {}, onChange = () => {} } = {}) {
     serialize: () => ({ model: model.get(), V_on: V_on.get(), n: n.get(), I0: I0.get(), T: T.get() }),
     restore(saved = {}) {
       if (MODELS.includes(saved?.model)) model.set(saved.model);
-      for (const k of NUMBER_KEYS) if (finite(saved?.[k])) controls[k].set(Number(saved[k]));
+      for (const k of NUMBER_KEYS) if (readsAsNumber(saved?.[k])) controls[k].set(Number(saved[k]));
     },
   };
 }

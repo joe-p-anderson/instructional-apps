@@ -22,7 +22,7 @@ import { h, slider, toggle } from '../../framework/v1/ui-kit.js';
 import { MODELS } from './engine.js';
 import { dots, legend, strokeSeries } from './plot.js';
 import { PREDICTION_STYLE } from './predictions.js';
-import { readsAsNumber } from './draw.js';
+import { readsAsNumber } from '../../framework/v1/tool.js';
 
 export function setupFrom(defaults, setup) {
   const start = { ...defaults };

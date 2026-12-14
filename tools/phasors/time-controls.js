@@ -35,7 +35,8 @@ import { createControl } from '../../framework/v1/control.js';
 import { h, handle, metric, section, slider } from '../../framework/v1/ui-kit.js';
 import { timeUnit } from './format.js';
 import { fixed } from '../../framework/v1/format.js';
-import { clamp, DEG, finite } from './numbers.js';
+import { clamp, DEG } from './numbers.js';
+import { readsAsNumber } from '../../framework/v1/tool.js';
 
 export const OMEGA_MIN = 100; // rad/s
 export const OMEGA_MAX = 1e6; // rad/s
@@ -62,7 +63,7 @@ export function timeControls({ omega: start = TIME_DEFAULTS.omega, onChange = ()
   // ── Frequency ──
   const fReadout = metric({ name: 'f', label: 'f = ω/2π' });
   const omegaCtl = slider({ id: 'omega', name: 'ω', unit: 'rad/s', min: OMEGA_MIN, max: OMEGA_MAX,
-    log: true, decimals: 0, value: finite(start) ? clamp(Number(start), OMEGA_MIN, OMEGA_MAX) : TIME_DEFAULTS.omega,
+    log: true, decimals: 0, value: readsAsNumber(start) ? clamp(Number(start), OMEGA_MIN, OMEGA_MAX) : TIME_DEFAULTS.omega,
     reset: TIME_DEFAULTS.omega, onChange: () => { showTime(); if (!quiet) report(); } });
   const omega = () => omegaCtl.get();
   const period = () => (2 * Math.PI) / omega();
@@ -73,7 +74,7 @@ export function timeControls({ omega: start = TIME_DEFAULTS.omega, onChange = ()
   const scrub = slider({ id: 'scrub', name: 'ωt', unit: '°', min: 0, max: 360, step: 1, decimals: 0,
     value: 0, reset: 0, onChange: (v) => { if (!quiet) { pause(); setPhase(v); } } });
   const tCtl = createControl({ id: 't', label: 't', el: scrub.el, get: t,
-    set: (v) => { if (!finite(v)) return; pause(); setPhase(wrapPhase(Number(v) * omega() * DEG)); } });
+    set: (v) => { if (!readsAsNumber(v)) return; pause(); setPhase(wrapPhase(Number(v) * omega() * DEG)); } });
 
   let cursorScreen = null; let cursorFrom = null;
   const cursor = handle({ id: 'cursor', name: 'Time cursor', min: 0, max: 360, step: 5, coarse: 45,
@@ -149,8 +150,8 @@ export function timeControls({ omega: start = TIME_DEFAULTS.omega, onChange = ()
     restore(saved = {}) {
       stop();
       quiet = true;
-      try { if (finite(saved?.omega)) omegaCtl.set(saved.omega); } finally { quiet = false; }
-      if (finite(saved?.t)) setPhase(wrapPhase(Number(saved.t) * omega() * DEG), false);
+      try { if (readsAsNumber(saved?.omega)) omegaCtl.set(saved.omega); } finally { quiet = false; }
+      if (readsAsNumber(saved?.t)) setPhase(wrapPhase(Number(saved.t) * omega() * DEG), false);
       showTime();
     },
     destroy() {

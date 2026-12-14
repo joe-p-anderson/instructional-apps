@@ -52,7 +52,7 @@
 // All physics is the engine's (../engine.js).
 
 import { controlRegistry } from '../../../framework/v1/control.js';
-import { createEmitter } from '../../../framework/v1/tool.js';
+import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { button, h, handle, metric, section, slider, themeVars, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
@@ -61,7 +61,7 @@ import { DIODE_KEYS, DIODE_STATE_INFO, diodeControls } from '../diode-controls.j
 import { dot, paintSwatches, plotFrame, plotText, polyline, prepOverlay, screenMapper } from '../draw.js';
 import { drawFlow, drawSchematic, flowSpeed, ohms, volts } from '../schematic.js';
 import { createFlow } from '../flow.js';
-import { finite, legendRow, swatch } from '../format.js';
+import { legendRow, swatch } from '../format.js';
 import { fixed } from '../../../framework/v1/format.js';
 import { LAYERS } from '../layers.js';
 
@@ -99,7 +99,7 @@ const STATE_INFO = {
 
 export function mount(container, setup = {}) {
   const start = { ...DEFAULTS };
-  for (const k of CIRCUIT_KEYS) if (finite(setup[k])) start[k] = Number(setup[k]);
+  for (const k of CIRCUIT_KEYS) if (readsAsNumber(setup[k])) start[k] = Number(setup[k]);
   const changes = createEmitter();
   let quiet = false; // restore() sets several Controls, then reports once
   const changed = () => { if (!quiet) update(); };
@@ -400,7 +400,7 @@ export function mount(container, setup = {}) {
     restore(saved = {}) {
       quiet = true;
       try {
-        for (const k of CIRCUIT_KEYS) if (finite(saved?.[k])) ctl[k].set(Number(saved[k]));
+        for (const k of CIRCUIT_KEYS) if (readsAsNumber(saved?.[k])) ctl[k].set(Number(saved[k]));
         diode.restore(saved ?? {});
       } finally {
         quiet = false;
@@ -411,7 +411,7 @@ export function mount(container, setup = {}) {
       unvisited = false; clearTimeout(timer); timer = null;
       const [vMin, vMax] = V_RANGE;
       dots = Array.isArray(saved?.dots)
-        ? saved.dots.filter(finite).map(Number).filter((v) => v >= vMin && v <= vMax)
+        ? saved.dots.filter(readsAsNumber).map(Number).filter((v) => v >= vMin && v <= vMax)
           .filter((v, k, all) => all.findIndex((w) => Math.abs(w - v) < SAME_VIN) === k)
         : [];
       update();

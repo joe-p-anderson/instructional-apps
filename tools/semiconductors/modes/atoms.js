@@ -24,12 +24,12 @@
 // All physics is the engine's (../engine.js).
 
 import { controlRegistry } from '../../../framework/v1/control.js';
-import { createEmitter } from '../../../framework/v1/tool.js';
+import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { h, metric, section, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { A_CRYSTAL, A_MAX, A_MIN, MANY, splitLevels, wellPotential } from '../engine.js';
-import { energyAxis, frame, line, readsAsNumber, screenMapper, text } from '../draw.js';
+import { energyAxis, frame, line, screenMapper, text } from '../draw.js';
 import { countSlider } from '../count-slider.js';
 
 export const id = 'atoms';

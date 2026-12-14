@@ -30,7 +30,7 @@ import { createControl } from '../../framework/v1/control.js';
 import { h } from '../../framework/v1/ui-kit.js';
 import { MODELS, fizeauLine, mmPeakToPeak } from './engine.js';
 import { MODEL_STYLE } from './plot.js';
-import { readsAsNumber } from './draw.js';
+import { readsAsNumber } from '../../framework/v1/tool.js';
 
 const capitalized = (s) => s[0].toUpperCase() + s.slice(1);
 export const predictionNames = (prefix) => Object.freeze(MODELS.map((m) => `${prefix}${capitalized(m.id)}`));

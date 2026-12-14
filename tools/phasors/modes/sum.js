@@ -30,7 +30,7 @@
 // All phasor maths is the engine's (../engine.js); drawing helpers are ../draw.js.
 
 import { controlRegistry } from '../../../framework/v1/control.js';
-import { createEmitter } from '../../../framework/v1/tool.js';
+import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { h, handle, metric, section, themeVars, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
@@ -41,7 +41,7 @@ import { polarText, rectText, timeUnit } from '../format.js';
 import { fixed } from '../../../framework/v1/format.js';
 import { LAYERS } from '../layers.js';
 import { numberInput } from '../number-input.js';
-import { DEG, finite } from '../numbers.js';
+import { DEG } from '../numbers.js';
 import { TIME_STATE_INFO, timeControls } from '../time-controls.js';
 
 export const id = 'sum';
@@ -68,7 +68,7 @@ const [SUM_LAYER] = LAYERS.sum; // the resultant's toggle
 
 export function mount(container, setup = {}) {
   const start = { ...DEFAULTS };
-  for (const k of Object.keys(DEFAULTS)) if (finite(setup[k])) start[k] = Number(setup[k]);
+  for (const k of Object.keys(DEFAULTS)) if (readsAsNumber(setup[k])) start[k] = Number(setup[k]);
   const changes = createEmitter();
   let quiet = false; // restore() sets several inputs, then reports once
 
@@ -361,7 +361,7 @@ export function mount(container, setup = {}) {
     restore(saved = {}) {
       quiet = true;
       try {
-        for (const k of INPUTS) if (finite(saved?.[k])) ctl[k].set(saved[k]);
+        for (const k of INPUTS) if (readsAsNumber(saved?.[k])) ctl[k].set(saved[k]);
         if (typeof saved?.showSum === 'boolean') resultant.set(saved.showSum);
         time.restore(saved ?? {});
       } finally {

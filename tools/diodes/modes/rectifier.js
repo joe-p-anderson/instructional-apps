@@ -64,7 +64,7 @@
 //   values, clamps, and reports once.
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
-import { createEmitter } from '../../../framework/v1/tool.js';
+import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { button, h, handle, metric, section, select, slider, themeVars, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
@@ -74,7 +74,7 @@ import { diodeRect, diodeValue, drawFlow, drawSchematic, flowSpeed, ohms, volts 
 import { dot, paintSwatches, plotFrame, polyline, prepOverlay, screenMapper } from '../draw.js';
 import { createFlow } from '../flow.js';
 import { LAYERS } from '../layers.js';
-import { finite, legendRow, swatch } from '../format.js';
+import { legendRow, swatch } from '../format.js';
 import { fixed } from '../../../framework/v1/format.js';
 
 export const id = 'rectifier';
@@ -126,7 +126,7 @@ export function mount(container, setup = {}) {
   const changed = () => { if (!quiet) update(); };
 
   const start = { ...DEFAULTS };
-  for (const k of SOURCE_KEYS) if (finite(setup[k])) start[k] = Number(setup[k]);
+  for (const k of SOURCE_KEYS) if (readsAsNumber(setup[k])) start[k] = Number(setup[k]);
   if (CIRCUITS[setup.circuit]) start.circuit = setup.circuit;
 
   // ── The prediction ──
@@ -456,7 +456,7 @@ export function mount(container, setup = {}) {
       quiet = true;
       try {
         if (CIRCUITS[saved?.circuit]) ctl.circuit.set(saved.circuit);
-        for (const k of SOURCE_KEYS) if (finite(saved?.[k])) ctl[k].set(Number(saved[k]));
+        for (const k of SOURCE_KEYS) if (readsAsNumber(saved?.[k])) ctl[k].set(Number(saved[k]));
         diode.restore(saved ?? {});
         shownVon = diode.state().V_on;
         for (const d of ALL_DIODES) if (ASSUMPTIONS.includes(saved?.[d]) && present(d)) assumed[d] = saved[d];
@@ -467,7 +467,7 @@ export function mount(container, setup = {}) {
         // prediction plots its own.
         pointsKey = pointsKeyNow();
         if (Array.isArray(saved?.points)) {
-          points = [...new Set(saved.points.filter(finite).map(Number).filter((t) => t >= 0 && t <= 360))];
+          points = [...new Set(saved.points.filter(readsAsNumber).map(Number).filter((t) => t >= 0 && t <= 360))];
         } else {
           points = [];
           if (checked && s.status === 'consistent') addPoint();

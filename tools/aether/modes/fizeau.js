@@ -49,7 +49,7 @@
 //   once.
 
 import { controlRegistry } from '../../../framework/v1/control.js';
-import { createEmitter } from '../../../framework/v1/tool.js';
+import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { button, h, section, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
@@ -62,7 +62,7 @@ import { copyButton, recordedReadings } from '../readings.js';
 import { LAYERS } from '../layers.js';
 import { PREDICTIONS, fizeauLinePoints, predictedOf, predictionEntries, restorePredictions, savedPredictions }
   from '../predictions.js';
-import { readsAsNumber, textOf } from '../draw.js';
+import { textOf } from '../draw.js';
 import { controlValues, drawModelsAndPredictions, lambdaSlider, layerControls, modelLayers, restoreControls,
   setupFrom, sigmaSlider, toolState } from '../experiment.js';
 

@@ -50,6 +50,9 @@
 //   displays                      Display[]
 //   serialize()                   JSON-able object that restore() accepts
 //   restore(saved)                put the instance back into a serialized State (fires onChange)
+//                                 Setup and saved values arrive from files and storage, so a
+//                                 Tool checks each number with readsAsNumber(v) (below) before
+//                                 Number(v): ignore what fails, never read true as 1 or '' as 0
 //   resize()        (optional)    re-layout after the container became visible or changed size
 //   destroy()       (optional)    remove listeners and DOM
 //
@@ -125,6 +128,16 @@ export function defineTool(tool) {
  */
 export function modesOf(modules) {
   return modules.map(({ id, title, setupKeys, setupOptions }) => ({ id, title, setupKeys, setupOptions }));
+}
+
+/**
+ * Whether a Setup or saved value can be taken as a number: a finite number, or text that isn't
+ * blank and that Number() reads as finite (' 4.5 ', '-1e3'). Booleans, null, '', '  ', arrays
+ * and objects are refused, since Number() would quietly turn them into 0 or 1. Use it as
+ * `if (readsAsNumber(v)) control.set(Number(v))`.
+ */
+export function readsAsNumber(v) {
+  return (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && Number.isFinite(Number(v));
 }
 
 /** The minimum Display width a Tool gets when it declares none, in CSS pixels. */

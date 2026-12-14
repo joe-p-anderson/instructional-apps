@@ -38,7 +38,7 @@
 // The physics is the engine's (../engine.js).
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
-import { createEmitter } from '../../../framework/v1/tool.js';
+import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { h, metric, section, slider, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, fontOf, label, lineHeightOf, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
@@ -46,7 +46,6 @@ import { fringeIntensity, mirrorFringes, timeFringes, WHITE_LIGHT } from '../eng
 import { createEyepiece, wavelengthColor } from '../eyepiece.js';
 import { mirrorHandle } from '../mirror-handle.js';
 import { micrometerDrum } from '../drum.js';
-import { readsAsNumber } from '../draw.js';
 
 export const id = 'interference';
 export const title = 'Interference';

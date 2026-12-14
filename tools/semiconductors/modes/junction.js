@@ -50,13 +50,13 @@
 // ../water-style.js (STYLE.junction).
 
 import { controlRegistry } from '../../../framework/v1/control.js';
-import { createEmitter } from '../../../framework/v1/tool.js';
+import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { h, metric, section, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { BIAS_MAX, BIAS_MIN, JUNCTION_N, joinProfile, junctionProfile, pnJunction } from '../engine.js';
 import { batteryScene, drawBattery } from '../battery.js';
-import { energyAxis, frame, readsAsNumber, screenMapper, text, textWidth } from '../draw.js';
+import { energyAxis, frame, screenMapper, text, textWidth } from '../draw.js';
 import { drawGuides, drawJunction, drawPlot, JUNCTION_E_RANGE, junctionGeometry, junctionScene, plotScene } from '../junction-draw.js';
 import { drawBandEdgeLabels } from '../slab-draw.js';
 import { drawRow, drawRowLegend, rowGeometry, rowLegendLines, rowScene } from '../real-space-row.js';
