@@ -7,6 +7,10 @@ import { TOOLS as TOOL_LIST } from '../../framework/v1/tool-list.js';
 // Display text meets the floor: at 1366×768 and at the Tool's minimum Display width, no visible
 // text in the Display area, DOM or canvas, is under 12 px (the token is 13 px), except exempt
 // artwork marked `data-fw-artwork`. Activities are checked in every Part at 1366×768.
+// At a narrow frame, 683×768 (half a laptop screen), every Tool and Mode and every listed Activity
+// Part is also checked: the Controls are in the Controls bar (ticket 16) wherever the layout has
+// one, the Display, with every group closed, still holds its content, and its text meets the floor
+// wherever the Display is still at least the Tool's minimum width.
 
 const TOOLS = TOOL_LIST.map((t) => t.id);
 
@@ -30,6 +34,22 @@ const ACTIVITIES = [
 const smallText = async (page) => (await displayTexts(page))
   .filter((t) => t.px < TEXT_FLOOR)
   .map((t) => `${t.px} px ${t.where}: ${JSON.stringify(t.text)}`);
+
+const NARROW = { width: 683, height: 768 };
+
+/** At 683 px the Display beside a Controls column would be under every Tool's minDisplayWidth
+ *  (the 480 px default, least squares' 760, vernier's 1000), so every layout but banner stacks. */
+async function expectNarrowForm(page, where) {
+  const app = page.locator('.fw-app');
+  const banner = await app.evaluate((e) => e.classList.contains('fw-layout-banner'));
+  if (banner) {
+    await expect(app, `${where}: banner has no Controls bar`).not.toHaveAttribute('data-tool-form', /./);
+    return;
+  }
+  await expect(app, `${where}: Controls stacked`).toHaveAttribute('data-tool-form', 'stacked');
+  await expect(page.locator('.fw-tabpanel:visible').getByRole('group', { name: 'Controls', exact: true }),
+    `${where}: Controls bar`).toBeVisible();
+}
 
 const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
@@ -75,6 +95,17 @@ for (const tool of TOOLS) {
       await settle(page);
       expect(await overflow(page), `${mode} at a ${min} px Display`).toBeLessThanOrEqual(0);
       expect(await smallText(page), `${mode} at a ${min} px Display: text under ${TEXT_FLOOR} px`).toEqual([]);
+
+      await page.setViewportSize(NARROW);
+      await settle(page);
+      await expectNarrowForm(page, `${mode} at 683×768`);
+      expect(await overflow(page), `${mode} at 683×768`).toBeLessThanOrEqual(0);
+      // The floor holds down to the Tool's minimum Display width (above); bench-scope (banner) and
+      // vernier keep a Display under theirs at 683 px whatever the Controls do.
+      const narrowWidth = await page.locator('.fw-displays:visible').evaluate((e) => e.getBoundingClientRect().width);
+      if (narrowWidth >= min) {
+        expect(await smallText(page), `${mode} at 683×768: Display text under ${TEXT_FLOOR} px`).toEqual([]);
+      }
     }
     // Bench-scope's other skin draws its screen readouts at its own native size.
     if (tool === 'bench-scope') {
@@ -103,6 +134,23 @@ for (const url of ACTIVITIES) {
       if (tab !== null) await headerTabs(page).nth(tab).click();
       const part = tab === null ? url : `${url} / ${await headerTabs(page).nth(tab).textContent()}`;
       await settle(page);
+      expect(await overflow(page), `${part}: Display scrolls inside itself`).toBeLessThanOrEqual(0);
+      expect(await smallText(page), `${part}: Display text under ${TEXT_FLOOR} px`).toEqual([]);
+    }
+  });
+
+  test(`${url}: at 683×768 every Part has its Controls bar, its Display holds its content and its text meets the floor`, async ({ page }) => {
+    await page.setViewportSize(NARROW);
+    await installCanvasTextRecorder(page);
+    await page.goto(url);
+    await page.waitForFunction(() => window.activityHost);
+    await page.getByRole('textbox', { name: 'Your name' }).fill('Ada Lovelace');
+    await page.getByRole('button', { name: 'Start' }).click();
+    for (const tab of await modeTabs(page)) {
+      if (tab !== null) await headerTabs(page).nth(tab).click();
+      const part = tab === null ? url : `${url} / Part ${tab + 1}`;
+      await settle(page);
+      await expectNarrowForm(page, part);
       expect(await overflow(page), `${part}: Display scrolls inside itself`).toBeLessThanOrEqual(0);
       expect(await smallText(page), `${part}: Display text under ${TEXT_FLOOR} px`).toEqual([]);
     }

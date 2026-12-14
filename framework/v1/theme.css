@@ -232,11 +232,14 @@ html.fw-root, html.fw-root body {
 .fw-dpane[data-hidden] { visibility: hidden; }
 
 /* ── Tool layout: Controls column left, Displays right ── */
+/* The Controls column's width. A Tool may widen it on its root (electrostatics: 270 px);
+   createFrame (tool-host.js) reads it, as the shown Tool sees it, to decide the Tool form. */
+.fw-app { --fw-controls-column: 250px; }
 .fw-tool {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 250px minmax(0, 1fr);
+  grid-template-columns: var(--fw-controls-column) minmax(0, 1fr);
 }
 .fw-controls {
   border-right: 2px solid var(--fw-border-dk);
@@ -582,6 +585,48 @@ html.fw-root, html.fw-root body {
   .fw-layout-side[data-side-form="drawer"] .fw-part-tasks[data-drawer="open"] .fw-tasks { animation: fw-drawer-in 0.15s ease-out; }
 }
 @keyframes fw-drawer-in { from { transform: translateX(24px); opacity: 0; } }
+
+/* The Controls bar: data-tool-form="stacked" on .fw-app (createFrame, tool-host.js), set in every
+   layout but banner when the Display beside the Controls column would be narrower than the Tool's
+   minDisplayWidth. The bar (controls-bar.js) is a row above the Display naming each group of
+   Controls; open groups lie over the top of the Display in a wrapping grid, so the Display never
+   resizes. In the beside form the bar is not shown and the Controls column is unchanged. */
+.fw-controls-bar { display: none; }
+.fw-app[data-tool-form="stacked"] .fw-tool { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.fw-app[data-tool-form="stacked"] .fw-tool > .fw-controls-bar:not([hidden]) {
+  grid-area: 1 / 1; display: flex; flex-wrap: wrap; align-items: stretch; column-gap: 2px;
+  min-height: 40px; min-width: 0; padding: 0 10px 0 6px;
+  background: var(--fw-surface); border-bottom: 2px solid var(--fw-border-dk);
+}
+.fw-app[data-tool-form="stacked"] .fw-tool > .fw-displays { grid-area: 2 / 1; }
+.fw-app[data-tool-form="stacked"] .fw-tool > .fw-controls {
+  grid-area: 2 / 1; align-self: start; justify-self: center; position: relative; z-index: 4;
+  width: 100%; max-width: var(--fw-display-max, none); max-height: 65%; overflow-y: auto;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-items: start;
+  border-right: none; border-bottom: 2px solid var(--fw-border-dk);
+  box-shadow: 0 6px 14px rgba(26, 16, 8, 0.2);
+}
+.fw-app[data-tool-form="stacked"] .fw-tool:not([data-controls-open]) > .fw-controls,
+.fw-app[data-tool-form="stacked"] .fw-tool > .fw-controls > .fw-section:not([data-open]) { display: none; }
+.fw-app[data-tool-form="stacked"] .fw-tool > .fw-controls > .fw-section { border-bottom: 1px solid var(--fw-border); }
+.fw-controls-all {
+  flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 4px; margin-right: 6px;
+  border: none; border-right: 1px solid var(--fw-border); background: none;
+  color: var(--fw-text); font: 16px var(--fw-font); cursor: pointer;
+}
+.fw-controls-chevron { color: var(--fw-blue); }
+.fw-controls-count { font-size: 13px; color: var(--fw-text-dim); }
+.fw-controls-count:empty { display: none; }
+/* A group's name, set like its section label; open, marked like a selected Display tab. Names
+   wrap onto another line when they don't fit; they never scroll sideways. */
+.fw-controls-group {
+  flex: none; max-width: 100%; min-height: 38px; padding: 3px 10px 0; border: 0; border-bottom: 3px solid transparent;
+  background: none; font: 11px var(--fw-font); letter-spacing: 0.16em; text-transform: uppercase; text-align: left;
+  color: var(--fw-text-dim); cursor: pointer;
+}
+.fw-controls-all:hover, .fw-controls-group:hover { color: var(--fw-blue); }
+.fw-controls-all:focus-visible, .fw-controls-group:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: -3px; }
+.fw-controls-group[aria-pressed="true"] { color: var(--fw-text); font-weight: 600; border-bottom-color: var(--fw-blue); }
 
 /* banner */
 .fw-layout-banner .fw-part-tasks { order: -1; max-height: none; border-top: none; border-bottom: 2px solid var(--fw-border-dk); }

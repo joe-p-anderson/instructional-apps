@@ -1,7 +1,7 @@
 /* Electrostatics Tool: styles for its custom Controls and square plot, on top of the v1 theme.
    Linked inside each instance's root (plot.js toolStyles()); every rule is scoped to .es-tool. */
 
-.es-tool { grid-template-columns: 270px minmax(0, 1fr); }
+.es-tool { --fw-controls-column: 270px; }
 /* A pad (controls.js) is a kit handle wrapping its canvas: focusable, dragged without scrolling. */
 .es-tool .es-pad { position: relative; flex-shrink: 0; width: fit-content; cursor: crosshair; touch-action: none; }
 .es-tool .es-pad canvas { display: block; }

@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
   Test fixture: the oscilloscope and its phase-period-amplitude Activity under any panel layout.
-  ?layout=side|strip|banner  &page=activity|standalone (default activity)  &max=<maxDisplayWidth px>.
+  ?layout=side|strip|banner  &page=activity|standalone (default activity)  &max=<maxDisplayWidth px>
+  &hide=<Control ids, comma-separated>: Task 1.1 hides them instead of showing them, and Task 1.2 shows them.
   The layout is fixed per Tool, so this page makes a copy of the Tool that declares the asked one.
 -->
 <html lang="en">
@@ -20,6 +21,13 @@
   import { mountStandalone } from '../../../framework/v1/tool-host.js';
 
   const params = new URLSearchParams(location.search);
+  if (params.has('hide')) {
+    const ids = params.get('hide').split(',');
+    const [first, second] = activity.parts[0].tasks;
+    first.show = (first.show ?? []).filter((id) => !ids.includes(id));
+    first.hide = [...(first.hide ?? []), ...ids];
+    second.show = [...(second.show ?? []), ...ids];
+  }
   const tool = { ...oscilloscope, layout: params.get('layout') ?? 'side' };
   if (params.has('max')) tool.maxDisplayWidth = Number(params.get('max'));
   const app = document.getElementById('app');

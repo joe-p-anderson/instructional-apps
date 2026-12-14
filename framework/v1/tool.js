@@ -28,8 +28,10 @@
 // layout (optional, one of LAYOUTS, default the first) is the Tool's panel layout, fixed per
 // Tool. What each layout looks like: framework/v1/README.md, "Panel layouts".
 // minDisplayWidth (optional, a positive number of CSS pixels, default 480) is the narrowest the
-// Display may get in the `side` layout: in an Activity, when the Tasks column would leave the
-// Display narrower, the Tasks move into the Task drawer. The other layouts ignore it.
+// Display may get beside the page's columns, in the `side` and `strip` layouts: in an Activity's
+// `side` layout the Tasks first move into the Task drawer when the Tasks column would leave the
+// Display narrower; then, in Standalone mode and Activities alike, the Controls move into the
+// Controls bar when the Controls column would. `banner` ignores it.
 // maxDisplayWidth (optional, a positive number of CSS pixels, at least minDisplayWidth; unset
 // means unlimited) is the widest the Display gets, in every layout: past it the Display centres
 // in its region. Declare one where a drawing degrades when stretched.

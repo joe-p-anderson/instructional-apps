@@ -19,7 +19,9 @@
 //   When the last Task of the Activity passes, a completion dialog (native <dialog>) opens once
 //   per Run (runner.completionShown, saved with the Run); whenever the Run is complete the header's
 //   Download button takes the primary style and reads "Activity complete · Download Report".
-//   In the side layout the Tasks take the Task drawer form when the frame says so (createFrame).
+//   In the side layout the Tasks take the Task drawer form when the frame says so (createFrame),
+//   and in every layout but banner each Part's Tool gets a Controls bar (controls-bar.js), shown
+//   when the frame says the Controls are stacked.
 //   [PREVIEW_START] (runner/preview.js) is the editor preview's start Task, passed to the runner
 //   as is; the Run then opens on that Task's Part. No Activity page passes it.
 //   Returns { tool, runner, instances: { [partId]: ToolInstance }, select(partId), render(), activePart }.
@@ -32,6 +34,7 @@ import { downloadText } from './export.js';
 import { createRunner } from './runner/index.js';
 import { PREVIEW_START } from './runner/preview.js';
 import { reportFilename } from './report.js';
+import { controlsBar } from './controls-bar.js';
 import { createFrame, createTabs, printItem, saveStatus } from './tool-host.js';
 import { defineTool } from './tool.js';
 import { h } from './ui-kit.js';
@@ -58,6 +61,7 @@ export function mountActivity(definition, activity, root, options = {}) {
   activity.parts.forEach((part, p) => {
     const panel = tabs.panels[part.id];
     host.instances[part.id] = tool.mount(panel, part.mode, part.setup);
+    controlsBar(panel);
     views[part.id] = partView(part, p);
     panel.append(views[part.id].el);
     tabs.buttons[part.id].append(views[part.id].badgeText, views[part.id].badge);
@@ -67,7 +71,8 @@ export function mountActivity(definition, activity, root, options = {}) {
     panel.addEventListener('focusin', outside);
   });
 
-  // Side layout: the Tasks column or the Task drawer (createFrame decides). Same DOM, restyled.
+  // Side layout: the Tasks column or the Task drawer; every layout but banner: the Controls column
+  // or the Controls bar (createFrame decides). Same DOM, restyled.
   frame.onFormChange(() => {
     for (const view of Object.values(views)) { view.drawer.close(); view.drawer.update(); }
     host.instances[host.activePart]?.resize?.();
