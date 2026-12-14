@@ -76,7 +76,7 @@ export function mountActivity(definition, activity, root, options = {}) {
     ...(previewStart ? { [PREVIEW_START]: previewStart } : {}) });
   host.select = tabs.select;
 
-  // ── Autosave: the whole Run after every Start, Submit and Tool State change ──
+  // ── Autosave: the whole Run after every Start, Submit, Tool State change and Log change ──
   // storage: null turns autosave (and its status) off; left out, it is localStorage, and a
   // browser without one gets the "Not saved" warning.
   const autosaveOn = storage !== null;
@@ -86,7 +86,10 @@ export function mountActivity(definition, activity, root, options = {}) {
   const autosave = () => { if (host.runner.run) reportSave(store.save(host.runner.save())); };
   let restored = false;
   try { restored = host.runner.restore(store.load()); } catch { /* unusable save: new Run */ }
-  for (const instance of Object.values(host.instances)) instance.state.onChange(autosave);
+  for (const instance of Object.values(host.instances)) {
+    instance.state.onChange(autosave);
+    instance.log?.onChange(autosave);
+  }
 
   // ── Name gate: the Part tabs stay hidden until a name starts the Run ──
   const student = h('div', { class: 'fw-student', role: 'note', 'aria-label': 'Student', hidden: true });

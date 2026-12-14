@@ -18,6 +18,13 @@
 //   reached storage and false when it didn't (no storage, a private window, blocked storage
 //   or a full quota), so the caller can show the save status. No method ever throws.
 //   browserStorage() -> localStorage, or null where it is unavailable.
+//
+// An instance's saved form in Standalone mode (ADR 0006):
+//   savedInstance(instance)          -> serialize() for a Tool with no Log, or
+//                                       { serialized: serialize(), log: log.entries() } for one with a Log
+//   restoreInstance(instance, saved) -> puts both back; a save from before the Tool had a Log
+//                                       (a bare serialize()) restores the State and leaves the Log
+//   The share link carries serialize() alone, never the Log.
 
 export function browserStorage() {
   try { return globalThis.localStorage ?? null; } catch { return null; }
@@ -59,6 +66,22 @@ export function createStore(key, storage) {
       try { storage?.removeItem(key); } catch { /* nothing to clear */ }
     },
   };
+}
+
+export function savedInstance(instance) {
+  const serialized = instance.serialize();
+  return instance.log ? { serialized, log: instance.log.entries() } : serialized;
+}
+
+export function restoreInstance(instance, saved) {
+  const withLog = instance.log && isWithLog(saved);
+  instance.restore(withLog ? saved.serialized : saved);
+  if (withLog) instance.log.restore(saved.log);
+}
+
+function isWithLog(saved) {
+  return !!saved && typeof saved === 'object' && Array.isArray(saved.log)
+    && Object.keys(saved).every((k) => k === 'serialized' || k === 'log');
 }
 
 export function shareHash(value) {

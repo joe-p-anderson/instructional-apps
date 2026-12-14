@@ -21,9 +21,13 @@
 // calls fail(message, path), where path leads from the Condition to the field at fault (such
 // as ['conditions', 1, 'target']); fail may throw to stop at the first problem.
 //
-// A Condition type is an evaluator (condition, state, info, { evaluate }) => { pass, feedback? },
+// A Condition type is an evaluator (condition, state, info, { evaluate, log? }) => { pass, feedback? },
 // where info maps State names to { label, unit } and evaluate(condition) judges a
-// nested Condition against the same State and registry (one result per component).
+// nested Condition against the same State, Log and registry (one result per component).
+// An evaluator marked `readsLog = true` reads the Tool's Log (ADR 0006): its context also has
+// log, the Log's entries (an empty list when the Tool has none). No other evaluator, built-in
+// types and State expressions included, ever sees the Log. readsLog(condition, registry) says
+// whether any component of a Condition, at any depth, is such a type.
 
 import { isExpression, parseProblem, workOut } from '../expression.js';
 
@@ -100,14 +104,30 @@ export function createConditionRegistry(...extensions) {
   return Object.freeze(Object.assign({}, builtinConditionTypes, ...extensions.filter(Boolean)));
 }
 
-// Evaluate a Condition against a State snapshot; returns one result per component.
-export function evaluateCondition(condition, state, { info = {}, registry = builtinConditionTypes } = {}) {
+// Evaluate a Condition against a State snapshot (and the Log's entries, for types that read
+// it); returns one result per component.
+export function evaluateCondition(condition, state, { info = {}, registry = builtinConditionTypes, log } = {}) {
   const components = Array.isArray(condition) ? condition : [condition];
-  const context = { evaluate: (inner) => evaluateCondition(inner, state, { info, registry }) };
+  const evaluate = (inner) => evaluateCondition(inner, state, { info, registry, log });
   return components.map((c) => {
-    const outcome = typeof c === 'function' ? normalize(c(state, info)) : normalize(evaluator(c, registry)(c, state, info, context));
+    let outcome;
+    if (typeof c === 'function') outcome = normalize(c(state, info));
+    else {
+      const fn = evaluator(c, registry);
+      outcome = normalize(fn(c, state, info, fn.readsLog === true ? { evaluate, log: structuredClone(log ?? []) } : { evaluate }));
+    }
     return { kind: 'condition', pass: outcome.pass, feedback: outcome.pass ? null : outcome.feedback ?? 'Condition not met' };
   });
+}
+
+// True when any component of the Condition, at any depth (anyOf included), is a registered
+// type that reads the Log.
+export function readsLog(condition, registry = builtinConditionTypes) {
+  if (Array.isArray(condition)) return condition.some((c) => readsLog(c, registry));
+  if (!condition || typeof condition !== 'object') return false;
+  const type = condition.type ?? ('equals' in condition ? 'equals' : 'tolerance');
+  if (type === 'anyOf') return Array.isArray(condition.conditions) && condition.conditions.some((c) => readsLog(c, registry));
+  return registry[type]?.readsLog === true;
 }
 
 function evaluator(c, registry) {

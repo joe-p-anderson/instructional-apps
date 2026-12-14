@@ -1,7 +1,9 @@
 // A stub Tool instance that follows the spec's Tool contract:
 // State (named values with label + unit, plain snapshot), change notification,
 // a Control registry (get/set/lock/unlock/show/hide) and Displays with snapshot.
-export function stubTool({ state = {}, controls = [], displays = ['plot'] } = {}) {
+// With `log` ({ [field]: { label, unit } }), the instance also has a Log (instance.log);
+// addEntry(entry) is the test-only way to log a measurement.
+export function stubTool({ state = {}, controls = [], displays = ['plot'], log } = {}) {
   const values = {};
   const meta = {};
   for (const [name, def] of Object.entries(state)) {
@@ -28,7 +30,7 @@ export function stubTool({ state = {}, controls = [], displays = ['plot'] } = {}
     });
   }
 
-  return {
+  const instance = {
     state: {
       snapshot: () => ({ ...values }),
       describe: () => structuredClone(meta),
@@ -44,4 +46,20 @@ export function stubTool({ state = {}, controls = [], displays = ['plot'] } = {}
     // test-only: simulate the student moving the simulation
     setState(patch) { Object.assign(values, patch); emit(); },
   };
+  if (log) {
+    let entries = [];
+    const logListeners = new Set();
+    const logChanged = () => logListeners.forEach((fn) => fn());
+    instance.log = {
+      entries: () => structuredClone(entries),
+      describe: () => structuredClone(log),
+      onChange: (fn) => { logListeners.add(fn); return () => logListeners.delete(fn); },
+      restore(saved) {
+        entries = (Array.isArray(saved) ? saved : []).filter((e) => e && typeof e === 'object').map((e) => structuredClone(e));
+        logChanged();
+      },
+    };
+    instance.addEntry = (entry) => { entries.push(structuredClone(entry)); logChanged(); };
+  }
+  return instance;
 }

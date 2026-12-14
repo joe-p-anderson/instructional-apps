@@ -6,14 +6,16 @@
 //   runner.task(partId, taskId)   // status, misses, hint, answers (to show), attempts
 //   runner.draft(partId, taskId, answers) // keep unsubmitted Question answers (saved with the Run)
 //   runner.submit(partId, taskId, answers?) // judge State + Question answers; returns the Attempt
-//                                 //   (plus its hint). A Submit whose State and answers deep-equal
-//                                 //   the Task's last Attempt, when that Attempt missed, is refused:
+//                                 //   (plus its hint). A Submit whose State and answers (and Log,
+//                                 //   for a Task that reads it) deep-equal the Task's last
+//                                 //   Attempt, when that Attempt missed, is refused:
 //                                 //   it returns { refused: true, reason: 'unchanged',
 //                                 //   feedback: 'Nothing changed since your last try', hint } and
 //                                 //   records nothing (no Attempt, draft kept, Hint no closer).
 //                                 //   Only the last Attempt counts, so A, B, A records three.
 //   runner.score()                // points earned/possible per Task, Part and total (see scoring.js)
-//   runner.save()                 // JSON-able Run: name, fingerprint, Attempts, drafts, per-Part Tool State
+//   runner.save()                 // JSON-able Run: name, fingerprint, Attempts, drafts, per-Part
+//                                 //   Tool State (serialize()) and Log (log.entries())
 //   runner.restore(saved)         // resume a saved Run in a fresh runner; Attempts for Task ids
 //                                 //   that no longer exist are dropped. Returns false if unusable.
 //   runner.complete               // true once every Task in every Part has passed
@@ -24,8 +26,11 @@
 //                                 //   (save() after this to persist them)
 //
 // Each Part has its own Tool instance (Tool contract: state.snapshot/describe/onChange,
-// controls.get(id) with get/set/lock/unlock/show/hide, displays[].snapshot).
-import { createConditionRegistry } from './conditions.js';
+// controls.get(id) with get/set/lock/unlock/show/hide, displays[].snapshot, optional log).
+// A Task "reads the Log" when its Condition has a registered type marked readsLog
+// (conditions.js): its Attempts then carry `log`, the Log's entries at Submit, and the Condition
+// is judged and rescored against that copy. Other Attempts carry no Log.
+import { createConditionRegistry, readsLog } from './conditions.js';
 import { canonicalJSON, createFingerprint, sealReport, REPORT_FORMAT_VERSION, FRAMEWORK_VERSION } from '../report.js';
 import { validateActivity } from './activity.js';
 import { judgeTask, scoreActivity } from './scoring.js';
@@ -33,7 +38,7 @@ import { decodeActivity, decodeHint } from './keys.js';
 import { isGraded } from './questions.js';
 import { PREVIEW_START } from './preview.js';
 
-export { builtinConditionTypes, createConditionRegistry, evaluateCondition, validateCondition } from './conditions.js';
+export { builtinConditionTypes, createConditionRegistry, evaluateCondition, readsLog, validateCondition } from './conditions.js';
 export { validateActivity, activityProblems } from './activity.js';
 export { evaluateQuestions } from './questions.js';
 export { judgeTask, scoreActivity } from './scoring.js';
@@ -219,6 +224,8 @@ export function createRunner(definition, options = {}) {
           title: part.title ?? '',
           earned: scored.parts[p].earned,
           possible: scored.parts[p].possible,
+          // The Part's Log as it stands at download, once (not per Attempt).
+          ...(tools[part.id].log ? { log: { fields: tools[part.id].log.describe(), entries: tools[part.id].log.entries() } } : {}),
           tasks: part.tasks.map((task, t) => ({
             id: task.id,
             title: task.title ?? '',
@@ -239,6 +246,7 @@ export function createRunner(definition, options = {}) {
         completionShown,
         parts: Object.fromEntries(activity.parts.map((part) => [part.id, {
           state: tools[part.id].serialize?.() ?? null,
+          ...(tools[part.id].log ? { log: tools[part.id].log.entries() } : {}),
           attempts: Object.fromEntries(part.tasks.map((task) => [task.id,
             structuredClone(progress.get(part.id).get(task.id).attempts)])),
           drafts: Object.fromEntries(part.tasks
@@ -259,6 +267,9 @@ export function createRunner(definition, options = {}) {
         if (!savedPart) continue;
         if (savedPart.state != null) {
           try { tools[part.id].restore?.(savedPart.state); } catch { /* keep the Setup */ }
+        }
+        if (Array.isArray(savedPart.log) && tools[part.id].log) {
+          try { tools[part.id].log.restore(savedPart.log); } catch { /* keep an empty Log */ }
         }
         for (const task of part.tasks) {
           const record = progress.get(part.id).get(task.id);
@@ -286,15 +297,17 @@ export function createRunner(definition, options = {}) {
 
       const tool = tools[part.id];
       const state = tool.state.snapshot();
+      const log = readsLog(task.condition, registry) ? tool.log?.entries() ?? [] : undefined;
       const record = progress.get(part.id).get(task.id);
-      if (repeatsLastMiss(record, state, answers)) {
+      if (repeatsLastMiss(record, state, answers, log)) {
         return { refused: true, reason: 'unchanged', feedback: UNCHANGED_FEEDBACK, hint: hintFor(task, record) };
       }
-      const { results, passed } = judgeTask(task, state, answers, { info: tool.state.describe(), registry });
+      const { results, passed } = judgeTask(task, state, answers, { info: tool.state.describe(), registry, log });
       const attempt = {
         at: clock().toISOString(),
         state,
         answers: structuredClone(answers),
+        ...(log ? { log: structuredClone(log) } : {}),
         results,
         passed,
       };
@@ -313,14 +326,15 @@ export function createRunner(definition, options = {}) {
 
 export const UNCHANGED_FEEDBACK = 'Nothing changed since your last try';
 
-// True when the State and answers deep-equal the Task's last Attempt and that
-// Attempt missed. Compared in the Report checksum's canonical form, so key order
-// doesn't matter; snapshot images are not part of State or answers.
-function repeatsLastMiss(record, state, answers) {
+// True when the State and answers (and the Log, given for a Task that reads it) deep-equal
+// the Task's last Attempt and that Attempt missed. Compared in the Report checksum's
+// canonical form, so key order doesn't matter; snapshot images are not part of State or answers.
+function repeatsLastMiss(record, state, answers, log) {
   const last = record.attempts.at(-1);
   if (!last || last.passed) return false;
   return canonicalJSON(last.state) === canonicalJSON(state)
-    && canonicalJSON(last.answers ?? {}) === canonicalJSON(answers);
+    && canonicalJSON(last.answers ?? {}) === canonicalJSON(answers)
+    && (log === undefined || canonicalJSON(last.log ?? []) === canonicalJSON(log));
 }
 
 const missesOf = (record) => record.attempts.filter((a) => !a.passed).length;

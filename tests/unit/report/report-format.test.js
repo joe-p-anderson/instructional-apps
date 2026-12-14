@@ -49,3 +49,13 @@ test('fingerprints are random 32-hex-character strings', () => {
   assert.match(a, /^[0-9a-f]{32}$/);
   assert.notEqual(a, createFingerprint());
 });
+
+test('a Report from framework 1.1.0, with no Log fields, still opens and verifies', () => {
+  const old = sealReport({ ...body, frameworkVersion: '1.1.0', parts: [{ id: 'p1', title: 'Part', earned: 1, possible: 1,
+    tasks: [{ id: 't', title: 'T', passed: true, earned: 1, possible: 1, points: 1, questions: [],
+      attempts: [{ at: '2026-11-24T11:00:00.000Z', state: { x: 1 }, answers: {}, results: [], passed: true }] }] }] });
+  const { report, checksumOk } = readReport(JSON.stringify(old));
+  assert.equal(checksumOk, true);
+  assert.equal(report.frameworkVersion, '1.1.0');
+  assert.equal('log' in report.parts[0], false);
+});

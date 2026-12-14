@@ -6,17 +6,21 @@
 //
 //   {
 //     formatVersion: 1,
-//     frameworkVersion: '1.1.0',      // the runner that wrote it (1.1.0 added expected)
+//     frameworkVersion: '1.2.0',      // the runner that wrote it (1.1.0 added expected,
+//                                       // 1.2.0 the Log)
 //     activity: { id, version, title, course },
 //     student: { name },
 //     fingerprint,                      // Run fingerprint (createFingerprint)
 //     startedAt, downloadedAt,          // ISO timestamps
 //     earned, possible,                 // points in total
 //     parts: [{ id, title, earned, possible,
+//       log?: { fields, entries },      // the Part's Log at download, when its Tool has one
 //       tasks: [{ id, title, passed, earned, possible,
 //         points,                       // the Task's own points, as defined
 //         questions: [{ id, graded, points }],   // each Question's points (no answer keys)
 //         attempts: [{ at, state, answers, results, passed,   // results: see below
+//                      log?,            // the Log's entries at Submit, only for a Task whose
+//                                       // Condition reads the Log
 //                      snapshots?: [{ display, png }] }] }] }],   // snapshots on passing Attempts only
 //     checksum,                         // over everything above (checksumOf)
 //   }
@@ -26,11 +30,17 @@
 // Question was judged against, from a number or a State expression. It is optional, so a
 // Report without it is still format version 1.
 //
+// The Log (since framework 1.2.0, ADR 0006): a Part's log.fields is the Tool's log.describe(),
+// { [field]: { label, unit } }, and its entries are plain objects of those fields, each a
+// number, boolean or string, or a list of numbers. Both log fields are optional, so a Report
+// without them (from 1.1.0 or a Tool with no Log) is still format version 1. The checksum
+// covers them like every other field.
+//
 // The checksum only deters hand-editing (ADR 0001): its key ships in the client.
 // Readers must recompute scores from the Attempts rather than trust the stored points.
 
 export const REPORT_FORMAT_VERSION = 1;
-export const FRAMEWORK_VERSION = '1.1.0';
+export const FRAMEWORK_VERSION = '1.2.0';
 
 const CHECKSUM_KEY = 'instructional-apps/report/v1';
 

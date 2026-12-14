@@ -1,10 +1,11 @@
 // Judging and scoring, shared by the runner and (later) the Report Viewer.
 //
-// Scores are recomputed from each Attempt's recorded State and answers
-// against the Activity definition; stored results and totals are never trusted.
+// Scores are recomputed from each Attempt's recorded State and answers (and its copy of the
+// Log, for a Task whose Condition reads the Log) against the Activity definition; stored
+// results and totals are never trusted.
 //
 //   scoreActivity(activity, attempts, { conditionTypes? })
-//     attempts: { [partId]: { [taskId]: [{ state, answers }, ...] } }
+//     attempts: { [partId]: { [taskId]: [{ state, answers, log? }, ...] } }
 //     returns { earned, possible, parts: [{ id, earned, possible,
 //               tasks: [{ id, passed, earned, possible }] }] }
 //
@@ -17,8 +18,9 @@ import { evaluateQuestions, isGraded } from './questions.js';
 import { decodeActivity } from './keys.js';
 
 // Judge one Submit of a Task: the Condition (if any) and its Questions.
-export function judgeTask(task, state, answers = {}, { info = {}, registry } = {}) {
-  const results = task.condition ? evaluateCondition(task.condition, state, { info, registry }) : [];
+// log: the Log's entries, seen only by Condition types that read the Log.
+export function judgeTask(task, state, answers = {}, { info = {}, registry, log } = {}) {
+  const results = task.condition ? evaluateCondition(task.condition, state, { info, registry, log }) : [];
   results.push(...evaluateQuestions(task.questions, answers, state));
   return { results, passed: results.every((r) => r.pass !== false) };
 }
@@ -36,7 +38,7 @@ export function scoreActivity(definition, attempts = {}, { conditionTypes } = {}
 function scoreTask(task, attempts, registry) {
   const judged = attempts.map((a) => {
     const answers = a?.answers ?? {};
-    return { answers, ...safeJudge(task, a?.state ?? {}, answers, registry) };
+    return { answers, ...safeJudge(task, a?.state ?? {}, answers, registry, a?.log) };
   });
   const questions = (task.questions ?? []).map((q) => ({ id: q.id, graded: isGraded(q), points: q.points ?? 0 }));
   return { id: task.id, ...earnedFromResults({ points: task.points ?? 0, questions }, judged) };
@@ -62,9 +64,9 @@ export function earnedFromResults(task, attempts) {
 }
 
 // A recorded State that no longer fits the Condition (e.g. a missing name) is a miss.
-function safeJudge(task, state, answers, registry) {
+function safeJudge(task, state, answers, registry, log) {
   try {
-    return judgeTask(task, state, answers, { registry });
+    return judgeTask(task, state, answers, { registry, log });
   } catch {
     return { results: evaluateQuestions(task.questions, answers, state), passed: false };
   }

@@ -5,9 +5,10 @@
 //   The header shows the Tool's title only; its ⋯ menu holds Copy share link and Print.
 //   setups: optional { [modeId]: Setup } passed to each mount.
 //   storage: Storage-like object for autosave (default localStorage; null disables it).
-//   Each Mode's State autosaves on every change and restores on load (persistence.js); the
-//   header shows the save status (saveStatus).
-//   A `#s=` share link in the URL restores that Mode's State and opens its tab.
+//   Each Mode's State, and its Log when the Tool has one, autosaves on every change and
+//   restores on load (persistence.js savedInstance); the header shows the save status (saveStatus).
+//   A `#s=` share link in the URL restores that Mode's State (serialize() alone, never the Log)
+//   and opens its tab.
 //   Returns { instances, modes, activeMode, select(modeId), shareLink() } where instances[i]
 //   belongs to modes[i].
 //
@@ -16,7 +17,7 @@
 
 import { defineTool, DEFAULT_MIN_DISPLAY_WIDTH, LAYOUTS } from './tool.js';
 import { h, menuButton } from './ui-kit.js';
-import { browserStorage, standaloneStore, shareHash, readShareHash } from './persistence.js';
+import { browserStorage, standaloneStore, shareHash, readShareHash, savedInstance, restoreInstance } from './persistence.js';
 
 /**
  * Single-row header + panel area, laid out by the Tool's panel layout (tool.js): .fw-app gets
@@ -207,10 +208,16 @@ export function mountStandalone(definition, root, { setups = {}, storage } = {})
     for (const id of instance.controls.ids()) { const c = instance.controls.get(id); c.show(); c.unlock(); }
     const store = standaloneStore(tool.id, mode.id, storage);
     const fromLink = shared?.mode === mode.id;
-    const saved = fromLink ? shared.state : store.load();
-    if (saved) { try { instance.restore(saved); } catch { /* unusable save: keep the Setup */ } }
-    if (fromLink) store.save(instance.serialize());
-    instance.state.onChange(() => report(store.save(instance.serialize())));
+    if (fromLink) {
+      try { instance.restore(shared.state); } catch { /* unusable link: keep the Setup */ }
+      store.save(savedInstance(instance));
+    } else {
+      const saved = store.load();
+      if (saved) { try { restoreInstance(instance, saved); } catch { /* unusable save: keep the Setup */ } }
+    }
+    const save = () => report(store.save(savedInstance(instance)));
+    instance.state.onChange(save);
+    instance.log?.onChange(save);
     host.instances.push(instance);
   }
   frame.menu.add(shareItem(frame, shareLink));

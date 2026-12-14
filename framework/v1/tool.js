@@ -42,6 +42,9 @@
 //   state.snapshot()              { [name]: number|boolean|string }  plain snapshot, safe to JSON
 //   state.describe()              { [name]: { label, unit } }  description of each State value
 //   state.onChange(fn) -> unsub   fn(snapshot) fires whenever the State changes
+//                                 State values are single values, never lists: what the
+//                                 student has logged goes in the Log (ADR 0006)
+//   log             (optional)    the instance's Log, at most one (see "Log" below)
 //   controls.get(id) -> Control   registry keyed by Control id (see controlRegistry in control.js)
 //   controls.ids() -> string[]
 //   displays                      Display[]
@@ -49,6 +52,18 @@
 //   restore(saved)                put the instance back into a serialized State (fires onChange)
 //   resize()        (optional)    re-layout after the container became visible or changed size
 //   destroy()       (optional)    remove listeners and DOM
+//
+// Log (optional): the Tool's ordered record of what the student has measured, one entry per
+// measurement. Each entry is a plain object of described fields; a field holds a single value
+// (number, boolean or string) or a list of numbers. Entries hold only what the student measured
+// or sees, never raw simulation internals.
+//   log.entries()                 JSON-safe copy of the entries, in order
+//   log.describe()                { [field]: { label, unit } }
+//   log.onChange(fn) -> unsub     fn() fires when an entry is added, edited or deleted
+//   log.restore(entries)          replace the Log, ignoring entries the Tool can't read
+// The framework autosaves log.entries() beside serialize() and restores both (Standalone mode
+// and the Run), carries the Log in the Report, and lets only Condition types marked readsLog see
+// it (runner/conditions.js). serialize() stays the Setup, so share links never carry the Log.
 //
 // Control (standard ones come from ui-kit.js; custom ones such as a draggable marker
 // inside a Display just implement the same shape, e.g. via createControl in control.js):

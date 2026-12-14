@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!-- Test fixture: an Activity on the Log fixture Tool (log-tool.js), with the Run saved to localStorage. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Log Activity fixture</title>
+<link rel="stylesheet" href="../../../framework/v1/theme.css">
+</head>
+<body>
+<div id="app"></div>
+<script type="module">
+  import tool from './log-tool.js';
+  import { mountActivity } from '../../../framework/v1/activity-ui.js';
+  const activity = {
+    id: 'log-fixture', version: 1, title: 'Log fixture', course: 'PHY 0000', tool: 'log-fixture',
+    parts: [{ id: 'one', title: 'Part 1: Log', mode: 'main', setup: {}, tasks: [
+      { id: 'a', title: 'Set the level', prompt: 'Set the level to 5.', points: 1,
+        condition: { state: 'level', target: 5, tol: 0.1 } },
+    ] }],
+  };
+  window.activityHost = mountActivity(tool, activity, document.getElementById('app'));
+</script>
+</body>
+</html>

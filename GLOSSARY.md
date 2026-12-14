@@ -61,8 +61,12 @@ A part of a Display that a Task can hide while it asks the student for that quan
 _Avoid_: overlay, reveal, mask
 
 **State**:
-The named values a simulation exposes for tasks to read and record.
+The named values a simulation exposes for tasks to read and record. Each is a single value (a number, a switch or a choice), never a list: what the student has logged lives in the Log.
 _Avoid_: params, sim variables
+
+**Log**:
+A Tool's ordered record of what the student has measured, one entry per measurement taken (e.g. Rutherford's Measurements, Muons' Exposures with their Readings). It is kept apart from State.
+_Avoid_: history, dataset, records
 
 **Condition**:
 A test on the State that a task requires to pass; it judges what the student did in the simulation, not what they wrote.

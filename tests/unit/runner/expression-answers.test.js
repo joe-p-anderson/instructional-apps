@@ -89,13 +89,13 @@ test('scores recompute expression answers from each Attempt\'s recorded State', 
   assert.equal(score({}, 4), 0); // unknown State on replay is a miss
 });
 
-test('a Report records expected values, stays at format version 1, and is written by framework 1.1.0', async () => {
+test('a Report records expected values, stays at format version 1, and is written by framework 1.1.0 or later', async () => {
   const { r, tool } = setup([current]);
   tool.setState({ I: 0.003 });
   r.submit('p1', 't', { I: 4 });
   const report = await r.report();
   assert.equal(report.formatVersion, 1);
-  assert.equal(report.frameworkVersion, '1.1.0');
+  assert.equal(report.frameworkVersion, '1.2.0');
   assert.equal(report.parts[0].tasks[0].attempts[0].results[0].expected, 3);
   assert.equal(verifyReport(report), true);
 });
