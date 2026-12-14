@@ -70,22 +70,10 @@
 .ae-tool .ae-swatch-dashed { background: repeating-linear-gradient(90deg, var(--ae-swatch) 0 7px, transparent 7px 12px); }
 .ae-tool .ae-model-note { margin: 2px 0 8px 28px; font-size: 13px; line-height: 1.35; color: var(--fw-text-dim); }
 
-/* The plot pane (readings.js plotPane): Plot | Readings (n) tabs over two panes that share one
-   grid cell; the hidden pane is only invisible, so the plot canvas keeps its size. Copy CSV sits
-   with its status in the Controls panel. */
+/* The plot pane (readings.js plotPane): Plot | Readings (n) Display tabs (framework displayTabs)
+   over the plot canvas and the readings table. Copy CSV sits with its status in the Controls panel. */
 .ae-tool .ae-plot { display: flex; flex-direction: column; }
-.ae-tool .ae-tabs { flex: none; display: flex; gap: 2px; border-bottom: 1px solid var(--fw-border); background: var(--fw-surface); }
-.ae-tool .ae-tab {
-  border: 0; border-bottom: 3px solid transparent; background: none; padding: 4px 12px; font: inherit;
-  font-size: 14px; color: var(--fw-text-dim); cursor: pointer;
-}
-.ae-tool .ae-tab:hover { color: var(--fw-blue); }
-.ae-tool .ae-tab:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: -3px; }
-.ae-tool .ae-tab[aria-selected="true"] { color: var(--fw-text); border-bottom-color: var(--fw-blue); font-weight: 600; }
-.ae-tool .ae-panes { flex: 1 1 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-.ae-tool .ae-pane { grid-area: 1 / 1; min-height: 0; display: flex; flex-direction: column; }
-.ae-tool .ae-pane[data-hidden] { visibility: hidden; }
-.ae-tool .ae-pane > .ae-canvas { flex: 1 1 0; height: auto; min-height: 0; }
+.ae-tool .ae-plot .ae-canvas { flex: 1 1 0; height: auto; min-height: 0; }
 .ae-tool .ae-readings-box { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; background: var(--fw-surface); }
 .ae-tool .ae-readings-bar { flex: none; display: flex; justify-content: flex-end; padding: 4px 8px; }
 .ae-tool .ae-readings { flex: 1 1 0; min-height: 0; overflow-y: auto; font-size: 13px; }

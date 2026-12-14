@@ -7,7 +7,7 @@ Static ES modules and CSS, served as-is (no build, no install). Breaking changes
 | `tool.js` | **The Tool contract** (documented in its header comment), `defineTool()` validator, `modesOf(modules)` (the `modes` entries for a Tool built from Mode modules), `createEmitter()`. No DOM, so it can be imported from Node. |
 | `tool-list.js` | `TOOLS`: every Tool on the site, `{ id, title }` (the folder `tools/<id>/` and its Standalone page's title). The Activity editor offers these for a new Activity, and the cross-Tool e2e checks run over them; `tests/unit/framework/tool-list.test.js` keeps it in step with `tools/`. No DOM. |
 | `control.js` | `createControl()`: base implementation of the Control interface (lock/unlock, show/hide). Lock disables every input, button, select and textarea in the Control's `el`, and `el` itself when it is one (so a bare `<button>` can be the `el`). Use it for custom Controls such as draggable markers. |
-| `ui-kit.js` | Standard Controls: `slider` (with number box and reset; `log: true` for a logarithmic scale; `valueText(v)` names a position a number cannot show, such as `∞`, as the range's `aria-valuetext` and the empty box's placeholder; a `role="group"` named like its inputs, e.g. "Va (V)", so its reset can be found by role), `toggle`, `select`, `button` (optional `title`; a locked button is disabled and neither a click nor `set()` presses it); `toggle` and `button` also take `onLock`/`onHide` for extra work. Plus `menuButton({ items })` (the header's ⋯ menu: a keyboard-operable WAI-ARIA menu button; `add(item, { before })` adds items later), `metric` readout, `section`, the slider's parts for a Tool's own composite Controls (`resetButton({ text, onReset, atDefault, isLocked }) -> { el, sync() }`: the icon-only ↻ named and titled "Reset to <text>", disabled while at the default or locked, so call `sync()` after each change and from the Control's `onLock`; `numberBox({ name, min, max, step, width, onCommit }) -> { el, show(text) }`: commits a typed number on Enter or change, never its own shown rounding, and marks a non-number `aria-invalid`), `h()` element helper, `escapeHtml(s)`, and `themeVars(el, { key: '--fw-var' })`: theme variables as computed at `el` (the v1 palette while `el` is not in a page), the one way to read drawing colours for canvas, SVG rendered to PNG and Plotly. |
+| `ui-kit.js` | Standard Controls: `slider` (with number box and reset; `log: true` for a logarithmic scale; `valueText(v)` names a position a number cannot show, such as `∞`, as the range's `aria-valuetext` and the empty box's placeholder; a `role="group"` named like its inputs, e.g. "Va (V)", so its reset can be found by role), `toggle`, `select`, `button` (optional `title`; a locked button is disabled and neither a click nor `set()` presses it); `toggle` and `button` also take `onLock`/`onHide` for extra work. Plus `displayTabs({ name, panes, onShow })` (tabs inside one Display; see "Display tabs" below), `menuButton({ items })` (the header's ⋯ menu: a keyboard-operable WAI-ARIA menu button; `add(item, { before })` adds items later), `metric` readout, `section`, the slider's parts for a Tool's own composite Controls (`resetButton({ text, onReset, atDefault, isLocked }) -> { el, sync() }`: the icon-only ↻ named and titled "Reset to <text>", disabled while at the default or locked, so call `sync()` after each change and from the Control's `onLock`; `numberBox({ name, min, max, step, width, onCommit }) -> { el, show(text) }`: commits a typed number on Enter or change, never its own shown rounding, and marks a non-number `aria-invalid`), `h()` element helper, `escapeHtml(s)`, and `themeVars(el, { key: '--fw-var' })`: theme variables as computed at `el` (the v1 palette while `el` is not in a page), the one way to read drawing colours for canvas, SVG rendered to PNG and Plotly. |
 | `handle.js` | Two more kit Controls, re-exported by `ui-kit.js` (full options in its header comment). `handle`: a draggable handle, 1-D (`role="slider"`, `min`/`max`/`step`/`coarse`, `reversed` for a value that grows leftwards or downwards) or 2-D (`x: {...}, y: {...}`, value `{ x, y }`; a focusable group described by both coordinates). Arrow keys nudge it, Shift+arrow moves `coarse`, Home/End go to the bounds (1-D); pointer drags use `touch-action: none`. The Tool supplies the mapping: `toScreen(value) -> { x, y }` client position (the kit then places its `.fw-handle` over that point; call `place()` after a resize) and `fromScreen(clientX, clientY) -> value` for drags; or pass its own `el` (e.g. an SVG shape) and draw it. `update(value)` shows a value without `onChange`. Put kit handles in a `.fw-handle-layer` over the Display. `knob`: bench-scope's rotary pattern (`role="slider"`; arrows turn, Enter/Space push, wheel, vertical drag, click pushes) with `onTurn(detents)`/`onPush()`, on its own `.fw-knob` or a given `el`; `refresh()` redraws its value. Both lock, hide, get and set like any Control. |
 | `theme.css` | The v1 Refined Cream theme (cream and serif, WCAG AA text contrast) and layout classes (`.fw-*`). Self-hosts Libre Baskerville from `vendor/libre-baskerville/` (SIL OFL, `OFL.txt` there). Its `:root` variables (`--fw-blue`, `--fw-surface`, `--fw-paper` for a white drawing ground, ...) are also the drawing colours; keep `themeVars`' fallback palette in `ui-kit.js` in step. Exposes plot tokens `--fw-plot-*` (background, grid, axis, text, ink, muted, trace-1..3, font, font-size), also in that fallback palette. |
 | `plot-theme.js` | `plotTheme(source?)`: the `--fw-plot-*` tokens as computed at `source`, an element (default: the root element) or a computed style (`CSSStyleDeclaration`, as in v1), as `{ background, grid, axis, text, ink, muted, traces, font: { family, size } }`: the plot-shaped view of the theme for a Tool's plots. Built on `themeVars`, so it shares its fallback (the v1 plot palette). Call it at mount. |
@@ -191,6 +191,34 @@ link to keep your Setup" in Standalone mode, which has no Report (`saveStatus(fr
 note named "Save status". Successes are silent; the first failure is announced once
 through an assertive live region. The short notes in the actions (the name, the save status, "Link copied")
 stack two to a column so they don't widen the row. Passing `storage: null` turns autosave and its status off.
+
+### Display tabs
+
+A **Display tab** is one of a row of tabs at the top of one Display, each bringing forward a different pane in
+that Display's space (for example Æther's Plot | Readings (n), Rutherford's Chamber | Measurement log). Build
+them with `displayTabs` in `ui-kit.js`:
+
+```js
+const tabs = displayTabs({ name: 'Plot or readings', panes: [{ id, label, el }, ...], onShow(id) {} });
+// -> { el, show(id), current(), label(id, content) }
+```
+
+- `name` is the tablist's accessible name; each pane's `label` is text or nodes and its `el` any element.
+- `el` is a plain box (`.fw-dtabs-box`: the tab row over the panes) that fills the space it is given. It is not
+  itself a `.fw-display`: place it inside the Tool's own `.fw-display`. It opens on the first pane.
+- `show(id)` brings a pane forward (an unknown id is ignored); `onShow(id)` is called whenever a pane comes
+  forward, by click, key or `show()`. `current()` is the id shown now. `label(id, content)` replaces a tab's
+  label, for a live count, a 🔒 or a badge.
+- The panes share one grid cell, and a hidden pane is only invisible and `inert`, so every canvas keeps its size
+  and a Display snapshot is the same whichever tab is chosen.
+- Keyboard (WAI-ARIA tabs): the row is one tab stop (the chosen tab); Left and Right move to the previous and
+  next tab, wrapping; Home and End move to the first and last. Moving to a tab selects it.
+- The look is the theme rule set `.fw-dtabs` / `.fw-dtab` / `.fw-dpanes` / `.fw-dpane` in `theme.css`; Tools
+  keep no tab or pane CSS of their own. `.fw-tab` is the header's Mode and Part tab and is not reused.
+
+A Display tab is **not a Control**: it has no Control id, Tasks and Setups cannot act on it, and the chosen tab is
+neither State nor saved (the method names avoid `get` / `set` / `onChange` for this reason). Specs that count Mode
+tabs count only the header's tabs (`page.getByRole('banner').getByRole('tab')`), not Display tabs.
 
 ### Panel layouts
 

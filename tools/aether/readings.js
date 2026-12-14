@@ -32,12 +32,12 @@
 //   plotPane({ id = 'plot', plot, table }) -> { el, count(n) }
 //     el    the .fw-display (data-display = id) that holds the plot canvas and the readings table
 //           in one pane, with tabs "Plot" and "Readings (n)" over them; it opens on Plot, and only
-//           a tab press changes the tab. Both panes share one grid cell and the hidden one is
+//           the student changes the tab. Both panes share one grid cell and the hidden one is
 //           only invisible, so the plot canvas keeps its size and a snapshot of it never changes
-//           with the tab. count(n) sets the n in the Readings tab. (Not the framework's
-//           createTabs, which is the frame's Mode/Part tab row; these tabs are inside one Display.)
+//           with the tab. count(n) sets the n in the Readings tab. The tabs are the framework's
+//           Display tabs (displayTabs).
 
-import { button, h } from '../../framework/v1/ui-kit.js';
+import { button, displayTabs, h } from '../../framework/v1/ui-kit.js';
 
 const fmt = (x, digits) => {
   const t = Number(x).toFixed(digits);
@@ -85,42 +85,13 @@ function readingsTable({ name = 'Readings', cols, onDelete = () => {}, onClear =
   return { el: h('div', { class: 'ae-readings-box' }, h('div', { class: 'ae-readings-bar' }, clear), wrap), set, lock };
 }
 
-let paneCount = 0;
-
 function plotPane({ id = 'plot', plot, table }) {
-  const key = `ae-pane-${++paneCount}`;
-  const tab = (which, text) => h('button', { type: 'button', class: 'ae-tab', role: 'tab', id: `${key}-${which}-tab`,
-    'aria-controls': `${key}-${which}`, 'aria-selected': 'false', tabindex: '-1' }, text);
-  const tabs = { plot: tab('plot', 'Plot'), readings: tab('readings', 'Readings (0)') };
-  const panes = {
-    plot: h('div', { class: 'ae-pane', role: 'tabpanel', id: `${key}-plot`, 'aria-labelledby': `${key}-plot-tab` }, plot),
-    readings: h('div', { class: 'ae-pane', role: 'tabpanel', id: `${key}-readings`, 'aria-labelledby': `${key}-readings-tab` },
-      table.el),
-  };
-  function show(which) {
-    for (const k of Object.keys(tabs)) {
-      const on = k === which;
-      tabs[k].setAttribute('aria-selected', String(on));
-      tabs[k].tabIndex = on ? 0 : -1;
-      panes[k].toggleAttribute('data-hidden', !on);
-      panes[k].inert = !on;
-    }
-  }
-  for (const [k, t] of Object.entries(tabs)) {
-    t.addEventListener('click', () => show(k));
-    t.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      const next = k === 'plot' ? 'readings' : 'plot';
-      show(next);
-      tabs[next].focus();
-      e.preventDefault();
-    });
-  }
-  show('plot');
-  const el = h('div', { class: 'fw-display ae-plot', 'data-display': id },
-    h('div', { class: 'ae-tabs', role: 'tablist', 'aria-label': 'Plot or readings' }, tabs.plot, tabs.readings),
-    h('div', { class: 'ae-panes' }, panes.plot, panes.readings));
-  return { el, count(n) { tabs.readings.textContent = `Readings (${n})`; } };
+  const tabs = displayTabs({ name: 'Plot or readings', panes: [
+    { id: 'plot', label: 'Plot', el: plot },
+    { id: 'readings', label: 'Readings (0)', el: table.el },
+  ] });
+  const el = h('div', { class: 'fw-display ae-plot', 'data-display': id }, tabs.el);
+  return { el, count(n) { tabs.label('readings', `Readings (${n})`); } };
 }
 
 export function recordedReadings({ plot, cols, row, onChange = () => {} }) {

@@ -218,6 +218,73 @@ export function section(title, ...children) {
   return h('div', { class: 'fw-section' }, h('div', { class: 'fw-section-label' }, title), ...children);
 }
 
+let dtabCount = 0;
+
+/**
+ * Display tabs: a row of tabs at the top of one Display, each bringing forward a different pane
+ * in that Display's space (the WAI-ARIA tabs pattern). Not a Control: no Control id, Tasks and
+ * Setups cannot act on it, and the chosen tab is neither State nor saved. Not the header's Mode
+ * and Part tabs either (createTabs, .fw-tab).
+ * displayTabs({ name, panes: [{ id, label, el }], onShow(id) })
+ *   -> { el, show(id), current(), label(id, content) }
+ *   el       .fw-dtabs-box, a plain box (the tablist named `name` over the panes) that fills the
+ *            space it is given; the Tool places it inside its own .fw-display. Opens on the first pane.
+ *   label    text or nodes for a tab; label(id, content) replaces it (a count, a 🔒, a badge).
+ *   show(id) brings that pane forward and calls onShow(id), as a tab press or key does; an unknown
+ *            id is ignored. current() is the id shown now.
+ * The panes share one grid cell, and a hidden pane is only invisible and inert, so every canvas
+ * keeps its size and a Display snapshot never changes with the chosen tab.
+ * Keys: the row is one tab stop (the chosen tab); ArrowLeft/ArrowRight move to the previous/next
+ * tab, wrapping, Home and End to the first and last; moving to a tab selects it.
+ */
+export function displayTabs({ name, panes, onShow = () => {} }) {
+  const key = `fw-dtab-${++dtabCount}`;
+  const ids = panes.map((p) => p.id);
+  const tabs = new Map();
+  const bodies = new Map();
+  for (const p of panes) {
+    tabs.set(p.id, h('button', { type: 'button', class: 'fw-dtab', role: 'tab', id: `${key}-${p.id}-tab`,
+      'aria-controls': `${key}-${p.id}`, 'aria-selected': 'false', tabindex: '-1' }, p.label));
+    bodies.set(p.id, h('div', { class: 'fw-dpane', role: 'tabpanel', id: `${key}-${p.id}`,
+      'aria-labelledby': `${key}-${p.id}-tab` }, p.el));
+  }
+  let now = ids[0];
+  function show(id) {
+    if (!tabs.has(id)) return;
+    now = id;
+    for (const [k, t] of tabs) {
+      const on = k === id;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      bodies.get(k).toggleAttribute('data-hidden', !on);
+      bodies.get(k).inert = !on;
+    }
+    onShow(id);
+  }
+  for (const [k, t] of tabs) {
+    t.addEventListener('click', () => show(k));
+    t.addEventListener('keydown', (e) => {
+      const i = ids.indexOf(k);
+      const moves = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: ids.length - 1 };
+      if (!(e.key in moves)) return;
+      e.preventDefault();
+      const next = ids[(moves[e.key] + ids.length) % ids.length];
+      show(next);
+      tabs.get(next).focus();
+    });
+  }
+  const el = h('div', { class: 'fw-dtabs-box' },
+    h('div', { class: 'fw-dtabs', role: 'tablist', 'aria-label': name }, ...tabs.values()),
+    h('div', { class: 'fw-dpanes' }, ...bodies.values()));
+  show(now);
+  return {
+    el,
+    show,
+    current: () => now,
+    label(id, content) { tabs.get(id)?.replaceChildren(...[content].flat()); },
+  };
+}
+
 // The draggable handle (1-D and 2-D) and the rotary knob live in handle.js.
 export { handle, knob } from './handle.js';
 

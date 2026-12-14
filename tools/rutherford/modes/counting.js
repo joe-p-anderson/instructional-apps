@@ -35,7 +35,7 @@
 //     stays locked after). Stop (discard) throws the Measurement away: no log row.
 //   On the log tab: 'logScale' (toggle 'Log scale', on at first; not State), 'download-csv'
 //     (Download CSV) and 'copy-csv' (Copy CSV), the log as ../csv.js measurementsCsv text.
-// Displays: one .fw-display with two tabs (../tabs.js), Chamber first:
+// Displays: one .fw-display with two Display tabs (framework displayTabs), Chamber first:
 //   'chamber': the chamber from above (../chamber.js), the arm at the angle, over the rack strip
 //     (../rack.js): integrator, counter, beam clock, rate-high light and the detector line. While a
 //     Measurement plays (../playback.js, for ../nature.js playbackLength of its beam time) the
@@ -57,7 +57,7 @@
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
-import { button, h, section, select, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
+import { button, displayTabs, h, section, select, themeVars, toggle } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { BEAMS } from '../particles.js';
 import {
@@ -72,7 +72,6 @@ import { createChamber } from '../chamber.js';
 import { createRack } from '../rack.js';
 import { createLog } from '../log.js';
 import { createPlot } from '../plot.js';
-import { displayTabs } from '../tabs.js';
 import { playMeasurement } from '../playback.js';
 import { canvasSnapshot, redrawOnResize, svgSnapshot, toolStyles } from '../draw.js';
 
@@ -192,10 +191,12 @@ export function mount(container, setup = {}) {
     refreshLog();
     emit();
   } });
-  const badge = h('span', { class: 'rf-badge' }, '0');
+  // The log tab's label: the name and a badge counting the rows (set through tabs.label).
+  const logLabel = () => ['Measurement log',
+    h('span', { class: 'rf-badge', 'data-new': unseen > 0 ? 'true' : null }, String(measurements.length))];
   const tabs = displayTabs({ name: 'Chamber or Measurement log', panes: [
     { id: 'chamber', label: 'Chamber', el: h('div', { class: 'rf-chamber-pane', 'data-display': 'chamber' }, chamber.el, rack.el) },
-    { id: 'log', label: ['Measurement log', badge], el: h('div', { class: 'rf-log-pane', 'data-display': 'log' },
+    { id: 'log', label: logLabel(), el: h('div', { class: 'rf-log-pane', 'data-display': 'log' },
       h('div', { class: 'rf-plot-bar' }, h('span', { class: 'rf-plot-title' }, 'Counts per beam charge'), logScale.el,
         h('span', { class: 'rf-plot-note' }, 'error bars ±√N')),
       plot.el, log.el,
@@ -242,8 +243,7 @@ export function mount(container, setup = {}) {
   // ── Measurements ──
   function refreshLog() {
     log.set(measurements);
-    badge.textContent = String(measurements.length);
-    if (unseen > 0) badge.setAttribute('data-new', 'true'); else badge.removeAttribute('data-new');
+    tabs.label('log', logLabel());
     draw();
   }
 

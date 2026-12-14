@@ -175,3 +175,77 @@ test('numberBox() commits a typed number on Enter, marks a non-number invalid, a
   await expect(box).not.toHaveAttribute('aria-invalid', 'true');
   expect(await page.evaluate(() => window.commits)).toEqual([40]);
 });
+
+// displayTabs(): tabs inside one Display (not Controls). The WAI-ARIA tabs keyboard contract.
+async function addDisplayTabs(page) {
+  await page.evaluate(async () => {
+    const kit = await import('/framework/v1/ui-kit.js');
+    window.shown = [];
+    const pane = (t) => kit.h('div', {}, t);
+    window.dt = kit.displayTabs({ name: 'Views', onShow: (id) => window.shown.push(id), panes: [
+      { id: 'a', label: 'Alpha', el: pane('A body') },
+      { id: 'b', label: 'Beta', el: pane('B body') },
+      { id: 'c', label: 'Gamma', el: pane('C body') },
+    ] });
+    const box = kit.h('div', { style: 'height: 200px; width: 300px; display: flex' }, window.dt.el);
+    document.body.prepend(box);
+  });
+}
+
+test('a Display tab row is one tab stop; arrows wrap, Home and End go to the ends', async ({ page }) => {
+  await addDisplayTabs(page);
+  const list = page.getByRole('tablist', { name: 'Views' });
+  const tab = (n) => list.getByRole('tab', { name: n, exact: true });
+  await expect(tab('Alpha')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name: 'Alpha' })).toBeVisible();
+
+  // Only the chosen tab is a tab stop.
+  expect(await list.getByRole('tab').evaluateAll((ts) => ts.map((t) => t.tabIndex))).toEqual([0, -1, -1]);
+  await tab('Alpha').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(tab('Gamma')).toBeFocused();
+  await expect(tab('Gamma')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowRight');
+  await expect(tab('Alpha')).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(tab('Gamma')).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(tab('Alpha')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(tab('Beta')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name: 'Beta' })).toBeVisible();
+  expect(await list.getByRole('tab').evaluateAll((ts) => ts.map((t) => t.tabIndex))).toEqual([-1, 0, -1]);
+  // A visible focus outline.
+  expect(await tab('Beta').evaluate((t) => getComputedStyle(t).outlineStyle)).not.toBe('none');
+  expect(await page.evaluate(() => [window.dt.current(), window.shown])).toEqual(['b', ['a', 'c', 'a', 'c', 'a', 'b']]);
+});
+
+test('a hidden Display pane is invisible and inert but keeps its size', async ({ page }) => {
+  await addDisplayTabs(page);
+  const sizes = () => page.evaluate(() => [...document.querySelectorAll('[role=tabpanel]')]
+    .map((p) => [p.getBoundingClientRect().width, p.getBoundingClientRect().height]));
+  const before = await sizes();
+  expect(before[0][1]).toBeGreaterThan(100);
+  expect(before[1]).toEqual(before[0]);
+  const b = page.getByRole('tabpanel', { name: 'Beta', includeHidden: true });
+  await expect(b).toBeHidden();
+  expect(await b.evaluate((p) => [p.inert, getComputedStyle(p).visibility])).toEqual([true, 'hidden']);
+  await page.evaluate(() => window.dt.show('b'));
+  await page.evaluate(() => window.dt.show('nope'));
+  expect(await page.evaluate(() => window.dt.current())).toBe('b');
+  await expect(b).toBeVisible();
+  expect(await sizes()).toEqual(before);
+});
+
+test('label() replaces a Display tab label with text or nodes', async ({ page }) => {
+  await addDisplayTabs(page);
+  await page.evaluate(async () => {
+    const kit = await import('/framework/v1/ui-kit.js');
+    window.dt.label('b', 'Beta (3)');
+    window.dt.label('c', [kit.h('span', {}, 'Gamma'), kit.h('b', {}, ' 🔒')]);
+  });
+  await expect(page.getByRole('tab', { name: 'Beta (3)', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Gamma 🔒', exact: true })).toBeVisible();
+  // The panel's name follows its tab.
+  await expect(page.getByRole('tabpanel', { name: 'Beta (3)', includeHidden: true })).toHaveCount(1);
+});

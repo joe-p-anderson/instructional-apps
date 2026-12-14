@@ -30,26 +30,14 @@
 .rf-tool .rf-take { width: 100%; font-weight: 700; padding: 6px 10px; }
 .rf-tool .rf-take[hidden] { display: none; }
 
-/* The Display: one box with two tabs, Chamber and Measurement log (tabs.js). The panes share one
-   grid cell; the hidden one is only invisible, so its canvas keeps its size. */
+/* The Display: one box with two Display tabs, Chamber and Measurement log (framework displayTabs).
+   The log tab's badge counts the rows. */
 .rf-tool .rf-main { display: flex; flex-direction: column; }
-.rf-tool .rf-dtabs-box { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.rf-tool .rf-dtabs { flex: none; display: flex; gap: 2px; border-bottom: 1px solid var(--fw-border); background: var(--fw-surface); }
-.rf-tool .rf-dtab {
-  border: 0; border-bottom: 3px solid transparent; background: none; padding: 4px 12px; font: inherit;
-  font-size: 14px; color: var(--fw-text-dim); cursor: pointer;
-}
-.rf-tool .rf-dtab:hover { color: var(--fw-blue); }
-.rf-tool .rf-dtab:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: -3px; }
-.rf-tool .rf-dtab[aria-selected="true"] { color: var(--fw-text); border-bottom-color: var(--fw-blue); font-weight: 600; }
 .rf-tool .rf-badge {
   display: inline-block; min-width: 1.5em; margin-left: 6px; padding: 0 5px; border: 1px solid var(--fw-border-dk);
   border-radius: 9px; font-size: 13px; font-weight: normal; text-align: center; color: var(--fw-text-dim);
 }
 .rf-tool .rf-badge[data-new="true"] { background: var(--fw-green); border-color: var(--fw-green); color: #fff; }
-.rf-tool .rf-dpanes { flex: 1 1 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-.rf-tool .rf-dpane { grid-area: 1 / 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-.rf-tool .rf-dpane[data-hidden] { visibility: hidden; }
 
 /* Chamber tab: the drawing (theme ink on white) over the rack strip. */
 .rf-tool .rf-chamber-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }

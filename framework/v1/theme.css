@@ -215,6 +215,22 @@ html.fw-root, html.fw-root body {
 .fw-tabpanel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .fw-tabpanel[hidden] { display: none; }
 
+/* ── Display tabs (ui-kit displayTabs): a tab row at the top of one Display over panes that share
+   one grid cell. A hidden pane is only invisible (and inert), so every canvas keeps its size.
+   Separate from .fw-tab, the header's Mode and Part tabs. ── */
+.fw-dtabs-box { flex: 1; height: 100%; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.fw-dtabs { flex: none; display: flex; gap: 2px; border-bottom: 1px solid var(--fw-border); background: var(--fw-surface); }
+.fw-dtab {
+  border: 0; border-bottom: 3px solid transparent; background: none; padding: 4px 12px; font: inherit;
+  font-size: 14px; color: var(--fw-text-dim); cursor: pointer;
+}
+.fw-dtab:hover { color: var(--fw-blue); }
+.fw-dtab:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: -3px; }
+.fw-dtab[aria-selected="true"] { color: var(--fw-text); border-bottom-color: var(--fw-blue); font-weight: 600; }
+.fw-dpanes { flex: 1 1 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.fw-dpane { grid-area: 1 / 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.fw-dpane[data-hidden] { visibility: hidden; }
+
 /* ── Tool layout: Controls column left, Displays right ── */
 .fw-tool {
   flex: 1;
