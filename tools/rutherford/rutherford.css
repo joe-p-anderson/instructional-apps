@@ -1,0 +1,156 @@
+/* Rutherford Scattering Tool: styles on top of the v1 theme, linked inside each Mode's root
+   (draw.js); every rule is scoped to .rf-tool. */
+
+/* Controls column: sections by apparatus, one Control per line, Take at the bottom. */
+.rf-tool .fw-controls .fw-section > * + * { margin-top: 8px; }
+.rf-tool .fw-controls .fw-select { display: flex; align-items: center; gap: 8px; }
+.rf-tool .fw-controls .fw-select select { flex: 1; min-width: 0; }
+.rf-tool .rf-stop-note { margin-bottom: 0; }
+/* Segmented Controls (controls.js segmented): joined buttons with their name in front; .rf-seg-fill
+   puts the name on its own line and spreads the buttons across the Controls column (the
+   collimator), else they sit in a row in the toolbar. */
+.rf-tool .rf-seg { display: inline-flex; align-items: center; }
+.rf-tool .rf-seg-fill { display: flex; flex-wrap: wrap; }
+.rf-tool .rf-seg-name { margin-right: 6px; color: var(--fw-text-dim); }
+.rf-tool .rf-seg-fill .rf-seg-name { flex-basis: 100%; margin: 0 0 4px; color: inherit; }
+.rf-tool .rf-seg-btn {
+  font: inherit; font-size: 14px; padding: 2px 10px; margin-left: -1px; border: 1px solid var(--fw-border-dk);
+  background: var(--fw-surface); color: var(--fw-text); cursor: pointer;
+}
+.rf-tool .rf-seg-fill .rf-seg-btn { flex: 1 1 0; min-width: 0; padding: 3px 4px; }
+.rf-tool .rf-seg-name + .rf-seg-btn { margin-left: 0; border-radius: 4px 0 0 4px; }
+.rf-tool .rf-seg-btn:last-child { border-radius: 0 4px 4px 0; }
+.rf-tool .rf-seg-btn[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue-dk); color: #fff; }
+.rf-tool .rf-seg-btn:disabled { cursor: not-allowed; color: var(--fw-text-dim); }
+.rf-tool .rf-seg-btn:focus-visible { outline: 2px solid var(--fw-blue); outline-offset: 1px; position: relative; z-index: 1; }
+.rf-tool .rf-current-head { display: flex; justify-content: space-between; align-items: baseline; }
+.rf-tool .rf-current-value { font-variant-numeric: tabular-nums; font-weight: 600; }
+.rf-tool .rf-current .fw-range { width: 100%; }
+.rf-tool .rf-current-scale { display: flex; justify-content: space-between; font-size: 13px; color: var(--fw-text-dim); }
+.rf-tool .rf-take { width: 100%; font-weight: 700; padding: 6px 10px; }
+.rf-tool .rf-take[hidden] { display: none; }
+
+/* The Display: one box with two tabs, Chamber and Measurement log (tabs.js). The panes share one
+   grid cell; the hidden one is only invisible, so its canvas keeps its size. */
+.rf-tool .rf-main { display: flex; flex-direction: column; }
+.rf-tool .rf-dtabs-box { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rf-tool .rf-dtabs { flex: none; display: flex; gap: 2px; border-bottom: 1px solid var(--fw-border); background: var(--fw-surface); }
+.rf-tool .rf-dtab {
+  border: 0; border-bottom: 3px solid transparent; background: none; padding: 4px 12px; font: inherit;
+  font-size: 14px; color: var(--fw-text-dim); cursor: pointer;
+}
+.rf-tool .rf-dtab:hover { color: var(--fw-blue); }
+.rf-tool .rf-dtab:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: -3px; }
+.rf-tool .rf-dtab[aria-selected="true"] { color: var(--fw-text); border-bottom-color: var(--fw-blue); font-weight: 600; }
+.rf-tool .rf-badge {
+  display: inline-block; min-width: 1.5em; margin-left: 6px; padding: 0 5px; border: 1px solid var(--fw-border-dk);
+  border-radius: 9px; font-size: 13px; font-weight: normal; text-align: center; color: var(--fw-text-dim);
+}
+.rf-tool .rf-badge[data-new="true"] { background: var(--fw-green); border-color: var(--fw-green); color: #fff; }
+.rf-tool .rf-dpanes { flex: 1 1 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.rf-tool .rf-dpane { grid-area: 1 / 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.rf-tool .rf-dpane[data-hidden] { visibility: hidden; }
+
+/* Chamber tab: the drawing (theme ink on white) over the rack strip. */
+.rf-tool .rf-chamber-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.rf-tool .rf-chamber { flex: 1 1 0; min-height: 0; position: relative; background: var(--fw-paper); }
+.rf-tool .rf-chamber-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rf-tool .rf-flash { transition: opacity 0.25s ease-out; }
+.rf-tool .rf-beam-on { stroke-dasharray: 6 6; animation: rf-dash 0.5s linear infinite; }
+@keyframes rf-dash { to { stroke-dashoffset: -12; } }
+
+/* The rack: instruments are objects, the same in every theme (amber and green readouts). */
+.rf-tool .rf-rack { flex: none; background: #3a3d40; border-top: 2px solid #111; padding: 6px 8px; }
+.rf-tool .rf-instruments { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; font-family: system-ui, sans-serif; }
+.rf-tool .rf-instrument { background: #2a2c2e; color: #ddd; border: 1px solid #111; border-radius: 3px; padding: 3px 8px 4px; min-width: 0; }
+.rf-tool .rf-instrument-name { font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: #bbb; }
+.rf-tool .rf-instrument-lamp { display: flex; align-items: center; gap: 6px; }
+.rf-tool .rf-led {
+  display: block; font: 700 17px ui-monospace, Consolas, monospace; color: #ffb347; letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums; white-space: pre;
+}
+.rf-tool .rf-led-green { color: #7ee07e; }
+.rf-tool .rf-bar { height: 5px; background: #111; border-radius: 2px; margin-top: 3px; overflow: hidden; }
+.rf-tool .rf-bar-fill { display: block; height: 100%; width: 0; background: #7ee07e; }
+.rf-tool .rf-lamp { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: #4a1a1a; border: 1px solid #000; }
+.rf-tool .rf-lamp-on { background: #ff3b30; box-shadow: 0 0 10px #ff3b30; }
+.rf-tool .rf-detector-note { margin: 4px 0 0; font-size: 13px; line-height: 1.35; color: #ccc; font-style: italic; }
+
+/* Measurement log tab: the plot over the table, the CSV buttons at the bottom. */
+.rf-tool .rf-log-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; font-size: 14px; }
+.rf-tool .rf-plot-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.rf-tool .rf-plot-title { font-weight: 700; }
+.rf-tool .rf-plot-note { color: var(--fw-text-dim); font-size: 13px; }
+.rf-tool .rf-plot { flex: 1.3 1 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+.rf-tool .rf-plot-canvas { flex: 1 1 0; min-height: 0; width: 100%; display: block; border: 1px solid var(--fw-border); }
+.rf-tool .rf-legend { flex: none; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; }
+.rf-tool .rf-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; box-sizing: border-box; }
+.rf-tool .rf-log-wrap { flex: 1 1 0; min-height: 0; overflow: auto; border: 1px solid var(--fw-border); background: var(--fw-bg); }
+.rf-tool .rf-log { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rf-tool .rf-log th, .rf-tool .rf-log td { padding: 1px 6px; text-align: right; border-bottom: 1px solid var(--fw-border); }
+.rf-tool .rf-log th { position: sticky; top: 0; background: var(--fw-surface); color: var(--fw-text-dim); font-weight: 600; }
+.rf-tool .rf-log tr.rf-group td { text-align: left; font-style: italic; color: var(--fw-text-dim); background: var(--fw-hint-bg); }
+.rf-tool .rf-log tr.rf-empty td { text-align: left; color: var(--fw-text-dim); }
+.rf-tool .rf-log tr.rf-rate-high td { color: var(--fw-red); }
+.rf-tool .rf-delete { border: 0; background: none; padding: 0 4px; font: inherit; font-size: 15px; line-height: 1; color: var(--fw-text-dim); cursor: pointer; }
+.rf-tool .rf-delete:hover { color: var(--fw-red); }
+.rf-tool .rf-delete:focus-visible { outline: 2px solid var(--fw-blue); }
+.rf-tool .rf-delete:disabled { cursor: not-allowed; opacity: 0.5; }
+.rf-tool .rf-csv { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.rf-tool .rf-csv-status { color: var(--fw-green); font-size: 13px; }
+.rf-tool .rf-csv-status:empty { display: none; }
+.rf-tool .rf-keep-note { color: var(--fw-text-dim); font-size: 13px; }
+
+/* Trajectories placeholder */
+.rf-tool .rf-placeholder { display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--fw-paper); }
+.rf-tool .rf-placeholder p { max-width: 36em; font-size: 15px; line-height: 1.5; color: var(--fw-text-dim); }
+
+/* Trajectories: a toolbar over the view; on the view, + / − top-right, the touching banner
+   top-centre, the scale bar bottom-centre (drawn) and the θ(b) inset bottom-right. The left edge
+   stays clear for the b handle. */
+.rf-tool .rf-b-row { display: flex; align-items: center; gap: 8px; }
+.rf-tool .rf-b-label { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; }
+.rf-tool .rf-b-field { flex: 1; min-width: 0; width: auto; margin-left: 6px; }
+.rf-tool .rf-fire { font-weight: 700; padding: 4px 14px; }
+.rf-tool .rf-b-hint { margin: 4px 0 0; }
+.rf-tool .rf-readout { font-size: 15px; }
+.rf-tool .rf-readout[hidden] { display: none; }
+.rf-tool .rf-traj-displays { gap: 6px; }
+.rf-tool .rf-toolbar { flex: none; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; font-size: 14px; }
+.rf-tool .rf-view { position: relative; background: var(--fw-paper); touch-action: none; }
+.rf-tool .rf-view-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rf-tool .rf-b-handle {
+  position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; z-index: 2;
+  background: var(--fw-blue); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--fw-blue-dk); cursor: ns-resize; touch-action: none;
+}
+.rf-tool .rf-b-handle[data-locked] { cursor: not-allowed; opacity: 0.5; }
+.rf-tool .rf-b-handle[hidden] { display: none; }
+.rf-tool .rf-banner {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 120px);
+  background: var(--fw-hint-bg); border: 1.5px solid var(--fw-red); color: var(--fw-red); padding: 4px 12px; font-size: 14px; text-align: center;
+}
+.rf-tool .rf-banner[hidden] { display: none; }
+.rf-tool .rf-zoom-buttons { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; flex-direction: column; gap: 4px; }
+.rf-tool .rf-zoom {
+  width: 32px; height: 32px; padding: 0; font-size: 20px; line-height: 1; cursor: pointer;
+  border: 1.5px solid var(--fw-blue); background: var(--fw-surface); color: var(--fw-blue);
+}
+.rf-tool .rf-zoom:disabled { cursor: not-allowed; opacity: 0.5; }
+.rf-tool .rf-inset {
+  position: absolute; right: 8px; bottom: 8px; width: 40%; height: 44%; min-width: 220px; min-height: 160px; z-index: 3;
+  background: var(--fw-surface); border: 1px solid var(--fw-border-dk); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+.rf-tool .rf-inset[hidden] { display: none; }
+.rf-tool .rf-inset-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rf-tool .rf-inset-toggle {
+  position: absolute; top: 2px; right: 2px; min-width: 24px; height: 24px; padding: 0 6px; font: inherit; font-size: 14px;
+  border: 1px solid var(--fw-border-dk); background: var(--fw-surface); color: var(--fw-text); cursor: pointer;
+}
+.rf-tool .rf-inset[data-collapsed] { width: auto; height: auto; min-width: 0; min-height: 0; }
+.rf-tool .rf-inset[data-collapsed] .rf-inset-canvas { display: none; }
+.rf-tool .rf-inset[data-collapsed] .rf-inset-toggle { position: static; height: 28px; }
+.rf-tool .rf-view-note {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: calc(100% - 120px);
+  background: var(--fw-surface); border: 1px solid var(--fw-border-dk); color: var(--fw-text-dim); padding: 4px 12px; font-size: 14px; text-align: center;
+}
+.rf-tool .rf-view-note[hidden] { display: none; }
