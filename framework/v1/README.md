@@ -207,14 +207,14 @@ const tabs = displayTabs({ name: 'Plot or readings', panes: [{ id, label, el }, 
 - `el` is a plain box (`.fw-dtabs-box`: the tab row over the panes) that fills the space it is given. It is not
   itself a `.fw-display`: place it inside the Tool's own `.fw-display`. It opens on the first pane.
 - `show(id)` brings a pane forward (an unknown id is ignored); `onShow(id)` is called whenever a pane comes
-  forward, by click, key or `show()`. `current()` is the id shown now. `label(id, content)` replaces a tab's
+  forward, by click, key or `show()`, but not for the first pane at build (draw the first view yourself). `current()` is the id shown now. `label(id, content)` replaces a tab's
   label, for a live count, a 🔒 or a badge.
 - The panes share one grid cell, and a hidden pane is only invisible and `inert`, so every canvas keeps its size
   and a Display snapshot is the same whichever tab is chosen.
 - Keyboard (WAI-ARIA tabs): the row is one tab stop (the chosen tab); Left and Right move to the previous and
   next tab, wrapping; Home and End move to the first and last. Moving to a tab selects it.
 - The look is the theme rule set `.fw-dtabs` / `.fw-dtab` / `.fw-dpanes` / `.fw-dpane` in `theme.css`; Tools
-  keep no tab or pane CSS of their own. `.fw-tab` is the header's Mode and Part tab and is not reused.
+  keep no tab or pane CSS of their own, only rules for what they put in a pane. `.fw-tab` is the header's Mode and Part tab and is not reused.
 
 A Display tab is **not a Control**: it has no Control id, Tasks and Setups cannot act on it, and the chosen tab is
 neither State nor saved (the method names avoid `get` / `set` / `onChange` for this reason). Specs that count Mode

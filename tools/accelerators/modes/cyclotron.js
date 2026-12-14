@@ -220,18 +220,17 @@ export function mount(container, setup = {}) {
   const canvas = (name) => h('canvas', { class: 'acc-cyc-canvas', role: 'img', 'aria-label': name });
   const cvDees = canvas('Top-down view of the dees and the spiral');
   const cvEnergy = canvas('K vs turn');
-  // The tabbed cell: one canvas per pane. Only the shown pane redraws with the run; a pane draws
-  // when it comes forward, and each snapshot draws its own canvas.
+  // The Display tabs under K vs turn: one canvas per pane. Only the shown pane redraws with the
+  // run; a pane draws when it comes forward, and each snapshot draws its own canvas.
   const cvGapVoltage = canvas('Gap voltage');
   const cvPhase = canvas('φ at gap');
   const cvFrequency = canvas('Frequency');
-  let drawing = false; // set once the run is computed, so the first onShow (at build) draws nothing
   const pane = (display, cv) => h('div', { class: 'acc-cyc-pane', 'data-display': display }, cv);
   const phaseTabs = displayTabs({ name: 'Phase plots', panes: [
     { id: 'gapVoltage', label: 'Gap voltage', el: pane('gapVoltage', cvGapVoltage) },
     { id: 'phaseAtGap', label: 'φ at gap', el: pane('phaseAtGap', cvPhase) },
     { id: 'frequency', label: 'Frequency', el: pane('frequency', cvFrequency) },
-  ], onShow: () => { if (drawing) render(); } });
+  ], onShow: () => render() });
 
   const ro = {};
   const readout = (key, name, cls = '') => {
@@ -276,14 +275,14 @@ export function mount(container, setup = {}) {
     return { run, pos: anim.pos, rf: anim.rf, inject: inject.get(), calm: calm(), sign: p.q > 0 ? 1 : -1, symbol: p.symbol,
       V: V.get() * 1e3, fRF: run.fRFset, Rext: Rext.get() };
   };
-  const cellDrawer = (draw, cv) => () => { if (!colors) readColors(); draw(cv, colors, view()); };
+  const drawerOf = (draw, cv) => () => { if (!colors) readColors(); draw(cv, colors, view()); };
   const drawPane = {
-    gapVoltage: cellDrawer(drawGapVoltage, cvGapVoltage),
-    phaseAtGap: cellDrawer(drawPhase, cvPhase),
-    frequency: cellDrawer(drawFrequency, cvFrequency),
+    gapVoltage: drawerOf(drawGapVoltage, cvGapVoltage),
+    phaseAtGap: drawerOf(drawPhase, cvPhase),
+    frequency: drawerOf(drawFrequency, cvFrequency),
   };
-  const drawDeesCell = () => { if (!colors) readColors(); drawDees(cvDees, colors, view()); };
-  const drawEnergyCell = () => { if (!colors) readColors(); drawEnergy(cvEnergy, colors, view()); };
+  const drawDeesCell = drawerOf(drawDees, cvDees);
+  const drawEnergyCell = drawerOf(drawEnergy, cvEnergy);
   function render() {
     drawDeesCell(); drawEnergyCell(); drawPane[phaseTabs.current()]();
     renderReadouts();
@@ -360,7 +359,6 @@ export function mount(container, setup = {}) {
   const stopResizing = redrawOnResize(root, render);
   readColors();
   recompute();
-  drawing = true;
   update();
 
   const controls = [particle, relativity, B, Rext, V, detuning, matchFc, track, inject, ...time.controls];

@@ -141,14 +141,13 @@ export function mount(container, setup = {}) {
     outcome: metric({ name: 'Outcome', label: 'Outcome' }),
   };
   const readoutsEl = h('div', { class: 'acc-sy-readouts', 'data-display': 'readouts' }, ...Object.values(readouts).map((m) => m.el));
-  // Only the shown plot redraws with the run; a pane draws when it comes forward (once the run is
-  // computed: `drawing`), and each snapshot draws its own canvas.
-  let drawing = false;
+  // Only the shown plot redraws with the run; a pane draws when it comes forward, and each
+  // snapshot draws its own canvas.
   const pane = (display, cv) => h('div', { class: 'acc-sy-pane', 'data-display': display }, cv);
   const plotTabs = displayTabs({ name: 'Plots', panes: [
     { id: 'ramps', label: 'Ramps', el: pane('ramps', cvRamps) },
     { id: 'loss', label: 'Loss vs gain', el: pane('loss', cvLoss) },
-  ], onShow: () => { if (drawing) draw(); } });
+  ], onShow: () => draw() });
 
   const root = h('div', { class: 'fw-tool acc-tool', 'data-tool': 'accelerators', 'data-mode': id },
     toolStyles(),
@@ -278,7 +277,6 @@ export function mount(container, setup = {}) {
   const stopResizing = redrawOnResize(root, () => draw());
   readColors();
   run = runSynchrotron(params());
-  drawing = true;
   render(true);
 
   const sharedControls = [particle, relativity, rho, Kinj, V, Bmax, rampB, rampF, ...time.controls];

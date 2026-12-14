@@ -217,7 +217,7 @@ test('a Display tab row is one tab stop; arrows wrap, Home and End go to the end
   expect(await list.getByRole('tab').evaluateAll((ts) => ts.map((t) => t.tabIndex))).toEqual([-1, 0, -1]);
   // A visible focus outline.
   expect(await tab('Beta').evaluate((t) => getComputedStyle(t).outlineStyle)).not.toBe('none');
-  expect(await page.evaluate(() => [window.dt.current(), window.shown])).toEqual(['b', ['a', 'c', 'a', 'c', 'a', 'b']]);
+  expect(await page.evaluate(() => [window.dt.current(), window.shown])).toEqual(['b', ['c', 'a', 'c', 'a', 'b']]); // not at build
 });
 
 test('a hidden Display pane is invisible and inert but keeps its size', async ({ page }) => {

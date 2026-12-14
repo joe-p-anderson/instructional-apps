@@ -167,7 +167,6 @@ export function mount(container, setup = {}) {
 
   let linac = null; let run = null; let builtDesign = null;
   let t = 0; let lastCrossed = 0; let flash = null; let tablePage = null;
-  let drawing = false; // set once the Mode is built, so the Display tabs' first onShow draws nothing
 
   // ── Controls ──
   const particle = particlePicker({ value: initial.particle, onChange: () => { if (!quiet) beamChanged(); } });
@@ -226,10 +225,10 @@ export function mount(container, setup = {}) {
   const tableHost = h('div', { class: 'acc-table-host' });
   const tableCanvas = h('canvas');
   const display = (displayId, ...children) => h('div', { class: 'acc-body', 'data-display': displayId }, ...children);
-  // The two tabbed cells (framework displayTabs). Only the shown pane of each redraws; a pane draws
-  // when it comes forward. The Tube table pane carries its own tools (Speed column, Show) above
-  // the table.
-  const redraw = () => { if (drawing) draw(); };
+  // The two Displays with Display tabs (framework displayTabs). Only the shown pane of each
+  // redraws; a pane draws when it comes forward. The Tube table pane carries its own tools (Speed
+  // column, Show) above the table.
+  const redraw = () => draw();
   const leftTabs = displayTabs({ name: 'Left cell', onShow: redraw, panes: [
     { id: 'k', label: 'K vs gap', el: display('kVsGap', cv.k) },
     { id: 'table', label: 'Tube table', el: h('div', { class: 'acc-table-pane' },
@@ -444,7 +443,6 @@ export function mount(container, setup = {}) {
   const onMotion = () => draw();
   media?.addEventListener?.('change', onMotion);
   readColors();
-  drawing = true;
   update();
 
   const controls = [particle, relativity, design.V0, design.f0, design.N, design.Kinj, buildBtn, V, f,
