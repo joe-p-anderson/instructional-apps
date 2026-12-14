@@ -11,7 +11,8 @@
 //     the path: b is the offset far upstream, and zoomed in the path has bent before it enters
 //     the view. Dragging it calls onDrag(b) with b clamped to 0…zoom; releasing calls onRelease().
 //     Locked, the tick is dimmed; hidden (by the b Control), it is drawn as a plain ink end. The scroll wheel (or a
-//     trackpad pinch, which arrives as a wheel event) over the view calls onZoom(factor), and the
+//     trackpad pinch, which arrives as a wheel event) over the view calls onZoom(factor), at most
+//     once per animation frame (the frame's events multiplied together), and the
 //     + / − buttons top-right call onZoom(0.5) and onZoom(2): factor multiplies the half-height.
 //     scene: { zoom (fm), b (fm),
 //              aim (a single shot: the b bracket and its handle show, and with no path the dashed
@@ -56,7 +57,14 @@ export function createTrajectoryView({ onDrag, onRelease, onZoom }) {
 
   zoomIn.addEventListener('click', () => onZoom(0.5));
   zoomOut.addEventListener('click', () => onZoom(2));
-  el.addEventListener('wheel', (e) => { e.preventDefault(); onZoom(Math.exp(e.deltaY * WHEEL_RATE)); }, { passive: false });
+  // Wheel events can come faster than frames, and a zoom redraws a sheet (≈ 15 ms for a Thomson
+  // atom), so they are gathered into one onZoom per animation frame.
+  let wheelFactor = 1; let wheelFrame = 0;
+  el.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    wheelFactor *= Math.exp(e.deltaY * WHEEL_RATE);
+    if (!wheelFrame) wheelFrame = requestAnimationFrame(() => { const f = wheelFactor; wheelFactor = 1; wheelFrame = 0; onZoom(f); });
+  }, { passive: false });
 
   const bAt = (clientY) => {
     const r = canvas.getBoundingClientRect();

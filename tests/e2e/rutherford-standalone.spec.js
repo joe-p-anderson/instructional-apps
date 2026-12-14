@@ -435,6 +435,12 @@ test('zooming redraws a sheet across the new range at once, without firing again
   await p.getByRole('button', { name: 'Zoom in' }).click();
   await p.getByRole('button', { name: 'Zoom in' }).click();
   expect(await bluePixels(p)).toBeGreaterThan(5000);
+  // The wheel zooms too (gathered into one zoom per frame), and the sheet follows.
+  const box = await p.locator('.rf-view-canvas').boundingBox();
+  await page.mouse.move(box.x + box.width / 3, box.y + box.height / 3);
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 100);
+  await expect.poll(async () => (await state(page, 'trajectories')).zoom).toBeGreaterThan(50);
+  expect(await bluePixels(p)).toBeGreaterThan(5000);
   await expect(p.getByText('each path is a separate nucleus; recoil shown in Single shot')).toBeVisible();
 });
 
