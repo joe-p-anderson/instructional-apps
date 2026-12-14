@@ -86,3 +86,34 @@ test('the student view shows the expected value beside a numeric answer, and an 
   await expect(quiz).toContainText('Grace Hopper');
   await expect(quiz).not.toContainText('expected');
 });
+
+test('a Part with a Log shows a labelled table, and an Attempt with a Log copy expands to its own', async ({ page }) => {
+  const { logReport, sampleReport } = await import('../unit/report-viewer/fixtures.js');
+  const open = async (report) => page.getByLabel('Open a Report').setInputFiles({
+    name: 'r.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(report)),
+  });
+  await page.goto(VIEWER);
+  await open(await logReport());
+  const view = page.getByRole('article', { name: 'Report' });
+  const log = view.getByRole('table', { name: 'Log: Part 1: Count' });
+  await expect(log.getByRole('columnheader')).toHaveText(['Beam time (s)', 'Counts', 'Rate high']);
+  await expect(log.getByRole('row')).toHaveCount(4); // header + 3 entries
+  await expect(log.getByRole('row').nth(1)).toHaveText(['10', '3, 4.568', 'false'].join(''));
+  await expect(view.getByRole('table', { name: /^Log: Part 2/ })).toHaveCount(0);
+
+  const task = view.getByRole('region', { name: 'Task 1.1' });
+  const atSubmit = task.getByText('Log at Submit: 2 entries');
+  await expect(task.getByText('Log at Submit: 1 entry', { exact: true })).toBeVisible();
+  await expect(atSubmit).toBeVisible();
+  const copy = task.getByRole('table', { name: 'Log at Submit, Attempt 2' });
+  await expect(copy).toBeHidden();
+  await atSubmit.click();
+  await expect(copy.getByRole('row')).toHaveCount(3);
+  await expect(view.getByRole('region', { name: 'Task 1.2' })).not.toContainText('Log at Submit');
+
+  await page.goto(VIEWER);
+  await open(await sampleReport());
+  await expect(page.getByRole('article', { name: 'Report' })).toContainText('Ada Lovelace');
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await expect(page.getByRole('article', { name: 'Report' })).not.toContainText('Log at Submit');
+});

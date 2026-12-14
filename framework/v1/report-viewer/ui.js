@@ -5,11 +5,13 @@
 // Files are read in the browser; nothing is uploaded (spec, The Report Viewer).
 // One Report opens in the student view, with Print / Save as PDF. A zip (the
 // Brightspace bulk download) or many Reports open as the class table; clicking a
-// student opens their student view, with Back to class. Report content is
+// student opens their student view, with Back to class. A Part with a Log shows it as a
+// table under its Tasks, and an Attempt with a Log copy has a "Log at Submit: N entries" line
+// that expands to the same table. Report content is
 // untrusted, so it is only ever inserted as text (h() children), never as HTML.
 import { h } from '../ui-kit.js';
 import { typeset } from '../vendor.js';
-import { openReport, readUploads, openClass } from './core.js';
+import { openReport, readUploads, openClass, formatValue as fmt } from './core.js';
 import { isZip } from './zip.js';
 import { gradesCsv } from './grades-csv.js';
 
@@ -183,7 +185,9 @@ function studentView(view) {
     view.parts.map((part) => h('section', { class: 'fw-report-part' },
       h('h3', {}, part.title),
       h('div', { class: 'fw-report-points' }, pts(part)),
-      part.tasks.map(taskView))));
+      part.tasks.map(taskView),
+      part.log ? h('section', { class: 'fw-report-log' }, h('h4', {}, 'Log'),
+        logTable(part.log, `Log: ${part.title}`)) : null)));
 }
 
 function taskView(task) {
@@ -211,10 +215,20 @@ function attemptView(a) {
         a.answers.map((ans) => meta(ans.id, String(ans.value ?? ''),
           ans.expected === undefined ? null
             : h('span', { class: 'fw-report-expected' }, ` (expected ${fmt(ans.expected)})`)))),
+    a.log ? h('details', { class: 'fw-report-log-copy' },
+      h('summary', {}, `Log at Submit: ${a.log.rows.length} ${a.log.rows.length === 1 ? 'entry' : 'entries'}`),
+      logTable(a.log, `Log at Submit, Attempt ${a.number}`)) : null,
     a.feedback.length === 0 ? null
       : h('ul', { class: 'fw-report-feedback' }, a.feedback.map((f) => h('li', {}, f))),
     a.snapshots.map((s) => h('figure', { class: 'fw-report-snapshot' },
       h('img', { src: s.png, alt: `Snapshot of ${s.display}` }))));
+}
+
+// A Log as a table: one column per described field, one row per entry (cells are text).
+function logTable(log, name) {
+  return h('table', { class: 'fw-report-log-table', 'aria-label': name },
+    h('thead', {}, h('tr', {}, log.columns.map((c) => h('th', { scope: 'col' }, c)))),
+    h('tbody', {}, log.rows.map((row) => h('tr', {}, row.map((c) => h('td', {}, c))))));
 }
 
 function meta(label, value, extra = null) {
@@ -223,8 +237,3 @@ function meta(label, value, extra = null) {
 
 const pts = (x) => `${x.earned} / ${x.possible} points`;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
-
-function fmt(v) {
-  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(4)));
-  return String(v);
-}

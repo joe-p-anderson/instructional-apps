@@ -643,6 +643,15 @@ html.fw-root:has(.fw-viewer), html.fw-root:has(.fw-viewer) body { height: auto; 
 .fw-report-answers > div { white-space: pre-wrap; }
 .fw-report-expected { color: var(--fw-text-dim); }
 .fw-report-feedback { margin: 2px 0; padding-left: 18px; font-style: italic; color: var(--fw-text-dim); }
+.fw-report-log { margin: 10px 0 0 8px; }
+.fw-report-log h4 { margin: 0 0 4px; font-size: 16px; letter-spacing: 0.03em; }
+.fw-report-log-table { border-collapse: collapse; font-size: 14px; background: var(--fw-surface); margin: 4px 0; }
+.fw-report-log-table th, .fw-report-log-table td { border: 1px solid var(--fw-border); padding: 2px 8px; text-align: right; font-variant-numeric: tabular-nums; }
+.fw-report-log-table th { text-align: left; color: var(--fw-text-dim); font-weight: normal; letter-spacing: 0.03em; }
+.fw-report-log-table thead { display: table-header-group; } /* repeat the header on each printed page */
+.fw-report-log-table tr { break-inside: avoid; }
+.fw-report-log-copy { margin: 2px 0; }
+.fw-report-log-copy summary { cursor: pointer; color: var(--fw-text-dim); }
 .fw-report-snapshot { margin: 6px 0; }
 .fw-report-snapshot img { max-width: 100%; height: auto; border: 1px solid var(--fw-border); background: #fff; }
 
@@ -663,4 +672,5 @@ html.fw-root:has(.fw-viewer), html.fw-root:has(.fw-viewer) body { height: auto; 
   .fw-viewer { border: none; max-width: none; background: #fff; }
   .fw-viewer-chrome { display: none !important; }
   .fw-report-task { background: #fff; }
+  .fw-report-log-table { background: #fff; }
 }

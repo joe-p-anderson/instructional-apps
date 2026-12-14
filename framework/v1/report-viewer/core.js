@@ -15,6 +15,12 @@
 //                                  flags: [], view }   (view: the openReport student view)
 //                              errors: [{ path, uploader, message }] for files that aren't Reports
 //
+// The view's Logs (ADR 0006): each Part's `log`, and each Attempt's `log` (the Log at Submit,
+// only on Attempts that carry a copy), is null or a table { columns, rows }: one column per
+// described field, in the Report's field order, headed "Label (unit)"; one row per entry, every
+// cell a string (formatValue; a list of numbers joined with commas). A Part whose Log is empty
+// gets null; an Attempt's copy stays a table even when empty, so its entry count shows.
+//
 // Every score is recomputed from the Report's Attempts (spec, Scoring), never taken
 // from its stored totals. `flags` is filled in by the flag checks (ticket 11); the
 // grades CSV (ticket 12) reads the same rows.
@@ -136,9 +142,11 @@ function readV1(report) {
       number: `${p + 1}.${t + 1}`,
       title: task.title ?? task.id,
       ...rescoreTaskV1(task),
-      attempts: (task.attempts ?? []).map(readAttemptV1),
+      attempts: (task.attempts ?? []).map((a, i) => readAttemptV1(a, i, logFields(part.log?.fields))),
     }));
-    return { id: part.id, title: part.title ?? part.id, ...totals(tasks), tasks };
+    const fields = logFields(part.log?.fields);
+    const log = Array.isArray(part.log?.entries) && part.log.entries.length ? logTable(fields, part.log.entries) : null;
+    return { id: part.id, title: part.title ?? part.id, ...totals(tasks), log, tasks };
   });
   const tasks = parts.flatMap((p) => p.tasks);
   return {
@@ -189,7 +197,7 @@ function expectedFor(results, id) {
   return typeof r?.expected === 'number' && Number.isFinite(r.expected) ? r.expected : undefined;
 }
 
-function readAttemptV1(attempt, i) {
+function readAttemptV1(attempt, i, fields) {
   const results = Array.isArray(attempt.results) ? attempt.results : [];
   return {
     number: i + 1,
@@ -202,11 +210,39 @@ function readAttemptV1(attempt, i) {
       return expected === undefined ? { id, value } : { id, value, expected };
     }),
     feedback: results.filter((r) => r.pass === false && r.feedback).map((r) => r.feedback),
+    log: Array.isArray(attempt.log) ? logTable(fields, attempt.log) : null,
     // A Report is an untrusted file: only inline PNGs are shown, never other URLs.
     snapshots: (attempt.snapshots ?? [])
       .filter((s) => typeof s?.png === 'string' && s.png.startsWith('data:image/png;base64,'))
       .map(({ display, png }) => ({ display: String(display ?? ''), png })),
   };
+}
+
+// The described fields of a Part's Log, in the Report's order: [{ field, heading }].
+function logFields(fields) {
+  if (!fields || typeof fields !== 'object') return [];
+  return Object.entries(fields).map(([field, d]) => {
+    const label = typeof d?.label === 'string' && d.label ? d.label : field;
+    const unit = typeof d?.unit === 'string' ? d.unit : '';
+    return { field, heading: unit ? `${label} (${unit})` : label };
+  });
+}
+
+// Entries that aren't plain objects are skipped; fields the Report doesn't describe are left out.
+function logTable(fields, entries) {
+  return {
+    columns: fields.map((f) => f.heading),
+    rows: entries.filter((e) => e && typeof e === 'object' && !Array.isArray(e))
+      .map((e) => fields.map(({ field }) => cell(e[field]))),
+  };
+}
+
+const cell = (v) => (v === undefined || v === null ? '' : Array.isArray(v) ? v.map(formatValue).join(', ') : formatValue(v));
+
+/** A recorded value as the student view shows it: numbers to four significant figures. */
+export function formatValue(v) {
+  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(4)));
+  return String(v);
 }
 
 const totals = (items) => ({

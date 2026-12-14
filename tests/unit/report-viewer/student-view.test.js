@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openReport } from '../../../framework/v1/report-viewer/core.js';
 import { verifyReport } from '../../../framework/v1/report.js';
-import { sampleReport, expressionReport, legacyQuizReport } from './fixtures.js';
+import { sampleReport, expressionReport, legacyQuizReport, logReport } from './fixtures.js';
 
 test('a Report file opens as a student view of the Run', async () => {
   const view = openReport(JSON.stringify(await sampleReport()));
@@ -90,4 +90,35 @@ test('an older Report without expected values opens and scores as before', async
   assert.deepEqual(second.answers, [{ id: 'T', value: 9 }, { id: 'c', value: 'b' }, { id: 'why', value: 'because' }]);
   // T right in Attempt 1 (2), c right in Attempt 2 (1), why non-empty in Attempt 2 (1); the Task never passed.
   assert.deepEqual([view.earned, view.possible], [4, 5]);
+});
+test('a Part with a Log shows it as a table with labelled columns, in field order', async () => {
+  const view = openReport(JSON.stringify(await logReport()));
+  assert.deepEqual(view.parts[0].log, {
+    columns: ['Beam time (s)', 'Counts', 'Rate high'],
+    rows: [['10', '3, 4.568', 'false'], ['20.5', '7', 'true'], ['30', '', 'false']],
+  });
+  assert.equal(view.parts[1].log, null);
+});
+
+test('an Attempt with a Log copy shows its entries at Submit; others have none', async () => {
+  const view = openReport(JSON.stringify(await logReport()));
+  const [two, x] = view.parts[0].tasks;
+  assert.deepEqual(two.attempts.map((a) => a.log?.rows.length), [1, 2]);
+  assert.deepEqual(two.attempts[0].log.columns, ['Beam time (s)', 'Counts', 'Rate high']);
+  assert.equal(x.attempts[0].log, null);
+});
+
+test('an empty Log, and a Report from before the Log, show no table', async () => {
+  const report = await logReport();
+  report.parts[0].log.entries = [];
+  assert.equal(openReport(JSON.stringify(report)).parts[0].log, null);
+  const old = openReport(JSON.stringify(await sampleReport()));
+  assert.equal(old.parts.every((p) => p.log === null), true);
+  assert.equal(old.parts.every((p) => p.tasks.every((t) => t.attempts.every((a) => a.log === null))), true);
+});
+
+test('Log cells are plain text, and fields the Report does not describe are left out', async () => {
+  const report = await logReport();
+  report.parts[0].log.entries = [{ t: '<b>5</b>', extra: 99 }, 'not an entry'];
+  assert.deepEqual(openReport(JSON.stringify(report)).parts[0].log.rows, [['<b>5</b>', '', '']]);
 });

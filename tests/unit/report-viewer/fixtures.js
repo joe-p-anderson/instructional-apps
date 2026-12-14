@@ -102,3 +102,41 @@ export async function expressionReport(name = 'Emmy Noether') {
   runner.submit('p1', 'ask', { I: 2.5 });
   return runner.report();
 }
+
+// A Condition type that reads the Log (ADR 0006): passes once `count` entries are logged.
+function logged(c, state, info, { log }) {
+  return { pass: log.length >= c.count, feedback: `${log.length} entries; need ${c.count}` };
+}
+logged.readsLog = true;
+
+export const logActivity = {
+  id: 'log', version: 1, title: 'Log Lab', course: 'PHY 1000', tool: 'stub',
+  conditionTypes: { logged },
+  parts: [
+    { id: 'p1', title: 'Part 1: Count', mode: 'main', setup: {}, tasks: [
+      { id: 'two', title: 'Log two', prompt: '', points: 1, condition: { type: 'logged', count: 2 } },
+      { id: 'x', title: 'Set x', prompt: '', points: 1, condition: { state: 'x', target: 1, tol: 0.1 } },
+    ] },
+    { id: 'p2', title: 'Part 2: No Log', mode: 'main', setup: {}, tasks: [
+      { id: 'y', title: 'Set y', prompt: '', points: 1, condition: { state: 'y', target: 1, tol: 0.1 } },
+    ] },
+  ],
+};
+
+/** A Report whose Part 1 Tool has a Log of Measurements: Task 1.1 (reads the Log) missed with
+ *  one entry, then passed with two; Task 1.2 (State only) missed; a third entry logged after.
+ *  Part 2's Tool has no Log. */
+export async function logReport(name = 'Lise Meitner') {
+  const p1 = stubTool({ state: { x: { value: 0 } },
+    log: { t: { label: 'Beam time', unit: 's' }, counts: { label: 'Counts', unit: '' }, high: { label: 'Rate high', unit: '' } } });
+  const p2 = stubTool({ state: { y: { value: 0 } } });
+  const runner = createRunner(logActivity, { tools: { p1, p2 }, clock: tickingClock() });
+  runner.start(name);
+  p1.addEntry({ t: 10, counts: [3, 4.56789], high: false });
+  runner.submit('p1', 'two');
+  p1.addEntry({ t: 20.5, counts: [7], high: true });
+  runner.submit('p1', 'two');
+  runner.submit('p1', 'x');
+  p1.addEntry({ t: 30, counts: [], high: false });
+  return runner.report();
+}
