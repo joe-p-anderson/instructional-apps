@@ -53,4 +53,4 @@ Instructor's verdict, 2026-12-13. Prototype: branch `prototype/rutherford-counti
 | Row order | Newest at the bottom, as in the CSV. |
 | CSV beam names | `p+`, `alpha2+`, `12C6+`, `16O8+`. |
 | Layout | **D**: the log is a Display tab behind Chamber, full width, opening with a plot of counts ÷ beam charge against θ (±√N, log/linear, one colour per setup, no model curve). The spec's "no plot" is amended to match. |
-| Narrow screens | Out of this spec. Stacking the Tool grid on narrow frames is a framework change: `.scratch/framework-v1/issues/13-tool-grid-stacks-when-narrow.md`. Story 53 moved there. |
+| Narrow screens | Out of this spec. Stacking the Tool grid on narrow frames is a framework change: `.scratch/framework-v1/issues/16-tool-grid-stacks-when-narrow.md`. Story 53 moved there. |

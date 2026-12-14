@@ -1,4 +1,4 @@
-# 13: Tool grid stacks the Controls above the Display on narrow frames
+# 16: Tool grid stacks the Controls above the Display on narrow frames
 
 Spec: docs/specs/0001-framework-v1.md (vocabulary from GLOSSARY.md; respects ADRs 0001–0003).
 

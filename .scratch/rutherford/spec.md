@@ -236,7 +236,7 @@ Accelerator internals (terminal voltage, stripping, RF) are hidden.
 50. As a student, I want the scale bar and the b range to follow the zoom, so that I always know what scale I'm looking at.
 51. As a student, I want the target to recoil on screen, so that I see momentum shared between projectile and target.
 52. As a student, I want to switch between the lab and centre-of-mass frames, so that I understand why a heavy beam can't backscatter off a light target.
-53. *(Moved to the framework tracker: [.scratch/framework-v1/issues/13-tool-grid-stacks-when-narrow.md](../framework-v1/issues/13-tool-grid-stacks-when-narrow.md).)*
+53. *(Moved to the framework tracker: [.scratch/framework-v1/issues/16-tool-grid-stacks-when-narrow.md](../framework-v1/issues/16-tool-grid-stacks-when-narrow.md).)*
 54. As an instructor, I want the Tool on the site index and in the README under PHY 2300, so that students can find it.
 55. As an instructor, I want the Counting data to come from a physics engine rather than hard-coded curves, so that the Tool answers "what if" questions honestly in lecture.
 56. As an instructor, I want the engine checked against published benchmarks, so that I can trust the breakdown and Mott results.
