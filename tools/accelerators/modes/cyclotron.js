@@ -26,7 +26,7 @@ import { cyclotronFc, kinematics, readParticle, runCyclotron } from '../engine.j
 import { particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { textPng } from '../draw.js';
 import { formatEnergy } from '../format.js';
-import { sig } from '../../../framework/v1/format.js';
+import { fixed, sig } from '../../../framework/v1/format.js';
 import { drawDees, drawEnergy, drawFrequency, drawGapVoltage, drawPhase, prefixed, si } from './cyclotron-draw.js';
 
 export const id = 'cyclotron';
@@ -98,8 +98,8 @@ export function parseRF(text, fc, shownScale) {
 
 const detText = (d) => {
   const onStep = Math.abs(d / DET_STEP - Math.round(d / DET_STEP)) < 1e-6;
-  const s = Math.abs(d).toFixed(onStep ? 2 : 4).replace(/(\.\d\d\d*?)0+$/, '$1');
-  return `${d < 0 ? '−' : '+'}${s} %`;
+  // 4 decimals off the slider's step, but never more digits than it takes
+  return `${fixed(d, onStep ? 2 : 4, { sign: true }).replace(/(\.\d\d\d*?)0+$/, '$1')} %`;
 };
 
 /** The f_RF slider: it sets the detuning (%), and reads as the raw f_RF with the detuning under it. */

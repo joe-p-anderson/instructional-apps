@@ -23,9 +23,10 @@ import { createEmitter, defineTool } from '../../framework/v1/tool.js';
 import { button, h, handle, metric, section, select, themeVars, toggle } from '../../framework/v1/ui-kit.js';
 import { typeset } from '../../framework/v1/vendor.js';
 import { copyText } from '../../framework/v1/export.js';
+import { sig, tick } from '../../framework/v1/format.js';
 import {
   DATASETS, DATASET_IDS, PI, TF, TF_ORDER, axisLabel, bestLine, coarseRange, ellPoint, feasible,
-  feasibleM0, fineRange, fitMeasures, fmt, fmtTick, fmtUnit, generate, hits, interpret, lineUnits, niceStep,
+  feasibleM0, fineRange, fitMeasures, fmt, fmtUnit, READOUT_MAX, generate, hits, interpret, lineUnits, niceStep,
   startLine, stats, tfSym, toCsv, transformPoints,
 } from './fit.js';
 
@@ -499,7 +500,7 @@ function mount(container, modeId = 'fit', setup = {}) {
         const fitLbl = st.locked ? 'Least-squares fit through the origin' : 'Least-squares fit';
         checkPanel.replaceChildren(
           h('p', {}, `In this plot, slope = ${r.slope}, intercept = ${r.intercept}.`),
-          h('p', { class: 'ls-big' }, r.values.map(([n, v, unit]) => `${n} = ${Number.isFinite(v) ? v.toPrecision(4).replace(/-/g, '−') : '—'} ${unit}`).join(', ')),
+          h('p', { class: 'ls-big' }, r.values.map(([n, v, unit]) => `${n} = ${sig(v, 4, { max: READOUT_MAX })} ${unit}`).join(', ')),
           h('p', { class: 'ls-status' }, `${fitLbl}. The data were generated with ${r.truth.map(([n, v, unit]) => `${n} = ${v} ${unit}`).join(', ')}.`));
       }
     }
@@ -537,12 +538,12 @@ function mount(container, modeId = 'fit', setup = {}) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     for (let v = Math.ceil(xr[0] / xs) * xs; v <= xr[1] + xs * 1e-9; v += xs) {
       ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(X(v), T); ctx.lineTo(X(v), B); ctx.stroke();
-      ctx.fillText(fmtTick(v, xs), X(v), B + 6);
+      ctx.fillText(tick(v, xs), X(v), B + 6);
     }
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     for (let v = Math.ceil(yr[0] / ys) * ys; v <= yr[1] + ys * 1e-9; v += ys) {
       ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(R, Y(v)); ctx.stroke();
-      ctx.fillText(fmtTick(v, ys), L - 6, Y(v));
+      ctx.fillText(tick(v, ys), L - 6, Y(v));
     }
     ctx.strokeStyle = C.axis;
     if (xr[0] < 0 && xr[1] > 0) { ctx.beginPath(); ctx.moveTo(X(0), T); ctx.lineTo(X(0), B); ctx.stroke(); }

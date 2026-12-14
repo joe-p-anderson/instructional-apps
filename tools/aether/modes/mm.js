@@ -58,6 +58,7 @@ import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { button, h, section, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
+import { fixed } from '../../../framework/v1/format.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { MM, MODELS, fringeSpacing, mmCsv, mmPeakToPeak, mmShift, noisyReading } from '../engine.js';
 import { createEyepiece } from '../eyepiece.js';
@@ -274,7 +275,7 @@ export function mount(container, setup = {}) {
       x: { min: 0, max: 360, step: 45, title: 'Slab angle θ (degrees)' },
       // Headroom above the curves for the legend.
       y: { min: -half, max: 1.6 * half, step: half > 0.2 ? 0.1 : 0.05, title: 'Reading − mean (mm)',
-        format: (t) => t.toFixed(2).replace('-', '−') },
+        format: (t) => fixed(t, 2) },
       ...text,
     });
     strokeSeries(ctx, frame, [[theta(), -half], [theta(), 1.6 * half]], { color: colors.axis, width: 1, dash: [2, 4] });

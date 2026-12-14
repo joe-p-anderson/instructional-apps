@@ -5,13 +5,16 @@
 //
 //   frame(rect, xr, yr) -> { X(v), Y(v), ix(px), iy(px), rect: { L, R, T, B } }
 //       maps plot units ↔ canvas px inside rect { L, R, T, B } (canvas px)
-//   energyAxis(ctx, f, colors, title)   the energy ticks and title down the left of frame f
+//   energyAxis(ctx, f, colors, title)   the energy ticks (framework tick) and title down the left
+//       of frame f
 //   text(ctx, s, at, colors, { color, align, baseline, size })   text at a canvas point
 //   textWidth(ctx, s, colors, { size }) -> width                 what text() would draw, in px
 //   subText(ctx, main, sub, at, colors, { color, size, subSize }) -> width   E_c-style symbols
 //   line(ctx, a, b, color, { width, dashed })                    a line between canvas points
 //   screenMapper(cv, get) -> toScreen(x, y)  the Display contract's toScreen for the frame get()
 //       returns (null until the canvas is laid out at its size)
+
+import { tick } from '../../framework/v1/format.js';
 
 export function frame(rect, [x0, x1], [y0, y1]) {
   const { L, R, T, B } = rect;
@@ -70,7 +73,7 @@ export function energyAxis(ctx, f, colors, title, step = 2) {
   const [y0, y1] = f.yr;
   for (let v = Math.ceil(y0 / step) * step; v <= y1 + 1e-9; v += step) {
     line(ctx, { x: L - 4, y: f.Y(v) }, { x: L, y: f.Y(v) }, colors.axis);
-    text(ctx, String(v).replace('-', '−'), { x: L - 7, y: f.Y(v) }, colors, { align: 'right' });
+    text(ctx, tick(v, step), { x: L - 7, y: f.Y(v) }, colors, { align: 'right' });
   }
   line(ctx, { x: L, y: T }, { x: L, y: B }, colors.axis);
   ctx.save();

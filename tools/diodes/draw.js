@@ -20,6 +20,7 @@
 //   paintSwatches(root, colors)               colours each .dd-swatch[data-color=key] with colors[key]
 
 import { fontOf } from '../../framework/v1/canvas.js';
+import { tick } from '../../framework/v1/format.js';
 
 const PAD = { l: 58, r: 14, t: 12, b: 44 };
 
@@ -29,11 +30,6 @@ function niceStep(span, ticks = 5) {
   const m = raw / p;
   return (m <= 1 + 1e-9 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
 }
-
-const tickText = (v, step) => {
-  const d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
-  return (Math.abs(v) < step * 1e-6 ? 0 : v).toFixed(d).replace('-', '−');
-};
 
 const TITLE_PX = 15;
 const SUB = { scale: 0.7, drop: 0.3 }; // a subscript's size and how far it drops, as fractions of the size
@@ -92,12 +88,12 @@ export function plotFrame(ctx, rect, [x0, x1], [y0, y1], { colors, xTitle, yTitl
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   for (let v = Math.ceil(x0 / xs) * xs; v <= x1 + xs * 1e-9; v += xs) {
     ctx.strokeStyle = colors.grid; ctx.beginPath(); ctx.moveTo(X(v), T); ctx.lineTo(X(v), B); ctx.stroke();
-    ctx.fillText(tickText(v, xs), X(v), B + 5);
+    ctx.fillText(tick(v, xs), X(v), B + 5);
   }
   ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
   for (let v = Math.ceil(y0 / ys) * ys; v <= y1 + ys * 1e-9; v += ys) {
     ctx.strokeStyle = colors.grid; ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(R, Y(v)); ctx.stroke();
-    ctx.fillText(tickText(v, ys), L - 5, Y(v));
+    ctx.fillText(tick(v, ys), L - 5, Y(v));
   }
   ctx.strokeStyle = colors.axis;
   if (x0 < 0 && x1 > 0) { ctx.beginPath(); ctx.moveTo(X(0), T); ctx.lineTo(X(0), B); ctx.stroke(); }

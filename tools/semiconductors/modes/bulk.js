@@ -55,6 +55,7 @@ import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { h, metric, section, select, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
+import { fixed } from '../../../framework/v1/format.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { BAND_WIDTH, bulkStatistics, EG_DEFAULT, EG_INSULATOR, EG_MAX, EG_MIN, gapClass, MATERIALS, T_MAX, T_MIN,
   T_ROOM } from '../engine.js';
@@ -149,7 +150,7 @@ function tiltBlock(setup, onChange) {
   };
 }
 
-const eV = (v) => `${v.toFixed(2).replace('-', '−')} eV`;
+const eV = (v) => `${fixed(v, 2)} eV`;
 const SUPERSCRIPT = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
 const density = (v) => {
   if (!(v > 0)) return '0';

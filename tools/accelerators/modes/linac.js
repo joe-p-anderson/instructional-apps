@@ -27,7 +27,7 @@ import { canvasSnapshot, redrawOnResize } from '../../../framework/v1/canvas.js'
 import { PARTICLES, buildLinac, kinematics, linacAt, readParticle, runLinac } from '../engine.js';
 import { beamReadout, particlePicker, playback, readBool, readIn, relativityToggle, timeControls } from '../controls.js';
 import { readoutLines, textPng } from '../draw.js';
-import { si } from '../../../framework/v1/format.js';
+import { fixed, si } from '../../../framework/v1/format.js';
 import { drawGapVoltage, drawK, drawPhi, drawTable, drawTubes, formatLength, linacColors, renderTable } from './linac-displays.js';
 
 export const id = 'linac';
@@ -113,7 +113,7 @@ function tunedSlider({ id: cid, name, unit, lo, hi, stepFraction, onChange }) {
     mark.style.left = `${(100 * (design - min)) / (max - min)}%`;
     const pct = 100 * (value / design - 1);
     const off = Math.abs(pct) >= 0.05;
-    note.textContent = off ? `${pct > 0 ? '+' : '−'}${Math.abs(pct).toFixed(1)} %` : 'design';
+    note.textContent = off ? `${fixed(pct, 1, { sign: true })} %` : 'design';
     note.classList.toggle('acc-off', off);
     const disabled = ctl.isLocked() || !enabled;
     range.disabled = disabled; num.el.disabled = disabled;

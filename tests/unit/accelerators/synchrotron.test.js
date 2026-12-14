@@ -221,5 +221,5 @@ test('the Synchrotron Mode has an outcome line for every outcome the engine can 
     assert.ok(text.length > 0, id);
   }
   assert.ok(SYNCHROTRON_OUTCOMES.includes('stopped'));
-  assert.match(outcomeText('stopped', 2.5e9), /2\.5 GeV/);
+  assert.match(outcomeText('stopped', 2.5e9), /2\.5\u202FGeV/);
 });

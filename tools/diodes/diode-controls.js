@@ -22,8 +22,9 @@
 
 import { createControl } from '../../framework/v1/control.js';
 import { h, metric, resetButton, section, select, slider } from '../../framework/v1/ui-kit.js';
-import { thermalVoltage } from './engine.js';
 import { readsAsNumber } from '../../framework/v1/tool.js';
+import { fixed } from '../../framework/v1/format.js';
+import { thermalVoltage } from './engine.js';
 
 export const DIODE_DEFAULTS = Object.freeze({ model: 'ideal', V_on: 0.7, n: 1, I0: 1e-14, T: 25 });
 export const DIODE_KEYS = Object.freeze(['model', 'V_on', 'n', 'I0', 'T']);
@@ -39,8 +40,6 @@ export const DIODE_STATE_INFO = Object.freeze({
   T: { label: 'Temperature T (Shockley model)', unit: '°C' },
   V_T: { label: 'Thermal voltage V_T = kT/q at T', unit: 'V' },
 });
-
-const superscript = (k) => String(k).replace('-', '−');
 
 /** A slider over decades: get/set in plain units, moving 10× per step. */
 function decadeSlider({ id, name, label, unit, minExp, maxExp, value, reset, onChange }) {
@@ -58,7 +57,7 @@ function decadeSlider({ id, name, label, unit, minExp, maxExp, value, reset, onC
   function render() {
     range.value = String(k);
     range.setAttribute('aria-valuetext', `1e${k} ${unit}`);
-    shown.innerHTML = `10<sup>${superscript(k)}</sup>`;
+    shown.innerHTML = `10<sup>${fixed(k, 0)}</sup>`;
     resetBtn.sync();
   }
   function set(v) {

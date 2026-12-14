@@ -268,12 +268,10 @@ export function mount(container, setup = {}) {
     const top = fizeauLine(1, si) * spacing * xMax;
     const yStep = niceStep(top / 4);
     const yMax = Math.max(4 * yStep, Math.ceil(top / yStep) * yStep);
-    const digits = Math.max(0, -Math.floor(Math.log10(yStep) + 1e-9));
     const frame = plotFrame(ctx, W, H, {
       x: { min: 0, max: xMax, step: 1, title: 'Water speed v (m/s)' },
       // A little below 0, so the Stationary line clears the axis.
-      y: { min: -0.04 * yMax, max: yMax, step: yStep, title: 'Shift on reversal (mm)',
-        format: (t) => t.toFixed(digits) },
+      y: { min: -0.04 * yMax, max: yMax, step: yStep, title: 'Shift on reversal (mm)' },
       ...text,
     });
     const v = ctl.v.get();

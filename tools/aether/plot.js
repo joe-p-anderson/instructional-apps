@@ -4,7 +4,8 @@
 //   MODEL_STYLE[id] -> { color, dash }   each Model's line style, the same in every plot (STYLE.model
 //       in ./styles.js)
 //   plotFrame(ctx, W, H, { x, y, colors, font, lineH }) -> frame
-//       draws the grid, ticks and axis titles; x and y are { min, max, step, title, format? }.
+//       draws the grid, ticks and axis titles; x and y are { min, max, step, title, format? }
+//       (format(v) labels a tick; framework tick(v, step) when not given).
 //       frame: { X(v), Y(v) (data → canvas px), left, right, top, bottom, clip(fn) }; clip runs
 //       fn() with drawing clipped to the plot box.
 //   strokeSeries(ctx, frame, points, { color, width, dash, alpha })   a polyline through data
@@ -14,6 +15,7 @@
 //       top-left (corner 'tl') or top-right ('tr') corner; entries [{ label, color, dash }]
 
 import { label } from '../../framework/v1/canvas.js';
+import { tick } from '../../framework/v1/format.js';
 import { STYLE } from './styles.js';
 
 export const MODEL_STYLE = STYLE.model;
@@ -24,12 +26,10 @@ const ticksOf = ({ min, max, step }) => {
   return out;
 };
 
-const minus = (t) => t.replace('-', '−');
-
 export function plotFrame(ctx, W, H, { x, y, colors, font, lineH = 17 }) {
   ctx.font = font;
-  const fmtX = x.format ?? ((v) => minus(String(v)));
-  const fmtY = y.format ?? ((v) => minus(String(v)));
+  const fmtX = x.format ?? ((v) => tick(v, x.step));
+  const fmtY = y.format ?? ((v) => tick(v, y.step));
   const yTicks = ticksOf(y);
   const yLabelW = Math.max(...yTicks.map((t) => ctx.measureText(fmtY(t)).width));
   const left = Math.round(lineH * 1.4 + yLabelW + 8);

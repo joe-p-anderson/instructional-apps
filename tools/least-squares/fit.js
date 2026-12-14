@@ -7,6 +7,10 @@
 //   fitMeasures(S, pts, m, b)             SSE, SST, SSE/SST, R² (pinned to 0 when worse than flat), hits
 //   interpret(datasetId, xT, yT, m, b)    null when the axes don't linearize the model, else the
 //                                         meaning of slope and intercept and the implied quantities
+//   fmt(v, n = 3)                          a readout: framework sig, trimmed, in scientific notation
+//                                         outside 10⁻³ … 10⁵ (display only; toCsv keeps ASCII)
+
+import { sig } from '../../framework/v1/format.js';
 
 export const PI = Math.PI;
 
@@ -128,24 +132,12 @@ export function fitMeasures(S, pts, m, b) {
 /* ── units and number formatting (plain text) ── */
 const SUP = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '-': '⁻' };
 const supInt = (n) => String(n).split('').map((c) => SUP[c]).join('');
-const minus = (s) => s.replace(/-/g, '−');
-
-export function fmt(v, sig = 3) {
-  if (!Number.isFinite(v)) return '—';
-  if (v === 0) return '0';
-  const a = Math.abs(v);
-  if (a >= 1e-3 && a < 1e5) return minus(String(Number(v.toPrecision(sig))));
-  const e = Math.floor(Math.log10(a));
-  return minus(`${Number((v / 10 ** e).toPrecision(sig))}×10`) + supInt(e);
-}
+/** Where Least-squares readouts switch to scientific notation (fmt, and the implied quantities). */
+export const READOUT_MAX = 1e5;
+export const fmt = (v, n = 3) => sig(v, n, { trim: true, max: READOUT_MAX });
 export function niceStep(span, n) {
   const raw = span / n, mag = 10 ** Math.floor(Math.log10(raw)), r = raw / mag;
   return (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * mag;
-}
-export function fmtTick(v, step) {
-  if (Math.abs(v) < step * 1e-6) return '0';
-  if (step >= 1e-3 && step < 1e5) return minus(v.toFixed(Math.max(0, -Math.floor(Math.log10(step) + 1e-9))));
-  return fmt(v, 2);
 }
 
 export function powUnit(u, k) { const o = {}; for (const b in u) o[b] = u[b] * k; return o; }

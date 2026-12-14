@@ -6,7 +6,7 @@ Spec: docs/specs/0001-framework-v1.md (vocabulary from GLOSSARY.md; respects ADR
 
 **Blocked by:** 20 (resolved)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Split out of ticket 20 during its triage (2026-12-13). Triaged 2026-12-13, after 20 landed.
 
@@ -52,15 +52,33 @@ Split out of ticket 20 during its triage (2026-12-13). Triaged 2026-12-13, after
 - New: `tick(v, step)`.
 
 **Acceptance criteria:**
-- [ ] `format.test.js` covers `{ sign: true }` (positive, negative, zero, rounds to zero, `'—'`) and `tick` (decimals from the step, near-zero shown as 0, true minus, the sci fallback at both ends, `'—'`).
-- [ ] No `.replace('-', '−')` or `.replace(/-/g, '−')` is left on number text in `tools/` (`grep` it). Button labels and symbols stay.
-- [ ] Diodes, Phasors and Least-squares have no tick-label function of their own.
-- [ ] Synchrotron has no `si` of its own.
-- [ ] Each touched Tool's unit and e2e tests pass, with expected strings updated only for true minus, `×` spacing and U+202F.
-- [ ] No CSV or Report code calls `format.js`.
+- [x] `format.test.js` covers `{ sign: true }` (positive, negative, zero, rounds to zero, `'—'`) and `tick` (decimals from the step, near-zero shown as 0, true minus, the sci fallback at both ends, `'—'`).
+- [x] No `.replace('-', '−')` or `.replace(/-/g, '−')` is left on number text in `tools/` (`grep` it). Button labels and symbols stay.
+- [x] Diodes, Phasors and Least-squares have no tick-label function of their own.
+- [x] Synchrotron has no `si` of its own.
+- [x] Each touched Tool's unit and e2e tests pass, with expected strings updated only for true minus, `×` spacing and U+202F.
+- [x] No CSV or Report code calls `format.js`.
 
 **Out of scope:**
 - Plotly's own tick labels.
 - Rutherford's instrument formats (`rutherford/format.js`), Spacetime's equations, Phasors' complex formats and Bench-scope's instrument-style `si`.
 - Inline unit strings that don't go through `si` (for example `${fixed(v, 2)} V`): their ordinary space stays.
 - The restore number check (ticket 25).
+
+## Done (2026-12-13)
+
+- **`format.js`:** every helper takes `{ sign: true }` (zero, and a value that rounds to zero, stays unsigned), and there is a new `tick(v, step)`. **SI prefix table:** `SI_PREFIXES` grew to E … f, with the default range still T … p. One frozen array was simpler than a Synchrotron-local table, and every other Tool's output stays the same. Tests: 31 in `format.test.js`.
+- **Æther:** `plotFrame` labels ticks with `tick(v, step)` by default. Fizeau dropped its own format, which was the same thing, and MM uses `fixed(t, 2)`.
+- **Fourier:** the coefficient table's phase uses `fixed(phase, 0)`.
+- **Least-squares:**
+  - `fmt` is now a one-line binding to `sig(v, n, { trim: true, max: 1e5 })`. It stays a named Tool format, for its 10⁵ window, and `1.5×10⁵` now reads `1.5 × 10⁵`.
+  - `fmtTick` is gone in favour of `tick`, and `toCsv` is unchanged.
+  - **Correction to the brief:** the implied-quantity line (`g = …`) uses `sig(v, 4, { max: 1e5 })` *without* trim. It was `toPrecision(4)`, and trimming turned `10.00` into `10`, losing the figures it means to show. The e2e test caught this. Below 10⁻³ the implied values now read in scientific notation (`1.234 × 10⁻⁴`), as every other Least-squares readout does.
+  - **Visible tick changes from `tick`'s own definition:** a near-zero tick reads `0.0` on a 0.1 step (it was `0`), and an out-of-range step keeps its zero (`2.0 × 10⁵`, was `2×10⁵`).
+- **Semiconductors:** the energy axis uses `tick`, `eV` uses `fixed`, and the battery's `volts` and the junction's `signed` use `{ sign: true }`.
+- **Diodes and Phasors:** `tickText` is gone in favour of `tick`. Diodes' `superscript` exponent uses `fixed(k, 0)`.
+- **Accelerators:**
+  - The Cyclotron detuning, the Linac `% vs design` note and the Synchrotron `% vs needed` use `{ sign: true }`, so the Cyclotron's "+0.00 % from f_c" now reads "0.00 % from f_c".
+  - The Synchrotron's `si` is a binding to the framework `si` with its E … f range. Its linear axes use `siScale` and `tick`, and its log axis uses `prefixed`.
+  - The Synchrotron `si` keeps dropping trailing zeros (`{ trim: true }`), as it always did: `2.5 GeV`. `synchrotron.test.js` changed only for U+202F. Its `% vs needed` never switches to × 10ⁿ (`max: Infinity`).
+- **Checked:** the unit suite passes, apart from Semiconductors' junction solve-time assertion (`ms a solve`). That one fails only under full-suite load and passes alone, and that engine wasn't touched. The full e2e suite passes, apart from the two Diodes `display-fit` failures that fail on HEAD too, and an Activity-editor focus test that passed 3 of 3 when rerun alone.

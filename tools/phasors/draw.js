@@ -27,6 +27,7 @@
 //                                                     6, 8 × 10ⁿ that is ≥ x (a finer niceStep)
 
 import { fontOf } from '../../framework/v1/canvas.js';
+import { tick } from '../../framework/v1/format.js';
 
 const PAD = { l: 54, r: 12, t: 12, b: 44 };
 
@@ -47,12 +48,6 @@ export function fitScale(reach) {
   const step = niceStep(reach, 4);
   return Math.ceil(reach / step) * step;
 }
-
-const tickText = (v, step) => {
-  const d = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
-  const s = (Math.abs(v) < step * 1e-6 ? 0 : v).toFixed(d);
-  return s.replace('-', '−');
-};
 
 
 export function plotFrame(ctx, rect, xr, yr, opts) {
@@ -80,12 +75,12 @@ export function plotFrame(ctx, rect, xr, yr, opts) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'top';
   for (let v = Math.ceil(x0 / xs) * xs; v <= x1 + xs * 1e-9; v += xs) {
     ctx.strokeStyle = colors.grid; ctx.beginPath(); ctx.moveTo(X(v), T); ctx.lineTo(X(v), B); ctx.stroke();
-    ctx.fillText(xFormat ? xFormat(v, xs) : tickText(v, xs), X(v), B + 5);
+    ctx.fillText(xFormat ? xFormat(v, xs) : tick(v, xs), X(v), B + 5);
   }
   ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
   for (let v = Math.ceil(y0 / ys) * ys; v <= y1 + ys * 1e-9; v += ys) {
     ctx.strokeStyle = colors.grid; ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(R, Y(v)); ctx.stroke();
-    ctx.fillText(yFormat ? yFormat(v, ys) : tickText(v, ys), L - 5, Y(v));
+    ctx.fillText(yFormat ? yFormat(v, ys) : tick(v, ys), L - 5, Y(v));
   }
   if (y2) {
     ctx.textAlign = 'left';

@@ -23,17 +23,16 @@
 import { fontOf, label, prepCanvas } from '../../../framework/v1/canvas.js';
 import { N_ARCS, PARTICLES, PARTICLE_IDS, STRAIGHT_PER_RHO, PIPE_HALF_WIDTH, circumference, radiationLoss } from '../engine.js';
 import { niceTicks } from '../draw.js';
+import { prefixed, si as siIn, sig, siScale, tick } from '../../../framework/v1/format.js';
 
-const PREFIX = { '-15': 'f', '-12': 'p', '-9': 'n', '-6': 'µ', '-3': 'm', 0: '', 3: 'k', 6: 'M', 9: 'G', 12: 'T', 15: 'P', 18: 'E' };
+// The Synchrotron's SI prefixes, E … f: its loss axis reaches 10⁻²⁰ of the gain per turn.
+const RANGE = Object.freeze({ max: 1e18, min: 1e-15 });
 
-/** A value with an SI prefix and 3 significant figures: si(0.0123, 'T') -> '12.3 mT'. */
-export function si(v, unit, digits = 3) {
-  if (!Number.isFinite(v)) return '—';
-  if (v === 0) return `0 ${unit}`;
-  let e = Math.floor(Math.log10(Math.abs(v)) / 3) * 3;
-  e = Math.max(-15, Math.min(18, e));
-  return `${Number((v / 10 ** e).toPrecision(digits))} ${PREFIX[e]}${unit}`;
-}
+/**
+ * A value with an SI prefix (E … f) and 3 significant figures, trailing zeros dropped as the
+ * Synchrotron always wrote them: si(0.0123, 'T') -> '12.3 mT', si(2.5e9, 'eV') -> '2.5 GeV'.
+ */
+export const si = (v, unit, digits = 3) => siIn(v, unit, digits, RANGE, { trim: true });
 
 const fontPx = (colors, px, weight = '') => `${weight} ${Math.max(13, px)}px ${colors.font.family}`.trim();
 
@@ -184,11 +183,10 @@ export function drawPipe(cv, colors, view) {
 /** A linear axis with an SI prefix chosen from its largest value. */
 function axis(lo, hi, unit, count) {
   const big = Math.max(Math.abs(lo), Math.abs(hi)) || 1;
-  const e = Math.max(-15, Math.min(18, Math.floor(Math.log10(big) / 3) * 3));
-  const scale = 10 ** -e;
+  const { scale: size, prefix } = siScale(big, 3, RANGE);
+  const scale = 1 / size;
   const { ticks, step } = niceTicks(lo * scale, hi * scale, count);
-  const decimals = Math.max(0, Math.min(6, -Math.floor(Math.log10(step) + 1e-9)));
-  return { lo, hi, unit: `${PREFIX[e]}${unit}`, ticks: ticks.map((t) => ({ v: t / scale, text: t.toFixed(decimals) })) };
+  return { lo, hi, unit: `${prefix}${unit}`, ticks: ticks.map((t) => ({ v: t / scale, text: tick(t, step) })) };
 }
 
 /** One plot in the box { x, y, w, h }: frame, ticks, title, legend, then draw(ctx, X, Y, box). */
@@ -282,7 +280,7 @@ export function drawRamps(cv, colors, view) {
           if (Math.abs(pct) >= 0.1) {
             const xx = X(cur.t); const y1 = Y(v); const y2 = Y(nd);
             ctx2.strokeStyle = colors.ink; ctx2.lineWidth = 1.2; ctx2.beginPath(); ctx2.moveTo(xx, y1); ctx2.lineTo(xx, y2); ctx2.stroke();
-            const text = `${pct > 0 ? '+' : '−'}${Number(Math.abs(pct).toPrecision(2))}% vs needed`;
+            const text = `${sig(pct, 2, { sign: true, trim: true, max: Infinity })}% vs needed`;
             const right = xx > box.L + box.pw * 0.6;
             const ty = Math.max(box.T + 10, Math.min(box.T + box.ph - 10, (y1 + y2) / 2));
             label(ctx2, text, xx + (right ? -6 : 6), ty, { color: colors.ink, font: fontPx(colors, 13, 'bold'), align: right ? 'right' : 'left' });
@@ -299,7 +297,7 @@ export function drawRamps(cv, colors, view) {
 function logAxis(lo, hi, unit) {
   const a = Math.log10(lo); const b = Math.log10(hi);
   const ticks = [];
-  for (let k = Math.ceil(a); k <= Math.floor(b); k++) ticks.push({ v: k, text: si(10 ** k, '').replace(' ', '') });
+  for (let k = Math.ceil(a); k <= Math.floor(b); k++) ticks.push({ v: k, text: prefixed(10 ** k, '', 1, RANGE).slice(0, 2).join('') });
   return { lo: a, hi: b, unit, ticks };
 }
 

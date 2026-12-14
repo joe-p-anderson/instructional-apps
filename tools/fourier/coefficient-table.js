@@ -8,10 +8,9 @@
 // Styled by fourier.css (.fo-coefficients).
 
 import { h, section } from '../../framework/v1/ui-kit.js';
+import { fixed } from '../../framework/v1/format.js';
 
 export const TABLE_N = 10;
-
-const minus = (s) => s.replace('-', '−');
 
 export function coefficientTable() {
   const body = h('tbody');
@@ -23,7 +22,7 @@ export function coefficientTable() {
     body.replaceChildren(...series.terms.slice(0, TABLE_N).map(({ n, amp, phase }) => h('tr', {},
       h('th', { scope: 'row' }, String(n)),
       h('td', {}, amp.toFixed(3)),
-      h('td', {}, amp === 0 ? '—' : minus(phase.toFixed(0))))));
+      h('td', {}, amp === 0 ? '—' : fixed(phase, 0)))));
   }
 
   return { el: section('Coefficients', table), update };

@@ -53,6 +53,7 @@ import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { h, metric, section, slider, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, prepCanvas, redrawOnResize } from '../../../framework/v1/canvas.js';
+import { fixed } from '../../../framework/v1/format.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { BIAS_MAX, BIAS_MIN, JUNCTION_N, joinProfile, junctionProfile, pnJunction } from '../engine.js';
 import { batteryScene, drawBattery } from '../battery.js';
@@ -77,7 +78,7 @@ const BIAS_STATE_INFO = {
   bias: { label: 'Bias, in units of V_bi (+ forward: the p side to the battery\'s + terminal; 0 until joined at τ = 1)', unit: 'V_bi' },
   qV: { label: 'qV: how far the contacts\' water levels are held apart by the battery (the n side\'s higher in forward bias)', unit: 'eV' },
 };
-const signed = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}`;
+const signed = (v) => fixed(v, 2, { sign: true });
 
 function biasControls({ bias: start, onChange }) {
   const ctl = slider({ id: 'bias', name: 'Bias', label: 'Bias', unit: '× V_bi', min: BIAS_MIN, max: BIAS_MAX, step: 0.05,
@@ -127,7 +128,7 @@ const RHO_SCALE = 1.25 * JUNCTION_N;
 // E(x) keeps one scale across the bias range: the largest field is at full reverse bias.
 const FIELD_SCALE = 1.15 * junctionProfile({ ...pnJunction(), bias: BIAS_MIN }).junctions[0].Emax;
 
-const eV = (v) => `${v.toFixed(2).replace('-', '−')} eV`;
+const eV = (v) => `${fixed(v, 2)} eV`;
 const fraction = (v) => v.toFixed(2);
 const flowText = (v) => (v === 0 ? '0 (balanced)' : v.toExponential(1));
 

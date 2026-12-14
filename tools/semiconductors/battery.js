@@ -24,10 +24,11 @@
 //       (text ≥ 13 px). Styling knobs: STYLE.battery in water-style.js.
 
 import { text } from './draw.js';
+import { fixed } from '../../framework/v1/format.js';
 
 export const batteryPolarity = (V) => (V > 0 ? 'left' : V < 0 ? 'right' : null);
 
-const volts = (V) => `${V > 0 ? '+' : V < 0 ? '−' : ''}${Math.abs(V).toFixed(2)} V`;
+const volts = (V) => `${fixed(V, 2, { sign: true })} V`;
 
 // The label beside the cell when it fits there, else just past the right contact's wire, else at
 // fit.key (a spare line the caller keeps, such as in its key).

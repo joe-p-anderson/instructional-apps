@@ -2,7 +2,7 @@
 // superscript exponents), and '—' for anything that is not a finite number.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SI_PREFIXES, fixed, prefixed, sci, si, sig, siScale } from '../../../framework/v1/format.js';
+import { SI_PREFIXES, fixed, prefixed, sci, si, sig, siScale, tick } from '../../../framework/v1/format.js';
 
 const NOT_FINITE = [NaN, Infinity, -Infinity, null, undefined];
 
@@ -80,10 +80,10 @@ test('sig with trim, zero, and anything not finite', () => {
   for (const v of NOT_FINITE) assert.equal(sig(v, 3), '—', String(v));
 });
 
-test('SI_PREFIXES runs T … p, largest first, and is frozen', () => {
-  assert.deepEqual(SI_PREFIXES.map(([, p]) => p).join(''), 'TGMkmµnp');
-  assert.equal(SI_PREFIXES[0][0], 1e12);
-  assert.equal(SI_PREFIXES.at(-1)[0], 1e-12);
+test('SI_PREFIXES runs E … f, largest first, and is frozen', () => {
+  assert.deepEqual(SI_PREFIXES.map(([, p]) => p).join(''), 'EPTGMkmµnpf');
+  assert.equal(SI_PREFIXES[0][0], 1e18);
+  assert.equal(SI_PREFIXES.at(-1)[0], 1e-15);
   assert.ok(Object.isFrozen(SI_PREFIXES));
 });
 
@@ -110,6 +110,13 @@ test('siScale stays inside a range', () => {
   assert.deepEqual(siScale(3e-15), { scale: 1e-12, prefix: 'p' });
   assert.deepEqual(siScale(5e-6, 3, { min: 1e-3 }), { scale: 1e-3, prefix: 'm' });
   assert.deepEqual(siScale(2e9, 3, { max: 1e6 }), { scale: 1e6, prefix: 'M' });
+});
+
+test('the default range is T … p; a wider range reaches E … f', () => {
+  const wide = { max: 1e18, min: 1e-15 };
+  assert.deepEqual(siScale(5e15, 3, wide), { scale: 1e15, prefix: 'P' });
+  assert.deepEqual(siScale(3e-15, 3, wide), { scale: 1e-15, prefix: 'f' });
+  assert.equal(si(2e18, 'eV', 3, wide), '2.00\u202FEeV');
 });
 
 test('prefixed gives the value text, the prefixed unit and the scale, for a table header', () => {
@@ -153,4 +160,51 @@ test('extreme magnitudes never throw and never leak e-notation', () => {
   assert.equal(sig(1e-120, 3, { min: 0 }), '1.00 × 10⁻¹²⁰');
   assert.equal(fixed(1e21, 2), '1.00 × 10²¹');
   assert.equal(fixed(1, 101), fixed(1, 100));
+});
+
+test('{ sign: true } puts + on a positive value, never on zero or a dash', () => {
+  assert.equal(fixed(0.2, 2, { sign: true }), '+0.20');
+  assert.equal(fixed(-0.2, 2, { sign: true }), '−0.20');
+  assert.equal(fixed(0, 2, { sign: true }), '0.00');
+  assert.equal(fixed(0.001, 2, { sign: true }), '0.00');
+  assert.equal(fixed(-0.001, 2, { sign: true }), '0.00');
+  assert.equal(fixed(NaN, 2, { sign: true }), '—');
+  assert.equal(fixed(1.5, 2, { sign: true, trim: true }), '+1.5');
+});
+
+test('{ sign: true } works through sig, sci, prefixed and si', () => {
+  assert.equal(sig(0.0123, 2, { sign: true }), '+0.012');
+  assert.equal(sig(25000, 3, { sign: true }), '+2.50 × 10⁴');
+  assert.equal(sci(0.0015, 2, { sign: true }), '+1.5 × 10⁻³');
+  assert.equal(sig(0, 3, { sign: true }), '0');
+  assert.deepEqual(prefixed(2.5e3, 'eV', 3, undefined, { sign: true }), ['+2.50', 'keV', 1e3]);
+  assert.equal(si(2.5e3, 'eV', 3, undefined, { sign: true }), '+2.50 keV');
+  assert.equal(si(-2.5e3, 'eV', 3, undefined, { sign: true }), '−2.50 keV');
+  assert.equal(si(0, 'eV', 3, undefined, { sign: true }), '0 eV');
+});
+
+test('tick takes its decimals from the tick step', () => {
+  assert.equal(tick(2, 1), '2');
+  assert.equal(tick(0.5, 0.5), '0.5');
+  assert.equal(tick(0.3, 0.1), '0.3');
+  assert.equal(tick(0.25, 0.05), '0.25');
+  assert.equal(tick(1, 0.2), '1.0');
+  assert.equal(tick(-1500, 500), '−1500');
+});
+
+test('tick shows a value within a millionth of a step of zero as 0, never −0', () => {
+  assert.equal(tick(-1e-9, 0.1), '0.0');
+  assert.equal(tick(3e-17, 0.5), '0.0');
+});
+
+test('tick falls back to sig(v, 2) for steps outside 10⁻³ … 10⁵', () => {
+  assert.equal(tick(2e5, 1e5), '2.0 × 10⁵');
+  assert.equal(tick(-4e-4, 2e-4), '−4.0 × 10⁻⁴');
+  assert.equal(tick(0, 1e5), '0');
+});
+
+test('tick gives a dash for a value or step that is not a finite number', () => {
+  for (const v of NOT_FINITE) assert.equal(tick(v, 1), '—', String(v));
+  assert.equal(tick(1, 0), '—');
+  assert.equal(tick(1, NaN), '—');
 });
