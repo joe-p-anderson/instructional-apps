@@ -29,7 +29,7 @@
 // does show An and φn, which is why an Activity hides it until the matching Task is submitted.
 
 import { controlRegistry } from '../../../framework/v1/control.js';
-import { createEmitter } from '../../../framework/v1/tool.js';
+import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { h, section, select, slider } from '../../../framework/v1/ui-kit.js';
 import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { plotlyMapping } from '../../../framework/v1/plot-map.js';
@@ -65,7 +65,6 @@ const SOURCE_LABELS = { input: 'Input', output: 'Filtered output' };
 const SHADE_ALPHA = 0.4; // the shaded areas' opacity, so the curves read through them
 
 const toN = (v) => toCount(v, MAX_TEST_N);
-const validN = (v) => Number.isFinite(Number(v));
 
 export function mount(container, setup = {}) {
   const start = { ...DEFAULTS, ...setup };
@@ -74,7 +73,7 @@ export function mount(container, setup = {}) {
   let input = inputs.value();
   let source = SPECTRUM_SOURCES.includes(start.spectrumSource) ? start.spectrumSource : DEFAULTS.spectrumSource;
   let fn = TEST_FUNCTIONS.includes(start.testFunction) ? start.testFunction : DEFAULTS.testFunction;
-  let n = validN(start.n) ? toN(start.n) : DEFAULTS.n;
+  let n = readsAsNumber(start.n) ? toN(start.n) : DEFAULTS.n;
   const changes = createEmitter();
   const theme = plotTheme(); // read per mount, so the plot follows the page's theme
 
@@ -190,7 +189,7 @@ export function mount(container, setup = {}) {
       filters.restore(saved);
       sourceSelect.set(saved.spectrumSource); // ignored unless input or output
       fnSelect.set(saved.testFunction); // ignored unless cos or sin
-      nSlider.set(validN(saved.n) ? toN(saved.n) : n);
+      nSlider.set(readsAsNumber(saved.n) ? toN(saved.n) : n);
     },
     resize() { box.fit(); spectrumView.fit(); curvesView.fit(); },
     destroy() {

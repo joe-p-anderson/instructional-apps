@@ -107,7 +107,7 @@ test('modesOf turns Mode modules into modes entries, keeping only what the defin
   ]);
 });
 
-// readsAsNumber: whether a Setup or saved value can be taken as a number (Phasors' rule).
+// readsAsNumber: whether a Setup or saved value can be taken as a number: never a boolean or blank text.
 test('readsAsNumber accepts finite numbers and numeric text', () => {
   for (const v of [0, -3.5, 1e6, '2', ' 4.5 ', '-1e3']) assert.equal(readsAsNumber(v), true, JSON.stringify(v));
 });

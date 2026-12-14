@@ -36,6 +36,8 @@
 //
 // The Exposure generator is exposure.js (it uses countRate, THROUGH_RATE and the decay constants).
 
+import { readsAsNumber } from '../../framework/v1/tool.js';
+
 export const M_MU_MEV = 105.6584;
 export const MU_JOULES = M_MU_MEV * 1.602176634e-13;
 
@@ -99,8 +101,7 @@ export const SITE_IDS = Object.freeze(Object.keys(SITES));
 export const AIR_COLUMN_GCM2 = 218;
 
 export const readSite = (v) => (SITE_IDS.includes(v) ? v : null);
-export const readLayers = (v) => (v !== null && v !== '' && Number.isFinite(Number(v))
-  ? Math.max(0, Math.min(MAX_LAYERS, Math.round(Number(v)))) : null);
+export const readLayers = (v) => (readsAsNumber(v) ? Math.max(0, Math.min(MAX_LAYERS, Math.round(Number(v)))) : null);
 
 // ── Rates ──
 // The summit spectrum: a smooth differential spectrum dN/dE of vertical muons at mountain

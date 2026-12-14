@@ -33,10 +33,10 @@
 
 import { createControl } from '../../framework/v1/control.js';
 import { h, handle, metric, section, slider } from '../../framework/v1/ui-kit.js';
-import { timeUnit } from './format.js';
 import { fixed } from '../../framework/v1/format.js';
-import { clamp, DEG } from './numbers.js';
 import { readsAsNumber } from '../../framework/v1/tool.js';
+import { timeUnit } from './format.js';
+import { clamp, DEG } from './numbers.js';
 
 export const OMEGA_MIN = 100; // rad/s
 export const OMEGA_MAX = 1e6; // rad/s
