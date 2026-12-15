@@ -217,7 +217,7 @@ export function mount(container, setup = {}) {
     const r = { n: nextN++, V: s.V, phi: Math.round(s.phi * 2) / 2, azimuth: s.azimuth, current };
     readings.push(r);
     readBox.value = '';
-    status.innerHTML = `Reading ${r.n} added: ${fixed(r.V, 0)}&#8239;V, <i>φ</i> ${fixed(r.phi, 1)}°.`;
+    status.innerHTML = `Collector reading ${r.n} added: ${fixed(r.V, 0)}&#8239;V, <i>φ</i> ${fixed(r.phi, 1)}°.`;
     if (tabs.current() !== 'readings') unseen += 1;
     refreshReadings();
     logChanges.emit();

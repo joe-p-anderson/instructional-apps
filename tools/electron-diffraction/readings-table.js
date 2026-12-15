@@ -33,7 +33,7 @@ export function createReadingsTable({ onDelete }) {
         h('td', {}, h('button', { type: 'button', class: 'ed-delete', 'aria-label': `Delete Collector reading ${r.n}`,
           title: 'Delete this Collector reading', onclick: () => onDelete(r.n) }, '×'))))
       : [h('tr', { class: 'ed-empty' }, h('td', { colspan: String(HEADS.length + 1) },
-        'No readings yet. Read the needle, type the current and press Record.'))]));
+        'No Collector readings yet. Read the needle, type the current and press Record.'))]));
     el.scrollTop = el.scrollHeight;
   }
 

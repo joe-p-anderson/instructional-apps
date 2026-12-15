@@ -35,7 +35,7 @@ test('Record adds a Collector reading at the collector\'s position with the curr
   await setBox(page, 'Angle φ (°)', 50.5);
   await record(page, '3.8');
   expect(await readings(page)).toEqual([{ n: 1, V: 54, phi: 50.5, azimuth: 0, current: 3.8 }]);
-  await expect(dg(page).getByRole('status').filter({ hasText: 'Reading 1 added' })).toBeVisible();
+  await expect(dg(page).getByRole('status').filter({ hasText: 'Collector reading 1 added' })).toBeVisible();
   await expect(readingsTab(page)).toContainText('1');
 
   const box = dg(page).getByRole('spinbutton', { name: /Current you read/ });
