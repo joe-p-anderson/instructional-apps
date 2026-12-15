@@ -10,3 +10,4 @@
 export { wavelength, wavelengthNewtonian } from './wavelength.js';
 export { NICKEL, collectorCurrent, layerWaves, measuredCurrent } from './nickel.js';
 export { GRAPHITE, flakeSpots, reflection } from './graphite.js';
+export { FILM, filmSpots, flakeRotations } from './graphite.js';

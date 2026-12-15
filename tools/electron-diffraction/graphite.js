@@ -21,8 +21,15 @@
 //   reflection(id)               { id, d, first, strength } for '10', '11' or '20'
 //   flakeSpots(V, rotation)      every spot of one Flake: [{ reflection, k, angle, twoTheta, R,
 //                                strength }], angle and twoTheta in degrees, R in units of L
+//   FILM                         the numbers of Flakes a film may hold: 1, 3, 10, 100, 1000
+//   flakeRotations(n, rotation)  the n Flakes' rotations: the selected Flake's first, at
+//                                `rotation`; the others at random rotations from a fixed seed, the
+//                                same on every call (so a share link gives the same pattern)
+//   filmSpots(V, n, rotation)    every spot of the film: flakeSpots of each Flake, with `flake`
+//                                its index (0 the selected Flake)
 //
-// A film of many Flakes (ticket 08) is the same Flake's spots at each Flake's rotation.
+// A film of many Flakes is the same Flake's spots at each Flake's rotation: every spot of a
+// reflection lies on one circle, its Debye ring.
 
 import { wavelength } from './wavelength.js';
 
@@ -72,4 +79,27 @@ export function flakeSpots(V, rotation = 0) {
     for (let k = 0; k < 6; k++) spots.push({ reflection: id, k, angle: first + 60 * k + rotation, twoTheta: deg(twoTheta), R, strength });
   }
   return spots;
+}
+
+/** The numbers of Flakes a film may hold. */
+export const FILM = Object.freeze({ counts: Object.freeze([1, 3, 10, 100, 1000]) });
+
+function mulberry32(seed) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const SEED = 397; // its first few Flakes are well spread (ticket 01's mockup)
+const OTHERS = (() => { const rnd = mulberry32(SEED); return Object.freeze(Array.from({ length: 999 }, () => rnd() * 360)); })();
+
+export function flakeRotations(n, rotation = 0) {
+  return [rotation, ...OTHERS.slice(0, Math.max(0, n - 1))];
+}
+
+export function filmSpots(V, n, rotation = 0) {
+  return flakeRotations(n, rotation).flatMap((turn, flake) => flakeSpots(V, turn).map((s) => ({ ...s, flake })));
 }

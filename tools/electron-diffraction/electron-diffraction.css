@@ -100,6 +100,10 @@
 .ed-detector canvas { cursor: pointer; }
 .ed-detector canvas[aria-disabled="true"] { cursor: default; }
 .ed-detector canvas:focus-visible { outline: 3px solid #8fc1ff; outline-offset: -3px; }
+/* Transmission: the side view as a strip below the Flake view and detector */
+.ed-grid.ed-strip { grid-template-rows: minmax(0, 1fr) clamp(150px, 31%, 260px); }
+.ed-strip .ed-side { grid-column: 1 / -1; }
 @container (max-width: 560px) {
   .ed-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.15fr); gap: 6px; }
+  .ed-grid.ed-strip { grid-template-rows: minmax(0, 1fr) minmax(0, 1.15fr) minmax(120px, .68fr); }
 }

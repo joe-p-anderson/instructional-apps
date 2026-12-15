@@ -3,15 +3,23 @@
 // so (20) at 2 kV still fits. It draws only what the engine returns; no ruler and no values.
 //
 //   drawDetector(cv, view, colors) -> geo { cx, cy, scale } (px per unit of R/L), or null if not laid out
-//     view { spots, picked: { reflection, k }, trails: { own, picked }, rotation, halfAngle }
-//       spots    the Flake's spots from the engine (reflection, k, angle, R, strength)
+//     view { spots, picked: { reflection, k }, trails: { own, picked }, rotation, halfAngle, others, gain }
+//       spots    the selected Flake's spots from the engine (reflection, k, angle, R, strength)
 //       trails   runs of rotations the Flake passed through lately, [from°, to°, visibility 0–1]:
 //                own for all its spots (mod 60°), picked for the picked spot (mod 360°)
-//   spotAt(geo, spots, x, y) -> the spot nearest the point (px in the canvas)
+//       others   the other Flakes' rotations (degrees; none for one Flake)
+//       gain     the brightness for this number of Flakes (each spot's light is strength × gain)
+//     With other Flakes, the picked spot's whole ring is tinted orange and the selected Flake's
+//     spots are circled in blue.
+//   spotAt(geo, spots, x, y, { ringFirst }) -> the spot nearest the point (px in the canvas); with
+//     ringFirst, the selected Flake's nearest spot on the ring nearest the point
 //
 // Light adds up in a float buffer, then one saturating curve turns it into brightness, so the
-// faint (20) still shows. Each spot is a sub-pixel Gaussian stamp. Light from several Flakes
-// (ticket 08) adds into the same buffer.
+// faint (20) still shows. Each spot of the selected Flake is a sub-pixel Gaussian stamp. The other
+// Flakes' spots on each ring are drawn at once: brightness along the ring (the same every 60°)
+// times a spot's profile across it, the same picture as stamping up to 18 000 spots but fast
+// enough for 1000 Flakes. They are exposed again only when V or the number of Flakes changes, so
+// turning the selected Flake restamps only its own 18 spots.
 
 import { prepCanvas } from '../../framework/v1/canvas.js';
 
@@ -39,7 +47,7 @@ export function text(ctx, s, x, y, { size = 14, color, font, align = 'left', bol
 
 function profileOf(sigma) { // a spot's 1-D profile at 8 sub-pixel offsets
   const r = Math.ceil(2.8 * sigma);
-  return { r, at: Array.from({ length: 8 }, (_, q) => Float32Array.from({ length: 2 * r + 2 },
+  return { sigma, r, at: Array.from({ length: 8 }, (_, q) => Float32Array.from({ length: 2 * r + 2 },
     (__, i) => Math.exp(-((i - r - q / 8) ** 2) / (2 * sigma * sigma)))) };
 }
 
@@ -53,25 +61,69 @@ function stamp(buf, n, profile, x, y, light) {
   }
 }
 
+const ALONG = 1024; // bins along a sixth of a ring
+const mod = (x, m) => ((x % m) + m) % m;
+
+/** One ring of the other Flakes' spots, R px from the centre, written into buf. */
+function ringLight(buf, n, profile, R, light, firsts) {
+  const along = new Float32Array(ALONG); const perRad = ALONG / (Math.PI / 3); const c = n / 2; const { sigma } = profile;
+  const w = (sigma / R) * perRad; const m = Math.min(ALONG / 2, Math.ceil(2.8 * w));
+  for (const first of firsts) {
+    const at = rad(mod(first, 60)) * perRad; const i0 = Math.round(at);
+    for (let j = -m; j < m; j++) along[mod(i0 + j, ALONG)] += light * Math.exp(-((i0 + j - at) ** 2) / (2 * w * w));
+  }
+  const reach = 2.8 * sigma; const lo = (R - reach) ** 2; const hi = (R + reach) ** 2;
+  const y1 = Math.min(n - 1, Math.floor(c + R + reach));
+  for (let y = Math.max(0, Math.ceil(c - R - reach)); y <= y1; y++) {
+    const dy = c - y;
+    for (let x = Math.max(0, Math.ceil(c - Math.sqrt(Math.max(0, hi - dy * dy)))); x < n; x++) {
+      const dx = x - c; const r2 = dx * dx + dy * dy;
+      if (r2 < lo) { x = Math.floor(c + Math.sqrt(lo - dy * dy)); continue; } // across the empty middle
+      if (r2 > hi) break;
+      const q = (Math.atan2(dy, dx) + 2 * Math.PI) * perRad;
+      buf[y * n + x] = along[Math.floor(q) % ALONG] * Math.exp(-((Math.sqrt(r2) - R) ** 2) / (2 * sigma * sigma));
+    }
+  }
+}
+
 /** The exposure, kept between frames: re-exposed only when the spots or the pick change. */
 function createExposure() {
-  const ex = { n: 0, key: '' };
-  return function expose(n, spots, picked, halfAngle, colors) {
+  const ex = { n: 0, key: '', film: '' };
+  return function expose(n, view, colors) {
+    const { spots, picked, halfAngle, rotation, others = [], gain = 1 } = view;
     if (ex.n !== n) {
-      Object.assign(ex, { n, key: '', sum: new Float32Array(n * n), tint: new Float32Array(n * n), img: new ImageData(n, n),
-        cv: Object.assign(document.createElement('canvas'), { width: n, height: n }), profile: profileOf(Math.max(1.5, n * 0.0062)) });
+      Object.assign(ex, { n, key: '', film: '', sum: new Float32Array(n * n), tint: new Float32Array(n * n), img: new ImageData(n, n),
+        cv: Object.assign(document.createElement('canvas'), { width: n, height: n }), profile: profileOf(Math.max(1.5, n * 0.0062)),
+        rings: new Map() });
     }
-    const key = JSON.stringify([spots.map((s) => [s.angle, s.R]), picked]);
+    const { sum, tint, img, profile, rings } = ex;
+    const c = n / 2; const scale = c / Math.tan(rad(halfAngle));
+    // The other Flakes, one buffer per ring: turning the selected Flake doesn't change them.
+    const firsts = spots.filter((s) => s.k === 0);
+    const film = JSON.stringify([firsts.map((s) => [s.reflection, s.R, s.strength]), others.length, gain]);
+    if (ex.film !== film) {
+      ex.film = film;
+      ex.key = '';
+      rings.clear();
+      if (others.length) {
+        for (const f of firsts) {
+          const buf = new Float32Array(n * n); const first = f.angle - rotation;
+          ringLight(buf, n, profile, f.R * scale, f.strength * gain, others.map((t) => first + t));
+          rings.set(f.reflection, buf);
+        }
+      }
+    }
+    const ring = others.length > 0;
+    const key = JSON.stringify([film, spots.map((s) => [s.angle, s.R]), picked]);
     if (ex.key === key) return ex.cv;
     ex.key = key;
-    const { sum, tint, img, profile } = ex;
     sum.fill(0);
-    tint.fill(0);
-    const c = n / 2; const scale = c / Math.tan(rad(halfAngle));
+    for (const buf of rings.values()) for (let i = 0; i < sum.length; i++) sum[i] += buf[i];
+    if (ring && rings.has(picked.reflection)) tint.set(rings.get(picked.reflection)); else tint.fill(0);
     for (const s of spots) {
       const t = rad(s.angle); const x = c + s.R * scale * Math.cos(t); const y = c - s.R * scale * Math.sin(t);
-      stamp(sum, n, profile, x, y, s.strength);
-      if (s.reflection === picked.reflection && s.k === picked.k) stamp(tint, n, profile, x, y, s.strength);
+      stamp(sum, n, profile, x, y, s.strength * gain);
+      if (s.reflection === picked.reflection && (ring || s.k === picked.k)) stamp(tint, n, profile, x, y, s.strength * gain);
     }
     const d = img.data; const [br, bg, bb] = colors.det; const [lr, lg, lb] = colors.light; const [pr, pg, pb] = colors.picked;
     for (let i = 0, o = 0; i < sum.length; i++, o += 4) {
@@ -92,12 +144,12 @@ const exposures = new WeakMap(); // canvas -> its exposure
 export function drawDetector(cv, view, colors) {
   const { ctx, W, H, laidOut } = prepCanvas(cv, `rgb(${colors.det})`);
   if (!laidOut) return null;
-  const { spots, picked, trails, rotation, halfAngle } = view;
+  const { spots, picked, trails, rotation, halfAngle, others = [] } = view;
   const size = Math.min(W, H); const cx = W / 2; const cy = H / 2 + 8; // below the pane's title
   const scale = size / 2 / Math.tan(rad(halfAngle));
   if (!exposures.has(cv)) exposures.set(cv, createExposure());
   const n = Math.round(Math.min(MAX_BUFFER, size));
-  ctx.drawImage(exposures.get(cv)(n, spots, picked, halfAngle, colors), cx - size / 2, cy - size / 2, size, size);
+  ctx.drawImage(exposures.get(cv)(n, view, colors), cx - size / 2, cy - size / 2, size, size);
 
   // Trails: blue arcs where the Flake's spots passed lately, orange where the picked spot did.
   const arc = (R, from, to) => {
@@ -132,8 +184,24 @@ export function drawDetector(cv, view, colors) {
   ctx.arc(cx, cy, r0, 0, 7);
   ctx.fill();
 
-  // The picked spot: an orange circle, and its name in the gap beside it.
+  // With other Flakes, blue circles mark the selected Flake's spots.
   const rm = Math.max(7, size * 0.024);
+  if (others.length) {
+    ctx.strokeStyle = `rgba(${colors.own},.85)`;
+    ctx.lineWidth = 1.2;
+    for (const s of spots) {
+      const a = rad(s.angle);
+      ctx.beginPath();
+      ctx.arc(cx + s.R * scale * Math.cos(a), cy - s.R * scale * Math.sin(a), rm * 0.8, 0, 7);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(16, H - 16, 5.5, 0, 7);
+    ctx.stroke();
+    text(ctx, 'the blue Flake\'s spots', 28, H - 15, { size: 13, color: '#c9dcf5', font: colors.font });
+  }
+
+  // The picked spot: an orange circle, and its name in the gap beside it.
   const t = rad(mine.angle); const R = mine.R * scale;
   const place = (r) => [cx + r * Math.cos(t), cy - r * Math.sin(t)];
   const [x, y] = place(R);
@@ -144,15 +212,21 @@ export function drawDetector(cv, view, colors) {
   ctx.stroke();
   const out = picked.reflection === '10' ? Math.max(R * 1.4, R + rm + 14) : picked.reflection === '11' ? R - rm - 18 : R + rm + 20;
   let [lx, ly] = place(out);
-  if (ly < 34 || ly > H - 20 || lx < 24 || lx > W - 24) [lx, ly] = place(R - rm - 20);
+  if (ly < 34 || ly > H - (others.length ? 30 : 20) || lx < 24 || lx > W - 24) [lx, ly] = place(R - rm - 20);
   text(ctx, `(${picked.reflection})`, lx, ly, { size: 15, color: '#ffb366', font: colors.font, bold: true, align: 'center', halo: 'rgba(20,23,26,.8)' });
   return { cx, cy, scale };
 }
 
-export function spotAt(geo, spots, x, y) {
+export function spotAt(geo, spots, x, y, { ringFirst = false } = {}) {
   const dx = x - geo.cx; const dy = geo.cy - y;
   let best = null;
-  for (const s of spots) {
+  let near = spots;
+  if (ringFirst) { // the ring nearest the point, then the selected Flake's nearest spot on it
+    const r = Math.hypot(dx, dy) / geo.scale;
+    const ring = spots.reduce((a, b) => (Math.abs(b.R - r) < Math.abs(a.R - r) ? b : a)).reflection;
+    near = spots.filter((s) => s.reflection === ring);
+  }
+  for (const s of near) {
     const R = s.R * geo.scale; const t = rad(s.angle);
     const d = Math.hypot(R * Math.cos(t) - dx, R * Math.sin(t) - dy);
     if (!best || d < best.d) best = { d, spot: s };
