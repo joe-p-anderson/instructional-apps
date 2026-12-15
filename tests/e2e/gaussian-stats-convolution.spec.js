@@ -20,7 +20,7 @@ test('the Standalone page opens on the Convolution Mode with the Dice grid, ever
     const i = window.toolHost.instances[0];
     return i.controls.ids().map((id) => ({ id, locked: i.controls.get(id).isLocked(), hidden: i.controls.get(id).isHidden() }));
   });
-  expect(controls.map((c) => c.id).sort()).toEqual(['clear', 'draw1', 'draw100', 'draw10000', 'picture', 'sum']);
+  expect(controls.map((c) => c.id).sort()).toEqual(['clear', 'draw1', 'draw100', 'draw10000', 'picture', 'sum', 'triangle']);
   for (const c of controls) expect(c, c.id).toMatchObject({ locked: false, hidden: false });
 });
 

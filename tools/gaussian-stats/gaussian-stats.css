@@ -1,9 +1,20 @@
 /* Gaussian Statistics Tool: styles on top of the v1 theme, linked inside each Mode's root
    (styles.js); every rule is scoped to .gs-tool. */
 
+/* The board takes the height the readouts leave: the stage, and the σ triangle when shown,
+   beside the stage on a wide Display and in a band below it on a narrow one. */
+.gs-tool .fw-displays { container-type: inline-size; }
+.gs-tool .gs-board { flex: 1; min-height: 0; display: flex; gap: 10px; }
+.gs-tool .gs-board > .gs-triangle { flex: 0 0 28%; min-width: 0; }
+.gs-tool .gs-board > .gs-triangle[hidden] { display: none; }
+@container (max-width: 899px) {
+  .gs-tool .gs-board { flex-direction: column; }
+  .gs-tool .gs-board > .gs-triangle { flex: 0 0 34%; }
+}
+
 /* The Picture and the sum histogram: side by side (Dice grid, Joint plane) or stacked (Flip and
-   slide), taking the height the readouts leave. */
-.gs-tool .gs-stage { flex: 1; min-height: 0; display: flex; gap: 10px; }
+   slide). */
+.gs-tool .gs-stage { flex: 1; min-height: 0; min-width: 0; display: flex; gap: 10px; }
 .gs-tool .gs-stage[data-arrange="stack"] { flex-direction: column; }
 .gs-tool .gs-stage > .fw-display { flex: 1; min-width: 0; }
 .gs-tool .gs-stage > .fw-display[hidden] { display: none; }

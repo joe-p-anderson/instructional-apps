@@ -5,7 +5,9 @@
 // setup) }, which returns a v1 ToolInstance. To add a Mode (the CLT and Tests Modes come in
 // tickets 06 and 08), write its module and list it in MODES.
 // Shared pieces: engine.js (the pure statistics, no DOM), svg.js (drawing, sizing and PNG
-// snapshots for the SVG Displays), sum-picker.js, styles.js and gaussian-stats.css.
+// snapshots for the SVG Displays), sum-picker.js, sigma-triangle.js (the σ triangle, a Revealable
+// layer any Picture can show), layers.js (the Revealable layer ids per Mode, Node-safe), styles.js
+// and gaussian-stats.css.
 // See each Mode module's header for its Setup, State, Controls and Displays.
 
 import { defineTool, modesOf } from '../../framework/v1/tool.js';

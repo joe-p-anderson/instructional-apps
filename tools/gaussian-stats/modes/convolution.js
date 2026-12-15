@@ -11,12 +11,16 @@
 //   Single values only: samples are a summary regenerated from the seed, not a Log.
 // Controls: select 'picture'; slider 'sum' (also picked on the grid and on the histogram, by
 //   mouse and keyboard; locking or hiding it stops that too); buttons 'draw1', 'draw100',
-//   'draw10000' (append seeded samples of X + Y) and 'clear' (empty the histogram).
+//   'draw10000' (append seeded samples of X + Y) and 'clear' (empty the histogram); toggle
+//   'triangle' ("Show σ triangle"), a Revealable layer (../layers.js), off by default
+//   (sigma-triangle.js); hiding it or unticking it removes the triangle, never the readouts.
 // Displays: 'picture' (the current Picture: the Dice grid) and 'sum' (the sum histogram: the
 //   counted bar of each sum picked so far and the sampled bars, on one "ways out of 36" scale).
-//   Below them, the σ readouts (DOM text, not a Display).
-// serialize() is { picture, sum, picked (sums picked so far), seed, drawn, n }; restore()
-//   validates each and replays the draws from the seed.
+//   Beside them (below them on a narrow Display), while ticked and not hidden, the σ triangle,
+//   which is not in displays: a hidden layer must leave no trace, not even a blank snapshot.
+//   Below them, the σ readouts (DOM text, not a Display), which the triangle never changes.
+// serialize() is { picture, sum, picked (sums picked so far), seed, drawn, n, triangle };
+//   restore() validates each and replays the draws from the seed.
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
@@ -25,6 +29,7 @@ import { sig } from '../../../framework/v1/format.js';
 import { SEED_MAX, convolve, createSampleSet, diceCounts, die, moments, newSeed } from '../engine.js';
 import { diceGrid } from '../dice-grid.js';
 import { sumHistogram } from '../sum-histogram.js';
+import { sigmaTriangle } from '../sigma-triangle.js';
 import { toolStyles } from '../styles.js';
 
 export const id = 'convolution';
@@ -116,7 +121,11 @@ export function mount(container, setup = {}) {
   const clearBtn = button({ id: 'clear', name: 'Clear', onClick: () => { samples.clear(); update(); } });
   const samplesNote = h('div', { class: 'fw-hint gs-samples-note', role: 'status', 'aria-label': 'Samples' });
 
-  const controls = { picture: pictureCtl, sum: sumCtl, ...Object.fromEntries(drawButtons.map((b) => [b.id, b])), clear: clearBtn };
+  // The σ triangle takes its σ's from State, so it follows whatever shapes the Picture has.
+  const triangle = sigmaTriangle({ get: () => ({ ...getState(), unit: '' }), onChange: () => { update(); } });
+
+  const controls = { picture: pictureCtl, sum: sumCtl, ...Object.fromEntries(drawButtons.map((b) => [b.id, b])), clear: clearBtn,
+    triangle: triangle.control };
 
   // ── Displays ──
   const grid = diceGrid({ faces: FACES, get: () => sum, pick, enabled: canPick });
@@ -137,6 +146,8 @@ export function mount(container, setup = {}) {
     col('sigmaX', 'sigmaY'), col('sigmaSum', 'sigmaSampled'), col('sigmaLinear', 'sigmaQuad'));
 
   const stage = h('div', { class: 'gs-stage' }, grid.el, histogram.el);
+  // The board: the stage, with the σ triangle beside it (below it on a narrow Display).
+  const board = h('div', { class: 'gs-board' }, stage, triangle.el);
   const legendRow = (cls, text) => h('div', { class: 'fw-legend-row' }, h('span', { class: `gs-swatch ${cls}` }), h('span', {}, text));
   const root = h('div', { class: 'fw-tool gs-tool', 'data-tool': 'gaussian-stats', 'data-mode': id },
     toolStyles(),
@@ -147,8 +158,9 @@ export function mount(container, setup = {}) {
       section('Samples of X + Y', h('div', { class: 'gs-draws' }, ...drawButtons.map((b) => b.el), clearBtn.el), samplesNote),
       section('Legend',
         legendRow('gs-swatch-counted', 'Counted: cells with sum s'),
-        legendRow('gs-swatch-sampled', 'Sampled: fraction × 36'))),
-    h('div', { class: 'fw-displays' }, stage, readoutRow));
+        legendRow('gs-swatch-sampled', 'Sampled: fraction × 36')),
+      section('Quadrature', triangle.control.el)),
+    h('div', { class: 'fw-displays' }, board, readoutRow));
   container.append(root);
 
   function update() {
@@ -157,6 +169,7 @@ export function mount(container, setup = {}) {
     for (const [key, p] of Object.entries(pictures)) p.el.hidden = key !== picture;
     pictures[picture].render();
     histogram.render({ picked, tally: samples.tally, n: samples.n });
+    triangle.render();
     const st = getState();
     for (const [k, m] of Object.entries(readouts)) m.update(st[k] ?? NaN);
     samplesNote.textContent = samples.n === 1 ? '1 sample' : `${grouped(samples.n)} samples`;
@@ -176,20 +189,23 @@ export function mount(container, setup = {}) {
         toScreen: (x, y) => pictures[picture].toScreen(x, y) },
       { id: 'sum', label: 'Sum histogram', snapshot: histogram.snapshot, toScreen: histogram.toScreen },
     ],
-    serialize: () => ({ picture, sum, picked: [...picked].sort((a, b) => a - b), ...samples.toJSON() }),
+    serialize: () => ({ picture, sum, picked: [...picked].sort((a, b) => a - b), ...samples.toJSON(),
+      triangle: triangle.control.get() }),
     restore(saved = {}) {
       if (isPicture(saved.picture)) { picture = saved.picture; pictureCtl.el.querySelector('select').value = picture; }
       if (Array.isArray(saved.picked)) { picked.clear(); for (const v of saved.picked) if (isSum(v)) picked.add(v); }
+      if (typeof saved.triangle === 'boolean') triangle.control.el.querySelector('input').checked = saved.triangle;
       if (isSeed(saved.seed)) {
         const drawn = isCount(saved.drawn) ? saved.drawn : 0;
         samples = createSampleSet({ seed: saved.seed, draw: drawSum, drawn, n: isCount(saved.n) ? saved.n : 0 });
       }
       sumSlider.set(isSum(saved.sum) ? saved.sum : sum); // updates and reports once
     },
-    resize() { pictures[picture].resize(); histogram.resize(); },
+    resize() { pictures[picture].resize(); histogram.resize(); triangle.resize(); },
     destroy() {
       grid.destroy();
       histogram.destroy();
+      triangle.destroy();
       changes.clear();
       root.remove();
     },
