@@ -8,7 +8,8 @@
 //   - z, a registered Control 'z' moved by a kit handle on the binned histogram's axis
 //     (draggable, arrow keys: 1% of the z range, Shift 10%, Home/End), and the stretches of z
 //     visited so far, over which the histogram traces h(z);
-//   - the seeded sample set of X + Y and the binned histogram (binned-histogram.js).
+//   - the seeded sample set of X + Y, which keeps each draw's (x, y) point for the Joint plane
+//     (engine createPairSet), and the binned histogram (binned-histogram.js).
 // Changing a shape or a σ clears the trace and the samples (the samples restart from the seed).
 //
 // shapePair({ setup, seed, onChange }) -> { controls, section, histogram, state(), units,
@@ -18,14 +19,17 @@
 //   state()   { shapeX, shapeY, sigmaX, sigmaY, sigmaSum (exact, from the convolution), z, hz,
 //             sigmaSampled (null below two samples), n }
 //   slideView() the Flip and slide Picture's view (flip-slide.js) at the current z
-//   render()  redraws the histogram (and places the handle)
+//   jointView() the Joint plane's view (joint-plane.js): the sampled points and the band (the
+//             histogram's bin holding z)
+//   render({ joint }) redraws the histogram (and places the handle); joint: the whole curve of
+//             the sum, and the bar of the band highlighted, as the Joint plane wants
 //   serialize() { shapeX, sigmaX, shapeY, sigmaY, z, visited, drawn, n }; restore(saved) takes it
 //   back without calling onChange (the Mode renders after)
 
 import { createControl } from '../../framework/v1/control.js';
 import { h, handle, select, slider } from '../../framework/v1/ui-kit.js';
 import { sig } from '../../framework/v1/format.js';
-import { SHAPES, convolve, createSampleSet, densityAt, extent, flipAndSlide, gridStep, moments, shape } from './engine.js';
+import { SHAPES, convolve, createPairSet, densityAt, extent, flipAndSlide, gridStep, moments, shape } from './engine.js';
 import { binnedHistogram } from './binned-histogram.js';
 import { niceStep } from './axes.js';
 
@@ -77,6 +81,7 @@ export function shapePair({ setup = {}, seed: firstSeed, onChange = () => {} }) 
   let z = 0;
   let visited = [];
   let samples = null;
+  let builds = 0; // counts rebuilds, so a view's key changes whenever its points might
 
   /** Rebuild the grids for the current shapes and σ's; keep z (clamped) and start a new trace and sample set. */
   function build({ drawn = 0, n = 0 } = {}) {
@@ -99,10 +104,13 @@ export function shapePair({ setup = {}, seed: firstSeed, onChange = () => {} }) 
       const sl = flipAndSlide(X.grid, Y.grid, zRange[0] + ((zRange[1] - zRange[0]) * i) / 80, { lo: fLo, hi: fHi });
       for (const v of sl.product) if (v > productMax) productMax = v;
     }
+    const padded = ([lo, hi]) => [lo - 0.06 * (hi - lo), hi + 0.06 * (hi - lo)];
     const exact = moments(sum);
     const w = niceStep(exact.sigma, 4); // bin width: about σ/4
-    m = { X, Y, sum, exact, zRange, window, w, productMax, densityMax: 1.1 * Math.max(peak(X.grid), peak(Y.grid)), hPeak: peak(sum) };
-    samples = createSampleSet({ seed, draw: (rng) => X.sample(rng) + Y.sample(rng), bin: (v) => Math.floor(v / w), drawn, n });
+    m = { X, Y, sum, exact, zRange, window, w, productMax, densityMax: 1.1 * Math.max(peak(X.grid), peak(Y.grid)), hPeak: peak(sum),
+      xRange: padded([fLo, fHi]), yRange: padded([gLo, gHi]) };
+    samples = createPairSet({ seed, X, Y, w, drawn, n });
+    builds += 1;
   }
 
   const hAt = (v) => flipAndSlide(m.X.grid, m.Y.grid, v, { lo: 0, hi: 0 }).area;
@@ -172,9 +180,11 @@ export function shapePair({ setup = {}, seed: firstSeed, onChange = () => {} }) 
       const slide = flipAndSlide(m.X.grid, m.Y.grid, z, { lo: m.window[0], hi: m.window[1] });
       return { slide, z, hz: slide.area, window: m.window, densityMax: m.densityMax, productMax: m.productMax };
     },
-    render() {
+    jointView: () => ({ points: samples.points(), n: samples.n, key: `${builds}:${samples.drawn}:${samples.n}`,
+      xRange: m.xRange, yRange: m.yRange, band: samples.band(z) }),
+    render({ joint = false } = {}) {
       histogram.render({ range: m.zRange, w: m.w, tally: samples.tally, n: samples.n, curve: (v) => densityAt(m.sum, v),
-        peak: m.hPeak, visited, z, hz: hAt(z) });
+        peak: m.hPeak, visited: joint ? [m.zRange] : visited, z, hz: hAt(z), band: joint ? samples.band(z) : null });
     },
     /** Use another seed (the Mode's, after a restore): the samples restart from it. */
     setSeed(next) { if (next !== seed) { seed = next; build(); } },

@@ -43,6 +43,26 @@
 .gs-tool .gs-swatch-binned { background: color-mix(in srgb, var(--fw-plot-text) 35%, transparent); }
 /* The shape selects take the Controls column's width, so long names never push it wider. */
 .gs-tool .gs-shapes .fw-select select { flex: 1; min-width: 0; width: 100%; }
+/* The Joint plane (ticket 04): the band and its bar share trace 2; h(z) is trace 3. */
+.gs-tool .gs-swatch-band { border: 2px solid var(--fw-plot-trace-2); background: color-mix(in srgb, var(--fw-plot-trace-2) 30%, transparent); }
+.gs-tool .gs-swatch-h { border-top: 3px solid var(--fw-plot-trace-3); height: 0; margin-top: 6px; }
+
+/* The CLT Mode (ticket 06): the small parent plot beside the histogram (above it on a narrow
+   Display), and the Sum / Mean switch. */
+.gs-tool .gs-clt-stage { flex: 1; min-height: 0; min-width: 0; display: flex; gap: 10px; }
+.gs-tool .gs-clt-stage > [data-display="parent"] { flex: 0 0 30%; min-width: 0; }
+.gs-tool .gs-clt-stage > [data-display="histogram"] { flex: 1; min-width: 0; }
+@container (max-width: 759px) {
+  .gs-tool .gs-clt-stage { flex-direction: column; }
+  .gs-tool .gs-clt-stage > [data-display="parent"] { flex: 0 0 30%; min-height: 0; }
+  .gs-tool .gs-clt-stage > [data-display="histogram"] { min-height: 0; }
+}
+.gs-tool .gs-switch { display: flex; gap: 14px; margin-top: 6px; }
+.gs-tool .gs-switch-option { display: inline-flex; align-items: center; gap: 4px; }
+.gs-tool .gs-swatch-exact { border-top: 3px solid var(--fw-plot-trace-1); height: 0; margin-top: 6px; }
+.gs-tool .gs-swatch-gauss { border-top: 3px dashed var(--fw-plot-trace-2); height: 0; margin-top: 6px; }
+.gs-tool .gs-swatch-mark { background: var(--fw-plot-trace-3); width: 10px; height: 10px; border-radius: 50%; margin: 0 6px; }
+.gs-tool .gs-clt-readouts { display: flex; flex-wrap: wrap; justify-content: space-around; }
 
 /* Tests Mode (ticket 08): the timings and g's number line on the left, the standard Gaussian on
    the right; stacked on a narrow Display. The readouts sit below. */

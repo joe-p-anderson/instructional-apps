@@ -23,16 +23,17 @@ export function cellsForSum(s, faces = 6) {
 
 /**
  * The moments of a grid density { x0, dx, p }: p[i] is the probability at x0 + i·dx.
- * Returns { total, mean, variance, sigma }.
+ * Returns { total, mean, variance, sigma, skewness } (skewness: third central moment / σ³).
  */
 export function moments({ x0, dx, p }) {
   let total = 0; let m1 = 0;
   p.forEach((pi, i) => { total += pi; m1 += pi * (x0 + i * dx); });
   const mean = m1 / total;
-  let variance = 0;
-  p.forEach((pi, i) => { const d = x0 + i * dx - mean; variance += pi * d * d; });
+  let variance = 0; let m3 = 0;
+  p.forEach((pi, i) => { const d = x0 + i * dx - mean; variance += pi * d * d; m3 += pi * d * d * d; });
   variance /= total;
-  return { total, mean, variance, sigma: Math.sqrt(variance) };
+  const sigma = Math.sqrt(variance);
+  return { total, mean, variance, sigma, skewness: m3 / total / sigma ** 3 };
 }
 
 /** A fair die with `faces` faces: its grid density, exact mean and σ, and a sampler. */
@@ -113,9 +114,11 @@ export function sampleStats(values) {
 
 /**
  * A sample set: draws from one seeded sequence, tallied by bin, with running statistics.
- * createSampleSet({ seed, draw, bin = identity, drawn = 0, n = 0 })
+ * createSampleSet({ seed, draw, bin = identity, drawn = 0, n = 0, onKeep })
  *   draw(rng) -> value   one sample (e.g. X + Y)
  *   bin(value) -> key    the histogram bin a value counts in
+ *   onKeep(value)        optional: called for each sample that goes into the set, right after
+ *                        its draw (createPairSet uses it to keep the (x, y) points)
  *   drawn, n             a saved position: `drawn` samples have come off the sequence and the
  *                        last `n` of them are in the set (Clear sets n to 0 but not drawn, so
  *                        later draws carry on instead of repeating). The set replays them.
@@ -123,7 +126,7 @@ export function sampleStats(values) {
  *   add(k), clear(), toJSON() -> { seed, drawn, n } }.
  * The samples themselves are not kept: the set is a summary, regenerated from its seed.
  */
-export function createSampleSet({ seed, draw, bin = (v) => v, drawn = 0, n = 0 }) {
+export function createSampleSet({ seed, draw, bin = (v) => v, drawn = 0, n = 0, onKeep }) {
   const rng = createRng(seed);
   const set = { seed, drawn: 0, n: 0, tally: new Map() };
   let acc = emptyStats();
@@ -134,6 +137,7 @@ export function createSampleSet({ seed, draw, bin = (v) => v, drawn = 0, n = 0 }
         const key = bin(v);
         set.tally.set(key, (set.tally.get(key) ?? 0) + 1);
         addStats(acc, [v]);
+        onKeep?.(v);
       }
     }
     set.drawn += k;
@@ -146,6 +150,46 @@ export function createSampleSet({ seed, draw, bin = (v) => v, drawn = 0, n = 0 }
   const kept = Math.min(Math.max(0, Math.trunc(n)), Math.max(0, Math.trunc(drawn)));
   take(Math.max(0, Math.trunc(drawn)) - kept, false);
   take(kept, true);
+  return set;
+}
+
+/**
+ * The sample set of X + Y that also keeps each kept draw's (x, y) point, for the Joint plane
+ * (ticket 04). The tally bins x + y by w ([k·w, (k + 1)·w)), as the binned histogram does.
+ * createPairSet({ seed, X, Y, w, drawn = 0, n = 0 }): X, Y shapes (anything with sample(rng));
+ * drawn, n as createSampleSet. Returns that set plus
+ *   points() -> { x, y }        Float64Arrays of the n points in the set (views; don't keep them)
+ *   band(z) -> { k, w, lo, hi, count }  the band lo ≤ x + y < hi of the bin holding z, and the
+ *                               points counted in it (counted from the points, not the tally)
+ * The draws are the same as createSampleSet's with draw = X.sample(rng) + Y.sample(rng).
+ */
+export function createPairSet({ seed, X, Y, w, drawn = 0, n = 0 }) {
+  let xs = new Float64Array(1024);
+  let ys = new Float64Array(1024);
+  let len = 0;
+  let lastX = 0;
+  let lastY = 0;
+  const draw = (rng) => { lastX = X.sample(rng); lastY = Y.sample(rng); return lastX + lastY; };
+  const onKeep = () => {
+    if (len === xs.length) {
+      const grow = (a) => { const b = new Float64Array(a.length * 2); b.set(a); return b; };
+      xs = grow(xs);
+      ys = grow(ys);
+    }
+    xs[len] = lastX;
+    ys[len] = lastY;
+    len += 1;
+  };
+  const set = createSampleSet({ seed, draw, bin: (v) => Math.floor(v / w), drawn, n, onKeep });
+  const clear = set.clear;
+  set.clear = () => { clear(); len = 0; };
+  set.points = () => ({ x: xs.subarray(0, len), y: ys.subarray(0, len) });
+  set.band = (z) => {
+    const k = Math.floor(z / w);
+    let count = 0;
+    for (let i = 0; i < len; i += 1) if (Math.floor((xs[i] + ys[i]) / w) === k) count += 1;
+    return { k, w, lo: k * w, hi: (k + 1) * w, count };
+  };
   return set;
 }
 
@@ -383,4 +427,69 @@ export function flipAndSlide(f, g, z, { lo = f.x0, hi = f.x0 + (f.p.length - 1) 
     out.product.push(fx * gx);
   }
   return out;
+}
+
+// ── The CLT (ticket 06): n-fold convolution of one parent ──
+
+/** The CLT Mode's parents: the die, then every Error source and abstract shape (but the subtracted start delay, Y's alone). */
+export const CLT_PARENTS = [
+  { value: 'die', label: 'Die', group: 'die' },
+  ...SHAPES.filter((s) => !s.yOnly).map(({ value, label, group }) => ({ value, label, group })),
+];
+
+/**
+ * A CLT parent at its default σ: the die (discrete, pips) or a continuous shape (ms) on a grid
+ * of about 8 steps per σ. parent(id) -> { id, label, discrete, grid, mean, sigma, sample(rng) }.
+ */
+export function parent(id) {
+  if (id === 'die') return { ...die(6), label: 'Die' };
+  const info = SHAPES.find((s) => s.value === id && !s.yOnly);
+  if (!info) throw new RangeError(`parent: no parent '${id}'`);
+  return shape(id, { sigma: info.sigma, dx: gridStep(info.sigma) });
+}
+
+/** Below this mass a lattice point at either end of an n-fold sum is dropped (it keeps the grids short). */
+const NFOLD_EPS = 1e-15;
+
+/**
+ * The n-fold convolutions of one grid: nFold(grid) -> powers(n), the grid of the sum of n
+ * independent draws (n ≥ 1). Each power is the one before convolved with the grid, with its
+ * negligible end masses trimmed, and every power is kept, so stepping n one at a time is one
+ * convolution each (n = 1 … 50 takes tens of ms for the longest parent).
+ */
+export function nFold(grid) {
+  const base = Float64Array.from(grid.p);
+  const k0 = Math.round(grid.x0 / grid.dx);
+  const cache = [null, { k0, p: base }];
+  const next = ({ k0: a0, p: a }) => {
+    const out = new Float64Array(a.length + base.length - 1);
+    for (let i = 0; i < a.length; i += 1) {
+      const ai = a[i];
+      if (ai === 0) continue;
+      for (let j = 0; j < base.length; j += 1) out[i + j] += ai * base[j];
+    }
+    let lo = 0; let hi = out.length - 1;
+    while (lo < hi && out[lo] < NFOLD_EPS) lo += 1;
+    while (hi > lo && out[hi] < NFOLD_EPS) hi -= 1;
+    return { k0: a0 + k0 + lo, p: out.slice(lo, hi + 1) };
+  };
+  return (n) => {
+    const k = Math.max(1, Math.trunc(n));
+    while (cache.length <= k) cache.push(next(cache.at(-1)));
+    const { k0: at, p } = cache[k];
+    const total = p.reduce((s, v) => s + v, 0);
+    return { x0: at * grid.dx, dx: grid.dx, p: Array.from(p, (v) => v / total) };
+  };
+}
+
+/**
+ * The exact distribution of the sum or the mean of n draws of a parent, from its nFold powers:
+ * cltDistribution(parent, powers, n, 'sum' | 'mean') -> { grid, mean, sigma, skewness }.
+ * The mean's grid is the sum's with x (and the step) divided by n.
+ */
+export function cltDistribution(par, powers, n, quantity = 'sum') {
+  const sum = powers(n);
+  const grid = quantity === 'mean' ? { x0: sum.x0 / n, dx: sum.dx / n, p: sum.p } : sum;
+  const { mean, sigma, skewness } = moments(grid);
+  return { grid, mean, sigma, skewness };
 }
