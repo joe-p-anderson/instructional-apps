@@ -5,6 +5,8 @@
 //
 //   ./wavelength.js  the electron's wavelength, Newtonian and relativistic
 //   ./nickel.js      the nickel lobe of the Davisson–Germer Mode
+//   ./graphite.js    graphite's spots in the Transmission Mode
 
 export { wavelength, wavelengthNewtonian } from './wavelength.js';
 export { NICKEL, collectorCurrent, layerWaves, measuredCurrent } from './nickel.js';
+export { GRAPHITE, flakeSpots, reflection } from './graphite.js';
