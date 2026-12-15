@@ -2,10 +2,10 @@
 <!--
   PROTOTYPE: throwaway. Not part of the Electron Diffraction Tool and not shipped.
   Ticket: .scratch/electron-diffraction/issues/02-mockup-davisson-germer.md   Spec: ../spec.md there
-  Question: how should the Davisson–Germer Mode look and behave (trace placement, earlier voltages,
-  meter, readings table, noise level, Sweep duration) before it is built?
+  Question: how should the Davisson–Germer Mode look and behave (meter, layer waves,
+  readings table, noise level, Sweep duration) before it is built?
   Every switch is a URL query key, so a link reproduces a view:
-    trace=overlay|beside  earlier=three|none  meter=needle|number  table=tab|under
+    table=tab|under
     noise=0|1|2.5|5 (% of the 54 V peak)  sweep=2.5|5|10 (s)  w=420 (narrow frame)  bar=0  notes=1
   Rough-physics shortcuts (the engine ticket replaces all of it):
     - lobe angle: sin φ = λ/D, exact, non-relativistic λ; lobe width is a made-up Gaussian in
@@ -14,7 +14,7 @@
       stacking shift, 13 V inner potential). The ratio sets how weak 44 V and 65 V look: a guess;
     - the lobe is switched on smoothly over the first few volts above 32.5 V, and faded at grazing
       exit; the background is 0.5 cos φ; the noise is Gaussian and grows as the square root of the current;
-    - the drawn trace is damped over ±1°; the meter and the readings are not;
+    - the layer waves use that same sum, so depth does not change with V; they ignore the threshold fade;
     - no second-order lobe, no fall of scattering strength with V.
 -->
 <html lang="en" class="fw-root">
@@ -50,7 +50,10 @@
   .fw-tab:disabled { cursor: default; color: var(--fw-text-dim); }
   .ed-tool .fw-slider { margin-bottom: 8px; }
   .ed-tool .fw-section .fw-hint { margin: 0 0 8px; }
-  .ed-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ed-stops { display: flex; white-space: nowrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 14px; }
+  .ed-stops .fw-number { width: 52px; }
+  .ed-buttons { display: grid; grid-template-columns: auto 56px 1fr; gap: 8px; align-items: center; font-size: 14px; }
+  .ed-buttons .fw-number { width: 100%; }
   .ed-buttons .fw-button { padding: 6px 4px; letter-spacing: .02em; }
   .ed-buttons .ed-record { background: var(--fw-blue); color: #fff; }
   .ed-buttons .ed-record:hover { background: var(--fw-blue-dk); }
@@ -62,16 +65,35 @@
   .ed-pane { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; background: var(--fw-paper); position: relative; overflow: hidden auto; }
   .ed-stage { flex: 1 1 0; min-height: 0; position: relative; user-select: none; }
   .ed-grab { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; touch-action: none; }
+  .ed-grab.small { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
   .ed-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .ed-stage text { font-family: var(--fw-font); font-size: 13px; fill: var(--fw-text); }
   .ed-stage .halo { paint-order: stroke; stroke: var(--fw-paper); stroke-width: 5px; stroke-linejoin: round; }
-  .ed-meter { width: 176px; border: 1.5px solid var(--fw-border-dk); background: var(--fw-surface); padding: 6px 8px; text-align: center; font-size: 13px; color: var(--fw-text-dim); }
+  .ed-meter { width: 250px; border: 1.5px solid var(--fw-border-dk); background: var(--fw-surface); padding: 6px 8px; text-align: center; font-size: 13px; color: var(--fw-text-dim); }
   .ed-meter svg { display: block; width: 100%; }
-  .ed-meter svg text { font: 13px var(--fw-font); fill: var(--fw-text-dim); }
-  .ed-meter-num { font-size: 24px; font-weight: 700; color: var(--fw-blue); font-variant-numeric: tabular-nums lining-nums; line-height: 1.25; }
-  .ed-meter[data-place="inside"] { position: absolute; left: 14px; pointer-events: none; }
+  .ed-meter svg text { font: 9px var(--fw-font); fill: var(--fw-text-dim); }
+  .ed-meter .fw-button { margin-top: 5px; padding: 3px 10px; font-size: 13px; letter-spacing: .02em; }
+  .ed-meter[data-place="inside"] { position: absolute; left: 14px; bottom: 14px; }
   .ed-meter[data-place="strip"] { flex: none; width: auto; border-width: 1.5px 0 0; display: flex; align-items: center; justify-content: center; gap: 14px; }
-  .ed-meter[data-place="strip"] svg { width: 150px; }
+  .ed-meter[data-place="strip"] svg { width: 210px; }
+  .ed-waves { font-size: 13px; line-height: 1.4; border: 1.5px solid var(--fw-border-dk); background: var(--fw-paper); }
+  .ed-waves-bar { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 5px 8px; border: 0; background: var(--fw-surface); color: var(--fw-text); font: 700 14px var(--fw-font); text-align: left; cursor: pointer; }
+  .ed-waves-bar:hover { color: var(--fw-blue); }
+  .ed-waves-bar:focus-visible { outline: 2px solid var(--fw-blue); outline-offset: -2px; }
+  .ed-waves-bar span { font-size: 18px; line-height: 1; }
+  .ed-waves-body { display: flex; flex-direction: column; height: 290px; padding: 6px 10px; border-top: 1px solid var(--fw-border); }
+  .ed-waves-body[hidden] { display: none; }
+  .ed-waves p { margin: 0; color: var(--fw-text-dim); }
+  .ed-waves .ed-say { min-height: 2.8em; }
+  .ed-waves[data-place="inside"] { position: absolute; left: 14px; top: 14px; width: 290px; }
+  .ed-waves[data-place="inside"] .ed-waves-body { height: clamp(200px, calc(100cqh - 275px), 300px); }
+  .ed-waves[data-place="strip"] { flex: none; border-width: 1.5px 0 0; }
+  .ed-pane { container-type: size; }
+  .ed-main.under .ed-pane { min-height: 490px; }
+  .ed-plot { flex: 1 1 0; min-height: 0; position: relative; }
+  .ed-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .ed-plot text { font: 13px var(--fw-font); fill: var(--fw-text-dim); }
+  .ed-wide { width: 100%; margin-bottom: 8px; padding: 6px 4px; letter-spacing: .02em; }
   .ed-log-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; font-size: 14px; }
   .ed-log-pane.under { flex: 0 0 158px; padding: 6px 10px; gap: 4px; border-top: 1.5px solid var(--fw-border-dk); }
   .ed-log-title { font-weight: 700; }
@@ -99,25 +121,26 @@
 <div class="proto-stage">
   <div class="proto-frame" id="frame"></div>
   <aside class="proto-notes" id="notes" aria-label="To judge">
-    <h2>Open points (the spec suggests the first of each)</h2>
+    <h2>Open points</h2>
     <ul>
-      <li><b>Polar trace:</b> over the apparatus, so the lobe points at the collector, or in its own plot? Are the labels still clear?</li>
-      <li><b>Earlier voltages:</b> keep the last three, or only the trace being drawn? Press “Fill 44, 54, 65 V” to see this at once.</li>
-      <li><b>Meter:</b> is the needle worth its space?</li>
+      <li><b>Maximum pointer:</b> is it clear that the needle pushes it? Sweep sets it back by itself; by hand, students press “Reset max”. Right choice?</li>
+      <li><b>Layer waves:</b> do they explain why 54 V is bright? Open or minimized to start with?</li>
       <li><b>Readings table:</b> in its own tab, or always in sight with a smaller drawing?</li>
     </ul>
     <h2>Also to judge</h2>
     <ul>
-      <li><b>Noise:</b> enough to make students judge the peak, not so much that they chase it. Changing it redraws the traces already there. Percentages are of the 54 V peak.</li>
-      <li><b>Sweep duration:</b> students sweep six or more times in Part 1.</li>
-      <li><b>44 V and 65 V:</b> about a quarter as tall as 54 V here. Easy enough to find?</li>
+      <li><b>Noise:</b> enough to make students judge the peak, not so much that they chase it. Percentages are of the 54 V peak.</li>
+      <li><b>Sweep duration:</b> slow enough to see where the needle peaks? A full turn of the crystal takes twice as long.</li>
+      <li><b>Sweep stops:</b> typed, or dragged on the angle scale. A narrower sweep takes the same time, so it runs slower and the needle lags less. Better than a fixed speed?</li>
+      <li><b>44 V and 65 V:</b> about a quarter as tall as 54 V here. Easy enough to find from the needle alone?</li>
     </ul>
     <h2>Try</h2>
     <ul>
       <li>Drag the collector, or use the φ slider and arrow keys.</li>
       <li>Sweep at 28 V (no lobe), then 36, 44, 54 and 65 V.</li>
       <li>Sweep at 100 V. The lobe grows again above about 80 V, because the spec's layer sum has its next maximum near 105 V. Is that acceptable on a 20–100 V range?</li>
-      <li>Set the azimuth to 60° and sweep at 54 V and 69 V.</li>
+      <li>Put the collector at 51° and sweep the azimuth at 54 V. Watch the needle for three strong peaks. At 43.5° and 69 V they move by 60°.</li>
+      <li>Drag V slowly from 33 to 100 V and watch the layer waves slide in and out of step.</li>
     </ul>
   </aside>
 </div>
@@ -125,7 +148,7 @@
 <script type="module">
 import { createFrame, createTabs, printItem } from '../../framework/v1/tool-host.js';
 import { controlsBar } from '../../framework/v1/controls-bar.js';
-import { button, displayTabs, h, section, slider } from '../../framework/v1/ui-kit.js';
+import { button, displayTabs, h, numberBox, section, slider } from '../../framework/v1/ui-kit.js';
 import { redrawOnResize } from '../../framework/v1/canvas.js';
 import { copyText } from '../../framework/v1/export.js';
 import { fixed } from '../../framework/v1/format.js';
@@ -137,9 +160,12 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 // ================= rough physics =================
 const D = 0.215, LAYER = 0.2034, V0 = 13, RATIO = 0.5, G = 2 * Math.PI / D; // nm, volts, 1/nm
 const waveNumber = (volts) => 2 * Math.PI * Math.sqrt(volts) / 1.2264;
-function strength(V, shift) { // 1 when the layers add in step
+function layerPhase(V, shift) { // how far each layer's wave is behind the one above, in radians
   const K = waveNumber(V + V0);
-  const phase = LAYER * (K + Math.sqrt(Math.max(0, K * K - G * G))) + shift * 2 * Math.PI / 3;
+  return LAYER * (K + Math.sqrt(Math.max(0, K * K - G * G))) + shift * 2 * Math.PI / 3;
+}
+function strength(V, shift) { // 1 when the layers add in step
+  const phase = layerPhase(V, shift);
   return (1 - RATIO) ** 2 / (1 + RATIO ** 2 - 2 * RATIO * Math.cos(phase));
 }
 function current(V, phi, az) {
@@ -157,12 +183,9 @@ const measured = (V, phi, az, z) => { const i = current(V, phi, az); return Math
 
 // ================= prototype switches =================
 const SWITCHES = {
-  trace: ['Polar trace', { overlay: 'Over the apparatus', beside: 'Plot beside it' }, 'overlay'],
-  earlier: ['Earlier voltages', { three: 'Last three stay, faint', none: 'Only the current trace' }, 'three'],
-  meter: ['Meter', { needle: 'Needle and number', number: 'Number only' }, 'needle'],
   table: ['Readings table', { tab: 'Display tab', under: 'Under the apparatus' }, 'tab'],
-  noise: ['Noise', { 0: 'None', 1: '1%', 2.5: '2.5%', 5: '5%' }, '2.5'],
-  sweep: ['Sweep takes', { 2.5: '2.5 s', 5: '5 s', 10: '10 s' }, '5'],
+  noise: ['Noise', { 0: 'None', 1: '1%', 2.5: '2.5%', 5: '5%' }, '1'],
+  sweep: ['Sweep takes', { 2.5: '2.5 s', 5: '5 s', 10: '10 s' }, '2.5'],
   w: ['Frame', { full: 'Full width', 420: 'Narrow (420 px)' }, 'full'],
 };
 const $ = (id) => document.getElementById(id);
@@ -175,8 +198,7 @@ function renderBar() {
   $('bar').replaceChildren(...Object.entries(SWITCHES).map(([key, [name, opts]]) =>
     h('div', { class: 'proto-group', role: 'group', 'aria-label': name }, h('span', {}, `${name}:`),
       ...Object.keys(opts).sort((a, b) => (Number(a) || 0) - (Number(b) || 0)).map((v) => h('button', { type: 'button', 'data-key': key, 'data-value': v, 'aria-pressed': String(pick[key] === v),
-        onclick: () => { pick[key] = v; applySwitches(); document.querySelector(`[data-key="${key}"][data-value="${v}"]`).focus(); } }, opts[v])))),
-  h('div', { class: 'proto-group' }, h('button', { type: 'button', id: 'fill', onclick: fillExample }, 'Fill 44, 54, 65 V')));
+        onclick: () => { pick[key] = v; applySwitches(); document.querySelector(`[data-key="${key}"][data-value="${v}"]`).focus(); } }, opts[v])))));
   $('bar').hidden = !barOpen;
   $('barBtn').setAttribute('aria-expanded', String(barOpen));
   $('notes').hidden = !notesOpen;
@@ -199,133 +221,155 @@ function applySwitches() {
 // ================= state =================
 let V = 54, phi = 75, az = 0;
 const PHI = { min: 20, max: 90 };
-const newTrace = () => ({ V, az, points: new Map() }); // φ in whole degrees -> its noise draw
-let trace = newTrace();
-let earlier = []; // newest last, at most three
 const readings = [];
-let nextN = 1, unseen = 0, live = 0, sweeping = null, dragging = null, tints = 0;
+let nextN = 1, unseen = 0, live = 0, sweeping = null, dragging = null;
 
-const TINTS = ['var(--fw-red)', 'var(--fw-green)', 'var(--fw-orange)', 'var(--fw-text-dim)'];
-const sameSetting = (a, b) => a.V === b.V && a.az === b.az;
-
-function finishTrace() { // the voltage or azimuth changed
-  if (trace.points.size >= 12) {
-    trace.tint = TINTS[tints++ % TINTS.length];
-    earlier = [...earlier.filter((t) => !sameSetting(t, trace)), trace].slice(-3);
-  }
-  trace = newTrace();
-}
-function addPoints(from, to) {
-  if (!trace.points.size) earlier = earlier.filter((t) => !sameSetting(t, trace));
-  const a = Math.round(from), b = Math.round(to), step = Math.sign(b - a) || 1;
-  for (let d = a; d !== b + step; d += step) trace.points.set(d, gauss());
-}
-function moveArm(to, { draws = true } = {}) {
-  const was = phi;
+function moveArm(to) {
   phi = clamp(to, PHI.min, PHI.max);
-  if (draws && phi !== was) addPoints(was, phi);
   readLive();
   draw();
 }
-function readLive() { live = measured(V, phi, az, gauss()); showNumber(); }
+function readLive() { live = measured(V, phi, az, gauss()); }
 
 // ================= Controls =================
 let quiet = false;
 const vCtl = slider({ id: 'V', label: 'Voltage <i>V</i>', unit: 'V', min: 20, max: 100, step: 1, value: V, decimals: 0,
-  onChange: (v) => { const n = Math.round(v); if (n !== v) { vCtl.set(n); return; } if (n === V) return; V = n; finishTrace(); readLive(); draw(); } });
+  onChange: (v) => { const n = Math.round(v); if (n !== v) { vCtl.set(n); return; } if (n === V) return; V = n; readLive(); draw(); } });
 const phiCtl = slider({ id: 'phi', label: 'Angle <i>φ</i>', unit: '°', min: PHI.min, max: PHI.max, step: 0.5, value: phi, decimals: 1,
   onChange: (v) => { if (!quiet) moveArm(v); } });
 const azCtl = slider({ id: 'azimuth', label: 'Azimuth', unit: '°', min: 0, max: 360, step: 1, value: 0, decimals: 0,
-  onChange: (v) => { if (v === az) return; az = v; finishTrace(); readLive(); draw(); } });
+  onChange: (v) => { if (quiet || v === az) return; az = v; readLive(); draw(); } });
 const showPhi = () => { quiet = true; phiCtl.set(Math.round(phi * 2) / 2); quiet = false; };
-const sweepBtn = button({ id: 'sweep', name: 'Sweep', title: 'Swing the collector from 20° to 90° and draw the whole trace', onClick: () => (sweeping ? stopSweep() : startSweep()) });
+const sweepBtn = button({ id: 'sweep', name: 'Sweep', title: 'Swing the collector from one stop to the other. Watch the needle.', onClick: () => (sweeping ? stopSweep() : startSweep()) });
+const azSweepBtn = button({ id: 'azimuthSweep', name: 'Sweep azimuth', title: 'Turn the crystal once around, with the collector held still. Watch the needle.', onClick: () => (sweeping ? stopSweep() : startAzSweep()) });
+azSweepBtn.el.classList.add('ed-wide');
 const recordBtn = button({ id: 'record', name: 'Record', title: 'Add a Collector reading to the table', onClick: record });
+const readBox = h('input', { type: 'number', class: 'fw-number', min: 0, max: 5, step: 0.1, 'aria-label': 'Current you read from the needle (arb. units)', onkeydown: (e) => { if (e.key === 'Enter') recordBtn.el.click(); } });
 recordBtn.el.classList.add('ed-record');
+sweepBtn.el.classList.add('ed-wide');
 const status = h('p', { class: 'fw-hint ed-status', role: 'status' });
 
+// The stops a collector Sweep runs between. They don't limit the arm itself.
+const stops = { from: PHI.min, to: PHI.max }, GAP = 5;
+function setStop(which, v) { // moving one stop past the other pushes it along
+  if (Number.isFinite(v)) {
+    if (which === 'from') { stops.from = clamp(v, PHI.min, PHI.max - GAP); stops.to = Math.max(stops.to, stops.from + GAP); }
+    else { stops.to = clamp(v, PHI.min + GAP, PHI.max); stops.from = Math.min(stops.from, stops.to - GAP); }
+  }
+  for (const k of ['from', 'to']) stopBox[k].show(String(stops[k]));
+  if (geo) draw();
+}
+const stopBox = {
+  from: numberBox({ name: 'Sweep from (°)', min: PHI.min, max: PHI.max - GAP, step: 1, onCommit: (n) => setStop('from', Math.round(n)) }),
+  to: numberBox({ name: 'Sweep to (°)', min: PHI.min + GAP, max: PHI.max, step: 1, onCommit: (n) => setStop('to', Math.round(n)) }),
+};
+const stopRow = h('div', { class: 'ed-stops', role: 'group', 'aria-label': 'Sweep stops' }, 'Stops (°)', stopBox.from.el, 'to', stopBox.to.el);
+const lockStops = (on) => { for (const b of Object.values(stopBox)) b.el.disabled = on; };
+
 function startSweep() {
-  trace = newTrace();
-  for (const c of [vCtl, phiCtl, azCtl]) c.lock();
-  sweepBtn.el.textContent = 'Stop';
-  sweepBtn.el.setAttribute('aria-label', 'Stop');
-  sweeping = { from: phi, start: performance.now() };
+  beginSweep({ from: phi, btn: sweepBtn, other: azSweepBtn, name: 'Sweep' });
+}
+function startAzSweep() { // one full turn, ending where it began
+  beginSweep({ turn: true, from: Math.round(az), done: 0, btn: azSweepBtn, other: sweepBtn, name: 'Sweep azimuth' });
+}
+function beginSweep(s) {
+  resetMax();
+  for (const c of [vCtl, phiCtl, azCtl, recordBtn, s.other]) c.lock();
+  lockStops(true);
+  s.btn.el.textContent = 'Stop';
+  s.btn.el.setAttribute('aria-label', `Stop: ${s.name}`);
+  sweeping = { ...s, start: performance.now() };
   if (tabs) tabs.show('apparatus');
 }
 function stopSweep() {
+  const { btn, other, name } = sweeping;
   sweeping = null;
   phi = Math.round(phi * 2) / 2;
-  for (const c of [vCtl, phiCtl, azCtl]) c.unlock();
-  sweepBtn.el.textContent = 'Sweep';
-  sweepBtn.el.setAttribute('aria-label', 'Sweep');
+  for (const c of [vCtl, phiCtl, azCtl, recordBtn, other]) c.unlock();
+  lockStops(false);
+  btn.el.textContent = name;
+  btn.el.setAttribute('aria-label', name);
   showPhi(); readLive(); draw();
 }
 function stepSweep(now) {
-  const GLIDE = 500, t = now - sweeping.start; // the arm first swings back to 20°, drawing nothing
-  if (t < GLIDE) { phi = sweeping.from + (PHI.min - sweeping.from) * t / GLIDE; showPhi(); draw(); return; }
-  if (!trace.points.size) phi = PHI.min;
-  const next = PHI.min + (PHI.max - PHI.min) * Math.min(1, (t - GLIDE) / (1000 * Number(pick.sweep)));
-  addPoints(phi, next);
+  if (sweeping.turn) {
+    const to = Math.round(360 * Math.min(1, (now - sweeping.start) / (2000 * Number(pick.sweep))));
+    if (to <= sweeping.done) return;
+    sweeping.done = to;
+    az = to === 360 ? sweeping.from : (sweeping.from + to) % 360;
+    quiet = true; azCtl.set(az); quiet = false;
+    readLive(); draw();
+    if (to === 360) stopSweep();
+    return;
+  }
+  const GLIDE = 500, SETTLE = 300, t = now - sweeping.start; // the arm swings to the first stop and waits for the needle
+  if (t < GLIDE) { phi = sweeping.from + (stops.from - sweeping.from) * t / GLIDE; showPhi(); readLive(); draw(); return; }
+  const next = stops.from + (stops.to - stops.from) * Math.min(1, Math.max(0, t - GLIDE - SETTLE) / (1000 * Number(pick.sweep)));
   phi = next;
-  showPhi(); draw();
-  if (next >= PHI.max) stopSweep();
+  showPhi(); readLive(); draw();
+  if (next >= stops.to) stopSweep();
 }
 
-function record() {
+function record() { // the student types the current they read; V and the angles come from the Controls
+  const read = parseFloat(readBox.value), bad = !(read >= 0 && read <= FULL);
+  readBox.classList.toggle('fw-invalid', bad);
+  if (bad) { status.textContent = `Read the needle, type the current (0 to ${FULL}), then press Record.`; readBox.focus(); return; }
   const at = Math.round(phi * 2) / 2;
-  readings.push({ n: nextN, V, phi: at, current: Number(live.toFixed(2)) });
-  status.textContent = `Reading ${nextN} added: ${fixed(V, 0)}${NB}V, ${fixed(at, 1)}°, ${fixed(live, 2)}`;
+  readings.push({ n: nextN, V, phi: at, azimuth: az, current: Math.round(read * 100) / 100 });
+  readBox.value = '';
+  status.innerHTML = `Reading ${nextN} added: ${fixed(V, 0)}${NB}V, <i>φ</i> ${fixed(at, 1)}°, azimuth ${fixed(az, 0)}°`;
   nextN += 1;
   if (tabs?.current() === 'apparatus') unseen += 1;
   showReadings();
 }
 
-function fillExample() {
-  if (sweeping) stopSweep();
-  earlier = []; tints = 0;
-  for (const v of [44, 65, 54]) {
-    trace = newTrace(); vCtl.set(v); trace = newTrace();
-    addPoints(PHI.min, PHI.max);
-    if (v !== 54) finishTrace();
-  }
-  moveArm(51, { draws: false }); showPhi(); draw();
-}
-
 // ================= Readings table =================
 const body = h('tbody');
 const csvStatus = h('span', { role: 'status' });
-const csv = () => ['reading,V (V),phi (deg),current (arb. units)', ...readings.map((r) => `${r.n},${r.V},${r.phi.toFixed(1)},${r.current.toFixed(2)}`)].join('\n');
+const csv = () => ['reading,V (V),phi (deg),azimuth (deg),current (arb. units)', ...readings.map((r) => `${r.n},${r.V},${r.phi.toFixed(1)},${r.azimuth},${r.current.toFixed(2)}`)].join('\n');
 const copyBtn = button({ id: 'copy', name: 'Copy CSV', title: 'Copy the table, to paste into a spreadsheet', onClick: () => copyText(csv(), csvStatus) });
 const logPane = h('div', { class: 'ed-log-pane' },
   h('div', { class: 'ed-csv' }, h('span', { class: 'ed-log-title' }, 'Collector readings'), copyBtn.el, csvStatus),
   h('div', { class: 'ed-log-wrap', role: 'region', 'aria-label': 'Collector readings', tabindex: '0' }, h('table', { class: 'ed-log' },
-    h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', { html: '<i>V</i> (V)' }), h('th', { html: '<i>φ</i> (°)' }), h('th', {}, 'Current (arb. units)'), h('th', { 'aria-label': 'Delete' }))), body)));
+    h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', { html: '<i>V</i> (V)' }), h('th', { html: '<i>φ</i> (°)' }), h('th', {}, 'Azimuth (°)'), h('th', {}, 'Current (arb. units)'), h('th', { 'aria-label': 'Delete' }))), body)));
 const tabLabel = () => ['Collector readings', h('span', { class: 'ed-badge', 'data-new': unseen > 0 ? 'true' : null }, String(readings.length))];
 function showReadings() {
-  body.replaceChildren(...(readings.length ? readings.map((r) => h('tr', {}, h('td', {}, String(r.n)), h('td', {}, fixed(r.V, 0)), h('td', {}, fixed(r.phi, 1)), h('td', {}, fixed(r.current, 2)),
+  body.replaceChildren(...(readings.length ? readings.map((r) => h('tr', {}, h('td', {}, String(r.n)), h('td', {}, fixed(r.V, 0)), h('td', {}, fixed(r.phi, 1)), h('td', {}, fixed(r.azimuth, 0)), h('td', {}, fixed(r.current, 2)),
     h('td', {}, h('button', { type: 'button', class: 'ed-del', 'aria-label': `Delete reading ${r.n}`, title: 'Delete this reading',
-      onclick: () => { readings.splice(readings.indexOf(r), 1); showReadings(); } }, '×')))) : [h('tr', {}, h('td', { class: 'none', colspan: '5' }, 'No readings yet. Press Record.'))]));
+      onclick: () => { readings.splice(readings.indexOf(r), 1); showReadings(); } }, '×')))) : [h('tr', {}, h('td', { class: 'none', colspan: '6' }, 'No readings yet. Read the needle, type the current and press Record.'))]));
   logPane.lastElementChild.scrollTop = 1e6;
   tabs?.label('readings', tabLabel());
 }
 
 // ================= Meter =================
+// The needle pushes the maximum pointer up the scale and leaves it there, as on a meter with a "drag hand".
 const meter = h('div', { class: 'ed-meter' });
-let number = null, needle = null, needleAt = 0;
+let needle = null, maxHand = null, needleAt = 0, maxAt = 0;
 const FULL = 5; // full scale of the dial
 const dialAngle = (i) => -60 + 120 * clamp(i / FULL, 0, 1);
+const resetMax = () => { maxAt = needleAt; };
 function buildMeter() {
-  const ticks = Array.from({ length: 11 }, (_, i) => {
-    const a = rad(dialAngle(i / 2)), long = i % 2 === 0, p = (r) => `${(80 + r * Math.sin(a)).toFixed(1)} ${(86 - r * Math.cos(a)).toFixed(1)}`;
-    const [x, y] = p(72).split(' ');
-    return `<path d="M${p(60)} L${p(long ? 51 : 55)}" stroke="var(--fw-text-dim)" stroke-width="1.3"/>${long ? `<text x="${x}" y="${Number(y) + 4}" text-anchor="middle">${i / 2}</text>` : ''}`;
+  const ticks = Array.from({ length: 26 }, (_, i) => { // every 0.2, longer at each whole unit
+    const a = rad(dialAngle(i / 5)), whole = i % 5 === 0, p = (r) => `${(80 + r * Math.sin(a)).toFixed(1)} ${(86 - r * Math.cos(a)).toFixed(1)}`;
+    const [x, y] = p(75).split(' ');
+    return `<path d="M${p(60)} L${p(whole ? 68 : 64)}" stroke="var(--fw-text-dim)" stroke-width="${whole ? 1.3 : 0.8}"/>${whole ? `<text x="${x}" y="${Number(y) + 3}" text-anchor="middle">${i / 5}</text>` : ''}`;
   }).join('');
-  number = h('div', { class: 'ed-meter-num' });
-  meter.replaceChildren(...[
-    pick.meter === 'needle' ? h('div', { html: `<svg viewBox="0 0 160 92" aria-hidden="true">${ticks}<path d="M28 56 A60 60 0 0 1 132 56" fill="none" stroke="var(--fw-text-dim)" stroke-width="1.3"/><path class="needle" d="M80 86 V30" stroke="var(--fw-red)" stroke-width="2" stroke-linecap="round"/><circle cx="80" cy="86" r="5" fill="var(--fw-text)"/></svg>` }) : null,
-    h('div', {}, h('div', {}, 'Collector current'), number, h('div', {}, 'arb. units'))].filter(Boolean));
+  meter.replaceChildren(
+    h('div', { role: 'meter', 'aria-label': 'Collector current, arbitrary units', 'aria-valuemin': '0', 'aria-valuemax': String(FULL), html: `<svg viewBox="0 4 160 88" aria-hidden="true">${ticks}<path d="M28 56 A60 60 0 0 1 132 56" fill="none" stroke="var(--fw-text-dim)" stroke-width="1"/><g class="max-hand"><path d="M80 86 V27" stroke="var(--fw-text)" stroke-width="1" stroke-dasharray="3 2"/><path d="M80 25 l-3.4 8 h6.8 z" fill="var(--fw-text)"/></g><path class="needle" d="M80 86 V27" stroke="var(--fw-red)" stroke-width="1.5" stroke-linecap="round"/><circle cx="80" cy="86" r="4" fill="var(--fw-text)"/></svg>` }),
+    h('div', {}, h('div', {}, 'Collector current (arb. units)'),
+      h('button', { type: 'button', class: 'fw-button', title: 'Bring the black maximum pointer back to the needle', onclick: resetMax }, 'Reset max')));
   needle = meter.querySelector('.needle');
+  maxHand = meter.querySelector('.max-hand');
 }
-function showNumber() { if (number) number.textContent = fixed(live, 2); }
+function moveNeedle(ms) {
+  needleAt += (live - needleAt) * (1 - Math.exp(-ms / 100)); // the needle is slow, like a real one
+  // A Sweep starts the pointer afresh, once the needle has settled after the swing to the first stop.
+  const starting = sweeping && !sweeping.turn && performance.now() - sweeping.start < 800;
+  maxAt = starting ? needleAt : Math.max(maxAt, needleAt);
+  const turn = (el, i) => el.setAttribute('transform', `rotate(${dialAngle(i).toFixed(2)} 80 86)`);
+  turn(needle, needleAt); turn(maxHand, maxAt);
+  needle.closest('[role=meter]').setAttribute('aria-valuenow', needleAt.toFixed(1));
+}
 
 // ================= Frame and layout =================
 const frame = createFrame($('frame'), { title: 'Electron Diffraction', course: 'PHY 2300', layout: 'side' });
@@ -337,15 +381,32 @@ const stage = h('div', { class: 'ed-stage' });
 const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 svg.setAttribute('role', 'img');
 const grab = h('div', { class: 'ed-grab' }); // the collector's touch target; the keyboard route is the φ Control
-stage.append(svg, grab);
+const stopGrab = { from: h('div', { class: 'ed-grab small', title: 'Where Sweep starts' }), to: h('div', { class: 'ed-grab small', title: 'Where Sweep stops' }) };
+stage.append(svg, stopGrab.from, stopGrab.to, grab);
 const pane = h('div', { class: 'ed-pane' }, stage, meter);
+const waveSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+waveSvg.setAttribute('role', 'img');
+const wavePlot = h('div', { class: 'ed-plot' });
+wavePlot.append(waveSvg);
+const waveSay = h('p', { class: 'ed-say' });
+const waveBody = h('div', { class: 'ed-waves-body', id: 'ed-waves-body' }, h('p', {}, 'As they leave along the lobe. Deeper layers send less.'), wavePlot, waveSay);
+const waveSign = h('span', { 'aria-hidden': 'true' }, '–');
+const waveBar = h('button', { type: 'button', class: 'ed-waves-bar', 'aria-expanded': 'true', 'aria-controls': 'ed-waves-body', title: 'Minimize', onclick: () => {
+  waveBody.hidden = !waveBody.hidden;
+  waveBar.setAttribute('aria-expanded', String(!waveBody.hidden));
+  waveBar.title = waveBody.hidden ? 'Open' : 'Minimize';
+  waveSign.textContent = waveBody.hidden ? '+' : '–';
+  draw();
+} }, 'Waves from each layer', waveSign);
+const waves = h('section', { class: 'ed-waves', 'aria-label': 'Waves from each layer' }, waveBar, waveBody);
+pane.append(waves);
 let tabs = null;
 modes.panels.dg.append(h('div', { class: 'fw-tool ed-tool' },
   h('div', { class: 'fw-controls' },
     section('Electron gun', vCtl.el),
-    section('Collector', phiCtl.el, h('p', { class: 'fw-hint', html: '<i>φ</i> is measured from the incoming beam.' }), h('div', { class: 'ed-buttons' }, sweepBtn.el, recordBtn.el), status),
+    section('Collector', phiCtl.el, h('p', { class: 'fw-hint', html: '<i>φ</i> is measured from the incoming beam.' }), stopRow, sweepBtn.el, h('div', { class: 'ed-buttons' }, 'Current', readBox, recordBtn.el), status),
     section('Nickel crystal', h('p', { class: 'ed-given', html: `The rows of atoms are <i>D</i> = 0.215${NB}nm apart.` }),
-      h('span', { class: 'proto-tag' }, 'Standalone only'), azCtl.el, h('p', { class: 'fw-hint' }, 'Turns the crystal about the beam.'))),
+      h('span', { class: 'proto-tag' }, 'Standalone only'), azCtl.el, azSweepBtn.el, h('p', { class: 'fw-hint' }, 'Turns the crystal about the beam.'))),
   h('div', { class: 'fw-displays' }, main)));
 const ctlBar = controlsBar(modes.panels.dg);
 if (ctlBar && !ctlBar.isConnected) modes.panels.dg.querySelector('.fw-tool').prepend(ctlBar);
@@ -375,45 +436,60 @@ let geo = null; // { ox, oy, R } of the apparatus, for dragging
 const n1 = (x) => x.toFixed(1);
 const at = (g, r, d) => [g.ox + r * Math.sin(rad(d)), g.oy - r * Math.cos(rad(d))]; // φ from the beam, clockwise
 const arc = (g, r, a, b) => `M${at(g, r, a).map(n1).join(' ')} A${n1(r)} ${n1(r)} 0 0 1 ${at(g, r, b).map(n1).join(' ')}`;
-const TOP_CURRENT = 4.6;
-const radiusOf = (g, i) => 0.88 * g.R * Math.min(1, i / TOP_CURRENT);
-
 function draw() {
+  drawApparatus();
+  if (!waveBody.hidden) drawWaves();
+}
+
+const LAYERS = 4;
+function drawWaves() {
+  const { width: W, height: H } = wavePlot.getBoundingClientRect();
+  if (!W || !H) return;
+  waveSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const nearest = Math.round(az / 60), off = Math.abs(az - 60 * nearest), shift = nearest % 2 ? 1 : -1;
+  if (V <= 32.54) {
+    waveSvg.innerHTML = '';
+    waveSvg.setAttribute('aria-label', 'No lobe, so no waves to compare');
+    waveSay.textContent = `No lobe leaves the crystal at ${fixed(V, 0)}${NB}V.`;
+    return;
+  }
+  const lag = layerPhase(V, shift) / (2 * Math.PI), wrap = (x) => x - Math.round(x); // in cycles
+  const u = clamp((H - 78) / 6.7, 9, 30), x0 = 78, x1 = W - 8, px = (c) => x0 + (x1 - x0) * c / 2; // two cycles across
+  const wave = (y, amp, behind) => `M${Array.from({ length: 81 }, (_, i) => `${n1(px(i / 40))} ${n1(y - amp * Math.cos(2 * Math.PI * (i / 40 - 1 - behind)))}`).join(' L')}`;
+  let y = 8 + u, out = '';
+  for (let n = 0; n < LAYERS; n++) {
+    const amp = u * RATIO ** n, behind = wrap(n * lag);
+    out += `<text x="0" y="${n1(y + 4.5)}">Layer ${n + 1}</text><path d="${wave(y, amp, behind)}" fill="none" stroke="var(--fw-text-dim)" stroke-width="1.6"/>`
+      + `<circle cx="${n1(px(1 + behind))}" cy="${n1(y - amp)}" r="3.2" fill="var(--fw-red)"/>`;
+    y += n < LAYERS - 1 ? Math.max(20, amp * (1 + RATIO) + 4) : amp + 2 * u + 10;
+  }
+  const a = 2 * Math.PI * lag, re = 1 - RATIO * Math.cos(a), im = RATIO * Math.sin(a), total = 1 / Math.hypot(re, im);
+  const behind = Math.atan2(im, re) / (2 * Math.PI);
+  out = `<path d="M${n1(px(1))} 2 V${n1(y + 2 * u)}" stroke="var(--fw-red)" stroke-dasharray="3 4"/>` + out
+    + `<text x="0" y="${n1(y + 4.5)}" style="fill:var(--fw-blue);font-weight:700">All layers</text><path class="total" d="${wave(y, u * total, behind)}" fill="none" stroke="var(--fw-blue)" stroke-width="2.6"/>`;
+  waveSvg.innerHTML = out;
+  const bright = strength(V, shift), word = bright > 0.8 ? 'In step' : bright > 0.35 ? 'Partly in step' : 'Out of step';
+  waveSvg.setAttribute('aria-label', `Waves from four layers and their sum at ${V} V. ${word}.`);
+  waveSay.innerHTML = `<b>${word}.</b> The lobe is ${fixed(100 * bright, 0)}% as strong as the layers can make it.${off > 12 ? ` It points ${fixed(off, 0)}° to the side of the collector.` : ''}`;
+}
+
+function drawApparatus() {
   const box = stage.getBoundingClientRect();
   if (!box.width) return;
-  const beside = pick.trace === 'beside';
-  // The meter sits in the empty left of a wide drawing, and in a strip below a narrow one.
-  const paneBox = pane.getBoundingClientRect();
-  const wide = paneBox.width >= (beside ? 860 : 560);
-  const place = wide ? 'inside' : 'strip';
-  if (meter.dataset.place !== place) { meter.dataset.place = place; draw(); return; }
-  const need = beside && !wide ? '500px' : wide ? '260px' : '270px';
-  if (stage.style.minHeight !== need) { stage.style.minHeight = need; draw(); return; }
+  // The meter and the layer waves sit in the empty left of a wide drawing, and below a narrow one.
+  const wide = pane.clientWidth >= 700, place = wide ? 'inside' : 'strip';
+  if (meter.dataset.place !== place) { meter.dataset.place = waves.dataset.place = place; stage.style.minHeight = wide ? '260px' : '300px'; drawApparatus(); return; }
   const W = box.width, H = box.height;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.setAttribute('aria-label', `Electron gun at ${V} V above a nickel crystal, collector at ${phi.toFixed(1)} degrees from the beam`);
-  const stacked = beside && !wide; // the plot goes under the apparatus on a narrow frame
-  const left = wide ? 204 : 94, right = 44;
-  const fit = (w, hgt, l) => Math.max(60, Math.min((hgt - 84) / 1.27, (w - l - right) / 1.1));
-  let aw = W, ah = H;
-  if (beside && wide) aw = W * 0.56;
-  if (stacked) ah = H * 0.54;
-  const R = fit(aw, ah, left);
-  const spare = Math.max(0, aw - left - right - 1.1 * R);
-  const g = geo = { R, ox: left + spare * 0.45, oy: (ah - 84 - 1.27 * R) / 2 + 1.27 * R + 10 };
-  if (wide) meter.style.top = `${Math.max(64, g.oy - 0.35 * R - meter.offsetHeight / 2)}px`;
-  let out = apparatus(g, !beside, aw);
-  if (beside) {
-    const px = wide ? aw + 34 : 44, pw = wide ? W - aw - 34 : W - 44, py = wide ? 0 : ah, ph = wide ? H : H - ah;
-    const pr = Math.max(50, Math.min((ph - 96) / 1.1, (pw - 46) / 1.1));
-    const p = { R: pr, ox: px + Math.max(0, (pw - 46 - 1.1 * pr) / 2), oy: py + 46 + (ph - 96 - 1.1 * pr) / 2 + 1.1 * pr, plot: true };
-    out += `<text x="${p.ox}" y="${n1(p.oy - 1.1 * pr - 22)}" text-anchor="start" font-weight="700">Current at each angle <tspan font-style="italic">φ</tspan></text>`
-      + `<path d="M${n1(p.ox)} ${n1(p.oy - pr)} V${n1(p.oy)} H${n1(p.ox + pr)}" fill="none" stroke="var(--fw-border-dk)" stroke-width="1.3"/>`
-      + angleScale(p) + polar(p);
-  }
-  svg.innerHTML = out;
+  const left = wide ? 390 : 94, right = 44; // the same with the waves open or minimized, so the drawing stays put
+  const R = Math.max(60, Math.min((H - 84) / 1.27, (W - left - right) / 1.1));
+  const spare = Math.max(0, W - left - right - 1.1 * R);
+  const g = geo = { R, ox: left + spare * 0.4, oy: (H - 84 - 1.27 * R) / 2 + 1.27 * R + 10 };
+  svg.innerHTML = apparatus(g, W);
   const [gx, gy] = at(g, R, phi);
   grab.style.left = `${gx}px`; grab.style.top = `${gy}px`;
+  for (const k of ['from', 'to']) { const [x, y] = at(g, 1.1 * R + 6, stops[k]); stopGrab[k].style.left = `${x}px`; stopGrab[k].style.top = `${y}px`; }
 }
 
 function angleScale(g) {
@@ -421,74 +497,23 @@ function angleScale(g) {
   for (let d = 20; d <= 90; d += 5) {
     const [x1, y1] = at(g, 1.1 * g.R, d), [x2, y2] = at(g, 1.1 * g.R - (d % 10 ? 5 : 9), d);
     s += `<path d="M${n1(x1)} ${n1(y1)} L${n1(x2)} ${n1(y2)}" stroke="var(--fw-border-dk)"/>`;
-    if (d % 10 === 0) { const [tx, ty] = at(g, 1.1 * g.R + 17, d); s += `<text x="${n1(tx)}" y="${n1(ty + 4.5)}" text-anchor="middle" style="fill:var(--fw-text-dim)">${d}°</text>`; }
+    if (d % 10 === 0) { const [tx, ty] = at(g, 1.1 * g.R + 23, d); s += `<text x="${n1(tx)}" y="${n1(ty + 4.5)}" text-anchor="middle" style="fill:var(--fw-text-dim)">${d}°</text>`; }
+  }
+  s += `<path d="${arc(g, 1.1 * g.R, stops.from, stops.to)}" fill="none" stroke="var(--fw-border-dk)" stroke-width="2.6"/>`;
+  for (const d of [stops.from, stops.to]) {
+    const [x, y] = at(g, 1.1 * g.R, d); // a small slider on the scale, its index line at the angle
+    s += `<g class="stop" transform="translate(${n1(x)} ${n1(y)}) rotate(${d})"><rect x="-5.5" y="-9" width="11" height="18" rx="1.5" fill="var(--fw-surface)" stroke="var(--${sweeping ? 'fw-border-dk' : 'fw-text-dim'})" stroke-width="1.5"/><path d="M0 -6 V6" stroke="var(--${sweeping ? 'fw-border-dk' : 'fw-text-dim'})" stroke-width="1.5"/></g>`;
   }
   return s;
 }
 
-function polar(g) {
-  let s = '';
-  for (let i = 1; i <= 4; i++) {
-    const r = radiusOf(g, i);
-    s += `<path d="${arc(g, r, 20, 90)}" fill="none" stroke="var(--fw-grid)"/>`;
-    if (i % 2 === 0 || g.plot) s += `<text x="${n1(g.ox + r)}" y="${n1(g.oy + 17)}" text-anchor="middle" style="fill:var(--fw-text-dim)">${i}</text>`;
-  }
-  s += `<text x="${n1(g.plot ? g.ox + radiusOf(g, 2.5) : Math.max(g.ox + radiusOf(g, 3), g.ox + halfCrystal(g, stage.clientWidth) + 74))}" y="${n1(g.oy + 35)}" text-anchor="middle" style="fill:var(--fw-text-dim)">current (arb. units)</text>`;
-  const taken = [{ x0: g.ox - 5, x1: g.ox + 5, y0: 0, y1: g.oy }]; // the beam, then each label
-  const labels = [];
-  const shown = [...(pick.earlier === 'three' ? earlier : []), trace];
-  for (const t of shown) {
-    const now = t === trace;
-    const angles = [...t.points.keys()].sort((a, b) => a - b);
-    const raw = (d) => measured(t.V, d, t.az, t.points.get(d));
-    const value = (d) => { // damped over ±1°, as a pen or needle would be
-      let sum = 0, weight = 0;
-      for (let k = -1; k <= 1; k++) if (t.points.has(d + k)) { const w = 2 - Math.abs(k); sum += w * raw(d + k); weight += w; }
-      return sum / weight;
-    };
-    const runs = [];
-    for (const d of angles) { if (runs.at(-1)?.at(-1) === d - 1) runs.at(-1).push(d); else runs.push([d]); }
-    const colour = now ? 'var(--fw-blue)' : t.tint;
-    for (const run of runs) {
-      const line = run.map((d) => at(g, radiusOf(g, value(d)), d).map(n1).join(' ')).join(' L');
-      if (now) s += `<path d="M${n1(g.ox)} ${n1(g.oy)} L${line} Z" fill="${colour}" opacity=".08"/>`;
-      s += `<path class="${now ? 'trace' : 'earlier'}" d="M${line}" fill="none" stroke="${colour}" stroke-width="${now ? 2.6 : 1.8}" stroke-linejoin="round" opacity="${now ? 1 : 0.5}"/>`;
-    }
-    if (angles.length >= 12 && !(now && sweeping)) labels.push({ t, now, colour, angles, value });
-  }
-  const avoid = (x, y, m) => taken.push({ x0: x - m, x1: x + m, y0: y - m, y1: y + m });
-  avoid(...at(g, radiusOf(g, live), phi), 7);
-  if (!g.plot) for (let r = 20; r < g.R; r += 8) avoid(...at(g, r, phi), 3); // the arm
-  for (const { t, angles, value } of labels) if (t === trace) for (const d of angles) avoid(...at(g, radiusOf(g, value(d)), d), 2);
-  for (const { t, now, colour, angles, value } of labels.reverse()) { // the current trace's label first
-    const smooth = (d) => { const near = angles.filter((x) => Math.abs(x - d) <= 3); return near.reduce((a, x) => a + value(x), 0) / near.length; };
-    const tip = angles.reduce((a, b) => (smooth(b) > smooth(a) ? b : a));
-    const r0 = radiusOf(g, smooth(tip));
-    const body = `${fixed(t.V, 0)}${NB}V${t.az ? `, ${fixed(t.az, 0)}°` : ''}`, w = body.length * 8.4;
-    let spot = null;
-    for (let r = r0 + 16; r < r0 + 170 && !spot; r += 6) {
-      for (const turn of [0, -5, 5, -10, 10, -15, 15, -20, 20, -25, 25]) {
-        const [x, y] = at(g, r, clamp(tip + turn, 8, 87));
-        const b = { x0: x - w / 2, x1: x + w / 2, y0: y - 9, y1: y + 9 };
-        if (taken.every((o) => b.x1 < o.x0 || b.x0 > o.x1 || b.y1 < o.y0 || b.y0 > o.y1)) { spot = { x, y, r }; taken.push(b); break; }
-      }
-    }
-    if (!spot) continue;
-    const [tx, ty] = at(g, r0, tip);
-    if (spot.r > r0 + 28) s += `<path d="M${n1(tx)} ${n1(ty)} L${n1(spot.x)} ${n1(spot.y)}" stroke="${colour}" stroke-width="1" opacity=".6"/>`;
-    s += `<text class="halo" x="${n1(spot.x)}" y="${n1(spot.y + 4.5)}" text-anchor="middle" ${now ? 'font-weight="700"' : ''} style="fill:${colour === 'var(--fw-orange)' ? 'var(--fw-yellow)' : colour}">${body}</text>`;
-  }
-  const [dx, dy] = at(g, radiusOf(g, live), phi);
-  return `${s}<circle class="live-dot" cx="${n1(dx)}" cy="${n1(dy)}" r="5" fill="var(--fw-blue)" stroke="var(--fw-paper)" stroke-width="1.5"/>`;
-}
-
 const halfCrystal = (g, W) => Math.max(W < 560 ? 36 : 46, 0.24 * g.R);
 
-function apparatus(g, withTrace, W) {
+function apparatus(g, W) {
   const { ox, oy, R } = g, gw = clamp(0.085 * R, 15, 30), ink = 'var(--fw-text)', dim = 'var(--fw-text-dim)';
   const half = halfCrystal(g, W), deep = 46;
   let s = angleScale(g);
-  // The arm, behind the trace
+  // The arm
   const turned = `transform="rotate(${n1(phi)} ${n1(ox)} ${n1(oy)})"`;
   s += `<g ${turned}><path d="M${n1(ox)} ${n1(oy)} V${n1(oy - R)}" stroke="var(--fw-border)" stroke-width="3"/></g>`;
   // Nickel: end-on rows, each layer shifted by D/3 from the one above (fcc stacking), not to scale
@@ -496,67 +521,75 @@ function apparatus(g, withTrace, W) {
   const gap = 24, side = az % 60 < 4 || az % 60 > 56 ? (Math.round(az / 60) % 2 ? -1 : 1) : 0;
   if (side) for (let layer = 0; layer < 3; layer++) for (let i = -6; i <= 6; i++) {
     const x = i * gap + side * layer * gap / 3;
-    if (Math.abs(x) < half - 5) s += `<circle cx="${n1(ox + x)}" cy="${n1(oy + 7 + layer * 14)}" r="4" fill="var(--fw-border-dk)"/>`;
+    if (Math.abs(x) < half - 5) s += `<circle cx="${n1(ox + x)}" cy="${n1(oy + 7 + layer * 14)}" r="4" fill="var(--fw-border-dk)" opacity="${[1, 0.6, 0.35][layer]}"/>`;
   }
   if (side) s += `<path d="M${n1(ox)} ${n1(oy + deep + 4)} v8 M${n1(ox + gap)} ${n1(oy + deep + 4)} v8 M${n1(ox)} ${n1(oy + deep + 8)} h${gap}" stroke="${dim}" fill="none"/><text x="${n1(ox + gap + 7)}" y="${n1(oy + deep + 14)}" font-style="italic">D</text>`;
   else s += `<text x="${n1(ox + 12)}" y="${n1(oy + deep + 16)}" style="fill:${dim}">turned ${fixed(az, 0)}°</text>`;
-  s += W >= 560 ? `<text x="${n1(ox - half - 8)}" y="${n1(oy + 20)}" text-anchor="end">Ni (111)</text>`
+  s += W >= 560 ? `<text x="${n1(ox + half + 8)}" y="${n1(oy + 28)}">Ni (111)</text>`
     : `<text x="${n1(ox - half - 16)}" y="${n1(oy + deep + 16)}">Ni (111)</text>`;
-  // The beam, then the trace over it
+  // The beam
   s += `<path d="M${n1(ox)} ${n1(oy - R)} V${n1(oy - 8)}" stroke="var(--fw-red)" stroke-width="2"/><path d="M${n1(ox - 5)} ${n1(oy - 11)} h10 l-5 10 z" fill="var(--fw-red)"/>`;
-  if (withTrace) s += polar(g);
   // The gun
   const top = oy - 1.25 * R, muzzle = oy - 0.97 * R;
   s += `<path d="M${n1(ox - gw)} ${n1(top)} H${n1(ox + gw)} V${n1(muzzle - 10)} L${n1(ox + 5)} ${n1(muzzle)} H${n1(ox - 5)} L${n1(ox - gw)} ${n1(muzzle - 10)} Z" fill="var(--fw-surface)" stroke="${ink}" stroke-width="1.5"/>`
     + `<path d="M${n1(ox - 7)} ${n1(top + 8)} l4 9 l3 -9 l3 9 l4 -9" fill="none" stroke="var(--fw-red)" stroke-width="1.6"/>`
     + `<text x="${n1(ox - gw - 7)}" y="${n1(top + 14)}" text-anchor="end">electron</text><text x="${n1(ox - gw - 7)}" y="${n1(top + 30)}" text-anchor="end">gun, ${fixed(V, 0)}${NB}V</text>`;
-  // φ, from the beam to the arm, between the trace and the collector
+  // φ, from the beam to the arm, just inside the collector
   const [fx, fy] = at(g, 0.92 * R, Math.max(phi / 2, 12));
   s += `<path d="${arc(g, 0.92 * R, 0, phi)}" fill="none" stroke="${dim}" stroke-width="1.2"/><text class="halo" x="${n1(fx)}" y="${n1(fy + 4.5)}" text-anchor="middle" font-style="italic" style="font-size:16px">φ</text>`;
   // The collector: an open box facing the crystal, with arrows to say it moves
   const cw = clamp(0.045 * R, 11, 16), cy = oy - R;
   s += `<g ${turned}><path d="M${n1(ox - cw)} ${n1(cy + 10)} V${n1(cy - 14)} H${n1(ox + cw)} V${n1(cy + 10)} H${n1(ox + 4)} M${n1(ox - cw)} ${n1(cy + 10)} H${n1(ox - 4)}" fill="var(--fw-blue)" fill-opacity=".2" stroke="var(--fw-blue)" stroke-width="2.4"/>`
     + `<path d="M${n1(ox - cw - 7)} ${n1(cy - 8)} l-7 6 l7 6 z M${n1(ox + cw + 7)} ${n1(cy - 8)} l7 6 l-7 6 z" fill="var(--fw-blue)"/></g>`;
-  let [lx, ly] = at(g, 1.1 * R + 40, phi), anchor = 'start';
-  if (lx + 68 > W) { [lx, ly] = at(g, R, phi); ly += cw + 30; lx = Math.min(lx, W - 40); anchor = 'middle'; }
-  return `${s}<text class="halo" x="${n1(lx)}" y="${n1(ly + 4)}" text-anchor="${anchor}" style="fill:var(--fw-blue)">collector</text>`;
+  const [lx, ly] = at(g, 1.1 * R + 46, phi);
+  const place = lx + 68 <= W ? `x="${n1(lx)}" y="${n1(ly + 4)}"`
+    : `transform="translate(${at(g, R - 20, phi).map(n1).join(' ')}) rotate(${n1(phi - 90)})" y="17" text-anchor="end"`; // no room outside: along the arm
+  return `${s}<text class="halo" ${place} style="fill:var(--fw-blue)">collector</text>`;
 }
 
 // ================= Dragging the arm =================
+let draggingStop = null;
+const stopAt = (angle, r) => { // the stop's handle under the pointer; it sits just outside the collector
+  if (r < 1.1 * geo.R - 10 || r > 1.1 * geo.R + 28) return null;
+  const off = (k) => Math.abs(rad(angle - stops[k])) * r, k = off('from') < off('to') ? 'from' : 'to';
+  return off(k) < 20 ? k : null;
+};
 const pointer = (e) => {
   const b = stage.getBoundingClientRect(), x = e.clientX - b.left - geo.ox, y = geo.oy - (e.clientY - b.top);
   const angle = Math.atan2(x, y) * 180 / Math.PI, r = Math.hypot(x, y);
-  return { angle, near: !sweeping && r > 0.55 * geo.R && r < geo.R + 34 && Math.abs(rad(angle - phi)) * r < 26 };
+  return { angle, stop: sweeping ? null : stopAt(angle, r), near: !sweeping && r > 0.55 * geo.R && r < geo.R + 34 && Math.abs(rad(angle - phi)) * r < 26 };
 };
 stage.addEventListener('pointerdown', (e) => {
   const p = pointer(e);
-  if (!p.near) return;
-  dragging = p.angle - phi;
+  if (!p.near && !p.stop) return;
+  if (p.stop) draggingStop = p.stop; else dragging = p.angle - phi;
   stage.setPointerCapture(e.pointerId);
   e.preventDefault();
 });
 stage.addEventListener('pointermove', (e) => {
   const p = pointer(e);
-  stage.style.cursor = dragging !== null ? 'grabbing' : p.near ? 'grab' : '';
+  stage.style.cursor = dragging !== null || draggingStop ? 'grabbing' : p.near || p.stop ? 'grab' : '';
+  if (draggingStop) { setStop(draggingStop, Math.round(p.angle < -90 ? 180 : p.angle)); return; }
   if (dragging === null) return;
   // Past straight down the angle would jump to the far side: hold it at the 90° stop.
   moveArm(Math.round(2 * clamp(p.angle < -90 ? 180 : p.angle - dragging, PHI.min, PHI.max)) / 2);
   showPhi();
 });
-for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, () => { dragging = null; stage.style.cursor = ''; });
+for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, () => { dragging = null; draggingStop = null; stage.style.cursor = ''; });
 
 // ================= Running =================
 redrawOnResize(stage, draw);
 applySwitches();
-let lastRead = 0;
+setStop('from', PHI.min);
+let lastRead = 0, lastFrame = performance.now();
 requestAnimationFrame(function tick(now) {
   if (sweeping) stepSweep(now);
-  if (now - lastRead > 220) { lastRead = now; readLive(); if (!sweeping) draw(); }
-  needleAt += (live - needleAt) * 0.15;
-  needle?.setAttribute('transform', `rotate(${dialAngle(needleAt).toFixed(2)} 80 86)`);
+  if (!sweeping && now - lastRead > 220) { lastRead = now; readLive(); }
+  moveNeedle(Math.min(100, now - lastFrame));
+  lastFrame = now;
   requestAnimationFrame(tick);
 });
-window.proto = { current, strength }; // for checking the rough physics from the console
+window.proto = { current, strength, layerPhase }; // for checking the rough physics from the console
 </script>
 </body>
 </html>
