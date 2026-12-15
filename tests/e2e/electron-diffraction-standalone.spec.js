@@ -5,7 +5,7 @@ import { copyShareLink } from './helpers/share-link.js';
 // (tests/unit/electron-diffraction/engine.test.js); this checks the wiring only.
 
 const PAGE = '/tools/electron-diffraction/';
-const MODES = ['davisson-germer', 'transmission'];
+const MODES = ['davisson-germer', 'transmission', 'tem'];
 const SETUP_KEYS = ['V', 'azimuth', 'phi', 'sweepFrom', 'sweepTo'];
 
 async function open(page, url = PAGE) {
@@ -20,7 +20,7 @@ const modeTabs = (page) => page.locator('.fw-tabs').getByRole('tab');
 test('the Standalone page opens on the Davisson–Germer Mode, with the apparatus, the meter and the layer waves open', async ({ page }) => {
   await open(page);
   await expect(page).toHaveTitle('Electron Diffraction');
-  await expect(modeTabs(page)).toHaveText(['Davisson–Germer', 'Transmission']);
+  await expect(modeTabs(page)).toHaveText(['Davisson–Germer', 'Transmission', 'TEM']);
   expect(await page.evaluate(() => window.toolHost.modes.map((m) => m.id))).toEqual(MODES);
   const dg = panel(page);
   await expect(dg.locator('[data-display="apparatus"]')).toBeVisible();
@@ -111,4 +111,49 @@ test('the Transmission Mode shows one Flake and its spots; a spot is picked by k
   await page.evaluate(() => localStorage.clear());
   await open(page, url);
   expect(await state(page, 'transmission')).toEqual({ mode: 'transmission', V: 4.5, rotation: 40, reflection: '11', spot: 2 });
+});
+
+test('the TEM Mode: the pattern stays in view, the aperture and the Display tabs change what is shown, and a share link restores the aperture and Show atoms', async ({ page }) => {
+  await open(page);
+  await modeTabs(page).filter({ hasText: 'TEM' }).click();
+  const tem = panel(page, 'tem');
+  await expect(tem).toContainText('200 kV');
+  await expect(tem).toContainText('ideal');
+  await expect(tem).toContainText('absorbing');
+  const pattern = tem.locator('[data-display="pattern"]');
+  await expect(pattern).toContainText('Diffraction pattern');
+  await expect(pattern).toContainText('in the back focal plane');
+  const s = await state(page, 'tem');
+  expect(s).toMatchObject({ mode: 'tem', apertureR: 0, apertureTheta: 0, apertureRadius: 16, showAtoms: false });
+  const image = tem.getByRole('img', { name: /^Image/ });
+  await expect(image).toBeVisible();
+  await expect(image).toHaveAttribute('aria-label', /central beam and the \(10\) beams/);
+  // A preset aperture changes the image and what the pattern shows.
+  await tem.getByRole('radio', { name: 'Central beam only' }).check();
+  expect((await state(page, 'tem')).apertureRadius).toBe(6.4);
+  await expect(image).toHaveAttribute('aria-label', /central beam only: uniform/);
+  await tem.getByRole('radio', { name: '+ (11)' }).check();
+  expect((await state(page, 'tem')).apertureRadius).toBe(22);
+  await tem.getByRole('checkbox', { name: 'Show atoms' }).check();
+  expect((await state(page, 'tem')).showAtoms).toBe(true);
+  // The Display tabs: Ray diagram beside the pattern, which stays in view.
+  await tem.getByRole('tab', { name: 'Ray diagram' }).click();
+  const ray = tem.getByRole('img', { name: /^Ray diagram/ });
+  await expect(ray).toBeVisible();
+  await expect(image).not.toBeVisible();
+  await expect(pattern).toBeVisible();
+  await expect(tem.locator('[data-display="ray"]')).toContainText('11.8');
+  await expect(tem.locator('[data-display="ray"]')).toContainText('0.57°');
+  await expect(tem.locator('[data-display="ray"]')).toContainText('central + (10) + (11)');
+  await tem.getByRole('radio', { name: 'Central beam only' }).check();
+  await expect(tem.locator('[data-display="ray"]')).toContainText('Through the aperture: central');
+  await expect(tem.locator('[data-display="ray"] [data-stopped]')).toHaveCount(4);
+  await tem.getByRole('radio', { name: '+ (11)' }).check();
+  const url = await copyShareLink(page);
+  const shared = JSON.parse(Buffer.from(url.split('#s=')[1], 'base64url').toString('utf8'));
+  expect(shared).toEqual({ mode: 'tem', state: { apertureR: 0, apertureTheta: 0, apertureRadius: 22, showAtoms: true } });
+  await page.evaluate(() => localStorage.clear());
+  await open(page, url);
+  expect(await state(page, 'tem')).toMatchObject({ apertureRadius: 22, showAtoms: true });
+  await expect(panel(page, 'tem').getByRole('radio', { name: '+ (11)' })).toBeChecked();
 });

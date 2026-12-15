@@ -78,3 +78,33 @@
 @container (max-width: 560px) {
   .ed-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.15fr); gap: 6px; }
 }
+
+/* ── TEM: Image | Ray diagram tabs beside the diffraction pattern (stacked when narrow; never scrolling) ── */
+.ed-radio { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 15px; cursor: pointer; }
+.ed-radio input { accent-color: var(--fw-blue); width: 16px; height: 16px; margin: 0; }
+.ed-tool .fw-displays:has(> .ed-tem) { container-type: size; container-name: ed-tem; }
+.ed-tem { flex: 1 1 0; min-height: 0; display: grid; gap: 10px; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+.ed-tem-display { display: flex; flex-direction: column; min-width: 0; background: var(--fw-paper); }
+.ed-tem-pane { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; background: var(--fw-paper); }
+.ed-tem-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: 32px; padding: 3px 10px;
+  border-bottom: 1px solid var(--fw-border); font-size: 14px; }
+.ed-tem-sub { color: var(--fw-text-dim); font-size: 13px; }
+.ed-tem-key { font-size: 13px; }
+.ed-tem-key i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 5px; }
+.ed-tem-foot { flex: none; padding: 4px 10px; border-top: 1px solid var(--fw-border); font-size: 13px; line-height: 1.4; color: var(--fw-text-dim); }
+.ed-tem-foot b { color: var(--fw-text); }
+.ed-tem-imgfoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--fw-text); }
+.ed-tem-bar { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.ed-tem-bar i { display: inline-block; height: 8px; border: 2px solid var(--fw-text); border-top: 0; }
+.ed-tem-body { flex: 1 1 0; min-height: 0; position: relative; overflow: hidden; }
+.ed-tem-body > svg, .ed-tem-body > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ed-tem-body svg text:not([fill]) { fill: var(--fw-text); }
+.ed-tem-body svg text { font: 13px var(--fw-font); }
+.ed-tem-dark { background: #14171a; }
+.ed-tem-chip { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 16px); background: rgba(250, 248, 242, .93); padding: 2px 8px; font-size: 13px; }
+.ed-tem-chip[hidden] { display: none; }
+@container ed-tem (max-width: 620px) {
+  .ed-tem { grid-template: minmax(0, 1fr) minmax(0, 1.25fr) / minmax(0, 1fr); }
+  .ed-tem > .ed-tem-display:first-child { grid-row: 2; }
+  .ed-tem-foot { padding: 3px 8px; }
+}
