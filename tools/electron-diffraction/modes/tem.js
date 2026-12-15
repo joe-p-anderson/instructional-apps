@@ -9,8 +9,9 @@
 //   its direction, 0–360° counterclockwise from the right (0); apertureRadius its radius,
 //   0.5–25 mrad (16, the + (10) preset); showAtoms whether the true atom positions are ringed on
 //   the image (false).
-// State: mode ('tem'), the Setup keys, and magnification ('high'), panelV (200, kV) and corrector
-//   (false), which this ticket publishes but does not yet let the student change (tickets 12, 13).
+// State: mode ('tem'), the Setup keys, and magnification ('high', fixed until ticket 12), and the
+//   resolution panel's panelV (200, kV) and corrector (false). The panel's two are State but not
+//   Setup keys: not saved, and an Activity hides the panel.
 // Controls (sections of the side column):
 //   Preset apertures: 'aperture' (radio group: Central beam only, + (10), + (11); each centres the
 //     aperture and sets its radius; none is checked when the aperture matches no preset).
@@ -22,11 +23,14 @@
 //     named under it and a 0.5 nm scale bar; and the ray diagram (../tem-drawings.js), with what
 //     passes the aperture and the note that 10 mrad is only 0.57°.
 //   'pattern': "Diffraction pattern, in the back focal plane", always in view.
+//   Under the rays in the Ray diagram tab: the resolution panel (../resolution-panel.js),
+//     minimized at first, with its Controls 'resolution' (the panel, a Revealable layer),
+//     'panelV' and 'corrector'. Standalone only (../layers.js). It never changes the image.
 // serialize() is the Setup keys; restore() ignores what it can't read.
 //
 // Seams: the physics is ../engine.js (TEM, temBeams, flakeImage); the drawings are
 // ../tem-drawings.js. Ticket 12 adds the off-centre presets, the manual aperture Controls,
-// dragging and low magnification; ticket 13 the resolution panel in the Ray diagram tab.
+// dragging and low magnification.
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
@@ -34,13 +38,14 @@ import { displayTabs, h, section, toggle, toolStylesheet } from '../../../framew
 import { canvasSnapshot, prepCanvas, redrawOnResize, svgSnapshot } from '../../../framework/v1/canvas.js';
 import { TEM, flakeImage, temBeams } from '../engine.js';
 import { COLOURS, diffractionPattern, isCentred, paintImage, rayDiagram } from '../tem-drawings.js';
+import { createResolutionPanel } from '../resolution-panel.js';
 
 export const id = 'tem';
 export const title = 'TEM';
 export const setupKeys = ['apertureR', 'apertureTheta', 'apertureRadius', 'showAtoms'];
 
 const DEFAULTS = { apertureR: 0, apertureTheta: 0, apertureRadius: 16, showAtoms: false };
-const FIXED = { magnification: 'high', panelV: 200, corrector: false };
+const FIXED = { magnification: 'high' };
 const NB = ' ';
 
 const STATE_INFO = {
@@ -72,7 +77,9 @@ export function mount(container, setup = {}) {
     showAtoms: readBool(setup?.showAtoms) ?? DEFAULTS.showAtoms,
   };
   const serialize = () => ({ apertureR: s.apertureR, apertureTheta: s.apertureTheta, apertureRadius: s.apertureRadius, showAtoms: s.showAtoms });
-  const getState = () => ({ mode: id, ...serialize(), ...FIXED });
+  const resolutionPanel = createResolutionPanel({ kV: 200, corrector: false, onChange: () => emit() });
+  const panelState = () => { const p = resolutionPanel.value(); return { panelV: p.kV, corrector: p.corrector }; };
+  const getState = () => ({ mode: id, ...serialize(), ...FIXED, ...panelState() });
   const emit = () => { if (!quiet) changes.emit(getState()); };
   const aperture = () => ({ r: s.apertureR, theta: s.apertureTheta, radius: s.apertureRadius });
 
@@ -112,9 +119,10 @@ export function mount(container, setup = {}) {
   const passing = h('b');
   const rayPane = h('div', { class: 'ed-tem-pane', 'data-display': 'ray' }, key, rayBody,
     h('div', { class: 'ed-tem-foot' }, 'Through the aperture: ', passing, h('br'),
-      `Solid rays from A, dashed from B. Angles greatly exaggerated: 10${NB}mrad is only 0.57°.`));
+      `Solid rays from A, dashed from B. Angles greatly exaggerated: 10${NB}mrad is only 0.57°.`),
+    resolutionPanel.el);
   const tabs = displayTabs({ name: 'Image or ray diagram', panes: [
-    { id: 'image', label: 'Image', el: imagePane }, { id: 'ray', label: 'Ray diagram', el: rayPane }], onShow: () => redraw() });
+    { id: 'image', label: 'Image', el: imagePane }, { id: 'ray', label: 'Ray diagram', el: rayPane }], onShow: () => { redraw(); resolutionPanel.draw(); } });
 
   const [patternBody, patternSvg] = svgIn('Diffraction pattern');
   patternBody.classList.add('ed-tem-dark');
@@ -197,7 +205,8 @@ export function mount(container, setup = {}) {
 
   return {
     state: { snapshot: getState, describe: () => structuredClone(STATE_INFO), onChange: (fn) => changes.on(fn) },
-    controls: controlRegistry([preset, showAtoms]),
+    controls: controlRegistry([preset, showAtoms,
+      resolutionPanel.controls.layer, resolutionPanel.controls.panelV, resolutionPanel.controls.corrector]),
     displays: [
       { id: 'image', label: 'Image', snapshot: canvasSnapshot(imageCv, draw) },
       { id: 'ray', label: 'Ray diagram', snapshot: svgSnapshot(raySvg, draw, '#FAF8F2') },
@@ -220,6 +229,7 @@ export function mount(container, setup = {}) {
     resize: () => redraw(),
     destroy() {
       cancelAnimationFrame(frame);
+      resolutionPanel.destroy();
       stopResizing.forEach((stop) => stop());
       changes.clear();
       root.remove();
