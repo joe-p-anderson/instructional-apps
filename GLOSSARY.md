@@ -147,3 +147,11 @@ _Avoid_: preview, demo
 **Measurement** (Rutherford Scattering):
 One count at fixed settings (machine, beam, K, foil, collimator, arm angle, beam current), run until the Faraday cup's integrator reaches the preset beam charge. It gives one row in the Measurement log. (Not the Muon Time Dilation Tool's Reading, which is a time read off an Exposure.)
 _Avoid_: run (a Run is one student's work through an Activity), reading, exposure
+
+**Flake** (Electron Diffraction):
+One small graphite crystal lying flat in the film, with its own rotation about the beam. A single Flake gives spots; many Flakes at random rotations turn the spots into rings.
+_Avoid_: crystal, grain, crystallite (in UI)
+
+**Collector reading** (Electron Diffraction):
+One entry in the Davisson–Germer Mode's Log: the accelerating voltage V, the collector angle φ, the crystal azimuth and the collector current, as the student read it from the needle and typed it. Not the Muon Time Dilation Tool's Reading (a decay time read off an Exposure) or Rutherford's Measurement (a count run to a preset charge).
+_Avoid_: measurement, data point, reading (alone)
