@@ -9,6 +9,7 @@
 
 import { h } from '../../framework/v1/ui-kit.js';
 import { fixed } from '../../framework/v1/format.js';
+import { AZIMUTH_COLUMN } from './readings.js';
 
 const HEADS = ['#', '<i>V</i> (V)', '<i>φ</i> (°)', 'Azimuth (°)', 'Current (arb. units)'];
 
@@ -21,7 +22,7 @@ export function createReadingsTable({ onDelete }) {
       body));
 
   const head = el.querySelector('thead tr');
-  const keep = (_, i) => azimuth || i !== 3; // the azimuth column
+  const keep = (_, i) => azimuth || i !== AZIMUTH_COLUMN;
   let shown = [];
 
   function set(readings) {
@@ -33,7 +34,7 @@ export function createReadingsTable({ onDelete }) {
         h('td', {}, h('button', { type: 'button', class: 'ed-delete', 'aria-label': `Delete Collector reading ${r.n}`,
           title: 'Delete this Collector reading', onclick: () => onDelete(r.n) }, '×'))))
       : [h('tr', { class: 'ed-empty' }, h('td', { colspan: String(HEADS.length + 1) },
-        'No readings yet. Read the needle, type the current and press Record.'))]));
+        'No Collector readings yet. Read the needle, type the current and press Record.'))]));
     el.scrollTop = el.scrollHeight;
   }
 

@@ -7,7 +7,7 @@
 // 0.213 and 0.123 nm. Beside the plot: its own voltage V (1–300 kV), the aberration corrector,
 // λ relativistic and Newtonian, the best resolution, and whether each spacing is resolved.
 // It never changes the TEM image, which keeps an ideal lens, and says so. Whether it is open is
-// not State and not saved; its V and corrector are State (panelV, corrector).
+// not State and not saved; its V and corrector are State and saved (the TEM Setup keys panelV, corrector).
 //
 //   createResolutionPanel({ kV, corrector, onChange }) -> { el, controls, draw(), value() }
 //     controls  the three Controls: 'resolution' (the panel, a Revealable layer: ../layers.js
@@ -15,23 +15,31 @@
 //     onChange  called after V or the corrector changes (not when the panel opens or closes)
 //     draw()    redraws the plot and readouts (only while open and shown)
 //
-//   resolutionPlot(W, H, kV, corrector) -> SVG markup (pure)
+//   resolutionPlot(W, H, kV, corrector, colours) -> SVG markup (pure)
+//   plotColours(el) -> colours   the theme's plot palette at el (plotTheme) and the TEM beams'
+//              colours (./tem-drawings.js temColours), as literal values; with no el, the v1 palette
 
 import { createControl } from '../../framework/v1/control.js';
 import { h, slider, toggle } from '../../framework/v1/ui-kit.js';
 import { fixed, sig } from '../../framework/v1/format.js';
 import { RESOLUTION, bestResolution, resolution, wavelength, wavelengthNewtonian } from './engine.js';
-import { COLOURS } from './tem-drawings.js';
+import { plotTheme } from '../../framework/v1/plot-theme.js';
+import { temColours } from './tem-drawings.js';
+import { uniqueId } from './ids.js';
 
 const NB = ' ';
-const RED = '#B81C1C';
-const GRID = '#DDD5C0';
-const RULE = '#8B7D5E';
-const MARK_TEXT = { 10: COLOURS[10], 11: '#9a4600' };
+const RUST = '#9a4600'; // (11)'s orange, darkened so its text reads on the plot
+
+export function plotColours(el) {
+  const p = plotTheme(el ?? undefined);
+  const beams = temColours(el).beams;
+  return { ...p, total: p.traces[1], marks: { 10: beams[10], 11: beams[11] }, markText: { 10: beams[10], 11: RUST } };
+}
 const n1 = (x) => x.toFixed(1);
 
 /** The plot's SVG markup for a W × H box: α from 1 to 50 mrad, resolution in nm, both on log scales. */
-export function resolutionPlot(W, H, kV, corrector) {
+export function resolutionPlot(W, H, kV, corrector, colours = plotColours()) {
+  const { grid: GRID, axis: RULE, text: TEXT, background: BG, total: RED } = colours;
   const l = 58; const r = 10; const t = 10; const b = 40;
   const { min: aMin, max: aMax } = RESOLUTION.alpha;
   const N = 160;
@@ -45,42 +53,40 @@ export function resolutionPlot(W, H, kV, corrector) {
   const line = (x1, ya, x2, yb, c, w) => `<line x1="${n1(x1)}" y1="${n1(ya)}" x2="${n1(x2)}" y2="${n1(yb)}" stroke="${c}" stroke-width="${w}"/>`;
   const clip = `ed-res-clip-${Math.round(W)}-${Math.round(H)}`;
   let s = `<defs><clipPath id="${clip}"><rect x="${l}" y="${t}" width="${W - l - r}" height="${H - b - t}"/></clipPath></defs>`;
-  for (const a of [1, 2, 5, 10, 20, 50]) s += line(X(a), t, X(a), H - b, GRID, 1) + `<text x="${n1(X(a))}" y="${H - b + 16}" text-anchor="middle" fill="#6b604a">${a}</text>`;
+  for (const a of [1, 2, 5, 10, 20, 50]) s += line(X(a), t, X(a), H - b, GRID, 1) + `<text x="${n1(X(a))}" y="${H - b + 16}" text-anchor="middle" fill="${TEXT}">${a}</text>`;
   for (const v of [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20]) {
     if (v > y1 * 1.001 || ((y1 >= 8 || short) && ![0.1, 1, 10].includes(v))) continue;
-    s += line(l, Y(v), W - r, Y(v), GRID, 1) + `<text x="${l - 6}" y="${n1(Y(v) + 4)}" text-anchor="end" fill="#6b604a">${v}</text>`;
+    s += line(l, Y(v), W - r, Y(v), GRID, 1) + `<text x="${l - 6}" y="${n1(Y(v) + 4)}" text-anchor="end" fill="${TEXT}">${v}</text>`;
   }
-  for (const m of RESOLUTION.markers) s += line(l, Y(m.d), W - r, Y(m.d), COLOURS[m.order], 1.5);
+  for (const m of RESOLUTION.markers) s += line(l, Y(m.d), W - r, Y(m.d), colours.marks[m.order], 1.5);
   const curve = (key, c, w, dash) => `<path clip-path="url(#${clip})" fill="none" stroke="${c}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''} d="M${as.map((a, i) => `${n1(X(a))} ${n1(Y(Math.max(1e-4, pts[i][key])))}`).join('L')}"/>`;
-  s += curve('diffraction', '#6b604a', 1.5, '5 4');
-  if (!corrector) s += curve('spherical', '#6b604a', 1.5, '1.5 3');
-  s += curve('total', RED, 2.8) + `<circle cx="${n1(X(best.alpha))}" cy="${n1(Y(best.total))}" r="5" fill="${RED}" stroke="#fff"/>`;
+  s += curve('diffraction', TEXT, 1.5, '5 4');
+  if (!corrector) s += curve('spherical', TEXT, 1.5, '1.5 3');
+  s += curve('total', RED, 2.8) + `<circle cx="${n1(X(best.alpha))}" cy="${n1(Y(best.total))}" r="5" fill="${RED}" stroke="${BG}"/>`;
   RESOLUTION.markers.forEach((m, i) => {
-    s += `<text x="${l + 4}" y="${n1(Y(m.d) + (i ? 15 : -5))}" fill="${MARK_TEXT[m.order]}" style="paint-order:stroke;stroke:#FAF8F2;stroke-width:4px">(${m.order}) ${fixed(m.d, 3)}${NB}nm</text>`;
+    s += `<text x="${l + 4}" y="${n1(Y(m.d) + (i ? 15 : -5))}" fill="${colours.markText[m.order]}" style="paint-order:stroke;stroke:${BG};stroke-width:4px">(${m.order}) ${fixed(m.d, 3)}${NB}nm</text>`;
   });
   // Curve names, placed where each curve is well apart from the others.
-  const nameAt = (key, a, label, dy) => { const i = as.findIndex((x) => x >= a); return `<text x="${n1(X(as[i]))}" y="${n1(Y(pts[i][key]) + dy)}" fill="#6b604a" text-anchor="middle" style="paint-order:stroke;stroke:#FAF8F2;stroke-width:4px">${label}</text>`; };
+  const nameAt = (key, a, label, dy) => { const i = as.findIndex((x) => x >= a); return `<text x="${n1(X(as[i]))}" y="${n1(Y(pts[i][key]) + dy)}" fill="${TEXT}" text-anchor="middle" style="paint-order:stroke;stroke:${BG};stroke-width:4px">${label}</text>`; };
   if (!short) s += nameAt('diffraction', 1.6, 'diffraction', 16);
   if (!corrector && !short) {
     // Spherical aberration's name beside its curve, halfway up the plot.
     const a = 1000 * Math.cbrt(Math.sqrt(y0 * y1) / (0.25 * RESOLUTION.Cs));
-    if (a < aMax) s += `<text x="${n1(X(a) + 8)}" y="${n1(Y(Math.sqrt(y0 * y1)))}" fill="#6b604a" style="paint-order:stroke;stroke:#FAF8F2;stroke-width:4px">spherical</text>`;
+    if (a < aMax) s += `<text x="${n1(X(a) + 8)}" y="${n1(Y(Math.sqrt(y0 * y1)))}" fill="${TEXT}" style="paint-order:stroke;stroke:${BG};stroke-width:4px">spherical</text>`;
   }
   s += `<rect x="${l}" y="${t}" width="${W - l - r}" height="${H - b - t}" fill="none" stroke="${RULE}"/>`;
-  s += `<text x="${n1((l + W - r) / 2)}" y="${H - 6}" text-anchor="middle" fill="#6b604a">aperture angle <tspan font-style="italic">α</tspan> (mrad)</text>`;
-  s += `<text transform="translate(14 ${n1((t + H - b) / 2)}) rotate(-90)" text-anchor="middle" fill="#6b604a">resolution (nm)</text>`;
+  s += `<text x="${n1((l + W - r) / 2)}" y="${H - 6}" text-anchor="middle" fill="${TEXT}">aperture angle <tspan font-style="italic">α</tspan> (mrad)</text>`;
+  s += `<text transform="translate(14 ${n1((t + H - b) / 2)}) rotate(-90)" text-anchor="middle" fill="${TEXT}">resolution (nm)</text>`;
   return s;
 }
 
-let count = 0;
-
 export function createResolutionPanel({ kV = 200, corrector = false, onChange = () => {} } = {}) {
   const v = { kV, corrector };
-  const bodyId = `ed-res-body-${++count}`;
+  const bodyId = uniqueId('ed-res-body');
   const plotBox = h('div', { class: 'ed-res-plot', html: '<svg role="img" aria-label="Resolution against aperture angle"></svg>' });
   const svg = plotBox.firstChild;
   const lamRel = h('b'); const lamNewton = h('b'); const best = h('b', { class: 'ed-res-best' });
-  const marks = RESOLUTION.markers.map((m) => ({ m, el: h('li', { style: `color:${MARK_TEXT[m.order]}` }) }));
+  const marks = RESOLUTION.markers.map((m) => ({ m, el: h('li') }));
 
   const panelV = slider({ id: 'panelV', name: 'V', unit: 'kV', min: RESOLUTION.kV.min, max: RESOLUTION.kV.max, step: 1, value: v.kV, reset: 200, decimals: 0,
     onChange: (x) => { if (x === v.kV) return; v.kV = x; draw(); onChange(); } });
@@ -121,7 +127,9 @@ export function createResolutionPanel({ kV = 200, corrector = false, onChange = 
     const { width: W, height: H } = plotBox.getBoundingClientRect();
     if (W < 150 || H < 100) { svg.innerHTML = ''; return; }
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.innerHTML = resolutionPlot(W, H, v.kV, v.corrector);
+    const colours = plotColours(el);
+    for (const { m, el: li } of marks) li.style.color = colours.markText[m.order];
+    svg.innerHTML = resolutionPlot(W, H, v.kV, v.corrector, colours);
     svg.setAttribute('aria-label', `Resolution against aperture angle α at ${fixed(v.kV, 0)} kV${v.corrector ? ', corrected' : ''}: best ${sig(b.total, 3)} nm at ${sig(b.alpha, 2)} mrad.`);
   }
   function draw() { if (!frame) frame = requestAnimationFrame(paint); }

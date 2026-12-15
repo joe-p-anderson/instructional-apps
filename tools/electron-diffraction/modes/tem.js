@@ -4,14 +4,15 @@
 // image, built only from the beams the aperture admits, go from blank to a lattice to finer
 // detail (Abbe). The image spans the boundary between two Flakes with different rotations.
 //
-// Setup: { apertureR, apertureTheta, apertureRadius, showAtoms, magnification } (any).
+// Setup: { apertureR, apertureTheta, apertureRadius, showAtoms, magnification, panelV, corrector } (any).
 //   apertureR the aperture centre's distance from the central beam, 0–25 mrad (0); apertureTheta
 //   its direction, 0–360° counterclockwise from the right (0); apertureRadius its radius,
 //   0.5–25 mrad (16, the + (10) preset); showAtoms whether the true atom positions are ringed on
 //   the image (false); magnification 'high' (the 2.5 nm image across two Flakes) or 'low' (a
-//   120 nm field, a mosaic of Flakes) ('high').
-// State: mode ('tem'), the Setup keys, and the resolution panel's panelV (200, kV) and corrector
-//   (false). The panel's two are State but not Setup keys: not saved, and an Activity hides the panel.
+//   120 nm field, a mosaic of Flakes) ('high'); panelV the resolution panel's own voltage, whole kV
+//   1–300 (200), and corrector whether its aberration corrector is on (false). The panel is
+//   Standalone only (an Activity hides it), but its two values are saved like the rest.
+// State: mode ('tem') and the Setup keys.
 // Controls (sections of the side column):
 //   Preset apertures: 'aperture' (radio group: Central beam only, + (10), + (11); each centres the
 //     aperture and sets its radius; none is checked when the aperture matches no preset);
@@ -41,20 +42,23 @@
 // ../tem-drawings.js.
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
-import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
+import { createEmitter } from '../../../framework/v1/tool.js';
 import { displayTabs, h, handle, section, slider, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { fixed } from '../../../framework/v1/format.js';
 import { canvasSnapshot, prepCanvas, redrawOnResize, svgSnapshot } from '../../../framework/v1/canvas.js';
-import { TEM, flakeImage, mosaic, temBeams } from '../engine.js';
-import { COLOURS, diffractionPattern, isCentred, paintImage, rayDiagram } from '../tem-drawings.js';
+import { RESOLUTION, TEM, flakeImage, isCentred, mosaic, temBeams } from '../engine.js';
+import { SCREEN, diffractionPattern, paintImage, rayDiagram, temColours } from '../tem-drawings.js';
 import { createResolutionPanel } from '../resolution-panel.js';
+import { fixed1, numberIn, roundTo as round } from '../numbers.js';
+import { uniqueId } from '../ids.js';
 
 export const id = 'tem';
 export const title = 'TEM';
-export const setupKeys = ['apertureR', 'apertureTheta', 'apertureRadius', 'showAtoms', 'magnification'];
+export const setupKeys = ['apertureR', 'apertureTheta', 'apertureRadius', 'showAtoms', 'magnification', 'panelV', 'corrector'];
 
-const DEFAULTS = { apertureR: 0, apertureTheta: 0, apertureRadius: 16, showAtoms: false, magnification: 'high' };
+const DEFAULTS = { apertureR: 0, apertureTheta: 0, apertureRadius: 16, showAtoms: false, magnification: 'high', panelV: 200, corrector: false };
 const MOSAIC = mosaic();
+const ORDERS = ['10', '11', '20']; // the diffracted orders, inner to outer
 const NB = ' ';
 
 const STATE_INFO = {
@@ -68,15 +72,13 @@ const STATE_INFO = {
   corrector: { label: 'Aberration corrector', unit: '' },
 };
 
-const number = (v) => (readsAsNumber(v) ? Number(v) : NaN);
-const reader = (lo, hi) => (v) => { const n = number(v); return Number.isFinite(n) && n >= lo && n <= hi ? Math.round(n * 100) / 100 : null; };
+const reader = (lo, hi) => (v) => { const n = numberIn(v, lo, hi); return n === null ? null : round(n, 2); };
 const readR = reader(0, TEM.centre.max);
 const readTheta = reader(0, 360);
 const readRadius = reader(TEM.radius.min, TEM.radius.max);
+const readPanelV = (v) => { const n = numberIn(v, RESOLUTION.kV.min, RESOLUTION.kV.max); return n === null ? null : Math.round(n); };
 const readBool = (v) => (typeof v === 'boolean' ? v : null);
 const readMagnification = (v) => (v === 'high' || v === 'low' ? v : null);
-const round = (v, places) => Math.round(v * 10 ** places) / 10 ** places;
-let mounts = 0;
 
 export function mount(container, setup = {}) {
   const changes = createEmitter();
@@ -88,16 +90,17 @@ export function mount(container, setup = {}) {
     showAtoms: readBool(setup?.showAtoms) ?? DEFAULTS.showAtoms,
     magnification: readMagnification(setup?.magnification) ?? DEFAULTS.magnification,
   };
-  const serialize = () => ({ apertureR: s.apertureR, apertureTheta: s.apertureTheta, apertureRadius: s.apertureRadius,
-    showAtoms: s.showAtoms, magnification: s.magnification });
-  const resolutionPanel = createResolutionPanel({ kV: 200, corrector: false, onChange: () => emit() });
+  const resolutionPanel = createResolutionPanel({ kV: readPanelV(setup?.panelV) ?? DEFAULTS.panelV,
+    corrector: readBool(setup?.corrector) ?? DEFAULTS.corrector, onChange: () => emit() });
   const panelState = () => { const p = resolutionPanel.value(); return { panelV: p.kV, corrector: p.corrector }; };
-  const getState = () => ({ mode: id, ...serialize(), ...panelState() });
+  const serialize = () => ({ apertureR: s.apertureR, apertureTheta: s.apertureTheta, apertureRadius: s.apertureRadius,
+    showAtoms: s.showAtoms, magnification: s.magnification, ...panelState() });
+  const getState = () => ({ mode: id, ...serialize() });
   const emit = () => { if (!quiet) changes.emit(getState()); };
   const aperture = () => ({ r: s.apertureR, theta: s.apertureTheta, radius: s.apertureRadius });
 
   // ── Controls ──
-  const group = `ed-aperture-${++mounts}`;
+  const group = uniqueId('ed-aperture');
   /** A radio group Control; `name` shared by groups that should look like one. */
   function radioGroup({ id: cid, label, name, options, get, set }) {
     const inputs = options.map((o) => {
@@ -124,7 +127,7 @@ export function mount(container, setup = {}) {
   };
   const showAtoms = toggle({ id: 'showAtoms', name: 'Show atoms', value: s.showAtoms,
     onChange: (v) => { if (v === s.showAtoms) return; s.showAtoms = v; changed(); } });
-  const magnification = radioGroup({ id: 'magnification', label: 'Magnification', name: `ed-magnification-${mounts}`,
+  const magnification = radioGroup({ id: 'magnification', label: 'Magnification', name: uniqueId('ed-magnification'),
     options: [{ id: 'high', label: 'High: the lattice' }, { id: 'low', label: 'Low: many Flakes' }], get: () => s.magnification,
     set: (v) => { const m = readMagnification(v); if (m && m !== s.magnification) { s.magnification = m; sync(); changed(); } } });
 
@@ -177,7 +180,8 @@ export function mount(container, setup = {}) {
 
   const [rayBody, raySvg] = svgIn('Ray diagram');
   const key = h('div', { class: 'ed-tem-head ed-tem-key' },
-    [['0', 'central'], ['10', '(10)'], ['11', '(11)']].map(([o, t]) => h('span', {}, h('i', { style: `background:${COLOURS[o]}` }), t)));
+    [['0', 'central'], ['10', '(10)'], ['11', '(11)']].map(([o, t]) => h('span', {}, h('i', { 'data-order': o }), t)));
+  const colourKey = () => key.querySelectorAll('i').forEach((i) => { i.style.background = colours.beams[i.dataset.order]; });
   const passing = h('b');
   const rayPane = h('div', { class: 'ed-tem-pane', 'data-display': 'ray' }, key, rayBody,
     h('div', { class: 'ed-tem-foot' }, 'Through the aperture: ', passing, h('br'),
@@ -216,16 +220,16 @@ export function mount(container, setup = {}) {
     const low = s.magnification === 'low';
     const flakes = low ? MOSAIC : TEM.flakes;
     return { aperture: ap, low, flakes, beams: flakes.map((f) => temBeams(f.rotation)),
-      images: flakes.map((f) => flakeImage(f, ap)), showAtoms: s.showAtoms && !low };
+      images: flakes.map((f) => flakeImage(f, ap)), showAtoms: s.showAtoms && !low, colours };
   };
   /** What passes the aperture, in words. */
   function passText(sc) {
-    const orders = (m) => ['10', '11', '20'].filter((o) => m.beams.some((b) => b.order === o));
+    const orders = (m) => ORDERS.filter((o) => m.beams.some((b) => b.order === o));
     const central = sc.images[0].beams.some((b) => b.order === '0');
     const bits = central ? ['central'] : [];
     if (isCentred(sc.aperture)) bits.push(...orders(sc.images[0]).map((o) => `(${o})`));
     else if (sc.low) {
-      for (const o of ['10', '11', '20']) {
+      for (const o of ORDERS) {
         const n = sc.images.filter((m) => orders(m).includes(o)).length;
         if (n) bits.push(`(${o}) from ${n} Flake${n === 1 ? '' : 's'}`);
       }
@@ -266,7 +270,7 @@ export function mount(container, setup = {}) {
     const pass = passText(sc);
     passing.textContent = pass;
     // The image: repainted from its buffer unless the aperture or its size changed.
-    const { ctx, W, H, laidOut } = prepCanvas(imageCv, '#000');
+    const { ctx, W, H, laidOut } = prepCanvas(imageCv, SCREEN.shade);
     const k = `${W}x${H}:${sc.aperture.r},${sc.aperture.theta},${sc.aperture.radius}:${s.magnification}`;
     if (k !== bufferKey) { buffer = null; bufferKey = k; }
     if (laidOut || !buffer) buffer = paintImage(ctx, W, H, sc, buffer);
@@ -282,9 +286,9 @@ export function mount(container, setup = {}) {
       const { width, height } = body.getBoundingClientRect();
       const Wd = width || 480; const Hd = height || 360;
       svg.setAttribute('viewBox', `0 0 ${Wd} ${Hd}`);
-      const out = paint(Wd, Hd, sc);
-      svg.innerHTML = name === 'pattern' ? out.markup : out;
-      if (name === 'pattern') geo = { k: out.mradPx, W: Wd, H: Hd };
+      const { markup, mradPx } = paint(Wd, Hd, sc);
+      svg.innerHTML = markup;
+      if (name === 'pattern') geo = { k: mradPx, W: Wd, H: Hd };
     }
     // The handle covers the aperture, and moves with it.
     const d = Math.max(26, 2 * s.apertureRadius * geo.k);
@@ -293,10 +297,12 @@ export function mount(container, setup = {}) {
     raySvg.setAttribute('aria-label', `Ray diagram: film, objective lens, back focal plane with the aperture, and image plane. Through the aperture: ${pass}.`);
     patternSvg.setAttribute('aria-label', `Diffraction pattern in the back focal plane, the aperture ${fixed1(s.apertureRadius)} mrad in radius${isCentred(sc.aperture) ? ', centred' : ''}. Through it: ${pass}.`);
   }
-  const fixed1 = (v) => String(Math.round(v * 10) / 10);
   function redraw() { if (!frame) frame = requestAnimationFrame(draw); }
   function changed() { redraw(); emit(); }
 
+  let colours = temColours(null); // the drawings' colours, read from the theme
+  function readTheme() { colours = temColours(root); colourKey(); }
+  readTheme();
   sync();
   const stopResizing = [imageBody, rayBody, patternBody].map((el) => redrawOnResize(el, redraw));
   redraw();
@@ -307,8 +313,8 @@ export function mount(container, setup = {}) {
       resolutionPanel.controls.layer, resolutionPanel.controls.panelV, resolutionPanel.controls.corrector]),
     displays: [
       { id: 'image', label: 'Image', snapshot: canvasSnapshot(imageCv, draw) },
-      { id: 'ray', label: 'Ray diagram', snapshot: svgSnapshot(raySvg, draw, '#FAF8F2') },
-      { id: 'pattern', label: 'Diffraction pattern', snapshot: svgSnapshot(patternSvg, draw, '#14171a') },
+      { id: 'ray', label: 'Ray diagram', snapshot: () => svgSnapshot(raySvg, draw, colours.paper)() },
+      { id: 'pattern', label: 'Diffraction pattern', snapshot: svgSnapshot(patternSvg, draw, SCREEN.ground) },
     ],
     serialize,
     restore(saved = {}) {
@@ -319,13 +325,15 @@ export function mount(container, setup = {}) {
         const rr = readRadius(saved?.apertureRadius); if (rr !== null) s.apertureRadius = rr;
         const a = readBool(saved?.showAtoms); if (a !== null) showAtoms.set(a);
         const m = readMagnification(saved?.magnification); if (m !== null) s.magnification = m;
+        const kV = readPanelV(saved?.panelV); if (kV !== null) resolutionPanel.controls.panelV.set(kV);
+        const c = readBool(saved?.corrector); if (c !== null) resolutionPanel.controls.corrector.set(c);
         sync();
       } finally {
         quiet = false;
       }
       changed();
     },
-    resize: () => redraw(),
+    resize: () => { readTheme(); redraw(); },
     destroy() {
       cancelAnimationFrame(frame);
       resolutionPanel.destroy();

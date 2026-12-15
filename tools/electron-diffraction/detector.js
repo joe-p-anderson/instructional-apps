@@ -22,28 +22,11 @@
 // turning the selected Flake restamps only its own 18 spots.
 
 import { prepCanvas } from '../../framework/v1/canvas.js';
+import { text } from './canvas-text.js';
 
 const rad = (d) => (d * Math.PI) / 180;
 const MAX_BUFFER = 440; // px: spots are smooth at this size and a drag keeps up
 const CURVE = Float32Array.from({ length: 2048 }, (_, i) => 1 - Math.exp((-2.3 * i) / 256)); // light 0 … 8
-
-/** Canvas text with *italic* runs. */
-export function text(ctx, s, x, y, { size = 14, color, font, align = 'left', bold = false, box, halo } = {}) {
-  const runs = s.split('*').map((t, i) => [t, `${i % 2 ? 'italic ' : ''}${bold ? 'bold ' : ''}${size}px ${font}`]);
-  let w = 0;
-  for (const [t, f] of runs) { ctx.font = f; w += ctx.measureText(t).width; }
-  let at = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'left';
-  if (box) { ctx.fillStyle = box; ctx.fillRect(at - 5, y - size * 0.8, w + 10, size * 1.6); }
-  ctx.fillStyle = color;
-  for (const [t, f] of runs) {
-    ctx.font = f;
-    if (halo) { ctx.strokeStyle = halo; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeText(t, at, y); }
-    ctx.fillText(t, at, y);
-    at += ctx.measureText(t).width;
-  }
-}
 
 function profileOf(sigma) { // a spot's 1-D profile at 8 sub-pixel offsets
   const r = Math.ceil(2.8 * sigma);
@@ -198,7 +181,7 @@ export function drawDetector(cv, view, colors) {
     ctx.beginPath();
     ctx.arc(16, H - 16, 5.5, 0, 7);
     ctx.stroke();
-    text(ctx, 'the blue Flake\'s spots', 28, H - 15, { size: 13, color: '#c9dcf5', font: colors.font });
+    text(ctx, 'the blue Flake\'s spots', 28, H - 15, { size: colors.size, color: '#c9dcf5', font: colors.font });
   }
 
   // The picked spot: an orange circle, and its name in the gap beside it.
@@ -213,7 +196,7 @@ export function drawDetector(cv, view, colors) {
   const out = picked.reflection === '10' ? Math.max(R * 1.4, R + rm + 14) : picked.reflection === '11' ? R - rm - 18 : R + rm + 20;
   let [lx, ly] = place(out);
   if (ly < 34 || ly > H - (others.length ? 30 : 20) || lx < 24 || lx > W - 24) [lx, ly] = place(R - rm - 20);
-  text(ctx, `(${picked.reflection})`, lx, ly, { size: 15, color: '#ffb366', font: colors.font, bold: true, align: 'center', halo: 'rgba(20,23,26,.8)' });
+  text(ctx, `(${picked.reflection})`, lx, ly, { size: colors.size + 2, color: '#ffb366', font: colors.font, bold: true, align: 'center', halo: 'rgba(20,23,26,.8)' });
   return { cx, cy, scale };
 }
 
