@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE: throwaway. Not part of the Electron Diffraction Tool and not shipped.
+  Ticket: .scratch/electron-diffraction/issues/01-mockup-transmission.md   Spec: .scratch/electron-diffraction/spec.md
+  Question: how should the Transmission Mode look and behave: three linked views (Flake, detector,
+  side view), and does 1 → 1000 Flakes read as spots becoming rings?
+  Switches (URL query, each A or B; the defaults are the spec's suggestions):
+    layout  A side view as a strip below      B side view in a Display tab
+    mosaic  A behind the selected Flake       B small inset
+    trails  A fade                            B stay until cleared
+    ring    A highlight the spot only         B highlight its whole ring
+  &w=1036 previews the frame beside an Activity's Tasks column, &w=420 a narrow one; &note=1 opens the note.
+  Right: λ (relativistic), 2d sin θ = λ, R = L tan 2θ, six spots per reflection with (11) turned
+  30° from (10), spots perpendicular to their planes, a fixed detector scale holding 2θ = 15.5°.
+  Rough-physics shortcuts:
+    - spot strengths are hand-set (1 : 1.1 : 0.19), from the honeycomb and approximate carbon form
+      factors; they don't change with V, and there is no diffuse background;
+    - the picture's brightness is rescaled for each number of Flakes, as a longer exposure would,
+      and passed through a saturating curve, which lifts the faint (20);
+    - spot size is made up and does not change with V;
+    - the random rotations come from a seed picked so that the first few Flakes are well spread;
+    - Flake sizes and positions, and the atoms' size, are decoration.
+-->
+<html lang="en" class="fw-root">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PROTOTYPE · Electron Diffraction, Transmission mockup</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../framework/v1/theme.css">
+<style>
+  /* ── prototype chrome, outside the Tool ── */
+  html.fw-root body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  .proto-banner { flex: none; background: #222; color: #ffd84d; font: 600 12px/1.4 system-ui; padding: 4px 12px; }
+  .proto-bar { flex: none; background: #333; color: #ddd; font: 12px/1.3 system-ui; }
+  .proto-bar summary { cursor: pointer; padding: 5px 12px; font-weight: 600; color: #ffd84d; }
+  .proto-bar[open] summary { padding-bottom: 2px; }
+  .proto-switches { display: flex; flex-wrap: wrap; gap: 5px 18px; padding: 3px 12px 7px; align-items: center; }
+  .proto-switch { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .proto-switch b { margin-right: 2px; }
+  .proto-bar button, .proto-note button { font: 600 12px system-ui; background: #555; color: #fff; border: 0; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+  .proto-bar button[aria-pressed="true"] { background: #ffd84d; color: #222; }
+  .proto-bar button:focus-visible { outline: 2px solid #fff; }
+  .proto-stage { flex: 1; min-height: 0; display: flex; background: #777; position: relative; }
+  .proto-col { flex: 1; min-width: 0; display: flex; justify-content: center; }
+  .proto-frame { width: 100%; height: 100%; min-width: 0; }
+  .proto-frame .fw-app { height: 100%; }
+  .proto-note { flex: none; width: 320px; overflow: auto; background: #fffbe6; border-left: 2px dashed #b8860b; font: 13px/1.45 system-ui; color: #333; padding: 8px 14px 14px; box-sizing: border-box; }
+  .proto-note[hidden] { display: none; }
+  .proto-note button { float: right; }
+  .proto-note h2 { font-size: 15px; margin: 4px 0; }
+  .proto-note h3 { font-size: 13px; margin: 10px 0 2px; color: #7a5600; }
+  .proto-note ul { margin: 2px 0; padding-left: 18px; }
+  .proto-note li { margin-bottom: 4px; }
+  @media (max-width: 800px) { .proto-note { position: absolute; inset: 0; width: auto; z-index: 30; border: 0; } }
+
+  /* ── the Tool ── */
+  .fw-tab[disabled] { cursor: default; }
+  .fw-tab[disabled]:hover { color: var(--fw-text-dim); }
+  .ed-tool .fw-slider:last-child { margin-bottom: 0; }
+  .ed-name { display: block; font-size: 15px; font-style: italic; margin: 0 0 4px; }
+  .ed-seg { display: flex; margin-bottom: 10px; }
+  .ed-seg button { font: 14px var(--fw-font); flex: 1 1 auto; padding: 4px 5px; margin-left: -1px; border: 1px solid var(--fw-border-dk); background: var(--fw-surface); color: var(--fw-text); cursor: pointer; }
+  .ed-seg button:first-child { margin-left: 0; border-radius: 4px 0 0 4px; }
+  .ed-seg button:last-child { border-radius: 0 4px 4px 0; }
+  .ed-seg button[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue-dk); color: #fff; }
+  .ed-seg button:focus-visible { outline: 2px solid var(--fw-blue); outline-offset: 1px; position: relative; z-index: 1; }
+  .ed-tool .fw-hint { margin: 8px 0 0; }
+  .ed-clear { margin-top: 4px; }
+  .ed-clear[hidden] { display: none; }
+
+  .ed-tool .fw-displays { padding: 10px; }
+  .ed-host { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
+  .ed-grid { flex: 1; min-height: 0; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .ed-grid.ed-strip { grid-template-rows: minmax(0, 1fr) clamp(150px, 31%, 260px); }
+  .ed-strip .ed-side { grid-column: 1 / -1; }
+  .ed-pane { position: relative; min-width: 0; min-height: 0; flex: 1; border: 1.5px solid var(--fw-border-dk); background: var(--fw-paper); overflow: hidden; }
+  .ed-pane canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .ed-pane h2 { position: absolute; left: 0; top: 0; z-index: 1; margin: 0; padding: 4px 10px; font-size: 14px; font-weight: 700; background: rgba(255, 255, 255, .88); pointer-events: none; }
+  .ed-pane h2 span { font-weight: 400; color: var(--fw-text-dim); }
+  .ed-flake canvas { cursor: grab; touch-action: none; }
+  .ed-flake canvas:active { cursor: grabbing; }
+  .ed-det { background: #14171a; }
+  .ed-det h2 { background: none; color: #f2efe4; }
+  .ed-det h2 span { color: #c9c3b2; }
+  .ed-det canvas { cursor: pointer; }
+  .ed-det canvas:focus-visible { outline: 3px solid #8fc1ff; outline-offset: -3px; }
+  .ed-tool .fw-dtabs-box { border: 1.5px solid var(--fw-border-dk); background: var(--fw-surface); }
+  .ed-tool .fw-dpane { padding: 8px; }
+  @container (max-width: 560px) {
+    .ed-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.15fr); gap: 6px; }
+    .ed-grid.ed-strip { grid-template-rows: minmax(0, 1fr) minmax(0, 1.15fr) minmax(120px, .68fr); }
+  }
+</style>
+</head>
+<body>
+<div class="proto-banner">PROTOTYPE · throwaway · Electron Diffraction, Transmission Mode (ticket 01) · rough physics · not the real Tool</div>
+<details class="proto-bar" id="bar"><summary>Prototype switches</summary><div class="proto-switches" id="switches"></div></details>
+<div class="proto-stage">
+  <div class="proto-col"><div class="proto-frame" id="frame"></div></div>
+  <aside class="proto-note" id="note" aria-label="To judge" hidden>
+    <button type="button" id="noteClose">Close</button>
+    <h2>To judge</h2>
+    <h3>Open points (the switches above)</h3>
+    <ul>
+      <li><b>Side view:</b> a strip always in sight, or its own tab with more room? Pick a spot and see whether you miss it.</li>
+      <li><b>Other Flakes:</b> behind the selected Flake, or a small inset? Try 10 and 1000.</li>
+      <li><b>Spot trails:</b> fade after about 14 s, or stay until cleared? Turn the Flake once at your own pace. Six spots 60° apart close each ring after a sixth of a turn; the orange arc, left by the picked spot, needs the full turn.</li>
+      <li><b>Picked spot, many Flakes:</b> mark the spot only, or colour its whole ring?</li>
+    </ul>
+    <h3>Also to judge</h3>
+    <ul>
+      <li>Does 1 → 3 → 10 → 100 → 1000 Flakes read as spots becoming rings?</li>
+      <li>Is the faint outermost (20) visible on your projector? Try 1 Flake and 1000, lights on. Its strength here is approximate.</li>
+      <li><b>Please confirm the bench tube's supply range.</b> The voltage runs 2–5 kV here. Is that what your supply gives?</li>
+    </ul>
+    <h3>Choices made here that the spec leaves open</h3>
+    <ul>
+      <li>Rotation turns only the selected Flake. With several Flakes, blue circles mark its spots, and a click picks its nearest spot on that ring, even if you clicked another Flake's spot.</li>
+      <li>Changing the voltage clears the trails.</li>
+      <li>The picture keeps about the same brightness for any number of Flakes.</li>
+      <li>Keyboard: pick a ring with its Control, or focus the detector and use the arrow keys.</li>
+    </ul>
+  </aside>
+</div>
+
+<script type="module">
+import { createFrame, createTabs } from '../../framework/v1/tool-host.js';
+import { controlsBar } from '../../framework/v1/controls-bar.js';
+import { h, slider, button, section, displayTabs, themeVars } from '../../framework/v1/ui-kit.js';
+import { prepCanvas, redrawOnResize } from '../../framework/v1/canvas.js';
+import { fixed } from '../../framework/v1/format.js';
+
+// ═════════ prototype switches ═════════
+const SWITCHES = {
+  layout: ['Side view', { A: 'Strip below', B: 'In a tab' }, 'A'],
+  mosaic: ['Other Flakes', { A: 'Behind the Flake', B: 'Small inset' }, 'A'],
+  trails: ['Spot trails', { A: 'Fade', B: 'Stay until cleared' }, 'A'],
+  ring: ['Picked spot, many Flakes', { A: 'Spot only', B: 'Whole ring' }, 'B'],
+  w: ['Frame', { full: 'Full width', 1036: 'Beside Tasks (1036 px)', 420: 'Narrow (420 px)' }, 'full'],
+};
+const query = new URLSearchParams(location.search);
+const pick = Object.fromEntries(Object.entries(SWITCHES).map(([k, [, v, d]]) => [k, v[query.get(k)] ? query.get(k) : d]));
+const $ = (id) => document.getElementById(id);
+function writeUrl() {
+  const q = new URLSearchParams(pick);
+  if (!$('note').hidden) q.set('note', '1');
+  history.replaceState(null, '', `?${q}`);
+}
+const switchButtons = [];
+for (const [key, [name, variants]] of Object.entries(SWITCHES)) {
+  const order = key === 'w' ? ['full', '1036', '420'] : Object.keys(variants);
+  $('switches').append(h('div', { class: 'proto-switch', role: 'group', 'aria-label': name }, h('b', {}, `${name}:`),
+    order.map((v) => {
+      const b = h('button', { type: 'button', onclick: () => { pick[key] = v; writeUrl(); applySwitches(); } },
+        key === 'w' ? variants[v] : `${v}: ${variants[v]}`);
+      switchButtons.push([b, key, v]);
+      return b;
+    })));
+}
+const noteBtn = h('button', { type: 'button' }, 'To judge');
+$('switches').append(noteBtn);
+const showNote = (on) => { $('note').hidden = !on; noteBtn.setAttribute('aria-pressed', String(on)); };
+noteBtn.addEventListener('click', () => { showNote($('note').hidden); writeUrl(); });
+$('noteClose').addEventListener('click', () => { showNote(false); writeUrl(); });
+showNote(query.get('note') === '1');
+$('bar').open = innerWidth > 800;
+
+// ═════════ physics ═════════
+const lambda = (kV) => { const V = kV * 1000; return 1.22643 / Math.sqrt(V * (1 + 0.97845e-6 * V)); }; // nm, relativistic
+const A = 0.246; // nm, graphite
+// first: the direction of spot k = 0 in the unrotated Flake, whose a-axis is along x
+const FAMILY = {
+  10: { d: A * Math.sqrt(3) / 2, first: 30, strength: 1 },
+  11: { d: A / 2, first: 0, strength: 1.1 },
+  20: { d: A * Math.sqrt(3) / 4, first: 30, strength: 0.19 },
+};
+const FAMS = ['10', '11', '20'];
+const rad = (x) => x * Math.PI / 180;
+const twoTheta = (fam, kV) => 2 * Math.asin(lambda(kV) / (2 * FAMILY[fam].d));
+const ringR = (fam, kV) => Math.tan(twoTheta(fam, kV)); // R / L
+const HALF = Math.tan(rad(15.5)); // the detector's half-size / L: fixed
+const spotAngle = (fam, k, rotation) => FAMILY[fam].first + 60 * k + rotation; // degrees, counterclockwise
+
+function randoms(seed) { // mulberry32
+  let a = seed;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const rnd = randoms(397); // a seed whose first few Flakes are well spread
+const OTHERS = Array.from({ length: 999 }, () => rnd() * 360); // the other Flakes' rotations
+
+// ═════════ state ═════════
+const COUNTS = [1, 3, 10, 100, 1000];
+const st = { V: 3, rotation: 0, flakes: 1, fam: '10', k: 0 };
+const now = () => performance.now() / 1000;
+const mod = (x, m) => ((x % m) + m) % m;
+const FADE_S = 14;
+const BIN = 0.5; // degrees
+const trail = { fam: new Float64Array(60 / BIN), spot: new Float64Array(360 / BIN) }; // last visit times by rotation (0: never)
+function leaveTrail(from, to) {
+  const t = now(), n = Math.ceil(Math.abs(to - from) / BIN);
+  for (let i = 0; i <= n; i++) {
+    const r = from + (to - from) * i / (n || 1);
+    trail.fam[Math.floor(mod(r, 60) / BIN)] = t;
+    trail.spot[Math.floor(mod(r, 360) / BIN)] = t;
+  }
+}
+function clearTrails() { trail.fam.fill(0); trail.spot.fill(0); redraw(); }
+
+// ═════════ Controls ═════════
+const V = slider({ id: 'V', name: 'V', label: '<i>V</i>', unit: 'kV', min: 2, max: 5, step: 0.05, value: st.V, decimals: 2,
+  onChange: (v) => { if (v !== st.V) { st.V = v; clearTrails(); } } });
+const rotation = slider({ id: 'rotation', name: 'Rotation', unit: '°', min: 0, max: 360, step: 1, value: 0, decimals: 0,
+  onChange: (v) => { if (!dragging) leaveTrail(st.rotation, v); st.rotation = v; redraw(); } });
+function segmented(name, options, get, set) {
+  const bs = options.map(([v, text]) => h('button', { type: 'button', onclick: () => { set(v); sync(); redraw(); } }, text));
+  const sync = () => bs.forEach((b, i) => b.setAttribute('aria-pressed', String(get() === options[i][0])));
+  sync();
+  return { el: h('div', { role: 'group', 'aria-label': name }, h('span', { class: 'ed-name' }, name), h('div', { class: 'ed-seg' }, bs)), sync };
+}
+const flakes = segmented('Number of Flakes', COUNTS.map((n) => [n, String(n)]), () => st.flakes, (n) => { st.flakes = n; });
+const spot = segmented('Picked spot', FAMS.map((f) => [f, `(${f})`]), () => st.fam, (f) => choose(f, st.k));
+const clear = button({ id: 'clear', name: 'Clear trails', onClick: clearTrails });
+clear.el.classList.add('ed-clear');
+function choose(fam, k) {
+  if (fam !== st.fam || mod(k, 6) !== st.k) trail.spot.fill(0);
+  st.fam = fam; st.k = mod(k, 6);
+  spot.sync(); redraw();
+}
+
+// ═════════ the Tool in its frame ═════════
+const frame = createFrame($('frame'), { title: 'Electron Diffraction', layout: 'side', minDisplayWidth: 640 });
+const tabs = createTabs(frame, [['davisson-germer', 'Davisson–Germer'], ['transmission', 'Transmission'], ['tem', 'TEM'], ['ebsd', 'EBSD']].map(([id, title]) => ({ id, title })));
+for (const [id, b] of Object.entries(tabs.buttons)) if (id !== 'transmission') { b.disabled = true; b.title = 'Not in this prototype'; }
+frame.menu.add({ id: 'share', label: 'Copy share link' }); // inert
+frame.menu.add({ id: 'print', label: 'Print' }); // inert
+
+const pane = (cls, title, sub, attrs) => {
+  const cv = h('canvas', attrs);
+  return { cv, el: h('div', { class: `ed-pane ${cls}` }, h('h2', {}, title, sub ? h('span', {}, ` ${sub}`) : null), cv) };
+};
+const flakeP = pane('ed-flake', 'Flake', 'along the beam; drag to turn', { role: 'img', 'aria-label': 'Flake view' });
+const detP = pane('ed-det', 'Detector', 'pick a spot', { tabindex: '0', role: 'application', 'aria-label': 'Detector. Left and right arrows move around a ring of spots, up and down move between rings.' });
+const sideP = pane('ed-side', 'Side view', 'angles exaggerated', { role: 'img', 'aria-label': 'Side view' });
+const live = h('div', { class: 'fw-sr-only', 'aria-live': 'polite' });
+const host = h('div', { class: 'ed-host' });
+tabs.panels.transmission.append(h('div', { class: 'fw-tool ed-tool' },
+  h('div', { class: 'fw-controls' },
+    section('Beam', V.el),
+    section('Film', flakes.el, rotation.el, clear.el,
+      h('p', { class: 'fw-hint' }, 'Each Flake is one very thin graphite crystal.')),
+    section('Spot', spot.el)),
+  h('div', { class: 'fw-displays' }, host, live)));
+controlsBar(tabs.panels.transmission);
+tabs.select('transmission');
+frame.updateForm();
+
+function applySwitches() {
+  for (const [b, key, v] of switchButtons) b.setAttribute('aria-pressed', String(pick[key] === v));
+  $('frame').style.maxWidth = pick.w === 'full' ? '' : `${pick.w}px`;
+  clear.el.hidden = pick.trails !== 'B';
+  if (host.dataset.layout !== pick.layout) {
+    host.dataset.layout = pick.layout;
+    if (pick.layout === 'A') host.replaceChildren(h('div', { class: 'ed-grid ed-strip' }, flakeP.el, detP.el, sideP.el));
+    else {
+      host.replaceChildren(displayTabs({ name: 'Display', panes: [
+        { id: 'flake', label: 'Flake and detector', el: h('div', { class: 'ed-grid' }, flakeP.el, detP.el) },
+        { id: 'side', label: 'Side view', el: sideP.el }] }).el);
+    }
+  }
+  redraw();
+}
+
+// ═════════ drawing helpers ═════════
+const C = { ...themeVars($('frame'), { ink: '--fw-text', dim: '--fw-text-dim', blue: '--fw-blue', orange: '--fw-orange', borderDk: '--fw-border-dk', paper: '--fw-paper', font: '--fw-font' }),
+  rust: '#A34700', // the orange, dark enough for text
+  det: [20, 23, 26], light: [250, 244, 226], picked: [255, 165, 60], own: '143,193,255' };
+/** Text with *italic* variables. */
+function text(ctx, s, x, y, { size = 14, color = C.ink, align = 'left', bold = false, box, halo } = {}) {
+  const runs = s.split('*').map((t, i) => [t, `${i % 2 ? 'italic ' : ''}${bold ? 'bold ' : ''}${size}px ${C.font}`]);
+  let w = 0;
+  for (const [t, f] of runs) { ctx.font = f; w += ctx.measureText(t).width; }
+  let at = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  if (box) { ctx.fillStyle = box; ctx.fillRect(at - 5, y - size * 0.8, w + 10, size * 1.6); }
+  ctx.fillStyle = color;
+  for (const [t, f] of runs) { ctx.font = f; if (halo) { ctx.strokeStyle = halo; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeText(t, at, y); } ctx.fillText(t, at, y); at += ctx.measureText(t).width; }
+}
+function line(ctx, pts, { color = C.ink, width = 1.5, dash = [] } = {}) {
+  ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
+}
+function arrowHead(ctx, x, y, angle, size, color) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-size, size * 0.45); ctx.lineTo(-size, -size * 0.45); ctx.fill(); ctx.restore();
+}
+
+// ═════════ Flake view ═════════
+let flakeGeo = null; // the Flake's centre, for drags
+const hexagon = (r) => Array.from({ length: 6 }, (_, i) => [r * Math.cos(rad(60 * i)), r * Math.sin(rad(60 * i))]);
+function path(ctx, pts) { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); }
+/** One Flake of the mosaic; its hatching is a set of (10) planes. */
+function tile(ctx, r, rotationDeg, { fill, stroke, hatch, width = 1 }) {
+  ctx.save(); ctx.rotate(-rad(rotationDeg));
+  path(ctx, hexagon(r)); ctx.fillStyle = fill; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.rotate(-rad(30));
+  ctx.strokeStyle = hatch; ctx.lineWidth = Math.min(1, r / 8); ctx.beginPath();
+  const s = Math.max(3.2, r / 3.5);
+  for (let x = -Math.floor(r / s) * s; x <= r; x += s) { ctx.moveTo(x, -r); ctx.lineTo(x, r); }
+  ctx.stroke(); ctx.restore();
+  path(ctx, hexagon(r)); ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(); ctx.restore();
+}
+/** Places for n Flakes around a disc of radius r0 at the box's centre: as large as fits, up to cap. */
+function places(W, H, n, r0, cap) {
+  for (let s = cap; s > 3; s *= 0.97) {
+    const at = [], dy = s * Math.sqrt(3) / 2, jitter = randoms(7);
+    const J = Math.ceil(H / dy), I = Math.ceil(W / s) + 1;
+    for (let j = -J; j <= J; j++) for (let i = -I; i <= I; i++) {
+      const x = (i + (j & 1) / 2) * s, y = j * dy, r = Math.hypot(x, y);
+      if (Math.abs(x) < W / 2 - s * 0.45 && Math.abs(y) < H / 2 - s * 0.45 && r > r0 + s * 0.3) at.push([x, y, r * (1 + (n > 50 ? 0.04 : 0.25) * jitter())]);
+    }
+    if (at.length >= n) return { s, at: at.sort((a, b) => a[2] - b[2]).slice(0, n) };
+  }
+  return { s: 3, at: [] };
+}
+let mosaicCache = {};
+function mosaic(W, H, r0, cap) {
+  const n = st.flakes - 1, dpr = devicePixelRatio || 1;
+  const key = [W, H, n, r0, cap, dpr].join();
+  if (mosaicCache.key === key) return mosaicCache;
+  const cv = h('canvas'); cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+  const { s, at } = places(W, H, n, r0, cap);
+  at.forEach(([x, y], i) => {
+    ctx.save(); ctx.translate(W / 2 + x, H / 2 + y);
+    tile(ctx, s * 0.53, OTHERS[i], { fill: ['#EFE9DA', '#E7E0CD', '#F4EFE3'][i % 3], stroke: C.borderDk, hatch: '#A79A7B', width: s < 20 ? 0.5 : 1 });
+    ctx.restore();
+  });
+  return (mosaicCache = { key, cv, s });
+}
+let flakeKey = '';
+function drawFlake() {
+  const key = [st.rotation, st.fam, st.k, st.flakes, pick.mosaic, flakeP.cv.clientWidth, flakeP.cv.clientHeight, devicePixelRatio, document.fonts.status].join();
+  if (key === flakeKey) return; // V doesn't change this view
+  flakeKey = key;
+  const { ctx, W, H, laidOut } = prepCanvas(flakeP.cv, C.paper);
+  if (!laidOut) return;
+  const top = 26, bottom = 30;
+  const behind = pick.mosaic === 'A', many = st.flakes > 1, inset = Math.round(Math.min(W, H) * 0.36);
+  const cy = top + (H - top - bottom) / 2;
+  const Rf = Math.min(W / 2 - 12, (H - top - bottom) / 2 - 2) * (behind ? 0.8 : 0.9);
+  const cx = behind ? W / 2 : Math.max(Rf + 14, W / 2 - inset * 0.5); // room for the inset
+  flakeGeo = { cx, cy };
+  if (many && behind) ctx.drawImage(mosaic(W, 2 * Math.min(cy, H - cy), Rf * 0.87, 74).cv, 0, cy - Math.min(cy, H - cy), W, 2 * Math.min(cy, H - cy));
+
+  const fam = FAMILY[st.fam], px = Rf / (Rf < 90 ? 2.8 : 4.3) / A; // px per nm, fewer atoms on a small Flake
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(-rad(st.rotation));
+  ctx.save(); path(ctx, hexagon(Rf)); ctx.fillStyle = C.paper; ctx.fill(); ctx.clip();
+  // honeycomb, an atom of the first kind at the centre
+  const a = A * px, b = a / Math.sqrt(3), atoms = [];
+  ctx.strokeStyle = '#B9B2A2'; ctx.lineWidth = Math.max(1, a / 22); ctx.beginPath();
+  for (let j = -7; j <= 7; j++) for (let i = -10; i <= 10; i++) {
+    const x = (i + j / 2) * a, y = -j * a * Math.sqrt(3) / 2;
+    if (Math.hypot(x, y) > Rf * 1.15) continue;
+    atoms.push([x, y], [x + b * Math.cos(rad(30)), y - b / 2]);
+    for (const q of [30, 150, 270]) { ctx.moveTo(x, y); ctx.lineTo(x + b * Math.cos(rad(q)), y - b * Math.sin(rad(q))); }
+  }
+  ctx.stroke();
+  // the picked spot's planes: lines perpendicular to the spot's direction
+  const toSpot = -rad(spotAngle(st.fam, st.k, 0)), s = fam.d * px;
+  ctx.save(); ctx.rotate(toSpot);
+  ctx.strokeStyle = C.orange; ctx.lineWidth = Math.max(1.6, a / 14); ctx.beginPath();
+  for (let n = -Math.ceil(Rf / s); n * s <= Rf; n++) { ctx.moveTo(n * s, -Rf); ctx.lineTo(n * s, Rf); }
+  ctx.stroke(); ctx.restore();
+  ctx.fillStyle = C.ink;
+  for (const [x, y] of atoms) { ctx.beginPath(); ctx.arc(x, y, Math.max(1.8, a / 11), 0, 7); ctx.fill(); }
+  ctx.restore();
+  path(ctx, hexagon(Rf)); ctx.strokeStyle = C.blue; ctx.lineWidth = 2.5; ctx.stroke();
+  // an arrow toward the spot
+  ctx.rotate(toSpot);
+  const edge = Rf * (st.fam === '11' ? 1 : Math.cos(rad(30)));
+  for (const [color, width] of [[C.paper, 8], [C.rust, 3.5]]) line(ctx, [[edge - Rf * 0.22, 0], [edge + Rf * 0.08, 0]], { color, width });
+  arrowHead(ctx, edge + Rf * 0.08 + 10, 0, 0, 15, C.rust);
+  ctx.restore();
+
+  if (many && !behind) { // inset mosaic, the selected Flake in blue at its centre
+    const size = inset, x = W - size - 6, y = H - size - 6 - bottom;
+    const m = mosaic(size, size, 0, size * 0.3);
+    ctx.fillStyle = C.paper; ctx.fillRect(x, y, size, size); ctx.drawImage(m.cv, x, y, size, size);
+    ctx.strokeStyle = C.borderDk; ctx.lineWidth = 1.5; ctx.strokeRect(x, y, size, size);
+    ctx.save(); ctx.translate(x + size / 2, y + size / 2);
+    tile(ctx, Math.max(5, m.s * 0.53), st.rotation, { fill: '#CFE0F5', stroke: C.blue, hatch: C.blue, width: 1.5 });
+    ctx.restore();
+  }
+  text(ctx, `(${st.fam}) planes, *d* = ${fixed(fam.d, 3)} nm`, cx, H - bottom / 2, { size: W > 380 ? 16 : 14, color: C.rust, bold: true, align: 'center', box: 'rgba(255,255,255,.93)' });
+}
+
+// ═════════ detector ═════════
+// Light adds up in a float buffer, then one saturating curve turns it into brightness.
+const det = { cv: h('canvas') };
+const CURVE = Float32Array.from({ length: 2048 }, (_, i) => 1 - Math.exp(-2.3 * i / 256)); // light 0 … 8
+const profile = { sigma: 0 };
+function setProfile(sigma) { // a spot's 1-D profile at 8 sub-pixel offsets
+  if (profile.sigma === sigma) return;
+  const r = Math.ceil(2.8 * sigma);
+  Object.assign(profile, { sigma, r, at: Array.from({ length: 8 }, (_, q) => Float32Array.from({ length: 2 * r + 2 }, (__, i) => Math.exp(-((i - r - q / 8) ** 2) / (2 * sigma * sigma)))) });
+}
+function stamp(buf, n, x, y, light) {
+  const ix = Math.floor(x), iy = Math.floor(y), { r, at } = profile;
+  if (ix - r < 0 || iy - r < 0 || ix + r + 1 >= n || iy + r + 1 >= n) return;
+  const px = at[Math.floor((x - ix) * 8)], py = at[Math.floor((y - iy) * 8)];
+  for (let j = 0; j < 2 * r + 2; j++) {
+    const row = (iy - r + j) * n + ix - r, f = light * py[j];
+    for (let i = 0; i < 2 * r + 2; i++) buf[row + i] += f * px[i];
+  }
+}
+/** One ring of all the other Flakes' spots: brightness along the ring (the same every 60°) times the
+ *  spot's profile across it. The same picture as stamping up to 18 000 spots, fast enough to drag V. */
+const along = new Float32Array(1024);
+function ringLight(buf, n, R, light, first) {
+  const N = along.length, perRad = N / (Math.PI / 3), c = n / 2, { sigma } = profile;
+  const w = sigma / R * perRad, m = Math.min(N / 2, Math.ceil(2.8 * w));
+  along.fill(0);
+  for (let i = 0; i < st.flakes - 1; i++) {
+    const at = rad(mod(first + OTHERS[i], 60)) * perRad, i0 = Math.round(at);
+    for (let j = -m; j < m; j++) along[mod(i0 + j, N)] += light * Math.exp(-((i0 + j - at) ** 2) / (2 * w * w));
+  }
+  const reach = 2.8 * sigma, lo = (R - reach) ** 2, hi = (R + reach) ** 2;
+  const y1 = Math.min(n - 1, Math.floor(c + R + reach));
+  for (let y = Math.max(0, Math.ceil(c - R - reach)); y <= y1; y++) for (let x = Math.max(0, Math.ceil(c - Math.sqrt(Math.max(0, hi - (c - y) ** 2)))); x < n; x++) {
+    const dx = x - c, dy = c - y, r2 = dx * dx + dy * dy;
+    if (r2 < lo) { x = Math.floor(c + Math.sqrt(lo - dy * dy)); continue; } // across the empty middle
+    if (r2 > hi) break;
+    const q = (Math.atan2(dy, dx) + 2 * Math.PI) * perRad;
+    buf[y * n + x] = along[Math.floor(q) % N] * Math.exp(-((Math.sqrt(r2) - R) ** 2) / (2 * sigma * sigma));
+  }
+}
+function exposeDetector(n) {
+  if (det.n !== n) {
+    Object.assign(det, { n, key: '', sum: new Float32Array(n * n), tint: new Float32Array(n * n), img: new ImageData(n, n), fams: FAMS.map(() => new Float32Array(n * n)) });
+    det.cv.width = det.cv.height = n;
+  }
+  const c = n / 2, scale = c / HALF, key = [st.V, st.flakes].join();
+  if (det.key !== key) { // the other Flakes: turning the selected one doesn't change them
+    det.key = key;
+    setProfile(Math.max(1.5, n * 0.0062));
+    det.gain = 1 / (1 + st.flakes * 0.03);
+    FAMS.forEach((f, q) => {
+      const buf = det.fams[q].fill(0), R = ringR(f, st.V) * scale, light = FAMILY[f].strength * det.gain;
+      if (st.flakes > 1) ringLight(buf, n, R, light, FAMILY[f].first);
+    });
+  }
+  const { sum, tint, img, fams: [f0, f1, f2], gain } = det;
+  const tintRing = pick.ring === 'B' && st.flakes > 1;
+  for (let i = 0; i < sum.length; i++) sum[i] = f0[i] + f1[i] + f2[i];
+  if (tintRing) tint.set(det.fams[FAMS.indexOf(st.fam)]); else tint.fill(0);
+  for (const f of FAMS) for (let k = 0; k < 6; k++) { // the selected Flake
+    const t = rad(spotAngle(f, k, st.rotation)), R = ringR(f, st.V) * scale, light = FAMILY[f].strength * gain;
+    stamp(sum, n, c + R * Math.cos(t), c - R * Math.sin(t), light);
+    if (f === st.fam && (tintRing || k === st.k)) stamp(tint, n, c + R * Math.cos(t), c - R * Math.sin(t), light);
+  }
+  const d = img.data, [br, bg, bb] = C.det, [lr, lg, lb] = C.light, [pr, pg, pb] = C.picked;
+  for (let i = 0, o = 0; i < sum.length; i++, o += 4) {
+    const s = sum[i]; d[o + 3] = 255;
+    if (s < 0.003) { d[o] = br; d[o + 1] = bg; d[o + 2] = bb; continue; }
+    const v = CURVE[Math.min(2047, (s * 256) | 0)], m = Math.min(1, tint[i] / s);
+    d[o] = br + v * (lr + m * (pr - lr) - br); d[o + 1] = bg + v * (lg + m * (pg - lg) - bg); d[o + 2] = bb + v * (lb + m * (pb - lb) - bb);
+  }
+  det.cv.getContext('2d').putImageData(img, 0, 0);
+}
+let detGeo = null, fading = false, exposedKey = '';
+const visible = (t) => (!t ? 0 : pick.trails === 'B' ? 1 : Math.max(0, 1 - (now() - t) / FADE_S));
+/** Runs of neighbouring bins with the same (rounded) visibility: [from°, to°, visibility]. */
+function runs(bins) {
+  const out = [];
+  bins.forEach((t, i) => {
+    const v = Math.ceil(visible(t) * 12) / 12, last = out.at(-1);
+    if (!v) return;
+    if (last && last[2] === v && last[1] === i * BIN) last[1] = (i + 1) * BIN;
+    else out.push([i * BIN, (i + 1) * BIN, v]);
+  });
+  return out;
+}
+function drawDetector() {
+  const { ctx, W, H, laidOut } = prepCanvas(detP.cv, `rgb(${C.det})`);
+  if (!laidOut) return;
+  const size = Math.min(W, H), cx = W / 2, cy = H / 2, scale = size / 2 / HALF;
+  detGeo = { cx, cy, scale };
+  const n = Math.round(Math.min(440, size)); // spots are smooth at this size, and 1000 Flakes keep up with a drag
+  const key = [n, st.V, st.flakes, st.rotation, st.fam, st.k, pick.ring].join();
+  if (key !== exposedKey) { exposeDetector(n); exposedKey = key; }
+  ctx.drawImage(det.cv, cx - size / 2, cy - size / 2, size, size);
+
+  // trails: blue for the selected Flake's spots, orange for the picked one
+  const arc = (R, from, to) => { ctx.moveTo(cx + R * Math.cos(rad(from)), cy - R * Math.sin(rad(from))); ctx.arc(cx, cy, R, -rad(from), -rad(to), true); };
+  const famRuns = runs(trail.fam);
+  fading = pick.trails === 'A' && famRuns.length > 0;
+  ctx.lineWidth = Math.max(2, size * 0.009);
+  for (const f of FAMS) for (const [from, to, v] of famRuns) {
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) arc(ringR(f, st.V) * scale, spotAngle(f, k, from), spotAngle(f, k, to));
+    ctx.strokeStyle = `rgba(${C.own},${v * (f === '20' ? 0.3 : 0.5)})`; ctx.stroke();
+  }
+  for (const [from, to, v] of runs(trail.spot)) {
+    ctx.beginPath(); arc(ringR(st.fam, st.V) * scale, spotAngle(st.fam, st.k, from), spotAngle(st.fam, st.k, to));
+    ctx.strokeStyle = `rgba(${C.picked},${v * 0.85})`; ctx.stroke();
+  }
+
+  // the undiffracted beam
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, size * 0.045);
+  glow.addColorStop(0, '#fff'); glow.addColorStop(0.35, 'rgba(255,252,240,.95)'); glow.addColorStop(1, 'rgba(255,252,240,0)');
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, size * 0.045, 0, 7); ctx.fill();
+
+  const rm = Math.max(7, size * 0.024);
+  const at = (f, k) => { const t = rad(spotAngle(f, k, st.rotation)), R = ringR(f, st.V) * scale; return [cx + R * Math.cos(t), cy - R * Math.sin(t)]; };
+  if (st.flakes > 1) {
+    ctx.strokeStyle = `rgba(${C.own},.85)`; ctx.lineWidth = 1.2;
+    for (const f of FAMS) for (let k = 0; k < 6; k++) { const [x, y] = at(f, k); ctx.beginPath(); ctx.arc(x, y, rm * 0.8, 0, 7); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(16, H - 16, 5.5, 0, 7); ctx.stroke();
+    text(ctx, 'the blue Flake\'s spots', 28, H - 15, { size: 13, color: '#c9dcf5' });
+  }
+  const [x, y] = at(st.fam, st.k);
+  ctx.beginPath(); ctx.arc(x, y, rm, 0, 7); ctx.strokeStyle = `rgb(${C.picked})`; ctx.lineWidth = 2.5; ctx.stroke();
+  // its name, in the gaps between the rings: just outside (10), inside (11), outside (20) where there is room
+  const t = rad(spotAngle(st.fam, st.k, st.rotation)), R = ringR(st.fam, st.V) * scale;
+  const place = (r) => [cx + r * Math.cos(t), cy - r * Math.sin(t)];
+  let [lx, ly] = place(st.fam === '10' ? Math.max(R * 1.4, R + rm + 14) : st.fam === '11' ? R - rm - 18 : R + rm + 20);
+  if (ly < 34 || ly > H - 30 || lx < 24 || lx > W - 24) [lx, ly] = place(R - rm - 20);
+  text(ctx, `(${st.fam})`, lx, ly, { size: 15, color: '#ffb366', bold: true, align: 'center', halo: 'rgba(20,23,26,.8)' });
+}
+
+// ═════════ side view ═════════
+function drawSide() {
+  const { ctx, W, H, laidOut } = prepCanvas(sideP.cv, C.paper);
+  if (!laidOut) return;
+  const big = H > 300, below = big ? 76 : 42, above = 34, size = big ? 17 : 15;
+  const y0 = H - below, Rmax = Math.min(H - below - above, W * 0.36);
+  const Lpx = Math.min(W * 0.5, Rmax / Math.tan(rad(26))); // 2θ = 15.5° is drawn as about 26°
+  const lead = Math.min(Lpx * 0.8, W * 0.3);
+  const x0 = (W - lead - Lpx - 30) / 2 + lead, x1 = x0 + Lpx;
+  const R = Rmax * ringR(st.fam, st.V) / HALF, two = Math.atan2(R, Lpx), th = two / 2;
+  const ray = (angle, r) => [x0 + r * Math.cos(angle), y0 - r * Math.sin(angle)];
+
+  // film, detector, beam
+  const film = Math.min(Rmax * 0.5, big ? 90 : 52);
+  ctx.fillStyle = '#E2DAC6'; ctx.fillRect(x0 - 5, y0 - film, 10, film + 18);
+  ctx.fillStyle = C.ink; ctx.fillRect(x1, y0 - Rmax, 6, Rmax + 14);
+  line(ctx, [[x0 - lead, y0], [x0, y0]], { color: C.blue, width: 3 });
+  arrowHead(ctx, x0 - lead * 0.45, y0, 0, 13, C.blue);
+  line(ctx, [[x0, y0], [x1, y0]], { color: C.blue, width: 1.5, dash: [5, 4] });
+  text(ctx, 'beam', x0 - lead, y0 - 14, { size: 14, color: C.blue });
+  // the picked planes, at θ to the beam: halfway between the two beams
+  const s = FAMILY[st.fam].d * (big ? 85 : 55), half = Math.min(Lpx * 0.16, big ? 60 : 36);
+  ctx.save(); ctx.translate(x0, y0); ctx.rotate(-th);
+  for (let n = -2; n <= 2; n++) line(ctx, [[-half, n * s], [half, n * s]], { color: C.orange, width: 2.2 });
+  ctx.restore();
+  line(ctx, [ray(th, half), ray(th, Lpx * 0.62)], { color: C.rust, width: 1.2, dash: [3, 3] });
+  // diffracted beam
+  line(ctx, [[x0, y0], [x1, y0 - R]], { color: C.orange, width: 3 });
+  arrowHead(ctx, ...ray(two, Lpx * 0.88 / Math.cos(two)), -two, 13, C.orange);
+  ctx.beginPath(); ctx.arc(x1, y0 - R, 5, 0, 7); ctx.fillStyle = C.orange; ctx.fill();
+  // angles: the letter in the wedge, or below the axis when the wedge is too thin
+  for (const [label, angle, r] of [['*θ*', th, Lpx * 0.5], ['2*θ*', two, Lpx * 0.72]]) {
+    ctx.beginPath(); ctx.arc(x0, y0, r, 0, -angle, true); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.3; ctx.stroke();
+    const [x, y] = ray(angle / 2, r);
+    if (r * Math.tan(angle) > size * 1.5) text(ctx, label, x + 5, y, { size });
+    else text(ctx, label, x, y0 + 4 + size * 0.6, { size, align: 'center' });
+  }
+  // R and L
+  const bar = (p, q, label, lx, ly) => {
+    const t = Math.atan2(q[1] - p[1], q[0] - p[0]);
+    line(ctx, [p, q], { color: C.dim, width: 1.2 }); arrowHead(ctx, ...q, t, 8, C.dim); arrowHead(ctx, ...p, t + Math.PI, 8, C.dim);
+    text(ctx, label, lx, ly, { size, align: 'center', box: C.paper });
+  };
+  bar([x1 + 18, y0], [x1 + 18, y0 - R], '*R*', x1 + 18 + (R < 45 ? 14 : 0), y0 - R / 2);
+  bar([x0, H - 10], [x1, H - 10], '*L*', x0 + Lpx / 2, H - 10);
+  const wide = W > 620;
+  text(ctx, 'film', x0, y0 - film - 11, { size: 14, color: C.dim, align: 'center' });
+  text(ctx, 'detector', x1 + 3, y0 - Rmax - 11, { size: 14, color: C.dim, align: 'center' });
+  if (wide) {
+    text(ctx, `(${st.fam}) planes`, x0 - half - 8, y0 - film * 0.75, { size: 14, color: C.rust, bold: true, align: 'right' });
+  }
+}
+
+// ═════════ links, drags and the frame loop ═════════
+let queued = false, dragging = false, dirty = true;
+window.frameMs = []; // for checking smoothness
+function redraw() { dirty = true; if (!queued) { queued = true; requestAnimationFrame(tick); } }
+function tick() {
+  queued = false;
+  const t0 = performance.now();
+  if (dirty) {
+    drawFlake(); drawSide();
+    const say = `Picked spot (${st.fam}). Its planes are ${fixed(FAMILY[st.fam].d, 3)} nm apart.`;
+    if (live.textContent !== say) live.textContent = say;
+  }
+  dirty = false;
+  drawDetector();
+  if (frameMs.length < 5000) frameMs.push(performance.now() - t0);
+  if (fading && !queued) { queued = true; requestAnimationFrame(tick); } // only the trails are changing
+}
+const local = (e) => { const r = e.currentTarget.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const flakeAngle = (e) => { const [x, y] = local(e); return Math.atan2(flakeGeo.cy - y, x - flakeGeo.cx) * 180 / Math.PI; };
+let lastAngle = 0;
+flakeP.cv.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); flakeP.cv.setPointerCapture(e.pointerId); dragging = true; lastAngle = flakeAngle(e); });
+flakeP.cv.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const a = flakeAngle(e), step = mod(a - lastAngle + 180, 360) - 180;
+  lastAngle = a;
+  leaveTrail(st.rotation, st.rotation + step);
+  rotation.set(mod(st.rotation + step, 360));
+});
+for (const type of ['pointerup', 'pointercancel']) flakeP.cv.addEventListener(type, () => { dragging = false; });
+
+detP.cv.addEventListener('pointerdown', (e) => {
+  const [x, y] = local(e), dx = x - detGeo.cx, dy = detGeo.cy - y, r = Math.hypot(dx, dy) / detGeo.scale;
+  let fams = FAMS;
+  if (st.flakes > 1) fams = [FAMS.reduce((a, b) => (Math.abs(ringR(b, st.V) - r) < Math.abs(ringR(a, st.V) - r) ? b : a))]; // the ring first
+  let best = null;
+  for (const f of fams) for (let k = 0; k < 6; k++) {
+    const t = rad(spotAngle(f, k, st.rotation)), R = ringR(f, st.V) * detGeo.scale;
+    const d = Math.hypot(R * Math.cos(t) - dx, R * Math.sin(t) - dy);
+    if (!best || d < best.d) best = { d, f, k };
+  }
+  choose(best.f, best.k);
+});
+detP.cv.addEventListener('keydown', (e) => {
+  const i = FAMS.indexOf(st.fam);
+  const moves = { ArrowLeft: [i, st.k + 1], ArrowRight: [i, st.k - 1], ArrowUp: [Math.min(2, i + 1), st.k], ArrowDown: [Math.max(0, i - 1), st.k] };
+  if (!moves[e.key]) return;
+  e.preventDefault();
+  choose(FAMS[moves[e.key][0]], moves[e.key][1]);
+});
+
+for (const p of [flakeP, detP, sideP]) redrawOnResize(p.cv, redraw);
+document.fonts.ready.then(redraw);
+applySwitches();
+window.proto = { st, ringR, spotAngle, detGeo: () => detGeo, flakeGeo: () => flakeGeo }; // for the check script
+</script>
+</body>
+</html>
