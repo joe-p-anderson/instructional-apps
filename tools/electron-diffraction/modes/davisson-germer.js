@@ -13,39 +13,56 @@
 //   mode passes it; an Activity leaves it minimized, as it gives away the strongest voltage).
 // State: mode ('davisson-germer'), the Setup keys, and current: the noise-free collector current
 //   at the Setup in the dial's arbitrary units, published for Conditions, never shown as a number.
+// Log (instance.log, ADR 0006): the Collector readings, oldest first, one entry per Record:
+//   { n, V, phi, azimuth, current } (../readings.js), current being what the student typed. n
+//   numbers them in the order recorded; a deleted number is not reused while the page is open,
+//   and after log.restore() numbering carries on past the highest number restored. Recording or
+//   deleting fires log.onChange. The framework saves and restores the Log, so the readings
+//   survive a reload; a share link (serialize()) leaves them out.
 // Controls (sections of the side column):
 //   Electron gun: 'V' (slider).
 //   Collector: 'phi' (slider 'Angle φ'; the arm also drags in the drawing), 'sweepFrom' and
 //     'sweepTo' (number boxes, the Sweep stops, which also drag on the angle scale), 'sweep'
 //     (button Sweep: glides the arm to the first stop, waits 0.3 s while the needle settles, then
 //     starts the maximum pointer afresh and swings the arm to the other stop in 2.5 s, whatever
-//     the range; it records nothing; pressed again, it stops).
+//     the range; it records nothing; pressed again, it stops), 'record' (the box 'Current you
+//     read from the needle' and the button Record: adds a Collector reading at the arm's position
+//     with the current typed; a blank, or a value off the dial, is refused with a hint in the
+//     status line under it. set(v) types v and presses Record).
 //   Nickel crystal: the given row spacing D = 0.215 nm; 'azimuth' (slider) and 'azimuthSweep'
 //     (button Sweep azimuth: one full turn in 5 s with the collector held still, ending where it
 //     began) — Standalone only, so an Activity hides both (../layers.js STANDALONE_ONLY).
-//   While either sweep runs, the Setup Controls and the other sweep button are locked (a Control
+//   While either sweep runs, the Setup Controls, Record and the other sweep button are locked (a Control
 //   already locked, e.g. by an Activity, stays locked after).
 //   In the Display: 'resetMax' (button Reset max on the meter); 'layerWaves' (the layer waves
-//   window, a Revealable layer: ../layers.js LAYERS).
-// Displays: one .fw-display, the apparatus pane:
+//     window, a Revealable layer: ../layers.js LAYERS); 'copy-csv' (Copy CSV, on the readings tab:
+//     the readings as ../readings.js readingsCsv text).
+// Displays: one .fw-display with two Display tabs (framework displayTabs), Apparatus first:
 //   'apparatus': the drawing (../apparatus.js), with the needle meter (../meter.js) and the layer
 //     waves window (../waves.js) in its empty left when the pane is at least 700 px wide, else as
 //     strips below it. The needle shows the current with 1 % noise (../engine.js measuredCurrent,
 //     resampled every 0.22 s, every frame during a sweep); no number and no plot of current.
-//   Not saved: the maximum pointer and whether the layer waves are open.
+//   'readings': the tab 'Collector readings' with a badge counting the rows, marked new (data-new)
+//     while there are readings recorded since the tab was last shown: the table
+//     (../readings-table.js) with a × per row, and Copy CSV.
+//   Not saved: the maximum pointer, whether the layer waves are open, and the tab shown.
 // serialize() is the Setup keys; restore() ignores what it can't read. λ is never shown.
 //
 // Seams: the physics is ../engine.js (collectorCurrent, measuredCurrent, layerWaves, NICKEL).
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
-import { button, h, numberBox, section, slider, themeVars, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { button, displayTabs, h, numberBox, section, slider, themeVars, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { copyText } from '../../../framework/v1/export.js';
+import { fixed } from '../../../framework/v1/format.js';
 import { redrawOnResize, svgSnapshot } from '../../../framework/v1/canvas.js';
 import { playLoop } from '../../../framework/v1/play.js';
 import { NICKEL, collectorCurrent, layerWaves, measuredCurrent } from '../engine.js';
 import { angleAt, apparatus, at, layout, scaleRadius } from '../apparatus.js';
 import { createMeter } from '../meter.js';
 import { createWaves } from '../waves.js';
+import { READING_INFO, readReading, readTypedCurrent, readingsCsv } from '../readings.js';
+import { createReadingsTable } from '../readings-table.js';
 
 export const id = 'davisson-germer';
 export const title = 'Davisson–Germer';
@@ -82,6 +99,10 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 export function mount(container, setup = {}) {
   const changes = createEmitter();
+  const logChanges = createEmitter();
+  const readings = []; // the Log
+  let nextN = 1;
+  let unseen = 0; // readings recorded since the readings tab was last shown
   let quiet = false;
   let paper = '#fff';
   const s = {
@@ -168,6 +189,37 @@ export function mount(container, setup = {}) {
   const resetMax = button({ id: 'resetMax', name: 'Reset max', title: 'Bring the black maximum pointer back to the needle', onClick: () => meter.resetMax() });
   const SETUP_CONTROLS = [V, phi, azimuth, sweepFrom, sweepTo];
 
+  // ── Record: the student types the current they read; V and the angles come from the Controls ──
+  const readBox = h('input', { type: 'number', class: 'fw-number', min: 0, max: NICKEL.meterFull, step: 0.1,
+    'aria-label': 'Current you read from the needle (arb. units)' });
+  const recordButton = h('button', { type: 'button', class: 'fw-button ed-record', title: 'Add a Collector reading to the table' }, 'Record');
+  const status = h('p', { class: 'fw-hint ed-status', role: 'status' });
+  const recordRow = h('div', { class: 'ed-record-row' }, h('span', { 'aria-hidden': 'true' }, 'Current'), readBox, recordButton);
+  const record = createControl({ id: 'record', label: 'Record', el: recordRow, get: () => readings.length,
+    set: (v) => { if (!record.isLocked()) { readBox.value = String(v ?? ''); takeReading(); } } });
+  recordButton.addEventListener('click', () => { if (!record.isLocked()) takeReading(); });
+  readBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !record.isLocked()) takeReading(); });
+  const refused = (bad) => {
+    readBox.classList.toggle('fw-invalid', bad);
+    if (bad) readBox.setAttribute('aria-invalid', 'true'); else readBox.removeAttribute('aria-invalid');
+  };
+  function takeReading() {
+    const current = readTypedCurrent(readBox.value);
+    refused(current === null);
+    if (current === null) {
+      status.textContent = `Read the needle, type the current (0 to ${NICKEL.meterFull}), then press Record.`;
+      readBox.focus();
+      return;
+    }
+    const r = { n: nextN++, V: s.V, phi: Math.round(s.phi * 2) / 2, azimuth: s.azimuth, current };
+    readings.push(r);
+    readBox.value = '';
+    status.innerHTML = `Reading ${r.n} added: ${fixed(r.V, 0)}&#8239;V, <i>φ</i> ${fixed(r.phi, 1)}°.`;
+    if (tabs.current() !== 'readings') unseen += 1;
+    refreshReadings();
+    logChanges.emit();
+  }
+
   // ── Displays ──
   const meter = createMeter({ full: NICKEL.meterFull, resetMax: resetMax.el });
   const waves = createWaves({ open: setup?.wavesOpen === true });
@@ -178,15 +230,37 @@ export function mount(container, setup = {}) {
   svg.setAttribute('role', 'img');
   const stage = h('div', { class: 'ed-stage' }, svg);
   const pane = h('div', { class: 'ed-pane', 'data-display': 'apparatus' }, stage, meter.el, waves.el);
+  const table = createReadingsTable({ onDelete: (n) => {
+    const i = readings.findIndex((r) => r.n === n);
+    if (i < 0) return;
+    readings.splice(i, 1);
+    refreshReadings();
+    logChanges.emit();
+  } });
+  const csvStatus = h('span', { class: 'ed-csv-status', role: 'status' });
+  const copyCsv = button({ id: 'copy-csv', name: 'Copy CSV', title: 'Copy the Collector readings, to paste into a spreadsheet',
+    onClick: () => copyText(readingsCsv(readings), csvStatus) });
+  const readingsLabel = () => ['Collector readings',
+    h('span', { class: 'ed-badge', 'data-new': unseen > 0 ? 'true' : null }, String(readings.length))];
+  const tabs = displayTabs({ name: 'Apparatus or Collector readings', panes: [
+    { id: 'apparatus', label: 'Apparatus', el: pane },
+    { id: 'readings', label: readingsLabel(), el: h('div', { class: 'ed-log-pane', 'data-display': 'readings' },
+      table.el, h('div', { class: 'ed-csv' }, copyCsv.el, csvStatus)) },
+  ], onShow: (tab) => { if (tab === 'readings') { unseen = 0; refreshReadings(); } else draw(); } });
+  function refreshReadings() {
+    table.set(readings);
+    tabs.label('readings', readingsLabel());
+  }
 
   const root = h('div', { class: 'fw-tool ed-tool', 'data-tool': 'electron-diffraction', 'data-mode': id },
     toolStylesheet(new URL('../electron-diffraction.css', import.meta.url)),
     h('div', { class: 'fw-controls' },
       section('Electron gun', V.el),
-      section('Collector', phi.el, h('p', { class: 'fw-hint', html: '<i>φ</i> is measured from the incoming beam.' }), stopRow, sweep.el),
+      section('Collector', phi.el, h('p', { class: 'fw-hint', html: '<i>φ</i> is measured from the incoming beam.' }), stopRow, sweep.el,
+        recordRow, status),
       section('Nickel crystal', h('p', { class: 'ed-given', html: 'The rows of atoms are <i>D</i> = 0.215&#8239;nm apart.' }),
         azimuth.el, azimuthSweep.el)),
-    h('div', { class: 'fw-displays' }, h('div', { class: 'fw-display ed-main' }, pane)));
+    h('div', { class: 'fw-displays' }, h('div', { class: 'fw-display ed-main' }, tabs.el)));
   container.append(root);
 
   // ── Drawing ──
@@ -212,7 +286,7 @@ export function mount(container, setup = {}) {
   let lockedHere = [];
   function lockSetup(on, other) {
     if (on) {
-      lockedHere = [...SETUP_CONTROLS, other].filter((c) => !c.isLocked());
+      lockedHere = [...SETUP_CONTROLS, record, other].filter((c) => !c.isLocked());
       lockedHere.forEach((c) => c.lock());
     } else {
       lockedHere.forEach((c) => c.unlock());
@@ -319,12 +393,28 @@ export function mount(container, setup = {}) {
   setStop('from', readStop(setup?.sweepFrom) ?? DEFAULTS.sweepFrom);
   setStop('to', readStop(setup?.sweepTo) ?? DEFAULTS.sweepTo);
   readLive();
+  refreshReadings();
   loop.start();
 
   return {
     state: { snapshot: getState, describe: () => structuredClone(STATE_INFO), onChange: (fn) => changes.on(fn) },
-    controls: controlRegistry([V, phi, sweepFrom, sweepTo, sweep, azimuth, azimuthSweep, resetMax, layerWavesCtl]),
+    controls: controlRegistry([V, phi, sweepFrom, sweepTo, sweep, record, azimuth, azimuthSweep, resetMax, layerWavesCtl, copyCsv]),
     displays: [{ id: 'apparatus', label: 'Davisson–Germer apparatus', snapshot: () => svgSnapshot(svg, draw, paper)() }],
+    log: {
+      entries: () => readings.map((r) => ({ ...r })),
+      describe: () => structuredClone(READING_INFO),
+      onChange: (fn) => logChanges.on(fn),
+      restore(entries) {
+        const seen = new Set();
+        const read = (Array.isArray(entries) ? entries : []).map(readReading)
+          .filter((r) => r && !seen.has(r.n) && seen.add(r.n));
+        readings.splice(0, readings.length, ...read);
+        nextN = read.reduce((top, r) => Math.max(top, r.n), 0) + 1;
+        unseen = 0;
+        refreshReadings();
+        logChanges.emit();
+      },
+    },
     serialize: () => ({ V: s.V, phi: s.phi, azimuth: s.azimuth, sweepFrom: s.from, sweepTo: s.to }),
     restore(saved = {}) {
       stopSweep();
@@ -353,6 +443,7 @@ export function mount(container, setup = {}) {
       loop.stop();
       stopResizing();
       changes.clear();
+      logChanges.clear();
       root.remove();
     },
   };
