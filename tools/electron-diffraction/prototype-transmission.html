@@ -4,7 +4,7 @@
   Ticket: .scratch/electron-diffraction/issues/01-mockup-transmission.md   Spec: .scratch/electron-diffraction/spec.md
   Question: how should the Transmission Mode look and behave: three linked views (Flake, detector,
   side view), and does 1 → 1000 Flakes read as spots becoming rings?
-  Switches (URL query, each A or B; the defaults are the spec's suggestions):
+  Switches (URL query, each A or B; the defaults are the instructor's choices, 2026-12-15):
     layout  A side view as a strip below      B side view in a Display tab
     mosaic  A behind the selected Flake       B small inset
     trails  A fade                            B stay until cleared
@@ -105,14 +105,14 @@
     <ul>
       <li><b>Side view:</b> a strip always in sight, or its own tab with more room? Pick a spot and see whether you miss it.</li>
       <li><b>Other Flakes:</b> behind the selected Flake, or a small inset? Try 10 and 1000.</li>
-      <li><b>Spot trails:</b> fade after about 14 s, or stay until cleared? Turn the Flake once at your own pace. Six spots 60° apart close each ring after a sixth of a turn; the orange arc, left by the picked spot, needs the full turn.</li>
+      <li><b>Spot trails:</b> fade after 5 s, or stay until cleared? Six spots 60° apart close each ring after a sixth of a turn; the orange arc, left by the picked spot, closes only on a quick full turn.</li>
       <li><b>Picked spot, many Flakes:</b> mark the spot only, or colour its whole ring?</li>
     </ul>
     <h3>Also to judge</h3>
     <ul>
       <li>Does 1 → 3 → 10 → 100 → 1000 Flakes read as spots becoming rings?</li>
       <li>Is the faint outermost (20) visible on your projector? Try 1 Flake and 1000, lights on. Its strength here is approximate.</li>
-      <li><b>Please confirm the bench tube's supply range.</b> The voltage runs 2–5 kV here. Is that what your supply gives?</li>
+      <li>The voltage runs 2–5 kV, the bench tube's range (confirmed by the instructor).</li>
     </ul>
     <h3>Choices made here that the spec leaves open</h3>
     <ul>
@@ -194,7 +194,7 @@ const COUNTS = [1, 3, 10, 100, 1000];
 const st = { V: 3, rotation: 0, flakes: 1, fam: '10', k: 0 };
 const now = () => performance.now() / 1000;
 const mod = (x, m) => ((x % m) + m) % m;
-const FADE_S = 14;
+const FADE_S = 5;
 const BIN = 0.5; // degrees
 const trail = { fam: new Float64Array(60 / BIN), spot: new Float64Array(360 / BIN) }; // last visit times by rotation (0: never)
 function leaveTrail(from, to) {
@@ -248,7 +248,7 @@ tabs.panels.transmission.append(h('div', { class: 'fw-tool ed-tool' },
   h('div', { class: 'fw-controls' },
     section('Beam', V.el),
     section('Film', flakes.el, rotation.el, clear.el,
-      h('p', { class: 'fw-hint' }, 'Each Flake is one very thin graphite crystal.')),
+      h('p', { class: 'fw-hint' }, 'Each Flake is one very thin graphite crystal. Brightness is adjusted for each number of Flakes.')),
     section('Spot', spot.el)),
   h('div', { class: 'fw-displays' }, host, live)));
 controlsBar(tabs.panels.transmission);
