@@ -11,9 +11,10 @@
 //   readTypedCurrent(text) -> number | null   the typed current, or null for a blank, a word or
 //                              a value off the dial (Record refuses it with a hint)
 //   readReading(entry) -> reading | null      a saved entry, or null if any field can't be read
-//   READING_COLUMNS, readingsCsv(readings) -> text   the CSV for Copy CSV: a header line, then
-//                              one row per reading in the order given; φ to 0.1°, the current to
-//                              0.01. The text ends in a newline.
+//   READING_COLUMNS, readingsCsv(readings, { azimuth = true }) -> text   the CSV for Copy CSV: a
+//                              header line, then one row per reading in the order given; φ to
+//                              0.1°, the current to 0.01. azimuth: false leaves out the azimuth
+//                              column (hidden in an Activity). The text ends in a newline.
 
 import { readsAsNumber } from '../../framework/v1/tool.js';
 import { NICKEL } from './engine.js';
@@ -50,7 +51,8 @@ export function readReading(e) {
   return ok ? { n, V, phi, azimuth, current: Math.round(current * 100) / 100 } : null;
 }
 
-export function readingsCsv(readings) {
-  const rows = readings.map((r) => [r.n, r.V, r.phi.toFixed(1), r.azimuth, r.current.toFixed(2)].join(','));
-  return [READING_COLUMNS.join(','), ...rows].join('\n') + '\n';
+export function readingsCsv(readings, { azimuth = true } = {}) {
+  const keep = (_, i) => azimuth || i !== 3; // the azimuth column
+  const rows = readings.map((r) => [r.n, r.V, r.phi.toFixed(1), r.azimuth, r.current.toFixed(2)].filter(keep).join(','));
+  return [READING_COLUMNS.filter(keep).join(','), ...rows].join('\n') + '\n';
 }

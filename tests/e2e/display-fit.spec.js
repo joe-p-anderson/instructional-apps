@@ -21,6 +21,7 @@ const TEXT_FLOOR = 12;
 
 const ACTIVITIES = [
   '/tools/diodes/activities/diodes-load-line.html',
+  '/tools/electron-diffraction/activities/electron-diffraction.html',
   '/tools/electrostatics/activities/conductor-properties.html',
   '/tools/fourier/activities/fourier-series.html',
   '/tools/oscilloscope/activities/phase-period-amplitude.html',

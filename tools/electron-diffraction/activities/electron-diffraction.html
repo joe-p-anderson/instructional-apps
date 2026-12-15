@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Electron diffraction</title>
+<link rel="stylesheet" href="../../../framework/v1/theme.css">
+</head>
+<body>
+<div id="app"></div>
+<!-- Made from the Activity page template (framework/v1/activity-file.js); the Activity is electron-diffraction.json. -->
+<script type="module">
+  import * as tool from '../electron-diffraction.js';
+  import { mountActivity } from '../../../framework/v1/activity-ui.js';
+
+  const app = document.getElementById('app');
+  const response = await fetch('./electron-diffraction.json');
+  if (!response.ok) {
+    app.textContent = `This Activity could not be loaded (${response.status}). Try reloading the page.`;
+    throw new Error(`Activity file: HTTP ${response.status}`);
+  }
+  const activity = await response.json();
+  window.activityHost = mountActivity(tool.default, activity, app, { conditionTypes: tool.conditionTypes });
+</script>
+</body>
+</html>

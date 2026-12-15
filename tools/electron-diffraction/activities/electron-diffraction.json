@@ -1,0 +1,139 @@
+{
+  "id": "electron-diffraction",
+  "version": 1,
+  "title": "Electron diffraction",
+  "course": "PHY 2300",
+  "tool": "electron-diffraction",
+  "notes": "Activity \"Electron diffraction\" (PHY 2300), the station on the electron-diffraction Tool. Part 1, Davisson–Germer (about 12 minutes): explore the lobe, then λ two ways at 54 V, near 44 V and near 65 V. If a trial runs long, drop 44 V or 65 V first (spec). Parts 2 (Transmission) and 3 (TEM) follow in ticket 11.\n\nHow λ is judged: State expressions can't read the Log (ADR 0006), so each λ Task has the student leave the collector on the lobe and keys the two λ Questions on the live State, 0.215 * sin(rad(phi)) and 1.226 / sqrt(V), in nm, relTol 2 %. Its Condition checks V (54 ± 0.5 V; 44 and 65 ± 2 V), that φ is within 3° of the lobe, deg(asin(min(1, 1.226 / sqrt(V) / 0.215))), and, with the Tool's registered type ed-collector-reading, that the Log holds a Collector reading at that V and φ. The typed current is never judged. Every Task hides the Standalone-only Controls (azimuth, azimuthSweep, azimuthColumn); the layer waves start minimized because the Activity does not pass the wavesOpen Setup option.\n\nKeys are encoded (framework/v1/authoring/encode-keys.html, or encodeKey() from framework/v1/runner/keys.js); tests/unit/electron-diffraction/activity.test.js checks them against the engine's lobe angles. History sources: R. K. Gehrenbeck, Physics Today 31(1), 34 (1978); G. P. Thomson and A. Reid, Nature 119, 890 (1927); nobelprize.org.",
+  "parts": [
+    {
+      "id": "davisson-germer",
+      "title": "Part 1: Davisson–Germer",
+      "mode": "davisson-germer",
+      "setup": {
+        "V": 28,
+        "phi": 60,
+        "azimuth": 0,
+        "sweepFrom": 20,
+        "sweepTo": 90
+      },
+      "notes": "The crystal stays at the preset azimuth (0), where the lobe is strongest near 54 V; the azimuth Controls and the readings' azimuth column are hidden throughout. The explore Task is recorded, not judged.",
+      "tasks": [
+        {
+          "id": "explore",
+          "title": "Find the lobe",
+          "prompt": "Davisson and Germer were scattering electrons off nickel at Western Electric when, on 5 February 1925, a cracked trap let air into their tube and oxidized the nickel. They cleaned it by heating it for a long time in vacuum and hydrogen, which turned it into about ten large crystals; by mid-May, sharp peaks they had never seen before appeared in the scattered electrons. Here the target is one nickel crystal, as in their later tube.<br><br>The gun starts at 28&#8239;V. Press <b>Sweep</b> and watch the needle as the collector swings from 20° to 90°. Then raise <i>V</i> past about 32&#8239;V and sweep again, at two or three voltages up to about 70&#8239;V. Where the needle peaks, electrons leave the crystal in a lobe.",
+          "hide": [
+            "azimuth",
+            "azimuthSweep",
+            "azimuthColumn"
+          ],
+          "questions": [
+            {
+              "id": "angle",
+              "kind": "text",
+              "prompt": "Is there a lobe below about 32&#8239;V? Above it, what happens to the lobe's angle as <i>V</i> rises?"
+            }
+          ],
+          "points": 0
+        },
+        {
+          "id": "lambda-54",
+          "title": "λ at 54 V",
+          "prompt": "Set <i>V</i> to 54&#8239;V. Press <b>Sweep</b> and note where the needle peaks. Narrow the stops to a few degrees either side of it and sweep again, then step <i>φ</i> by hand until the needle meets the black maximum pointer. Read the current from the needle, type it and press <b>Record</b>; the reading joins the Collector readings tab. Leave the collector there, and work out λ two ways: from the angle, as the wave from each row of atoms 0.215&#8239;nm apart adds in step when <i>D</i> sin <i>φ</i> = λ; and from the voltage, de Broglie's λ = <i>h</i>/<i>p</i> with <i>p</i> = √(2<i>meV</i>). Submit with the collector still on the lobe.",
+          "hide": [
+            "azimuth",
+            "azimuthSweep",
+            "azimuthColumn"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0M6D0hHAAQAFQAaVhpeUVUZVBwJRxpxamcMEkRRQwESWTpQQgYNUU9DWRlEM1YYXglHHQBBHwBbAQIDDQwCbWYmQUJXVUVETVZUVFgTE1FPQwhIA00VFhscTQMdTkNUVRsRXVdXFmFrclNBQkQZMF4NWREQTVNCQEhFBEYYWEcGHQlMThNHRw1aUhQAEWwgJjdMEgoSRQ4SDRVeTA8EEAEOHg0LC1QRGhdFAhtCDklZTEkHDQxOYSUwT0VEEAKkxw0ZVwAXCRZVDwlIAAkRQgFSFQsVS0kYVUACBxwVRWN-cEVUHVNeChtIFUVPEUwBEAAIRAoCVhgv",
+          "questions": [
+            {
+              "id": "fromAngle",
+              "kind": "numeric",
+              "prompt": "λ from the angle, <i>D</i> sin <i>φ</i>, in nm (<i>D</i> = 0.215&#8239;nm):",
+              "answer": "enc1:HVVIDkFSQVtRRU9eHFFFXkUBGwtGBkEPTQlTSVpMR10",
+              "relTol": 0.02
+            },
+            {
+              "id": "fromVoltage",
+              "kind": "numeric",
+              "prompt": "λ from the voltage, <i>h</i>/√(2<i>meV</i>), in nm:",
+              "answer": "enc1:HVVIDkFSQVtRRE9eH1JFW0UBAxcaXHZCRwQ",
+              "relTol": 0.02
+            }
+          ],
+          "points": 2,
+          "hint": {
+            "after": 2,
+            "text": "Sweep, note where the needle peaks, then set the stops a few degrees either side of it and sweep again. Step φ by hand until the needle meets the black maximum pointer, Record there, and leave the collector where it is. For h/√(2meV), use V in volts and the electron's charge and mass: h/√(2me) comes to about 1.226&#8239;nm·V<sup>½</sup>."
+          }
+        },
+        {
+          "id": "lambda-44",
+          "title": "λ near 44 V",
+          "prompt": "Repeat near 44&#8239;V: find the lobe, step to the needle's peak, Record, and work out λ both ways with the collector left on the lobe. The lobe is weaker here, so narrow the stops and watch the maximum pointer closely.",
+          "hide": [
+            "azimuth",
+            "azimuthSweep",
+            "azimuthColumn"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0M6D0hHAAQAFQAaVhpfUVUZVBwJRxpzaHBUUUJXVBI7TBRUTEFbUUFVTO_VRUZFJFAYQg8CGBEYT0VRX0dQKS1wDBJEUUMBEllUC1tBBAsFE04XRgERAloTFgcaCAYMFxMRX0VUDnN2ZAAfEENAFAMFIBgATEFDW1NdGE1MXUcPXkcaG0xJX0oXAgcEF0ckMB5BUlVcE1xVWR5UAAAOHxkED1kLF1QKHFIRBhEABwobXgxTEgxUKS08AFFSX0QSVx60gQAMB1MBCQkNCgARAR4XQh1UUA4EEhldXx5HVDg0NwIKElVVSxRCGl1FABUcB0weSAUBHQsVUBgz",
+          "questions": [
+            {
+              "id": "fromAngle",
+              "kind": "numeric",
+              "prompt": "λ from the angle, <i>D</i> sin <i>φ</i>, in nm (<i>D</i> = 0.215&#8239;nm):",
+              "answer": "enc1:HVVIDkFSQVtRRU9eHFFFXkUBGwtGBkEPTQlTSVpMR10",
+              "relTol": 0.02
+            },
+            {
+              "id": "fromVoltage",
+              "kind": "numeric",
+              "prompt": "λ from the voltage, <i>h</i>/√(2<i>meV</i>), in nm:",
+              "answer": "enc1:HVVIDkFSQVtRRE9eH1JFW0UBAxcaXHZCRwQ",
+              "relTol": 0.02
+            }
+          ],
+          "points": 2,
+          "hint": {
+            "after": 2,
+            "text": "Sweep, note where the needle peaks, then set the stops a few degrees either side of it and sweep again. Step φ by hand until the needle meets the black maximum pointer, Record there, and leave the collector where it is. For h/√(2meV), use V in volts and the electron's charge and mass: h/√(2me) comes to about 1.226&#8239;nm·V<sup>½</sup>."
+          }
+        },
+        {
+          "id": "lambda-65",
+          "title": "λ near 65 V",
+          "prompt": "Repeat near 65&#8239;V. Do your two values of λ agree at all three voltages?<br><br>A month after Davisson and Germer's letter in <i>Nature</i> in 1927, G. P. Thomson and Andrew Reid at Aberdeen reported rings from fast electrons sent through a thin celluloid film (Part 2 does this). G. P.'s father, J. J. Thomson, had shown in 1897 that cathode rays are particles, electrons; the son shared the 1937 Nobel Prize with Davisson for showing that they diffract like waves.",
+          "hide": [
+            "azimuth",
+            "azimuthSweep",
+            "azimuthColumn"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0M6D0hHAAQAFQAaVhpdUFUZVBwJRxpzaHBUUUJXVBI7TBRUTEFbUUNUTO_VRUZFJFAYQg8CGBEYT0VRX0dQKS1wDBJEUUMBEllUC1tBBAsFE04XRgERAloTFgcaCAYMFxMRX0VUDnN2ZAAfEENAFAMFIBgATEFDW1NdGE1MXUcPXkcaG0xJX0oXAgcEF0ckMB5BUlVcE1xVWR5UAAAOHxkED1kLF1QKHFIRBhEABwobXgxTEgxUKS08AFFSX0QSVx60gQAMB1MBCQkNCgARAR4XQh1UUA4EEhldXx5HVDg0NwIKElVVSxRCGl1FABUcB0weSAUBHQsVUBgz",
+          "questions": [
+            {
+              "id": "fromAngle",
+              "kind": "numeric",
+              "prompt": "λ from the angle, <i>D</i> sin <i>φ</i>, in nm (<i>D</i> = 0.215&#8239;nm):",
+              "answer": "enc1:HVVIDkFSQVtRRU9eHFFFXkUBGwtGBkEPTQlTSVpMR10",
+              "relTol": 0.02
+            },
+            {
+              "id": "fromVoltage",
+              "kind": "numeric",
+              "prompt": "λ from the voltage, <i>h</i>/√(2<i>meV</i>), in nm:",
+              "answer": "enc1:HVVIDkFSQVtRRE9eH1JFW0UBAxcaXHZCRwQ",
+              "relTol": 0.02
+            }
+          ],
+          "points": 2,
+          "hint": {
+            "after": 2,
+            "text": "Sweep, note where the needle peaks, then set the stops a few degrees either side of it and sweep again. Step φ by hand until the needle meets the black maximum pointer, Record there, and leave the collector where it is. For h/√(2meV), use V in volts and the electron's charge and mass: h/√(2me) comes to about 1.226&#8239;nm·V<sup>½</sup>."
+          }
+        }
+      ]
+    }
+  ]
+}
