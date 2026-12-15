@@ -5,8 +5,9 @@
   Question: how should the TEM Mode look and behave (ray diagram, aperture, screen, and the
   Standalone-only features) before it is built, and is the step from + (10) to + (11) obvious by eye?
   Every switch is in the dark bar above the frame and in the URL:
-    view=standalone|activity  scr=A|B  apc=A|B  off=A|B  res=A|B  nm=6|4|2.5  atoms=0|1  w=full|420
-  and the Tool's own settings: ap=0..3  screen=image|pattern  mag=high|low  x, y (mrad)  V  corr=0|1  panel=0|1
+    view=standalone|activity  apc=A|B  nm=6|4|2.5  w=full|420
+  and the Tool's own settings: r (mrad), th (degrees), R (mrad): the aperture's centre and radius
+    mag=high|low  atoms=0|1  V  corr=0|1  panel=0|1
 
   What is computed: each Flake's beam amplitudes come from summing over the two atoms of the honeycomb
   cell, F(hk) = sum of cos 2pi(hx + ky), origin at a hexagon centre, times carbon's electron scattering
@@ -54,12 +55,10 @@
 
   /* ── the Tool ── */
   .tem .fw-displays { container-type: size; container-name: tem; }
-  .tem-grid { flex: 1; min-height: 0; display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: minmax(0, 1fr); }
-  .tem-right { display: grid; gap: 10px; min-height: 0; min-width: 0; grid-template-rows: minmax(0, 1fr); }
-  .tem-right.with-panel { grid-template-rows: minmax(0, 1fr) auto; }
-  .tem-screens { display: grid; gap: 10px; min-height: 0; min-width: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .tem-grid { flex: 1; min-height: 0; display: grid; gap: 10px; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
   .tem .fw-display { display: flex; flex-direction: column; min-width: 0; position: relative; }
   .tem-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-height: 34px; padding: 3px 10px; border-bottom: 1px solid var(--fw-border); font-size: 14px; }
+  .tem-sub { color: var(--fw-text-dim); font-size: 13px; }
   .tem-foot { flex: none; min-height: 28px; padding: 4px 10px; border-top: 1px solid var(--fw-border); font-size: 13px; line-height: 1.4; color: var(--fw-text-dim); }
   .tem-foot b { color: var(--fw-text); }
   .tem-body { flex: 1; min-height: 0; position: relative; overflow: hidden; }
@@ -99,22 +98,18 @@
   .tem-res-ctl .fw-slider { margin-bottom: 8px; }
   .tem-res-ctl p { margin: 0 0 3px; line-height: 1.45; }
   .tem-res-ctl p b { color: var(--fw-blue); white-space: nowrap; }
-  .tem .tem-res.over { position: absolute; inset: 0; z-index: 3; }
-  .tem-ray { position: relative; min-height: 0; min-width: 0; display: flex; }
-  .tem-both .tem-screens { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
-  .tem-both.tem-grid { grid-template-columns: minmax(0, .75fr) minmax(0, 1.5fr); }
-  @container tem (max-width: 1000px) {
-    .tem-both .tem-screens { grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); }
-    .tem-both.tem-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  }
+  .tem-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  /* the resolution panel: minimizable, in the Ray diagram tab */
+  .tem-pane > .tem-body { min-height: 230px; }
+  .tem-res { flex: none; border-top: 1px solid var(--fw-border); }
+  .tem-res-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; width: 100%; min-height: 34px; padding: 4px 10px; border: 0; background: var(--fw-bg); font: inherit; font-size: 14px; color: var(--fw-text); text-align: left; cursor: pointer; }
+  .tem-res-bar:hover { color: var(--fw-blue); } .tem-res-bar:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: -3px; }
+  .tem-res-in[hidden] { display: none; }
   @container tem (max-width: 620px) {
-    .tem-grid, .tem-both.tem-grid { display: block; overflow-y: auto; }
-    .tem-right, .tem-right.with-panel, .tem-screens, .tem-both .tem-screens { display: block; }
-    .tem-ray { height: max(330px, calc(50cqh - 5px)); margin-bottom: 10px; }
-    .tem-screens > .fw-display { height: max(290px, calc(50cqh - 5px)); }
-    .tem-screens > .fw-display + .fw-display, .tem-res { margin-top: 10px; }
-    .tem-ray:has(.over) { height: 480px; }
-    .tem .tem-res.over { margin-top: 0; }
+    .tem-grid { display: block; overflow-y: auto; }
+    .tem-grid > .fw-display { height: max(350px, calc(50cqh - 5px)); }
+    .tem-grid > .fw-display + .fw-display { margin-top: 10px; }
+    .tem-pane { overflow-y: auto; }
   }
   @container tem (max-width: 460px) {
     .tem-res-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(190px, 1fr) auto; }
@@ -127,20 +122,19 @@
   <div class="proto-banner">PROTOTYPE · throwaway · TEM Mode mockup (ticket 03) · rough physics · not the real Tool</div>
   <div class="proto-row">
     <details id="switches"><summary>Variants to compare</summary><div class="proto-bar" id="bar"></div></details>
-    <details id="judge"><summary>To judge</summary><div>
-      <h4>Open points (one switch each)</h4><ul>
-        <li><b>Screen:</b> one screen that toggles, or image and pattern side by side?</li>
-        <li><b>Aperture:</b> pick from three sizes, or drag the aperture's edge (yellow handle)?</li>
-        <li><b>Off-centre aperture:</b> drag it on the pattern, or x and y Controls? With the toggling screen, the image is out of sight while you drag on the pattern.</li>
-        <li><b>Resolution panel:</b> below the image, or over the ray diagram? Either way it has its own on/off Control, so an Activity can hide it.</li></ul>
-      <h4>Also to judge</h4><ul>
-        <li><b>Is + (10) to + (11) obvious by eye?</b> Switch between them at each image width. If not, the core step needs a larger magnification. Try it "As in the Activity", where the Tasks column makes the image smaller, and from the back of the room.</li>
-        <li><b>Will students take the bright dots in + (10) for atoms?</b> They are the empty hexagon centres. The atoms are dark. In + (11) a faint grey dot remains at each centre, left over from using so few beams.</li></ul>
-      <h4>Added by the mockup, please rule on these</h4><ul>
-        <li>A fourth, <b>small opening</b> (Standalone only). The "central beam only" opening is wide enough to catch two beams when moved, so it is too wide to pick out a few Flakes in dark field.</li>
-        <li>Two shortcut buttons for the two off-centre settings worth seeing.</li>
-        <li>The aperture's position is in mrad, the same kind of angle as the resolution panel's <i>α</i>.</li></ul>
-      <h4>Check</h4><ul><li>"Mark atoms" rings the true atom positions. They should sit on the dark parts of the image, because the film absorbs.</li>
+    <details id="judge"><summary>Verdict</summary><div>
+      <h4>Decided</h4><ul>
+        <li><b>Aperture in the Activity:</b> the three preset sizes only, with no dragging (switch B shows the edge handle for comparison).</li>
+        <li><b>Image width:</b> 2.5 nm, so the step from + (10) to + (11) is obvious.</li>
+        <li><b>Atoms:</b> a "Show atoms" switch, off at first. The bright dots in + (10) are the empty hexagon centres.</li>
+        <li><b>Pane label:</b> "Diffraction pattern, in the back focal plane".</li>
+        <li><b>Screen:</b> the diffraction pattern is always in view. The image and the ray diagram share the space beside it, in tabs.</li>
+        <li><b>Resolution panel:</b> kept, Standalone only, as a minimizable panel in the Ray diagram tab. The mockup starts it minimized.</li>
+        <li><b>Standalone aperture:</b> drag it on the pattern, or set its centre (<i>r</i>, <i>θ</i>) and its radius with three Controls.</li></ul>
+      <h4>Also kept</h4><ul>
+        <li>Shortcut buttons (Standalone only) for the three centred sizes and the two off-centre settings worth seeing.</li>
+        <li>The aperture's <i>r</i> and radius are in mrad, the same kind of angle as the resolution panel's <i>α</i>.</li></ul>
+      <h4>Check</h4><ul><li>"Show atoms" rings the true atom positions. They should sit on the dark parts of the image, because the film absorbs.</li>
       <li>Dashed yellow tags mark Standalone-only parts. They are for you, not for students. The Task text is a placeholder.</li></ul>
     </div></details>
   </div>
@@ -150,7 +144,7 @@
 <script type="module">
 import { createFrame, createTabs } from '../../framework/v1/tool-host.js';
 import { controlsBar } from '../../framework/v1/controls-bar.js';
-import { h, section, slider, toggle, handle } from '../../framework/v1/ui-kit.js';
+import { h, section, slider, toggle, handle, displayTabs } from '../../framework/v1/ui-kit.js';
 import { createControl } from '../../framework/v1/control.js';
 import { fixed, sig } from '../../framework/v1/format.js';
 
@@ -196,33 +190,30 @@ FLAKES.forEach((f, i) => {
   f.beams = BEAMS.map((b) => { const [x, y] = rot(b.x, b.y, f.theta); return { x, y, order: b.order, amp: b.amp * f.t }; });
 });
 
-// Aperture radii in 1/nm. (10) is at 4.69, (11) at 8.13, (20) at 9.39.
-const SIZES = [
-  { id: 0, name: 'Central beam only', r: 2.55 }, { id: 1, name: '+ (10)', r: 6.4 }, { id: 2, name: '+ (11)', r: 8.76 },
-  { id: 3, name: 'Small opening', r: 0.6, extra: true }];
+// The Activity's centred sizes: aperture radii in mrad. (10) is at 11.8, (11) at 20.4, (20) at 23.5.
+const SIZES = [{ id: 0, name: 'Central beam only', R: 6.4 }, { id: 1, name: '+ (10)', R: 16 }, { id: 2, name: '+ (11)', R: 22 }];
+const R_MIN = 0.5, R_MAX = 25;                           // limits of the radius, and of the centre's r (from 0)
+const nearestSize = (R) => SIZES.reduce((a, b) => (Math.abs(b.R - R) < Math.abs(a.R - R) ? b : a));
 
 // ================= switches and state =================
 const SW = [
   ['view', 'Show', { standalone: 'Standalone', activity: 'As in the Activity' }],
-  ['scr', 'Screen', { A: 'A: toggle Image / Diffraction', B: 'B: both always visible' }],
-  ['apc', 'Aperture', { A: 'A: three-way choice', B: 'B: drag its edge, snapping' }],
-  ['off', 'Off-centre aperture', { A: 'A: drag it on the pattern', B: 'B: x and y Controls' }],
-  ['res', 'Resolution panel', { A: 'A: below the image', B: 'B: over the ray diagram' }],
+  ['apc', 'Aperture', { A: 'A: no edge handle', B: 'B: drag its edge' }],
   ['nm', 'Image width', { 6: '6 nm (low)', 4: '4 nm (medium)', 2.5: '2.5 nm (high)' }],
-  ['atoms', 'Mark atoms', { 0: 'off', 1: 'on (check)' }],
   ['w', 'Frame', { full: 'full width', 420: 'narrow, 420 px' }]];
-const DEF = { view: 'standalone', scr: 'A', apc: 'A', off: 'A', res: 'A', nm: '4', atoms: '0', w: 'full',
-  ap: '1', screen: 'image', mag: 'high', x: '0', y: '0', V: '200', corr: '0', panel: '1' };
+const DEF = { view: 'standalone', apc: 'A', nm: '2.5', atoms: '0', w: 'full',
+  r: '0', th: '0', R: '16', mag: 'high', V: '200', corr: '0', panel: '0' };
 const query = new URLSearchParams(location.search);
 const p = Object.fromEntries(Object.keys(DEF).map((k) => [k, query.get(k) ?? DEF[k]]));
 for (const [k, , o] of SW) if (!(p[k] in o)) p[k] = DEF[k];
 const num = (k, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(+p[k]) ? +p[k] : +DEF[k]));
-const st = { ap: Math.round(num('ap', 0, 3)), screen: p.screen === 'pattern' ? 'pattern' : 'image', mag: p.mag === 'low' ? 'low' : 'high',
-  x: num('x', -25, 25), y: num('y', -25, 25), V: num('V', 1, 300), corr: p.corr === '1', panel: p.panel === '1' };
+// The aperture: centre (r, th) and radius R, in mrad and degrees. Dragging and the Controls all write these.
+const st = { r: num('r', 0, R_MAX), th: num('th', 0, 360), R: num('R', R_MIN, R_MAX), mag: p.mag === 'low' ? 'low' : 'high',
+  V: num('V', 1, 300), corr: p.corr === '1', atoms: p.atoms === '1', panel: p.panel === '1' };
 const solo = () => p.view === 'standalone';
 
 function saveURL() {
-  const all = { ...p, ap: st.ap, screen: st.screen, mag: st.mag, x: +st.x.toFixed(2), y: +st.y.toFixed(2), V: st.V, corr: +st.corr, panel: +st.panel };
+  const all = { ...p, r: +st.r.toFixed(2), th: +st.th.toFixed(1), R: +st.R.toFixed(2), mag: st.mag, V: st.V, corr: +st.corr, atoms: +st.atoms, panel: +st.panel };
   const u = new URLSearchParams();
   for (const k in DEF) if (String(all[k]) !== DEF[k]) u.set(k, all[k]);
   const s = u.toString();
@@ -239,13 +230,15 @@ $('#bar').append(...SW.map(([k, label, opts]) => {
 }));
 
 // ================= what passes the aperture =================
-const centre = () => [st.x / MRAD, st.y / MRAD];
-const inside = (b) => { const [cx, cy] = centre(); return Math.hypot(b.x - cx, b.y - cy) < SIZES[st.ap].r; };
+const centreXY = () => ({ x: st.r * Math.cos(st.th * deg), y: st.r * Math.sin(st.th * deg) });   // mrad
+const centre = () => { const { x, y } = centreXY(); return [x / MRAD, y / MRAD]; };               // 1/nm
+const radius = () => st.R / MRAD;                                                               // 1/nm
+const inside = (b) => { const [cx, cy] = centre(); return Math.hypot(b.x - cx, b.y - cy) < radius(); };
 let aspect = 1;                                          // the image's height / width, so only Flakes in view count
 const shownFlakes = () => (st.mag === 'high' ? FLAKES.slice(0, 2) : FLAKES.filter((f) => Math.abs(f.cx) < LOW_NM / 2 && Math.abs(f.cy) < aspect * LOW_NM / 2));
 const admitted = (f) => f.beams.filter(inside);
 const central = () => inside({ x: 0, y: 0 });
-const isCentred = () => Math.hypot(st.x, st.y) < 0.25;
+const isCentred = () => st.r < 0.25;
 
 function passText() {
   const bits = central() ? ['central'] : [];
@@ -300,7 +293,7 @@ function drawImage(cv) {
     }
   }
   ctx.putImageData(im, 0, 0);
-  if (high && p.atoms === '1') {
+  if (high && st.atoms) {
     ctx.strokeStyle = '#ffb000'; ctx.lineWidth = 1.5 * dpr;
     fl.forEach((f, k) => { for (let a = -30; a <= 30; a++) for (let b = -30; b <= 30; b++) for (const [u, v] of ATOMS) {
       const [rx, ry] = rot(A * (a + u + (b + v) / 2), A * (b + v) * Math.sqrt(3) / 2, f.theta), x = rx + f.off[0], y = ry + f.off[1];
@@ -320,7 +313,7 @@ function drawImage(cv) {
 window.probe = () => {
   const at = (u, v) => {
     const x = A * (u + v / 2), y = A * v * Math.sqrt(3) / 2;
-    return +(BEAMS.filter((b) => ORDERS[b.order] < SIZES[st.ap].r).reduce((s, b) => s + b.amp * Math.cos(2 * Math.PI * (b.x * x + b.y * y)), 1) ** 2).toFixed(3);
+    return +(BEAMS.filter((b) => ORDERS[b.order] < radius()).reduce((s, b) => s + b.amp * Math.cos(2 * Math.PI * (b.x * x + b.y * y)), 1) ** 2).toFixed(3);
   };
   return { atomA: at(1 / 3, 1 / 3), atomB: at(2 / 3, 2 / 3), hexagon: at(0, 0), bond: at(1 / 2, 1 / 2), amps: BEAMS.map((b) => [b.order, +b.amp.toFixed(4)]) };
 };
@@ -331,12 +324,12 @@ const COLD = { c: '#9be89b', 10: '#86b8ff', 11: '#ffab5e', 20: '#b9b3a6' };
 const line = (x1, y1, x2, y2, c, w = 1.5, extra = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${extra}/>`;
 /** The opening on the slice drawn: the slice passes through the diffracted spot nearest the opening. */
 function slice() {
-  const [cx, cy] = centre(), r = SIZES[st.ap].r;
-  if (isCentred()) return { c: 0, half: r };
+  const [cx, cy] = centre(), r = radius();
+  if (isCentred()) return { c: 0, half: r, off: 0 };
   let best = null, bd = 1e9;
   for (const f of shownFlakes()) for (const b of f.beams) { const e = Math.hypot(b.x - cx, b.y - cy); if (e < bd) { bd = e; best = b; } }
   const g = Math.hypot(best.x, best.y), ux = best.x / g, uy = best.y / g, along = cx * ux + cy * uy, off = Math.abs(cx * uy - cy * ux);
-  return { c: along * (ux < 0 ? -1 : 1), half: off < r ? Math.sqrt(r * r - off * off) : 0 };
+  return { c: along * (ux < 0 ? -1 : 1), half: off < r ? Math.sqrt(r * r - off * off) : 0, off };
 }
 let rayGeo = null;
 function drawRay(svg) {
@@ -371,6 +364,15 @@ function drawRay(svg) {
   // the aperture plate, and a blob where it stops a beam
   for (const [a, b] of hi > lo ? [[-hw, lo], [hi, hw]] : [[-hw, hw]]) if (b > a) s += `<rect x="${cx + a}" y="${yB - 4}" width="${b - a}" height="9" fill="#1A1008"/>`;
   for (const [X, c] of stopped) s += `<path data-stopped d="M${cx + X - 7} ${yB - 4}a7 7 0 0 1 14 0z" fill="${c}" stroke="#FAF8F2"/>`;
+  // The focal plane's scale in mrad: a place in that plane is an angle at the film.
+  const halo = 'style="font-size:12px;paint-order:stroke;stroke:#FAF8F2;stroke-width:4px"', px = k / MRAD;
+  for (const m of [-20, -10, 0, 10, 20]) s += line(cx + m * px, yB + 5, cx + m * px, yB + 11, '#1A1008', 1.2)
+    + `<text x="${cx + m * px}" y="${yB + 23}" text-anchor="middle" ${halo}>${m < 0 ? '−' : ''}${Math.abs(m)}</text>`;
+  s += `<text x="${cx + 20 * px + 14}" y="${yB + 23}" ${halo}>mrad</text>`;
+  // the same angle where a (10) beam leaves film point A
+  const th10 = Math.atan2(ORDERS[10] * k * 1.6, yL - yF), ra = 0.62 * (yL - yF), ax = cx - hob, ex = ax - ra * Math.sin(th10), ey = yF + ra * Math.cos(th10);
+  s += `<path d="M${ax} ${yF + ra}A${ra} ${ra} 0 0 1 ${ex} ${ey}" fill="none" stroke="#1A1008" stroke-width="1.5"/>` + line(lab - 14, ey, ex, ey, '#1A1008', 1, 'stroke-dasharray="2 3"');
+  s += `<text x="8" y="${ey - 4}" style="fill:${COL[10]}">(10) angle</text><text x="8" y="${ey + 12}" style="fill:${COL[10]}">${fixed(ORDERS[10] * MRAD, 1)}${NB}mrad</text>`;
   // film points A and B, and their inverted images
   const dot = (x, y, full) => `<circle cx="${x}" cy="${y}" r="3.5" fill="${full ? '#1A1008' : '#fff'}" stroke="#1A1008" stroke-width="1.5"/>`;
   const tag = (x, y, t) => `<text x="${x}" y="${y}" text-anchor="middle" font-weight="bold">${t}</text>`;
@@ -389,7 +391,7 @@ function drawPattern(svg) {
   const { width: W, height: H } = svg.getBoundingClientRect();
   if (W < 150 || H < 100) return;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  const k = Math.min(W, H) / 2 / 10.6, X = (x) => W / 2 + x * k, Y = (y) => H / 2 - y * k, [cx, cy] = centre(), r = SIZES[st.ap].r * k;
+  const k = Math.min(W, H) / 2 / 10.6, X = (x) => W / 2 + x * k, Y = (y) => H / 2 - y * k, [cx, cy] = centre(), r = radius() * k;
   patGeo = { W, H, k };
   const fl = shownFlakes(), low = st.mag === 'low';
   let s = '<defs>' + Object.entries(COLD).map(([o, c]) => `<radialGradient id="g${o}"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('') + `</defs><rect width="${W}" height="${H}" fill="#14171a"/>`;
@@ -456,42 +458,48 @@ function radios(id, name, opts, value, seg, on) {
 
 function build() {
   ro?.disconnect();
-  if (!solo()) Object.assign(st, { x: 0, y: 0, mag: 'high', ap: st.ap === 3 ? 0 : st.ap });
+  if (!solo()) Object.assign(st, { r: 0, th: 0, mag: 'high', R: nearestSize(st.R).R });
   $('#frame').className = p.w === '420' ? 'narrow' : '';
   const frame = createFrame($('#frame'), { title: 'Electron Diffraction', layout: 'side', tasks: !solo() });
   const tabs = createTabs(frame, [['dg', 'Davisson–Germer'], ['tr', 'Transmission'], ['tem', 'TEM'], ['ebsd', 'EBSD']].map(([id, title]) => ({ id, title })));
   for (const id of ['dg', 'tr', 'ebsd']) { tabs.buttons[id].disabled = true; tabs.buttons[id].title = 'Not in this mockup'; }
 
-  const sizes = SIZES.filter((z) => solo() || !z.extra);
-  const order = [3, 0, 1, 2].filter((i) => sizes.some((z) => z.id === i));   // by radius, for the edge handle
-  const setAp = (v) => { st.ap = +v; redraw(); };
-  const move = (x, y, ap = st.ap) => { st.x = x; st.y = y; st.ap = ap; redraw(); };
+  const aperture = (o) => { Object.assign(st, o); redraw(); };
+  const moveTo = (x, y) => {                              // a drag; at the very centre θ keeps its last value
+    const r = Math.hypot(x, y);
+    aperture(r < 0.05 ? { r: 0 } : { r: Math.min(R_MAX, r), th: (Math.atan2(y, x) / deg + 360) % 360 });
+  };
 
   // Controls
-  const apRadio = radios('aperture', 'Aperture', sizes.map((z) => ({ value: z.id, label: z.name, tag: z.extra ? 'Standalone only' : '' })), st.ap, false, setAp);
-  const apNow = h('div', { class: 'fw-metric' });
   const controls = h('div', { class: 'fw-controls' });
-  controls.append(p.apc === 'A' ? section('Aperture', apRadio.el)
-    : section('Aperture', apNow, h('div', { class: 'fw-hint' }, 'Drag the aperture’s edge, or select it and use the arrow keys.')));
-  controls.append(section('Microscope', h('div', { class: 'fw-metric', html: `<i class="q">V</i> = <span class="fw-metric-value">200${NB}kV</span>, fixed` })));
-  let xs = null, ys = null, magR = null;
+  const apSliders = {};
+  let apRadio = null;
+  const apNow = h('div', { class: 'fw-metric' });
   if (solo()) {
-    const pos = section('Position');
-    if (p.off === 'B') {
-      const axis = (id, name, on) => slider({ id, name, unit: 'mrad', min: -25, max: 25, step: 0.1, value: name === 'x' ? st.x : st.y, reset: 0, decimals: 1, onChange: on });
-      xs = axis('apertureX', 'x', (v) => { if (Math.abs(v - st.x) > 0.04) move(v, st.y); });
-      ys = axis('apertureY', 'y', (v) => { if (Math.abs(v - st.y) > 0.04) move(st.x, v); });
-      pos.append(xs.el, ys.el);
-    } else pos.append(h('div', { class: 'fw-hint' }, 'Drag the aperture on the diffraction pattern, or select it and use the arrow keys.'));
-    const polar = (g, a) => [g * MRAD * Math.cos(a * deg), g * MRAD * Math.sin(a * deg)];
-    const btn = (t, fn) => h('button', { type: 'button', class: 'fw-button', onclick: fn }, t);
-    pos.append(btn('Central + one (10) beam', () => move(...polar(2.4, 2), 0)), btn('One (10) beam only', () => move(...polar(ORDERS[10], 8), 3)),
-      btn('Back to centre', () => move(0, 0)));
+    const ctl = (key, o) => { apSliders[key] = slider({ ...o, value: st[key], onChange: (v) => { if (v !== st[key]) aperture({ [key]: v }); } }); return apSliders[key].el; };
+    const btn = (t, o) => h('button', { type: 'button', class: 'fw-button', onclick: () => aperture(o) }, t);
+    const presets = section('Preset apertures', ...SIZES.map((z) => btn(z.name, { r: 0, R: z.R })),
+      btn('Central + one (10) beam', { r: 6, th: 2, R: 6.4 }), btn('One (10) beam only', { r: ORDERS[10] * MRAD, th: 8, R: 1.5 }));
+    const manual = section('Manual aperture control',
+      ctl('r', { id: 'apertureR', name: 'Centre r', label: 'Centre <i class="q">r</i>', unit: 'mrad', min: 0, max: R_MAX, step: 0.1, reset: 0, decimals: 1 }),
+      ctl('th', { id: 'apertureTheta', name: 'Centre θ', label: 'Centre <i class="q">θ</i>', unit: '°', min: 0, max: 360, step: 1, reset: 0, decimals: 0 }),
+      ctl('R', { id: 'apertureRadius', name: 'Radius', unit: 'mrad', min: R_MIN, max: R_MAX, step: 0.1, reset: 16, decimals: 1 }),
+      h('div', { class: 'fw-hint' }, 'Or drag the aperture on the diffraction pattern.'));
+    for (const e of [presets, manual]) e.classList.add('tem-so');
+    controls.append(presets, manual);
+  } else if (p.apc === 'A') {
+    apRadio = radios('aperture', 'Aperture', SIZES.map((z) => ({ value: z.id, label: z.name })), nearestSize(st.R).id, false, (v) => aperture({ R: SIZES[v].R }));
+    controls.append(section('Preset apertures', apRadio.el));
+  } else controls.append(section('Aperture', apNow, h('div', { class: 'fw-hint' }, 'Drag the aperture’s edge, or select it and use the arrow keys.')));
+  const atoms = toggle({ id: 'showAtoms', name: 'Show atoms', value: st.atoms, onChange: (v) => { st.atoms = v; redraw(); } }).el;
+  controls.append(section('Image', atoms));
+  controls.append(section('Microscope', h('div', { class: 'fw-metric', html: `<i class="q">V</i> = <span class="fw-metric-value">200${NB}kV</span>, fixed` })));
+  let magR = null;
+  if (solo()) {
     magR = radios('magnification', 'Magnification', [{ value: 'high', label: 'High: the lattice' }, { value: 'low', label: 'Low: many Flakes' }], st.mag, false, (v) => { st.mag = v; redraw(); });
     const mag = section('Magnification', magR.el);
-    const rp = section('Resolution', toggle({ id: 'resolutionPanel', name: 'Resolution panel', value: st.panel, onChange: (v) => { st.panel = v; build(); } }).el);
-    for (const e of [pos, mag, rp]) e.classList.add('tem-so');
-    controls.append(pos, mag, rp);
+    mag.classList.add('tem-so');
+    controls.append(mag);
   }
   controls.append(section('About the model', h('div', { class: 'fw-hint', style: 'margin-top:0' }, 'The lens is ideal. The graphite is treated as absorbing electrons. Real graphite absorbs few, and would show much less contrast.')));
 
@@ -500,7 +508,6 @@ function build() {
   const [rayBody, raySvg] = svgBody('Ray diagram');
   const pass = h('div', { class: 'tem-foot' });
   const key = h('span', { class: 'tem-key', html: [['c', 'central'], ['10', '(10)'], ['11', '(11)']].map(([o, t]) => `<span><i style="background:${COL[o]}"></i>${t}</span>`).join('') });
-  const ray = h('div', { class: 'tem-ray' }, h('div', { class: 'fw-display' }, h('div', { class: 'tem-head' }, h('b', {}, 'Ray diagram'), key), rayBody, pass));
 
   // Screen
   const cv = h('canvas', { role: 'img', 'aria-label': 'Image' });
@@ -510,47 +517,46 @@ function build() {
   const [patBody, patSvg] = svgBody('Diffraction pattern');
   patBody.classList.add('tem-dark');
   const patFoot = h('div', { class: 'tem-foot' });
-  const both = p.scr === 'B';
-  const scrR = radios('screen', 'Screen', [{ value: 'image', label: 'Image' }, { value: 'pattern', label: 'Diffraction pattern' }], st.screen, true, (v) => { st.screen = v; redraw(); });
   const display = (head, ...body) => h('div', { class: 'fw-display' }, h('div', { class: 'tem-head' }, ...head), ...body);
-  const screens = h('div', { class: 'tem-screens' }, both
-    ? [display([h('b', {}, 'Image')], imgBody, imgFoot), display([h('b', {}, 'Diffraction pattern')], patBody, patFoot)]
-    : display([h('b', {}, 'Screen'), scrR.el], imgBody, imgFoot, patBody, patFoot));
+  const rayPane = h('div', { class: 'tem-pane' }, h('div', { class: 'tem-head' }, key), rayBody, pass);
+  const tabsEl = displayTabs({ name: 'Image or ray diagram', panes: [
+    { id: 'image', label: 'Image', el: h('div', { class: 'tem-pane' }, imgBody, imgFoot) }, { id: 'ray', label: 'Ray diagram', el: rayPane }] }).el;
 
   // Handles
   let open = null;
-  if (solo() && p.off === 'A') {
+  if (solo()) {
     let grab = [0, 0];
     const scr = ({ x, y }) => { if (!patGeo) return null; const r = patBody.getBoundingClientRect(); return { x: r.left + patGeo.W / 2 + x / MRAD * patGeo.k, y: r.top + patGeo.H / 2 - y / MRAD * patGeo.k }; };
     const ax = { unit: 'mrad', min: -25, max: 25, step: 0.5, coarse: 2.5, decimals: 1 };
-    open = handle({ id: 'aperturePosition', name: 'Aperture position', x: { ...ax, name: 'x' }, y: { ...ax, name: 'y' }, value: { x: st.x, y: st.y }, toScreen: scr,
+    open = handle({ id: 'aperturePosition', name: 'Aperture position', x: { ...ax, name: 'x' }, y: { ...ax, name: 'y' }, value: centreXY(), toScreen: scr,
       fromScreen: (x, y) => { const r = patBody.getBoundingClientRect(); return { x: (x - grab[0] - r.left - patGeo.W / 2) / patGeo.k * MRAD, y: -(y - grab[1] - r.top - patGeo.H / 2) / patGeo.k * MRAD }; },
-      onChange: (v) => move(v.x, v.y) });
+      onChange: (v) => moveTo(v.x, v.y) });
     open.el.classList.add('tem-open');
-    open.el.addEventListener('pointerdown', (e) => { const s = scr(st); grab = [e.clientX - s.x, e.clientY - s.y]; }, true);
+    open.el.addEventListener('pointerdown', (e) => { const s = scr(centreXY()); grab = [e.clientX - s.x, e.clientY - s.y]; }, true);
     patBody.append(h('div', { class: 'fw-handle-layer' }, open.el));
   }
-  const edges = [];
+  const edges = [], edgeValue = () => (solo() ? st.R : nearestSize(st.R).id);
   if (p.apc === 'B') {
-    const mk = (id, body, geo, at, radius) => {
-      const e = handle({ id, name: 'Aperture size', min: 0, max: order.length - 1, step: 1, coarse: 1, value: order.indexOf(st.ap), format: (v) => SIZES[order[v]].name,
+    // Standalone: any radius, in mrad. Activity: snaps to the three sizes.
+    const range = solo() ? { name: 'Aperture radius', unit: 'mrad', min: R_MIN, max: R_MAX, step: 0.1, coarse: 1, decimals: 1 }
+      : { name: 'Aperture size', min: 0, max: SIZES.length - 1, step: 1, coarse: 1, format: (v) => SIZES[v].name };
+    const mk = (id, body, geo, at, radiusAt) => {
+      const e = handle({ id, ...range, value: edgeValue(),
         toScreen: () => { const g = geo(); if (!g) return null; const r = body.getBoundingClientRect(), [x, y] = at(g); return { x: r.left + x, y: r.top + y }; },
-        fromScreen: (x, y) => { const r = body.getBoundingClientRect(), R = radius(geo(), x - r.left, y - r.top); let n = 0;
-          order.forEach((z, i) => { if (Math.abs(SIZES[z].r - R) < Math.abs(SIZES[order[n]].r - R)) n = i; }); return n; },
-        onChange: (v) => { if (order[v] !== st.ap) setAp(order[v]); } });
+        fromScreen: (x, y) => { const r = body.getBoundingClientRect(), R = radiusAt(geo(), x - r.left, y - r.top) * MRAD; return solo() ? R : nearestSize(R).id; },
+        onChange: (v) => { const R = solo() ? v : SIZES[v].R; if (R !== st.R) aperture({ R }); } });
       e.el.classList.add('tem-edge');
       body.append(h('div', { class: 'fw-handle-layer' }, e.el));
       edges.push(e);
     };
-    mk('edge-ray', rayBody, () => rayGeo, (g) => [g.cx + g.hi, g.yB + 1], (g, x) => Math.abs((x - g.cx) / g.k - slice().c));
-    mk('edge-pattern', patBody, () => patGeo, (g) => [g.W / 2 + (centre()[0] + SIZES[st.ap].r * Math.cos(10 * deg)) * g.k, g.H / 2 - (centre()[1] - SIZES[st.ap].r * Math.sin(10 * deg)) * g.k],
+    mk('edge-ray', rayBody, () => rayGeo, (g) => [g.cx + g.hi, g.yB + 1], (g, x) => { const s = slice(); return Math.hypot((x - g.cx) / g.k - s.c, s.off); });
+    mk('edge-pattern', patBody, () => patGeo, (g) => [g.W / 2 + (centre()[0] + radius() * Math.cos(10 * deg)) * g.k, g.H / 2 - (centre()[1] - radius() * Math.sin(10 * deg)) * g.k],
       (g, x, y) => Math.hypot((x - g.W / 2) / g.k - centre()[0], (g.H / 2 - y) / g.k - centre()[1]));
   }
 
   // Resolution panel
-  const right = h('div', { class: 'tem-right' }, screens);
   let resSvg = null;
-  if (solo() && st.panel) {
+  if (solo()) {
     const [resBody, sv] = svgBody('Resolution against aperture angle');
     resSvg = sv;
     const ctl = h('div', { class: 'tem-res-ctl' },
@@ -558,39 +564,41 @@ function build() {
       toggle({ id: 'corrector', name: 'Aberration corrector', value: st.corr, onChange: (v) => { st.corr = v; redraw(); } }).el,
       h('p', { html: '<i class="q">λ</i> = <b id="lam-r"></b> relativistic' }), h('p', { html: '<i class="q">λ</i> = <b id="lam-n"></b> Newtonian' }),
       h('p', { html: 'Best: <b id="best" style="color:var(--fw-red)"></b> at <b id="best-a" style="color:var(--fw-red)"></b>' }));
-    const panel = display([h('b', {}, 'Resolution of a real lens'), h('span', { class: 'tem-tag' }, 'Standalone only'), h('span', { style: 'font-size:13px;color:var(--fw-text-dim)' }, 'Does not change the image.')],
-      h('div', { class: 'tem-res-in' }, resBody, ctl));
-    panel.classList.add('tem-res');
-    if (p.res === 'B') { panel.classList.add('over'); ray.append(panel); } else { right.append(panel); right.classList.add('with-panel'); }
+    const body = h('div', { class: 'tem-res-in', id: 'res-body' }, resBody, ctl), mark = h('span', { 'aria-hidden': 'true' });
+    const bar = h('button', { type: 'button', class: 'tem-res-bar', 'aria-controls': 'res-body', onclick: () => { st.panel = !st.panel; show(); redraw(); } },
+      mark, h('b', {}, 'Resolution of a real lens'), h('span', { class: 'tem-tag' }, 'Standalone only'), h('span', { style: 'font-size:13px;color:var(--fw-text-dim)' }, 'Does not change the image.'));
+    const show = () => { body.hidden = !st.panel; mark.textContent = st.panel ? '▾' : '▸'; bar.title = st.panel ? 'Minimize' : 'Open'; bar.setAttribute('aria-expanded', String(st.panel)); };
+    show();
+    rayPane.append(h('div', { class: 'tem-res' }, bar, body));
   }
 
-  const grid = h('div', { class: `tem-grid ${both ? 'tem-both' : ''}` }, ray, right);
+  const grid = h('div', { class: 'tem-grid' }, h('div', { class: 'fw-display' }, tabsEl), display([h('span', {}, h('b', {}, 'Diffraction pattern'), h('span', { class: 'tem-sub' }, ' in the back focal plane'))], patBody, patFoot));
   tabs.panels.tem.append(h('div', { class: 'fw-tool tem' }, controls, h('div', { class: 'fw-displays' }, grid)));
   if (!solo()) tabs.panels.tem.append(tasksStub());
   controlsBar(tabs.panels.tem);
   tabs.select('tem');
 
   redraw = () => {
-    const img = both || st.screen === 'image', pat = both || st.screen === 'pattern', high = st.mag === 'high';
-    for (const [e, on] of [[imgBody, img], [imgFoot, img], [patBody, pat], [patFoot, pat]]) e.style.display = on ? '' : 'none';
+    const high = st.mag === 'high';
+    $('input', atoms).disabled = !high;                   // no atoms to ring at low magnification
+    atoms.style.opacity = high ? '' : '.5';
     f1.textContent = high ? 'Flake 1' : ''; f2.textContent = high ? 'Flake 2' : '';
-    patFoot.textContent = high ? 'Yellow circle: the aperture. 1 and 2: each Flake’s (10) spots.' : 'Yellow circle: the aperture. Spots from all the Flakes in view.';
-    const view = (img ? imgBody : patBody).getBoundingClientRect();
+    patFoot.textContent = `Beams that leave the film at the same angle meet at one spot here. Yellow circle: the aperture. ${high ? '1 and 2: each Flake’s (10) spots.' : 'Spots from all the Flakes in view.'}`;
+    const view = imgBody.getBoundingClientRect();
     if (view.width) aspect = view.height / view.width;
-    pass.replaceChildren('Through the aperture: ', h('b', {}, passText()), h('br'), 'Solid rays from A, dashed from B. Angles greatly exaggerated.');
-    apNow.innerHTML = `Size: <span class="fw-metric-value">${SIZES[st.ap].name}</span>`;
-    apRadio.mark(st.ap); magR?.mark(st.mag); scrR.mark(st.screen);
-    if (xs && Math.abs(xs.get() - st.x) > 0.04) xs.set(st.x);
-    if (ys && Math.abs(ys.get() - st.y) > 0.04) ys.set(st.y);
+    pass.replaceChildren('Through the aperture: ', h('b', {}, passText()), h('br'), `Solid rays from A, dashed from B. Angles greatly exaggerated: 10${NB}mrad is only 0.57°.`);
+    apNow.innerHTML = `Size: <span class="fw-metric-value">${nearestSize(st.R).name}</span>`;
+    apRadio?.mark(nearestSize(st.R).id); magR?.mark(st.mag);
+    for (const [k, s] of Object.entries(apSliders)) if (s.get() !== st[k]) s.set(st[k]);
     drawRay(raySvg);
-    if (img) drawImage(cv);
-    if (pat) drawPattern(patSvg);
+    drawImage(cv);
+    drawPattern(patSvg);
     if (resSvg) drawRes(resSvg);
-    for (const e of edges) e.update(order.indexOf(st.ap));
-    if (open && pat && patGeo) {
-      const d = Math.max(26, 2 * SIZES[st.ap].r * patGeo.k);
+    for (const e of edges) e.update(edgeValue());
+    if (open && patGeo) {
+      const d = Math.max(26, 2 * radius() * patGeo.k);
       Object.assign(open.el.style, { width: `${d}px`, height: `${d}px`, margin: `${-d / 2}px 0 0 ${-d / 2}px` });
-      open.update({ x: st.x, y: st.y });
+      open.update(centreXY());
     }
     saveURL();
   };
