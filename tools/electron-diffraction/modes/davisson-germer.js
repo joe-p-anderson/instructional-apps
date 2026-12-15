@@ -36,7 +36,9 @@
 //   already locked, e.g. by an Activity, stays locked after).
 //   In the Display: 'resetMax' (button Reset max on the meter); 'layerWaves' (the layer waves
 //     window, a Revealable layer: ../layers.js LAYERS); 'copy-csv' (Copy CSV, on the readings tab:
-//     the readings as ../readings.js readingsCsv text).
+//     the readings as ../readings.js readingsCsv text); 'azimuthColumn' (the readings table's
+//     azimuth column, and the CSV's: hidden, both leave it out. Standalone only, so an Activity
+//     hides it; the Log keeps each reading's azimuth).
 // Displays: one .fw-display with two Display tabs (framework displayTabs), Apparatus first:
 //   'apparatus': the drawing (../apparatus.js), with the needle meter (../meter.js) and the layer
 //     waves window (../waves.js) in its empty left when the pane is at least 700 px wide, else as
@@ -239,7 +241,10 @@ export function mount(container, setup = {}) {
   } });
   const csvStatus = h('span', { class: 'ed-csv-status', role: 'status' });
   const copyCsv = button({ id: 'copy-csv', name: 'Copy CSV', title: 'Copy the Collector readings, to paste into a spreadsheet',
-    onClick: () => copyText(readingsCsv(readings), csvStatus) });
+    onClick: () => copyText(readingsCsv(readings, { azimuth: !azimuthColumn.isHidden() }), csvStatus) });
+  const azimuthColumn = createControl({ id: 'azimuthColumn', label: 'Azimuth column',
+    get: () => !azimuthColumn.isHidden(), set: (v) => (v ? azimuthColumn.show() : azimuthColumn.hide()),
+    onHide: (hidden) => table.showAzimuth(!hidden) });
   const readingsLabel = () => ['Collector readings',
     h('span', { class: 'ed-badge', 'data-new': unseen > 0 ? 'true' : null }, String(readings.length))];
   const tabs = displayTabs({ name: 'Apparatus or Collector readings', panes: [
@@ -398,7 +403,7 @@ export function mount(container, setup = {}) {
 
   return {
     state: { snapshot: getState, describe: () => structuredClone(STATE_INFO), onChange: (fn) => changes.on(fn) },
-    controls: controlRegistry([V, phi, sweepFrom, sweepTo, sweep, record, azimuth, azimuthSweep, resetMax, layerWavesCtl, copyCsv]),
+    controls: controlRegistry([V, phi, sweepFrom, sweepTo, sweep, record, azimuth, azimuthSweep, resetMax, layerWavesCtl, copyCsv, azimuthColumn]),
     displays: [{ id: 'apparatus', label: 'Davisson–Germer apparatus', snapshot: () => svgSnapshot(svg, draw, paper)() }],
     log: {
       entries: () => readings.map((r) => ({ ...r })),
