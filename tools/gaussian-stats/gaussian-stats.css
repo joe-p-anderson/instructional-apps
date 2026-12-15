@@ -63,3 +63,25 @@
 .gs-tool .gs-swatch-gauss { border-top: 3px dashed var(--fw-plot-trace-2); height: 0; margin-top: 6px; }
 .gs-tool .gs-swatch-mark { background: var(--fw-plot-trace-3); width: 10px; height: 10px; border-radius: 50%; margin: 0 6px; }
 .gs-tool .gs-clt-readouts { display: flex; flex-wrap: wrap; justify-content: space-around; }
+
+/* Tests Mode (ticket 08): the timings and g's number line on the left, the standard Gaussian on
+   the right; stacked on a narrow Display. The readouts sit below. */
+.gs-tool .gs-tests-stage {
+  flex: 1; min-height: 0; display: grid; gap: 10px;
+  grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+}
+.gs-tool .gs-tests-stage > [data-display="gaussian"] { grid-column: 2; grid-row: 1 / span 2; }
+.gs-tool .gs-tests-stage > .fw-display { min-width: 0; min-height: 0; }
+@container (max-width: 759px) {
+  .gs-tool .gs-tests-stage { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr 1.3fr; }
+  .gs-tool .gs-tests-stage > [data-display="gaussian"] { grid-column: 1; grid-row: 3; }
+}
+.gs-tool .gs-test-readouts { padding-top: 6px; display: flex; flex-direction: column; gap: 2px; }
+.gs-tool .gs-test-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
+.gs-tool .gs-disagreement { font-size: 1.25em; font-weight: bold; }
+.gs-tool .gs-decision { font-weight: bold; }
+.gs-tool .gs-decision[data-reject="1"] { color: var(--fw-red); }
+.gs-tool .gs-test-values { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.gs-tool .gs-test-readouts .fw-metric { line-height: 1.5; white-space: nowrap; }
+.gs-tool .gs-formula { color: var(--fw-text-dim); line-height: 1.5; }
+.gs-tool .gs-test-readouts :is(sub, sup) { font-size: 13px; } /* the Display text floor */
