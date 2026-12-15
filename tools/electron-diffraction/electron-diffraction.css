@@ -7,6 +7,12 @@
 .ed-stops .fw-number { width: 52px; }
 .ed-tool .ed-wide { width: 100%; margin-bottom: 8px; padding: 6px 4px; letter-spacing: .02em; }
 .ed-given { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
+.ed-record-row { display: grid; grid-template-columns: auto 64px 1fr; gap: 8px; align-items: center; font-size: 14px; }
+.ed-record-row .fw-number { width: 100%; }
+.ed-tool .ed-record { padding: 6px 4px; letter-spacing: .02em; background: var(--fw-blue); color: #fff; }
+.ed-tool .ed-record:hover:not(:disabled) { background: var(--fw-blue-dk); }
+.ed-tool .ed-record:disabled { background: var(--fw-border); color: var(--fw-text-dim); }
+.ed-tool .fw-section .ed-status { min-height: 2.8em; margin: 6px 0 0; font-size: 13px; }
 
 /* ── Davisson–Germer apparatus pane: drawing, meter and layer waves ── */
 .ed-main { display: flex; flex-direction: column; }
@@ -48,3 +54,22 @@
 .ed-pane[data-place="strip"] .ed-waves { flex: none; border-width: 1.5px 0 0; }
 .ed-pane[data-place="strip"] .ed-waves-body { height: clamp(200px, calc(100cqh - 400px), 260px); }
 .ed-pane[data-place="strip"] .ed-stage { min-height: 160px; }
+
+/* ── Davisson–Germer readings tab: the Collector readings table and Copy CSV ── */
+.ed-tool .ed-badge { display: inline-block; min-width: 1.5em; margin-left: 6px; padding: 0 5px; border: 1px solid var(--fw-border-dk);
+  border-radius: 9px; font-size: 13px; font-weight: normal; text-align: center; color: var(--fw-text-dim); }
+.ed-tool .ed-badge[data-new="true"] { background: var(--fw-green); border-color: var(--fw-green); color: #fff; }
+.ed-log-pane { flex: 1; min-height: 0; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 12px; font-size: 14px; background: var(--fw-paper); }
+.ed-log-wrap { flex: 0 1 auto; min-height: 0; overflow: auto; max-width: 600px; border: 1px solid var(--fw-border); background: var(--fw-bg); }
+.ed-log { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ed-log th, .ed-log td { padding: 3px 10px; text-align: right; border-bottom: 1px solid var(--fw-border); }
+.ed-log th { position: sticky; top: 0; background: var(--fw-surface); color: var(--fw-text-dim); font-weight: 600; }
+.ed-log tr.ed-empty td { text-align: left; color: var(--fw-text-dim); white-space: normal; }
+.ed-delete { border: 0; background: none; padding: 2px 6px; font: inherit; font-size: 16px; line-height: 1; color: var(--fw-text-dim); cursor: pointer; }
+.ed-delete:hover { color: var(--fw-red); }
+.ed-delete:focus-visible { outline: 2px solid var(--fw-blue); }
+.ed-csv { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ed-csv .fw-button { font-size: 14px; letter-spacing: .02em; }
+.ed-csv-status { color: var(--fw-green); font-size: 13px; }
+.ed-csv-status:empty { display: none; }
