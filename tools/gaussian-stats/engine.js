@@ -23,16 +23,17 @@ export function cellsForSum(s, faces = 6) {
 
 /**
  * The moments of a grid density { x0, dx, p }: p[i] is the probability at x0 + i·dx.
- * Returns { total, mean, variance, sigma }.
+ * Returns { total, mean, variance, sigma, skewness } (skewness: third central moment / σ³).
  */
 export function moments({ x0, dx, p }) {
   let total = 0; let m1 = 0;
   p.forEach((pi, i) => { total += pi; m1 += pi * (x0 + i * dx); });
   const mean = m1 / total;
-  let variance = 0;
-  p.forEach((pi, i) => { const d = x0 + i * dx - mean; variance += pi * d * d; });
+  let variance = 0; let m3 = 0;
+  p.forEach((pi, i) => { const d = x0 + i * dx - mean; variance += pi * d * d; m3 += pi * d * d * d; });
   variance /= total;
-  return { total, mean, variance, sigma: Math.sqrt(variance) };
+  const sigma = Math.sqrt(variance);
+  return { total, mean, variance, sigma, skewness: m3 / total / sigma ** 3 };
 }
 
 /** A fair die with `faces` faces: its grid density, exact mean and σ, and a sampler. */
@@ -383,4 +384,69 @@ export function flipAndSlide(f, g, z, { lo = f.x0, hi = f.x0 + (f.p.length - 1) 
     out.product.push(fx * gx);
   }
   return out;
+}
+
+// ── The CLT (ticket 06): n-fold convolution of one parent ──
+
+/** The CLT Mode's parents: the die, then every Error source and abstract shape (but the subtracted start delay, Y's alone). */
+export const CLT_PARENTS = [
+  { value: 'die', label: 'Die', group: 'die' },
+  ...SHAPES.filter((s) => !s.yOnly).map(({ value, label, group }) => ({ value, label, group })),
+];
+
+/**
+ * A CLT parent at its default σ: the die (discrete, pips) or a continuous shape (ms) on a grid
+ * of about 8 steps per σ. parent(id) -> { id, label, discrete, grid, mean, sigma, sample(rng) }.
+ */
+export function parent(id) {
+  if (id === 'die') return { ...die(6), label: 'Die' };
+  const info = SHAPES.find((s) => s.value === id && !s.yOnly);
+  if (!info) throw new RangeError(`parent: no parent '${id}'`);
+  return shape(id, { sigma: info.sigma, dx: gridStep(info.sigma) });
+}
+
+/** Below this mass a lattice point at either end of an n-fold sum is dropped (it keeps the grids short). */
+const NFOLD_EPS = 1e-15;
+
+/**
+ * The n-fold convolutions of one grid: nFold(grid) -> powers(n), the grid of the sum of n
+ * independent draws (n ≥ 1). Each power is the one before convolved with the grid, with its
+ * negligible end masses trimmed, and every power is kept, so stepping n one at a time is one
+ * convolution each (n = 1 … 50 takes tens of ms for the longest parent).
+ */
+export function nFold(grid) {
+  const base = Float64Array.from(grid.p);
+  const k0 = Math.round(grid.x0 / grid.dx);
+  const cache = [null, { k0, p: base }];
+  const next = ({ k0: a0, p: a }) => {
+    const out = new Float64Array(a.length + base.length - 1);
+    for (let i = 0; i < a.length; i += 1) {
+      const ai = a[i];
+      if (ai === 0) continue;
+      for (let j = 0; j < base.length; j += 1) out[i + j] += ai * base[j];
+    }
+    let lo = 0; let hi = out.length - 1;
+    while (lo < hi && out[lo] < NFOLD_EPS) lo += 1;
+    while (hi > lo && out[hi] < NFOLD_EPS) hi -= 1;
+    return { k0: a0 + k0 + lo, p: out.slice(lo, hi + 1) };
+  };
+  return (n) => {
+    const k = Math.max(1, Math.trunc(n));
+    while (cache.length <= k) cache.push(next(cache.at(-1)));
+    const { k0: at, p } = cache[k];
+    const total = p.reduce((s, v) => s + v, 0);
+    return { x0: at * grid.dx, dx: grid.dx, p: Array.from(p, (v) => v / total) };
+  };
+}
+
+/**
+ * The exact distribution of the sum or the mean of n draws of a parent, from its nFold powers:
+ * cltDistribution(parent, powers, n, 'sum' | 'mean') -> { grid, mean, sigma, skewness }.
+ * The mean's grid is the sum's with x (and the step) divided by n.
+ */
+export function cltDistribution(par, powers, n, quantity = 'sum') {
+  const sum = powers(n);
+  const grid = quantity === 'mean' ? { x0: sum.x0 / n, dx: sum.dx / n, p: sum.p } : sum;
+  const { mean, sigma, skewness } = moments(grid);
+  return { grid, mean, sigma, skewness };
 }

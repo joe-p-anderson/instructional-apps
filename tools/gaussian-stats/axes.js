@@ -3,7 +3,8 @@
 //
 //   niceStep(span, count)        a 1, 2 or 5 × 10^k step giving about `count` ticks over span
 //   frame(plot, [x0, x1], [y0, y1]) -> { plot, x(v), y(v), ix(px) }  linear maps, data <-> svg px
-//   axes(svg, f, theme, { xLabel, yLabel, xTicks = true, yTicks = true })  grid, ticks, labels
+//   axes(svg, f, theme, { xLabel, yLabel, xTicks = true, yTicks = true, yFormat, xStep })  grid, ticks,
+//                                labels; xStep (optional) is the x tick step when it leaves room for the labels
 //   curvePath(f, x0, dx, values, { closed })   an SVG path through (x0 + k·dx, values[k]), thinned
 //                                to about two points per pixel; closed adds the baseline (a fill)
 
@@ -30,14 +31,15 @@ export function frame(plot, [x0, x1], [y0, y1]) {
   };
 }
 
-export function axes(svg, f, theme, { xLabel, yLabel, xTicks = true, yTicks = true, yFormat } = {}) {
+export function axes(svg, f, theme, { xLabel, yLabel, xTicks = true, yTicks = true, yFormat, xStep } = {}) {
   const { plot, xr, yr } = f;
   const font = theme.font.size;
   const text = (x, y, str, extra = {}) => s('text', { x, y, 'font-family': theme.font.family, 'font-size': font,
     fill: theme.text, 'text-anchor': 'middle', 'dominant-baseline': 'central', ...extra }, str);
   svg.append(s('rect', { x: plot.x, y: plot.y, width: plot.w, height: plot.h, fill: theme.background }));
   if (xTicks) {
-    const step = niceStep(xr[1] - xr[0], Math.max(2, Math.floor(plot.w / (font * 6))));
+    const auto = niceStep(xr[1] - xr[0], Math.max(2, Math.floor(plot.w / (font * 6))));
+    const step = xStep && (xStep * plot.w) / (xr[1] - xr[0]) >= font * 3 ? Math.min(xStep, auto) : auto;
     for (let v = Math.ceil(xr[0] / step) * step; v <= xr[1] + step * 1e-9; v += step) {
       svg.append(s('line', { x1: f.x(v), x2: f.x(v), y1: plot.y, y2: plot.y + plot.h, stroke: theme.grid, 'stroke-width': 1 }));
       svg.append(text(f.x(v), plot.y + plot.h + font * 0.9, tick(v, step)));
