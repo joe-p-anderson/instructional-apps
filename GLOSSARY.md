@@ -139,3 +139,7 @@ _Avoid_: view, panel, diagram
 **Error source** (Gaussian Statistics):
 One named, independent contribution to the error in a hand-timed period, with its own parent shape: the *start delay* and the *stop delay* (reaction delays, each right-skewed: an exponentially modified Gaussian of mean 200 ms and σ 36 ms), the *timing error* (stop delay − start delay, nearly symmetric with mean 0) and the *stopwatch resolution* (uniform, ±5 ms). The Convolution Mode offers them beside the abstract shapes (uniform, triangular, exponential, bimodal, Gaussian), and offers *Start delay, subtracted* for Y, so stop − start is built by adding a mirrored shape.
 _Avoid_: error term, noise source, component
+
+**Cut** (Gaussian Statistics):
+The threshold, in σ, beyond which a test in the Gaussian Statistics Tool's Tests Mode rejects H₀: 2σ, 3σ or 5σ, each shown with its two-tailed α (0.0455, 0.0027 and 5.7 × 10⁻⁷), the fraction of honest experiments it rejects. Every test is two-tailed. It is a Control, chosen before looking at the result.
+_Avoid_: threshold, significance level (for the Cut itself; α is its significance level), confidence level
