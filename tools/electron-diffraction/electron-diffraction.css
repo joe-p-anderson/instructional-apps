@@ -137,3 +137,43 @@
   .ed-tem > .ed-tem-display:first-child { grid-row: 2; }
   .ed-tem-foot { padding: 3px 8px; }
 }
+
+/* ── TEM: the resolution panel, under the rays in the Ray diagram tab (Standalone only) ──
+   Open, it shares the tab with the rays; where the tab is too small for both, it takes the whole tab
+   until it is minimized again. */
+.ed-tem-pane:has(> .ed-res) { container: ed-ray / size; }
+.ed-res { flex: none; display: flex; flex-direction: column; min-height: 0; border-top: 1.5px solid var(--fw-border-dk); container-type: inline-size; }
+.ed-res[hidden] { display: none; }
+.ed-res[data-open="true"] { flex: 1.4 1 0; }
+.ed-res-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; width: 100%; min-height: 32px; padding: 4px 10px;
+  border: 0; background: var(--fw-surface); color: var(--fw-text); font: 14px var(--fw-font); text-align: left; cursor: pointer; }
+.ed-res-bar:hover { color: var(--fw-blue); }
+.ed-res-bar:focus-visible { outline: 2px solid var(--fw-blue); outline-offset: -2px; }
+.ed-res-sign { font-size: 13px; width: 1em; }
+.ed-res-say { font-size: 13px; color: var(--fw-text-dim); }
+.ed-res-body { flex: 1 1 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 196px; border-top: 1px solid var(--fw-border); }
+.ed-res-body[hidden] { display: none; }
+.ed-res-plot { position: relative; min-height: 0; overflow: hidden; }
+.ed-res-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ed-res-plot svg text { font: 13px var(--fw-font); }
+.ed-res-side { padding: 6px 10px; border-left: 1px solid var(--fw-border); font-size: 13px; }
+.ed-res-side .fw-slider { margin-bottom: 4px; }
+.ed-res-side .fw-toggle { margin-bottom: 4px; }
+.ed-res-side .fw-toggle .fw-control-name { font-size: 13px; }
+.ed-res-side p { margin: 0 0 2px; line-height: 1.4; }
+.ed-res-side p b { color: var(--fw-blue); white-space: nowrap; }
+.ed-res-side .ed-res-best { color: #B81C1C; }
+.ed-res-marks { margin: 2px 0 0; padding: 0; list-style: none; line-height: 1.4; }
+.ed-res-note { grid-column: 1 / -1; margin: 0; padding: 3px 10px; border-top: 1px solid var(--fw-border); font-size: 13px; line-height: 1.4; color: var(--fw-text-dim); }
+@container (max-width: 460px) {
+  .ed-res-body { grid-template: minmax(110px, 1fr) auto auto / minmax(0, 1fr); }
+  .ed-res-side { border-left: 0; border-top: 1px solid var(--fw-border); display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 0 12px; padding: 4px 10px; }
+  .ed-res-side > .fw-slider, .ed-res-side > .fw-toggle { grid-column: 1 / -1; }
+}
+@container ed-ray (max-height: 600px) or (max-width: 460px) {
+  .ed-tem-pane:has(> .ed-res[data-open="true"]) > :not(.ed-res) { display: none; }
+  .ed-res { border-top: 0; }
+}
+@container ed-ray (max-height: 420px) {
+  .ed-res-note { display: none; }
+}
