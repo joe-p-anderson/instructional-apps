@@ -48,3 +48,33 @@
 .ed-pane[data-place="strip"] .ed-waves { flex: none; border-width: 1.5px 0 0; }
 .ed-pane[data-place="strip"] .ed-waves-body { height: clamp(200px, calc(100cqh - 400px), 260px); }
 .ed-pane[data-place="strip"] .ed-stage { min-height: 160px; }
+
+/* ── Transmission: the Flake view and the detector side by side (stacked when narrow) ── */
+.ed-name { display: block; font-size: 15px; font-style: italic; margin: 0 0 4px; }
+.ed-seg { display: flex; margin-bottom: 8px; }
+.ed-seg button { font: 14px var(--fw-font); flex: 1 1 auto; padding: 4px 5px; margin-left: -1px; border: 1px solid var(--fw-border-dk);
+  background: var(--fw-surface); color: var(--fw-text); cursor: pointer; }
+.ed-seg button:first-child { margin-left: 0; border-radius: 4px 0 0 4px; }
+.ed-seg button:last-child { border-radius: 0 4px 4px 0; }
+.ed-seg button[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue-dk); color: #fff; }
+.ed-seg button:focus-visible { outline: 2px solid var(--fw-blue); outline-offset: 1px; position: relative; z-index: 1; }
+.ed-seg button:disabled { cursor: default; opacity: .6; }
+.ed-transmission { container-type: inline-size; }
+.ed-grid { flex: 1 1 0; min-height: 0; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr); }
+.ed-view { position: relative; min-width: 0; min-height: 0; border: 1.5px solid var(--fw-border-dk); background: var(--fw-paper); overflow: hidden; }
+.ed-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ed-view h2 { position: absolute; left: 0; top: 0; z-index: 1; margin: 0; padding: 4px 10px; font-size: 14px; font-weight: 700;
+  background: rgba(255, 255, 255, .88); pointer-events: none; }
+.ed-view h2 span { font-weight: 400; color: var(--fw-text-dim); }
+.ed-flake canvas { cursor: grab; touch-action: none; }
+.ed-flake canvas:active { cursor: grabbing; }
+.ed-detector { background: #14171a; }
+.ed-detector h2 { background: none; color: #f2efe4; }
+.ed-detector h2 span { color: #c9c3b2; }
+.ed-detector canvas { cursor: pointer; }
+.ed-detector canvas[aria-disabled="true"] { cursor: default; }
+.ed-detector canvas:focus-visible { outline: 3px solid #8fc1ff; outline-offset: -3px; }
+@container (max-width: 560px) {
+  .ed-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.15fr); gap: 6px; }
+}
