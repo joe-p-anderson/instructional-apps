@@ -4,7 +4,7 @@
   "title": "Electron diffraction",
   "course": "PHY 2300",
   "tool": "electron-diffraction",
-  "notes": "Activity \"Electron diffraction\" (PHY 2300), the station on the electron-diffraction Tool. Part 1, Davisson–Germer (about 12 minutes): explore the lobe, then λ two ways at 54 V, near 44 V and near 65 V. If a trial runs long, drop 44 V or 65 V first (spec). Parts 2 (Transmission) and 3 (TEM) follow in ticket 11.\n\nHow λ is judged: State expressions can't read the Log (ADR 0006), so each λ Task has the student leave the collector on the lobe and keys the two λ Questions on the live State, 0.215 * sin(rad(phi)) and 1.226 / sqrt(V), in nm, relTol 2 %. Its Condition checks V (54 ± 0.5 V; 44 and 65 ± 2 V), that φ is within 3° of the lobe, deg(asin(min(1, 1.226 / sqrt(V) / 0.215))), and, with the Tool's registered type ed-collector-reading, that the Log holds a Collector reading at that V and φ. The typed current is never judged. Every Task hides the Standalone-only Controls (azimuth, azimuthSweep, azimuthColumn); the layer waves start minimized because the Activity does not pass the wavesOpen Setup option.\n\nKeys are encoded (framework/v1/authoring/encode-keys.html, or encodeKey() from framework/v1/runner/keys.js); tests/unit/electron-diffraction/activity.test.js checks them against the engine's lobe angles. History sources: R. K. Gehrenbeck, Physics Today 31(1), 34 (1978); G. P. Thomson and A. Reid, Nature 119, 890 (1927); nobelprize.org.",
+  "notes": "Activity \"Electron diffraction\" (PHY 2300), the station on the electron-diffraction Tool. Part 1, Davisson–Germer (about 12 minutes): explore the lobe, then λ two ways at 54 V, near 44 V and near 65 V. If a trial runs long, drop 44 V or 65 V first (spec). Part 2, Transmission (about 8 minutes): inner and outer spots, rotate one Flake then 1000 Flakes, raise V, θ or 2θ in the side view. Part 3, TEM (about 7 minutes): the central beam only, + (10) with Show atoms, + (11). Parts 2 and 3 are judged on the State they leave and on choice Questions; they assume nothing about the bench tube, which students may meet before or after the station, and measure nothing it measures.\n\nHow λ is judged: State expressions can't read the Log (ADR 0006), so each λ Task has the student leave the collector on the lobe and keys the two λ Questions on the live State, 0.215 * sin(rad(phi)) and 1.226 / sqrt(V), in nm, relTol 2 %. Its Condition checks V (54 ± 0.5 V; 44 and 65 ± 2 V), that φ is within 3° of the lobe, deg(asin(min(1, 1.226 / sqrt(V) / 0.215))), and, with the Tool's registered type ed-collector-reading, that the Log holds a Collector reading at that V and φ. The typed current is never judged. Every Task hides the Standalone-only Controls (azimuth, azimuthSweep, azimuthColumn); the layer waves start minimized because the Activity does not pass the wavesOpen Setup option.\n\nKeys are encoded (framework/v1/authoring/encode-keys.html, or encodeKey() from framework/v1/runner/keys.js); tests/unit/electron-diffraction/activity.test.js checks them against the engine's lobe angles. History sources: R. K. Gehrenbeck, Physics Today 31(1), 34 (1978); G. P. Thomson and A. Reid, Nature 119, 890 (1927); nobelprize.org; E. Ruska, Nobel lecture (1986), Bioscience Reports 7, 607 (1987).",
   "parts": [
     {
       "id": "davisson-germer",
@@ -104,7 +104,7 @@
         {
           "id": "lambda-65",
           "title": "λ near 65 V",
-          "prompt": "Repeat near 65&#8239;V. Do your two values of λ agree at all three voltages?<br><br>A month after Davisson and Germer's letter in <i>Nature</i> in 1927, G. P. Thomson and Andrew Reid at Aberdeen reported rings from fast electrons sent through a thin celluloid film (Part 2 does this). G. P.'s father, J. J. Thomson, had shown in 1897 that cathode rays are particles, electrons; the son shared the 1937 Nobel Prize with Davisson for showing that they diffract like waves.",
+          "prompt": "Repeat near 65&#8239;V. Do your two values of λ agree at all three voltages?",
           "hide": [
             "azimuth",
             "azimuthSweep",
@@ -131,6 +131,269 @@
           "hint": {
             "after": 2,
             "text": "Sweep, note where the needle peaks, then set the stops a few degrees either side of it and sweep again. Step φ by hand until the needle meets the black maximum pointer, Record there, and leave the collector where it is. For h/√(2meV), use V in volts and the electron's charge and mass: h/√(2me) comes to about 1.226&#8239;nm·V<sup>½</sup>."
+          }
+        }
+      ]
+    },
+    {
+      "id": "transmission",
+      "title": "Part 2: Transmission",
+      "mode": "transmission",
+      "setup": {
+        "V": 3,
+        "rotation": 0,
+        "flakes": 1,
+        "reflection": "10",
+        "spot": 0
+      },
+      "notes": "About 8 minutes. One Flake at 3 kV with an inner (10) spot picked. Each Task is judged on the State it leaves (the picked reflection, the number of Flakes, V) and on one choice Question; a Hint follows the first miss. The Transmission Mode has no Standalone-only Controls (layers.js STANDALONE_ONLY.transmission is empty), so no Task hides anything. Nothing here measures ring sizes or λ: that is left to the bench tube, which a student may meet before or after this Part.",
+      "tasks": [
+        {
+          "id": "planes",
+          "title": "Inner and outer spots",
+          "prompt": "A month after Davisson and Germer's letter in <i>Nature</i> in 1927, G. P. Thomson and Andrew Reid at Aberdeen reported rings from fast electrons sent through a thin celluloid film. G. P.'s father, J. J. Thomson, had shown in 1897 that cathode rays are particles, electrons; the son shared the 1937 Nobel Prize with Davisson for showing that they diffract like waves.<br><br>Here 3&#8239;kV electrons pass through one graphite Flake, only a few atoms thick, onto a flat detector. Click a spot in the inner ring, (10): the Flake view shows the planes that send electrons to it and names their spacing <i>d</i>. Then click a spot in the second ring, (11), and compare. Leave the (11) spot picked.",
+          "condition": "enc1:HVVeAlBUBkNJVxMJSwgAFxEbHQtMWAIOFAxaTABHXwJwdXAMEkRRQwESWTpQQgYNUU9DDQ0XFRsRUhsLTgBIDkUKXkMcCwEAMy08RxwQGABXXgFWQUkAChYRQxE",
+          "questions": [
+            {
+              "id": "closer",
+              "kind": "choice",
+              "prompt": "Which spot comes from the more closely spaced planes?",
+              "choices": [
+                {
+                  "id": "inner",
+                  "text": "The inner (10) spot"
+                },
+                {
+                  "id": "outer",
+                  "text": "The outer (11) spot"
+                },
+                {
+                  "id": "same",
+                  "text": "Neither: both come from planes with the same spacing"
+                }
+              ],
+              "correct": "enc1:RBhYAlRSQQ"
+            }
+          ],
+          "points": 2,
+          "hint": {
+            "after": 1,
+            "text": "Pick each spot in turn and read the spacing <i>d</i> under the Flake view. The smaller <i>d</i>, the closer the planes; which of the two spots was farther from the centre?"
+          }
+        },
+        {
+          "id": "rings",
+          "title": "Why rings?",
+          "prompt": "Turn the Flake through a full turn, by dragging it in the Flake view or with <b>Rotation</b>, and watch its spots on the detector. Then set <b>Number of Flakes</b> to 1000: a film of Flakes, each at its own random rotation, as in a real film.",
+          "condition": "enc1:HVVeAlBUBkNJVwcATA8AB0deUAAfAUEHFlsBEUNVVQxjMDNSV1VEfQcVSBoTGkFQQ0VRTGsIBB8AAVAY",
+          "questions": [
+            {
+              "id": "why",
+              "kind": "choice",
+              "prompt": "Why does a film of many Flakes give rings?",
+              "choices": [
+                {
+                  "id": "spread",
+                  "text": "The electrons spread out more after passing through more graphite"
+                },
+                {
+                  "id": "rotations",
+                  "text": "Each Flake sends its spots to the same distances from the centre, but at its own rotation, so together they fill circles"
+                },
+                {
+                  "id": "thicker",
+                  "text": "More Flakes make the film thicker, which blurs each spot into a ring"
+                }
+              ],
+              "correct": "enc1:RAVCAlBUCg4dBkM"
+            }
+          ],
+          "points": 2,
+          "hint": {
+            "after": 1,
+            "text": "Turn one Flake again and watch its spots: do they move in and out, or around the centre? Now imagine a thousand Flakes, each turned a different way."
+          }
+        },
+        {
+          "id": "voltage",
+          "title": "Raise the voltage",
+          "prompt": "With 1000 Flakes, raise <i>V</i> to at least 4.5&#8239;kV and watch the rings.",
+          "condition": "enc1:PQwPBUVBFwRRT0MKQQUOERZQXkcLBVUKCQoZGkJVVRBtZiZBQldVRSoWTxNdAllDQkVRXA0iCRUOFwFHE1hbSREAS0VRX0dSICo1RRIcEkISFlkTExpBN1FZQw1PCxMRR0hGS1pBDEkRGElHFhEpQSMhPgIKElFFRhtIF0JUQ1VdQIPsgg8zVhgv",
+          "questions": [
+            {
+              "id": "rings",
+              "kind": "choice",
+              "prompt": "What happens to the rings as <i>V</i> rises, and why?",
+              "choices": [
+                {
+                  "id": "grow",
+                  "text": "They grow: faster electrons are bent through larger angles"
+                },
+                {
+                  "id": "shrink-planes",
+                  "text": "They shrink: the higher voltage pulls the planes closer together"
+                },
+                {
+                  "id": "shrink-lambda",
+                  "text": "They shrink: faster electrons have a shorter wavelength, so the same planes turn them through a smaller angle"
+                }
+              ],
+              "correct": "enc1:RARFBFhOCEwfFAwOSQVH"
+            }
+          ],
+          "points": 2,
+          "hint": {
+            "after": 1,
+            "text": "The graphite doesn't change with <i>V</i>; the electrons do. What does de Broglie's λ = <i>h</i>/<i>p</i> do as they speed up, and what does that mean for the angle at which a set of planes sends them out?"
+          }
+        },
+        {
+          "id": "side",
+          "title": "θ or 2θ",
+          "prompt": "The strip below the two views shows the beam from the side: the picked planes nearly edge-on, and the detector. Its angles are exaggerated. Follow the beam from the planes to the detector.",
+          "questions": [
+            {
+              "id": "turn",
+              "kind": "choice",
+              "prompt": "The electrons meet the planes at a glancing angle θ. Through what angle are they turned away from the straight-through beam?",
+              "choices": [
+                {
+                  "id": "theta",
+                  "text": "θ"
+                },
+                {
+                  "id": "2theta",
+                  "text": "2θ"
+                },
+                {
+                  "id": "90-theta",
+                  "text": "90° − θ"
+                },
+                {
+                  "id": "half",
+                  "text": "θ/2"
+                }
+              ],
+              "correct": "enc1:REVZHlRUAkM"
+            }
+          ],
+          "points": 2,
+          "hint": {
+            "after": 1,
+            "text": "In the side view, compare the angle between the incoming beam and the planes with the angle between the straight-through beam and the diffracted beam. Both are marked."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tem",
+      "title": "Part 3: TEM",
+      "mode": "tem",
+      "setup": {
+        "apertureR": 0,
+        "apertureTheta": 0,
+        "apertureRadius": 6.4,
+        "showAtoms": false
+      },
+      "notes": "About 7 minutes. The aperture starts at the Central beam only preset. Each Task is judged on the aperture (centred, at its preset's radius) and, for + (10), on Show atoms being on, so the student checks their answer before Submitting; plus one choice Question with a Hint after the first miss. Standalone-only TEM Controls (manual aperture, off-centre presets, magnification, the resolution panel; tickets 12 and 13) are listed in layers.js STANDALONE_ONLY.tem, and tests/unit/electron-diffraction/activity.test.js requires every Task here to hide each one by name. Ruska's worry is from his Nobel lecture, 8 December 1986 (Bioscience Reports 7, 607 (1987)).",
+      "tasks": [
+        {
+          "id": "central",
+          "title": "Central beam only",
+          "prompt": "In 1931 Ernst Ruska and Max Knoll in Berlin were building the first electron microscope. When Ruska first heard of de Broglie's electron waves, that summer, he was very disappointed: the electron microscope's resolution would be limited by a wavelength, just as the light microscope's is. He was heartened at once when de Broglie's equation showed him that these waves must be about five orders of magnitude shorter than light waves. Ruska shared the 1986 Nobel Prize in Physics for the electron microscope.<br><br>Here 200&#8239;kV electrons pass through the same kind of graphite film. The objective lens brings the beams leaving the film to spots in its back focal plane, the diffraction pattern; an aperture there chooses which beams go on to form the image. The aperture now admits only the central beam. Compare the image with the diffraction pattern, and look in the Ray diagram tab at what passes the aperture.",
+          "condition": "enc1:PQwPBUVBFwRRT0MNXQEXABAAFzdMWAIfBAtcRQdHXxBtZiZPXBIKAUhHHFoTVAITFBAVIEwGABhHSFARBhEAKAAXT1ISCUVCJCU_AF9eXEhGB18TQkUXQw5ZGk5eEAQAAFBIRw8ERRkRDElFIQQBSTQ3cAwSRFFDARJZVAsWTVVfVxUDQUZfREtCR0lMAEEZAhxPbBIHAExjfnBUWFUQcgMZWQRQTEMDFhQMTEIKCQ1FAgAAHRFUSRgk",
+          "questions": [
+            {
+              "id": "image",
+              "kind": "choice",
+              "prompt": "With only the central beam admitted, what does the image show?",
+              "choices": [
+                {
+                  "id": "lattice",
+                  "text": "The hexagonal lattice of each Flake"
+                },
+                {
+                  "id": "blank",
+                  "text": "No lattice: an even grey across both Flakes"
+                },
+                {
+                  "id": "atoms",
+                  "text": "Each atom as a separate dot"
+                }
+              ],
+              "correct": "enc1:RBVBF19LQQ"
+            }
+          ],
+          "points": 2,
+          "hint": {
+            "after": 1,
+            "text": "Look at the image itself, not the pattern: is there any repeating detail in it, or a boundary between the Flakes?"
+          }
+        },
+        {
+          "id": "admit-10",
+          "title": "Admit (10)",
+          "prompt": "Choose <b>+ (10)</b>, so the aperture also admits the six (10) beams of each Flake. Look at the image and decide where the atoms are. Then turn on <b>Show atoms</b> to check, and Submit with it on.",
+          "condition": "enc1:PQwPBUVBFwRRT0MNXQEXABAAFzdMWAIfBAtcRQdHXxBtZiZPXBIKAUhHHFoTVAITFBAVIEwGABhHSFARBhEAQEVRChBaRRVSJDc3VBJNHEpEBFkXRUVBW1EUEQlfEBAGACATAQcBU0lJW09BAQIAVGN-YxYcEkReClUXRh8QVk1RAQAeSgEROAQQFwlMTgIfDRwbC1NNVBBoZCJSVUNVRUQKAQ0TUxcABxBDVg8XDRsSMwYKAwcCR0ccSlUSCRYCezAgVVUcEkUHBUoTRWwCAxYZQ1YPNw0bElITEQEZU0sKFxcABwpFQykhMUsQSV9EFFdMGEJXBhNRCDw",
+          "questions": [
+            {
+              "id": "atoms",
+              "kind": "choice",
+              "prompt": "In the + (10) image, where are the atoms?",
+              "choices": [
+                {
+                  "id": "bright",
+                  "text": "On the bright dots"
+                },
+                {
+                  "id": "dark",
+                  "text": "In the dark places between the bright dots"
+                },
+                {
+                  "id": "boundary",
+                  "text": "Only along the boundary between the Flakes"
+                }
+              ],
+              "correct": "enc1:RBNMBFoC"
+            }
+          ],
+          "points": 2,
+          "hint": {
+            "after": 1,
+            "text": "Show atoms rings each atom. Are the rings on the bright dots, or between them? Graphite's atoms sit on the corners of hexagons, with nothing at their centres."
+          }
+        },
+        {
+          "id": "admit-11",
+          "title": "Admit (11)",
+          "prompt": "Now choose <b>+ (11)</b>, which also admits the six (11) beams, from planes closer together. What changes in the image? Then think back over all three apertures.",
+          "condition": "enc1:PQwPBUVBFwRRT0MNXQEXABAAFzdMWAIfBAtcRQdHXxBtZiZPXBIKAUhHHFoTVAITFBAVIEwGABhHSFARBhEAQEVRChFaRRVSJDc3VBJNHEpEBFkXRUVBW1EUEQlfEBAGACATAQcBU0lJW09BAQIAVGN-YBIcEkReClUXRh8QVk1RAQAeSgEROAQQFwlMTgIfDRwbC1NNVBFoZCJSVUNVRUQKcA",
+          "questions": [
+            {
+              "id": "collect",
+              "kind": "choice",
+              "prompt": "What must the lens collect for the image to show a set of planes?",
+              "choices": [
+                {
+                  "id": "central",
+                  "text": "Only the central beam, which carries most of the electrons"
+                },
+                {
+                  "id": "beams",
+                  "text": "The central beam together with the beams those planes diffract"
+                },
+                {
+                  "id": "brightest",
+                  "text": "Only the brightest diffracted beam"
+                }
+              ],
+              "correct": "enc1:RBVIF1xTQQ"
+            }
+          ],
+          "points": 2,
+          "hint": {
+            "after": 1,
+            "text": "Which aperture showed no lattice, and what did the next one let through that the first did not?"
           }
         }
       ]

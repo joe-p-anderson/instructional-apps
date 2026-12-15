@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRunner, decodeKey, isEncodedKey } from '../../../framework/v1/runner/index.js';
-import { NICKEL, collectorCurrent } from '../../../tools/electron-diffraction/engine.js';
+import { NICKEL, TEM, collectorCurrent } from '../../../tools/electron-diffraction/engine.js';
 import { LAYERS, STANDALONE_ONLY } from '../../../tools/electron-diffraction/layers.js';
 import { READING_INFO } from '../../../tools/electron-diffraction/readings.js';
 import { conditionTypes } from '../../../tools/electron-diffraction/conditions.js';
@@ -17,10 +17,12 @@ import { stubTool } from '../runner/stub-tool.js';
 const ACTIVITY_FILE = new URL('../../../tools/electron-diffraction/activities/electron-diffraction.json', import.meta.url);
 const activity = JSON.parse(readFileSync(ACTIVITY_FILE, 'utf8'));
 
-// Every Control id the Davisson–Germer Mode registers, so a Task naming an id it lacks throws here.
+// Every Control id each Mode registers, so a Task naming an id its Mode lacks throws here.
+const extras = (mode) => [...(LAYERS[mode] ?? []), ...(STANDALONE_ONLY[mode] ?? [])];
 const CONTROLS = {
-  'davisson-germer': ['V', 'phi', 'sweepFrom', 'sweepTo', 'sweep', 'record', 'resetMax', 'copy-csv',
-    ...LAYERS['davisson-germer'], ...STANDALONE_ONLY['davisson-germer']],
+  'davisson-germer': ['V', 'phi', 'sweepFrom', 'sweepTo', 'sweep', 'record', 'resetMax', 'copy-csv', ...extras('davisson-germer')],
+  transmission: ['V', 'rotation', 'flakes', 'reflection', 'spot', ...extras('transmission')],
+  tem: ['aperture', 'showAtoms', ...extras('tem')],
 };
 
 const dg = activity.parts.find((p) => p.id === 'davisson-germer');
@@ -40,11 +42,16 @@ function stateAt(V, phi) {
   return { mode: 'davisson-germer', V, phi, azimuth: 0, sweepFrom: 20, sweepTo: 90, current: collectorCurrent(V, phi, 0) };
 }
 
-function start() {
+function dgTool() {
   const s = dg.setup;
   const state = Object.fromEntries(Object.entries(stateAt(s.V, s.phi)).map(([k, value]) => [k, { value }]));
-  const tool = stubTool({ state, controls: CONTROLS[dg.mode], displays: ['apparatus'], log: READING_INFO });
-  const runner = createRunner(activity, { tools: { [dg.id]: tool }, conditionTypes });
+  return stubTool({ state, controls: CONTROLS[dg.mode], displays: ['apparatus'], log: READING_INFO });
+}
+
+/** A Run with a stub Tool for every Part; returns Part 1's. */
+function start() {
+  const tool = dgTool();
+  const runner = createRunner(activity, { tools: { ...otherTools(), [dg.id]: tool }, conditionTypes });
   runner.start('Ada');
   return { runner, tool };
 }
@@ -191,8 +198,228 @@ test('every judged Condition and answer key is encoded; the history is in the pr
     if (t.condition !== undefined) assert.ok(isEncodedKey(t.condition), t.id);
     for (const q of t.questions ?? []) if (q.kind === 'numeric') assert.ok(isEncodedKey(q.answer), `${t.id} ${q.id}`);
   }
-  const prompts = dg.tasks.map((t) => t.prompt).join(' ');
-  assert.match(prompts, /1925/);
+  assert.match(dg.tasks.map((t) => t.prompt).join(' '), /1925/);
+  const prompts = activity.parts.flatMap((p) => p.tasks.map((t) => t.prompt)).join(' ');
   assert.match(prompts, /G\.&#8239;P\. Thomson|G\. P\. Thomson/);
   assert.match(prompts, /J\.&#8239;J\. Thomson|J\. J\. Thomson/);
+});
+
+// ── Parts 2 and 3: Transmission and TEM ──
+// Each Part has its own Tool instance and opens at its first Task, so a student can do them
+// before or after their turn at the bench tube. Their Tasks are judged on the live State (the
+// picked spot, the number of Flakes, V, the aperture, Show atoms) and on choice Questions.
+
+const tr = activity.parts.find((p) => p.id === 'transmission');
+const tem = activity.parts.find((p) => p.id === 'tem');
+
+const TRANSMISSION_INFO = {
+  mode: { label: 'Mode' }, V: { label: 'Accelerating voltage V', unit: 'kV' }, rotation: { label: 'Selected Flake rotation', unit: '°' },
+  flakes: { label: 'Number of Flakes' }, reflection: { label: 'Picked reflection (hk)' }, spot: { label: 'Picked spot' },
+};
+const TEM_INFO = {
+  mode: { label: 'Mode' }, apertureR: { label: 'Aperture centre r', unit: 'mrad' }, apertureTheta: { label: 'Aperture centre θ', unit: '°' },
+  apertureRadius: { label: 'Aperture radius', unit: 'mrad' }, showAtoms: { label: 'Show atoms' },
+  magnification: { label: 'Magnification' }, panelV: { label: 'Resolution panel voltage V', unit: 'kV' }, corrector: { label: 'Aberration corrector' },
+};
+const TEM_FIXED = { magnification: 'high', panelV: 200, corrector: false };
+const presetRadius = (pid) => TEM.presets.find((p) => p.id === pid).radius;
+
+/** A stub Tool for a Part, starting at its Setup, with State labels as the Mode describes them. */
+function toolFor(part) {
+  const info = { transmission: TRANSMISSION_INFO, tem: TEM_INFO }[part.mode];
+  const initial = { mode: part.mode, ...(part.mode === 'tem' ? TEM_FIXED : {}), ...part.setup };
+  const state = Object.fromEntries(Object.entries(initial).map(([k, value]) => [k, { value, ...info[k] }]));
+  const displays = { transmission: ['flake', 'detector', 'side'], tem: ['image', 'ray', 'pattern'] }[part.mode];
+  return stubTool({ state, controls: CONTROLS[part.mode], displays });
+}
+
+function otherTools() {
+  return Object.fromEntries(activity.parts.filter((p) => p.id !== dg.id).map((p) => [p.id, toolFor(p)]));
+}
+
+function startPart(part) {
+  const tool = toolFor(part);
+  const runner = createRunner(activity, { tools: { [dg.id]: dgTool(), ...otherTools(), [part.id]: tool }, conditionTypes });
+  runner.start('Ada');
+  return { runner, tool };
+}
+
+/** A Task's correct choices, decoded, and a text answer for each text Question. */
+function rightAnswers(t) {
+  return Object.fromEntries((t.questions ?? []).map((q) => [q.id, q.kind === 'choice' ? decodeKey(q.correct) : 'An answer.']));
+}
+/** The first wrong choice for each choice Question; the rest right. */
+function wrongAnswers(t) {
+  return Object.fromEntries((t.questions ?? []).map((q) => {
+    if (q.kind !== 'choice') return [q.id, 'An answer.'];
+    const right = decodeKey(q.correct);
+    return [q.id, q.choices.find((c) => c.id !== right).id];
+  }));
+}
+
+// What a student does to pass each Task: the State it leaves.
+const DOES = {
+  transmission: {
+    planes: { reflection: '11', spot: 2 },
+    rings: { rotation: 0, flakes: 1000 },
+    voltage: { V: 5 },
+    side: {},
+  },
+  tem: {
+    central: {},
+    'admit-10': { apertureRadius: presetRadius('10'), showAtoms: true },
+    'admit-11': { apertureRadius: presetRadius('11') },
+  },
+};
+
+function passAll(runner, tool, part, upTo) {
+  for (const t of part.tasks) {
+    if (t.id === upTo) return;
+    tool.setState(DOES[part.id][t.id]);
+    const attempt = runner.submit(part.id, t.id, rightAnswers(t));
+    assert.equal(attempt.passed, true, `${t.id}: ${JSON.stringify(attempt.results.filter((r) => !r.pass))}`);
+  }
+}
+
+test('the Activity has three Parts in order: Davisson–Germer, Transmission, TEM, each on its Mode', () => {
+  assert.deepEqual(activity.parts.map((p) => [p.id, p.mode]),
+    [['davisson-germer', 'davisson-germer'], ['transmission', 'transmission'], ['tem', 'tem']]);
+  assert.deepEqual(tr.setup, { V: 3, rotation: 0, flakes: 1, reflection: '10', spot: 0 });
+  assert.deepEqual(tem.setup, { apertureR: 0, apertureTheta: 0, apertureRadius: presetRadius('central'), showAtoms: false });
+});
+
+test('Part 2: inner and outer spots, rotate then 1000 Flakes, raise V, θ or 2θ in the side view', () => {
+  assert.deepEqual(tr.tasks.map((t) => t.id), ['planes', 'rings', 'voltage', 'side']);
+  const { runner, tool } = startPart(tr);
+  passAll(runner, tool, tr);
+  assert.equal(runner.complete, false, 'Part 1 is still to do');
+});
+
+test('Part 3: the central beam only, then + (10) with Show atoms, then + (11)', () => {
+  assert.deepEqual(tem.tasks.map((t) => t.id), ['central', 'admit-10', 'admit-11']);
+  const { runner, tool } = startPart(tem);
+  passAll(runner, tool, tem);
+});
+
+test('Parts 2 and 3 open at their first Task, whether or not Part 1 is done', () => {
+  for (const part of [tr, tem]) {
+    const { runner, tool } = startPart(part);
+    tool.setState(DOES[part.id][part.tasks[0].id]);
+    assert.equal(runner.submit(part.id, part.tasks[0].id, rightAnswers(part.tasks[0])).passed, true, part.id);
+  }
+});
+
+test('the choice Questions\' keys are encoded and name the physics, not the first choice', () => {
+  const keys = Object.fromEntries([...tr.tasks, ...tem.tasks].flatMap((t) => (t.questions ?? [])
+    .filter((q) => q.kind === 'choice').map((q) => [`${t.id}.${q.id}`, decodeKey(q.correct)])));
+  assert.deepEqual(keys, {
+    'planes.closer': 'outer', 'rings.why': 'rotations', 'voltage.rings': 'shrink-lambda', 'side.turn': '2theta',
+    'central.image': 'blank', 'admit-10.atoms': 'dark', 'admit-11.collect': 'beams',
+  });
+  for (const t of [...tr.tasks, ...tem.tasks]) {
+    for (const q of t.questions ?? []) if (q.kind === 'choice') assert.notEqual(q.choices[0].id, decodeKey(q.correct), `${t.id}.${q.id}`);
+  }
+});
+
+test('a wrong choice fails, and a Hint follows that steers without naming the answer', () => {
+  for (const part of [tr, tem]) {
+    for (const t of part.tasks) {
+      const { runner, tool } = startPart(part);
+      passAll(runner, tool, part, t.id);
+      tool.setState(DOES[part.id][t.id]);
+      const attempt = runner.submit(part.id, t.id, wrongAnswers(t));
+      assert.equal(attempt.passed, false, t.id);
+      assert.equal(typeof attempt.hint, 'string', `${t.id} has a Hint after one miss`);
+      for (const q of t.questions ?? []) {
+        if (q.kind !== 'choice') continue;
+        const right = q.choices.find((c) => c.id === decodeKey(q.correct)).text;
+        assert.equal(attempt.hint.includes(right), false, `${t.id}'s Hint gives the answer away`);
+      }
+    }
+  }
+});
+
+test('Part 2 judges the State: an outer spot picked, 1000 Flakes, V raised; feedback says what is needed', () => {
+  for (const [id, state, pattern] of [
+    ['planes', { reflection: '10' }, /second ring/],
+    ['planes', { reflection: '20' }, /second ring/],
+    ['rings', { flakes: 100 }, /1000 Flakes/],
+    ['voltage', { V: 3.5 }, /4\.5\skV/],
+    ['voltage', { flakes: 10, V: 5 }, /1000 Flakes/],
+  ]) {
+    const { runner, tool } = startPart(tr);
+    passAll(runner, tool, tr, id);
+    tool.setState({ ...DOES.transmission[id], ...state });
+    const attempt = runner.submit(tr.id, id, rightAnswers(tr.tasks.find((t) => t.id === id)));
+    assert.equal(attempt.passed, false, `${id} ${JSON.stringify(state)}`);
+    assert.match(attempt.results.filter((r) => !r.pass).map((r) => r.feedback).join(' '), pattern);
+  }
+});
+
+test('Part 3 judges the aperture and Show atoms; feedback names the preset, not a radius', () => {
+  for (const [id, state, pattern] of [
+    ['central', { apertureRadius: presetRadius('10') }, /Central beam only/],
+    ['admit-10', { apertureRadius: presetRadius('11') }, /\+ \(10\)/],
+    ['admit-10', { showAtoms: false }, /Show atoms/],
+    ['admit-11', { apertureRadius: presetRadius('10') }, /\+ \(11\)/],
+    ['admit-11', { apertureR: 12 }, /\+ \(11\)/],
+  ]) {
+    const { runner, tool } = startPart(tem);
+    passAll(runner, tool, tem, id);
+    tool.setState({ ...DOES.tem[id], ...state });
+    const attempt = runner.submit(tem.id, id, rightAnswers(tem.tasks.find((t) => t.id === id)));
+    assert.equal(attempt.passed, false, `${id} ${JSON.stringify(state)}`);
+    const feedback = attempt.results.filter((r) => !r.pass).map((r) => r.feedback).join(' ');
+    assert.match(feedback, pattern);
+    assert.equal(/need \d/.test(feedback), false, feedback);
+  }
+});
+
+test('the Standalone-only Controls each Mode lists are hidden in every Task of its Part (tickets 12, 13 add TEM\'s)', () => {
+  assert.deepEqual(Object.keys(STANDALONE_ONLY).sort(), ['davisson-germer', 'tem', 'transmission']);
+  for (const part of activity.parts) {
+    for (const t of part.tasks) {
+      for (const id of STANDALONE_ONLY[part.mode]) assert.ok((t.hide ?? []).includes(id), `${part.id}/${t.id} hides ${id}`);
+    }
+  }
+});
+
+test('Parts 2 and 3 assume nothing about the bench tube and give none of its results away', () => {
+  for (const part of [tr, tem]) {
+    for (const t of part.tasks) {
+      const text = [t.prompt, t.hint?.text ?? '', ...(t.questions ?? []).flatMap((q) => [q.prompt, ...(q.choices ?? []).map((c) => c.text)])].join(' ');
+      assert.equal(/tube|bench|ring diameter|diameter/i.test(text), false, `${part.id}/${t.id}`);
+      assert.equal(/\d+(\.\d+)?(&#8239;|\s)?(pm|cm|mm)\b/.test(text), false, `${part.id}/${t.id} names a length`);
+    }
+  }
+});
+
+test('Part 3 opens with Ruska\'s worry about de Broglie\'s wavelength, as in his Nobel lecture', () => {
+  const prompt = tem.tasks[0].prompt;
+  assert.match(prompt, /Ruska/);
+  assert.match(prompt, /de Broglie/);
+  assert.match(prompt, /1931/);
+  assert.match(prompt, /five orders of magnitude/);
+});
+
+test('every judged Condition and choice key in Parts 2 and 3 is encoded', () => {
+  for (const t of [...tr.tasks, ...tem.tasks]) {
+    if (t.condition !== undefined) assert.ok(isEncodedKey(t.condition), t.id);
+    for (const q of t.questions ?? []) if (q.kind === 'choice') assert.ok(isEncodedKey(q.correct), `${t.id} ${q.id}`);
+  }
+});
+
+test('a correct run of all three Parts completes, and the Report carries every Part and the Collector readings', async () => {
+  const tools = { [dg.id]: dgTool(), [tr.id]: toolFor(tr), [tem.id]: toolFor(tem) };
+  const full = createRunner(activity, { tools, conditionTypes });
+  full.start('Ada');
+  reach(full, tools[dg.id], 'end');
+  passAll(full, tools[tr.id], tr);
+  passAll(full, tools[tem.id], tem);
+  assert.equal(full.complete, true);
+  const report = await full.report();
+  assert.deepEqual(report.parts.map((p) => p.id), ['davisson-germer', 'transmission', 'tem']);
+  assert.ok(report.parts.every((p) => p.tasks.every((t) => t.passed)));
+  assert.equal(report.parts[0].log.entries.length, 3);
+  assert.deepEqual(Object.keys(report.parts[0].log.fields).sort(), Object.keys(READING_INFO).sort());
 });
