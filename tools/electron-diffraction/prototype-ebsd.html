@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE: throwaway. Not part of the Electron Diffraction Tool and not shipped.
+  Ticket: .scratch/electron-diffraction/issues/04-mockup-ebsd.md   Spec: .scratch/electron-diffraction/spec.md, Mockup 4
+  Question: how should the EBSD Mode look and behave before it is built? Three open points, each an
+  independent switch in the dark bar above the Tool frame, kept in the URL:
+    ?labels=always|hover|off   &cue=none|cube   &families=all|switches   &w=420 (narrow frame)
+  V, grain and the bands switched off are kept there too (&V=, &grain=, &off=111,200).
+
+  Geometry is exact for what it draws: every pixel of the flat screen is a direction d from the
+  source point, and a band is the set of directions within θ of the plane (|n·d| <= sin θ), so band
+  edges are hyperbolas and bands sharing a zone axis cross at one point. One matrix per grain
+  (crystal -> sample axes) drives the map colour, the cube and the pattern.
+  Rough-physics shortcuts:
+  - The screen is parallel to the sample and centred over it, and is drawn as seen from outside,
+    like the map and the cube. A real sample is tilted about 70° and the screen is off to one side,
+    so a real pattern's centre is not the surface normal. (The page says so.)
+  - Brightness is made up: a flat-topped band with a weight per family falling from {111} to {311},
+    added where bands cross, over a smooth glow with fixed grain. No dynamical contrast, no
+    higher orders ({222}, {400}, ...), no dependence of contrast on V.
+  - The grains are a seeded Voronoi pattern with seeded orientations; 15, 6 and 16 are placed near
+    001, 011 and 111, and 3 and 19 are given the same colour but turned about the surface normal. No twins.
+-->
+<html lang="en" class="fw-root">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PROTOTYPE · EBSD Mode mockup</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../framework/v1/theme.css">
+<style>
+  /* ── Prototype chrome, outside the Tool ── */
+  html.fw-root body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+  .proto { flex: none; background: #2b2b2b; color: #ddd; font: 13px/1.4 system-ui, sans-serif; position: relative; z-index: 30; }
+  .proto summary { cursor: pointer; }
+  .proto-banner { color: #ffd84d; font-weight: 600; padding: 4px 12px; background: #1c1c1c; }
+  .proto-row { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; padding: 5px 12px; }
+  .proto-group { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+  .proto-group > span { margin-right: 4px; }
+  .proto button { font: 600 12px system-ui, sans-serif; background: #555; color: #fff; border: 0; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+  .proto button[aria-pressed="true"] { background: #ffd84d; color: #222; }
+  .proto button:focus-visible, .proto summary:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  .proto-judge > div { position: absolute; right: 0; top: 100%; width: min(620px, 100vw); max-height: 70vh; overflow: auto;
+    background: #fffbe8; color: #222; padding: 10px 18px 14px; box-shadow: 0 8px 20px rgba(0,0,0,.4); font-size: 14px; }
+  .proto-judge h2 { font-size: 14px; margin: 8px 0 2px; } .proto-judge ul { margin: 0; padding-left: 20px; } .proto-judge li { margin: 3px 0; }
+  .stage { flex: 1; min-height: 0; display: flex; justify-content: center; background: #777; }
+  #app { flex: 1; min-width: 0; height: 100%; }
+  #app .fw-app { height: 100%; }
+  .stage.narrow #app { flex: 0 1 420px; }
+  .fw-tab:disabled { cursor: default; opacity: .6; }
+
+  /* ── The Tool ── */
+  .ed-tool .fw-hint { margin: 0 0 8px; }
+  .ed-tool .fw-hint:last-child { margin-bottom: 0; }
+  .ed-tool .fw-toggle .fw-control-name { font-style: normal; flex: 1; display: flex; justify-content: space-between; align-items: baseline; }
+  .ed-d { font-size: 14px; color: var(--fw-text-dim); }
+  .ed-display { container: ed / size; overflow: auto; background: var(--fw-surface); }
+  /* Side by side: map over its colour key, screen over the cube. */
+  .ed-grid { min-height: 100%; display: flex; justify-content: center; gap: 12px 16px; padding: 8px 10px; }
+  .ed-view { --s: max(150px, min(50cqw - 24px, 100cqh - 146px)); display: grid; grid-template-columns: var(--s); grid-template-rows: auto var(--s) 92px; gap: 6px; align-content: center; }
+  .ed-title { font-size: 15px; font-weight: bold; line-height: 1.3; white-space: nowrap; }
+  .ed-title span { font-weight: normal; }
+  .ed-box { position: relative; width: var(--s); height: var(--s); border: 1px solid var(--fw-border-dk); background: #101412; }
+  .ed-box > svg, .ed-box > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .ed-side { display: flex; gap: 12px; align-items: center; font-size: 14px; line-height: 1.35; color: var(--fw-text-dim); }
+  .ed-side p { margin: 0; }
+  .ed-side svg, .ed-side .ed-key { flex: none; }
+  .ed-key { position: relative; width: 124px; height: 92px; }
+  .ed-key canvas { position: absolute; left: 14px; top: 2px; width: 80px; height: 72px; }
+  .ed-key span { position: absolute; font-size: 13px; line-height: 1; color: var(--fw-text); }
+  .ed-key i { position: absolute; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: #fff; border: 2px solid #111; }
+  .ed-cube { width: 92px; height: 92px; }
+  /* Taller than wide: one above the other, key and cube beside. */
+  @container ed (max-aspect-ratio: 1/1) {
+    .ed-grid { flex-direction: column; align-items: center; gap: 8px; }
+    .ed-view { grid-template-columns: var(--s) 124px; grid-template-rows: auto var(--s); gap: 4px 10px; }
+    .ed-wide { display: none; }
+    .ed-map { --s: max(150px, min(100cqw - 156px, 42cqh - 36px)); }
+    .ed-pattern { --s: max(150px, min(100cqw - 124px, 58cqh - 36px)); grid-template-columns: var(--s) 92px; }
+    .ed-title { grid-column: 1 / -1; }
+    .ed-side { flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; font-size: 13px; }
+    .ed-pattern.ed-nocue { grid-template-columns: var(--s); --s: max(150px, min(100cqw - 24px, 58cqh - 36px)); }
+    .ed-nocue .ed-side { display: none; }
+  }
+  .ed-grain { stroke: #16130d; stroke-width: 1.2; cursor: pointer; outline: none; }
+  .ed-grain:hover { filter: brightness(1.12); }
+  .ed-sel { fill: none; pointer-events: none; stroke-linejoin: round; }
+  .ed-sel-dark { stroke: #111; stroke-width: 20; } .ed-sel-light { stroke: #fff; stroke-width: 12; }
+  .ed-box:has(.ed-grain:focus-visible), .ed-screen:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: 2px; }
+  .ed-overlay { pointer-events: none; }
+  .ed-tag { position: absolute; pointer-events: none; background: rgba(250,248,242,.95); color: var(--fw-text); border: 1px solid #111;
+    font-size: 14px; line-height: 1.2; padding: 2px 6px; white-space: nowrap; transform: translate(-50%, -50%); }
+</style>
+</head>
+<body>
+<div class="proto" id="proto"></div>
+<div class="stage" id="stage"><div id="app"></div></div>
+
+<script type="module">
+import { createFrame, createTabs } from '../../framework/v1/tool-host.js';
+import { controlsBar } from '../../framework/v1/controls-bar.js';
+import { h, section, slider, toggle } from '../../framework/v1/ui-kit.js';
+import { fixed } from '../../framework/v1/format.js';
+
+const NNBSP = ' ';
+const s = (tag, attrs = {}, ...kids) => {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  el.append(...kids);
+  return el;
+};
+
+// ── Physics ──
+const A_NI = 0.352; // nm
+const lambda = (kV) => 1.226426 / Math.sqrt(kV * 1e3 * (1 + 0.978476e-6 * kV * 1e3)); // nm, relativistic
+const FAMILIES = [['111', 1], ['200', 0.8], ['220', 0.5], ['311', 0.36]].map(([name, weight]) => {
+  const hkl = [...name].map(Number);
+  const planes = new Map(); // one entry per ±n
+  for (const p of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) for (let m = 0; m < 8; m++) {
+    const v = p.map((i, k) => hkl[i] * ((m >> k) & 1 ? -1 : 1) + 0);
+    if (v.find((x) => x) > 0) planes.set(v.join(), v);
+  }
+  const len = Math.hypot(...hkl);
+  return { name, weight, d: A_NI / len, planes: [...planes.values()].map((v) => v.map((x) => x / len)) };
+});
+const thetaOf = (family, kV) => Math.asin(lambda(kV) / (2 * family.d));
+
+// ── Grains ──
+const rand = ((a) => () => { // mulberry32
+  a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+})(11);
+const mul = (R, v) => R.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+/** Crystal -> sample (x right, y up, z out of the page), putting crystal direction c along z, then turned by psi about z. */
+function orientation(c, psi) {
+  const n = Math.hypot(...c); const z = c.map((x) => x / n);
+  const a = Math.abs(z[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+  const k = a[0] * z[0] + a[1] * z[1] + a[2] * z[2];
+  let x = a.map((v, i) => v - k * z[i]); const xn = Math.hypot(...x); x = x.map((v) => v / xn);
+  const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  const C = Math.cos(psi); const S = Math.sin(psi);
+  return [x.map((v, i) => C * v - S * y[i]), x.map((v, i) => S * v + C * y[i]), z];
+}
+const M = 1000; // map units, square
+// Jittered seed points in rows of 5 and 4, then Voronoi cells by clipping.
+const seeds = [];
+for (let row = 0; row < 5; row++) {
+  const n = row % 2 ? 4 : 5;
+  for (let i = 0; i < n; i++) seeds.push([((i + 0.5 + 0.62 * (rand() - 0.5)) * M) / n, ((row + 0.5 + 0.62 * (rand() - 0.5)) * M) / 5]);
+}
+const PLACED = { 11: [[0.15, 0.28, 1], 0.35], 15: [[0.02, 0.05, 1], 0.6], 6: [[0.05, 1, 0.94], 0.5], 16: [[1, 0.93, 1.03], 1.2], 3: [[0.4, 0.1, 1], 0.2], 19: [[0.4, 0.1, 1], 1.05] };
+const grains = seeds.map((p, i) => {
+  let poly = [[0, 0], [M, 0], [M, M], [0, M]];
+  for (const q of seeds) {
+    if (q === p) continue;
+    const nx = q[0] - p[0]; const ny = q[1] - p[1];
+    const off = (nx * (p[0] + q[0]) + ny * (p[1] + q[1])) / 2;
+    const f = (v) => nx * v[0] + ny * v[1] - off;
+    poly = poly.flatMap((v, k) => {
+      const w = poly[(k + 1) % poly.length]; const a = f(v); const b = f(w);
+      const cut = a * b < 0 ? [[v[0] + (a / (a - b)) * (w[0] - v[0]), v[1] + (a / (a - b)) * (w[1] - v[1])]] : [];
+      return a <= 0 ? [v, ...cut] : cut;
+    });
+  }
+  const u = 2 * rand() - 1; const ph = 2 * Math.PI * rand(); const psi = 2 * Math.PI * rand(); const r = Math.sqrt(1 - u * u);
+  const R = orientation(...(PLACED[i + 1] ?? [[r * Math.cos(ph), r * Math.sin(ph), u], psi]));
+  const centre = poly.reduce((c, v) => [c[0] + v[0] / poly.length, c[1] + v[1] / poly.length], [0, 0]);
+  return { n: i + 1, R, centre, path: `M${poly.map((v) => v.map((x) => x.toFixed(1)).join()).join('L')}Z` };
+});
+
+// Inverse pole figure colour of the crystal direction along the surface normal (R's bottom row).
+const reduced = (v) => v.map(Math.abs).sort((a, b) => a - b); // u <= v <= w: the 001–011–111 triangle
+function ipf([u, v, w]) {
+  const c = [w - v, (v - u) * Math.SQRT2, u * Math.sqrt(3)];
+  const top = Math.max(...c);
+  return c.map((x) => Math.round(45 + 200 * Math.sqrt(Math.max(0, x) / top)));
+}
+const stereo = ([u, v, w]) => [v / (1 + w), u / (1 + w)]; // of a unit vector
+for (const g of grains) g.rgb = ipf(reduced(g.R[2]));
+
+const KEY_W = Math.SQRT2 - 1; const KEY_H = 1 / (Math.sqrt(3) + 1);
+/** The colour key: the 001–011–111 triangle in stereographic projection. */
+function keyCanvas() {
+  const cv = h('canvas', { width: 320, height: 288 });
+  const ctx = cv.getContext('2d'); const img = ctx.createImageData(320, 288);
+  for (let j = 0, o = 0; j < 288; j++) for (let i = 0; i < 320; i++, o += 4) {
+    const X = ((i + 0.5) / 320) * KEY_W; const Y = (1 - (j + 0.5) / 288) * KEY_H; const r2 = X * X + Y * Y;
+    const v = [(2 * Y) / (1 + r2), (2 * X) / (1 + r2), (1 - r2) / (1 + r2)];
+    if (v[0] <= v[1] && v[1] <= v[2]) img.data.set([...ipf(v), 255], o);
+  }
+  ctx.putImageData(img, 0, 0);
+  return cv;
+}
+
+// ── The flat screen ──
+const HALF = 0.75; // half the screen's width over its distance: about ±37°
+/** Draw the pattern on cv: brightness per pixel from the angle to every plane. */
+function drawPattern(cv, R, kV, on) {
+  const width = cv.clientWidth;
+  if (!width) return;
+  const N = Math.min(640, Math.round(width * devicePixelRatio));
+  if (cv.width !== N) cv.width = cv.height = N;
+  const bands = FAMILIES.filter((f) => on[f.name]).flatMap((f) => f.planes.map((p) => ({ n: mul(R, p), sin: Math.sin(thetaOf(f, kV)), w: f.weight })));
+  const ctx = cv.getContext('2d');
+  const img = ctx.createImageData(N, N);
+  const soft = Math.max(0.0035, (1.2 * HALF) / N); // edge softness, rad
+  for (let j = 0, o = 0; j < N; j++) for (let i = 0; i < N; i++, o += 4) {
+    const x = ((2 * (i + 0.5)) / N - 1) * HALF; const y = (1 - (2 * (j + 0.5)) / N) * HALF;
+    const k = 1 / Math.sqrt(1 + x * x + y * y);
+    let sum = 0;
+    for (const b of bands) {
+      const past = (Math.abs(b.n[0] * x + b.n[1] * y + b.n[2]) * k - b.sin) / soft; // < 0 inside
+      if (past < -1) sum += b.w;
+      else if (past < 1) sum += (b.w * (1 - past)) / 2;
+      if (past > 0 && past < 3) sum -= 0.22 * b.w * (past < 1 ? past : (3 - past) / 2); // thin dark line outside each edge
+    }
+    let t = Math.imul(i, 374761393) + Math.imul(j, 668265263); t = Math.imul(t ^ (t >>> 13), 1274126177); t = Math.imul(t ^ (t >>> 15), 2246822519); t ^= t >>> 16;
+    const speckle = ((t >>> 0) / 4294967296 - 0.5) * 9;
+    const glow = Math.exp(-(x * x + y * y) * 0.9);
+    const v = 255 * (1 - Math.exp(-glow * Math.max(0, 0.2 + 0.62 * sum))) + speckle;
+    img.data[o] = v * 0.93; img.data[o + 1] = v; img.data[o + 2] = v * 0.94; img.data[o + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+/** Screen positions (fractions, 0–1) along the directions at angle `tilt` from plane n; null where off the screen. */
+function trace(n, tilt) {
+  const a = Math.abs(n[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  let e = [n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0]];
+  const len = Math.hypot(...e); e = e.map((v) => v / len);
+  const f = [n[1] * e[2] - n[2] * e[1], n[2] * e[0] - n[0] * e[2], n[0] * e[1] - n[1] * e[0]];
+  const pts = [];
+  for (let i = 0; i <= 720; i++) {
+    const q = (i * Math.PI) / 360; const c = Math.cos(tilt) * Math.cos(q); const b = Math.cos(tilt) * Math.sin(q);
+    const d = n.map((v, k) => Math.sin(tilt) * v + c * e[k] + b * f[k]);
+    const px = [0.5 + d[0] / d[2] / HALF / 2, 0.5 - d[1] / d[2] / HALF / 2];
+    pts.push(d[2] > 0.05 && Math.min(...px) >= -0.03 && Math.max(...px) <= 1.03 ? px : null);
+  }
+  return pts;
+}
+const inside = (p) => p && Math.min(...p) >= 0 && Math.max(...p) <= 1;
+
+// ── Page state ──
+const POINTS = {
+  labels: { title: 'Band labels', options: { always: 'A: always', hover: 'B: on hover or focus ★', off: 'C: off' }, def: 'hover' },
+  cue: { title: 'Crystal cue', options: { none: 'A: none', cube: 'B: small cube ★' }, def: 'cube' },
+  families: { title: 'Family switches', options: { all: 'A: all bands always on', switches: 'B: a switch per family ★' }, def: 'switches' },
+  w: { title: 'Frame', options: { full: 'full width', 420: 'narrow, 420 px' }, def: 'full' },
+};
+const query = new URLSearchParams(location.search);
+const pick = {};
+for (const [k, p] of Object.entries(POINTS)) pick[k] = query.get(k) in p.options ? query.get(k) : p.def;
+const num = (k, lo, hi, def) => { const v = Number(query.get(k)); return v >= lo && v <= hi ? v : def; };
+const view = {
+  V: num('V', 10, 30, 20),
+  grain: Math.round(num('grain', 1, grains.length, 11)),
+  on: Object.fromEntries(FAMILIES.map((f) => [f.name, !(query.get('off') ?? '').split(',').includes(f.name)])),
+};
+let urlTimer;
+function saveUrl() {
+  clearTimeout(urlTimer);
+  urlTimer = setTimeout(() => {
+    const off = Object.keys(view.on).filter((k) => !view.on[k]).join();
+    history.replaceState(null, '', `?${new URLSearchParams({ ...pick, V: view.V, grain: view.grain, ...(off ? { off } : {}) })}`);
+  }, 200);
+}
+
+// ── Prototype bar ──
+function buildBar() {
+  const groups = Object.entries(POINTS).map(([k, p]) => {
+    const buttons = Object.entries(p.options).map(([v, text]) => h('button', { type: 'button', 'data-pick': `${k}=${v}`, 'aria-pressed': String(pick[k] === v),
+      onclick: () => {
+        pick[k] = v;
+        buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pick === `${k}=${v}`)));
+        saveUrl();
+        mount();
+      } }, text));
+    return h('div', { class: 'proto-group', role: 'group', 'aria-label': p.title }, h('span', {}, `${p.title}:`), buttons);
+  });
+  const judge = h('details', { class: 'proto-judge' }, h('summary', {}, 'To judge'), h('div', { html: `
+    <h2>Open points (★ is the spec's suggestion)</h2><ul>
+    <li><b>Band labels</b>: always, only on the band you point at (or step to with Tab and the arrow keys), or off?</li>
+    <li><b>Crystal cue</b>: does the small cube make "orientation" concrete, or is the pattern enough?</li>
+    <li><b>Family switches</b>: useful for finding the {111} bands, or one more thing to explain?</li></ul>
+    <h2>Also to judge</h2><ul>
+    <li>Is the narrowing obvious as you drag <i>V</i> from 10 to 30 kV?</li>
+    <li>Do the patterns of different grains look different enough? Grains 3 and 19 have the same colour, but their patterns are turned about the centre: the colour gives only the direction facing you.</li>
+    <li>The screen here faces the sample, so a red grain has a cube axis near the screen's centre. A real sample is tilted about 70° and the screen is to one side. Is the simpler picture acceptable, with its note?</li>
+    <li>Is the colour key needed, or too much crystallography for PHY 2300?</li></ul>
+    <h2>Rough in this mockup</h2><ul><li>Band positions and widths are right. Brightness is invented.</li></ul>` }));
+  document.getElementById('proto').replaceChildren(h('details', { open: innerWidth >= 700 },
+    h('summary', { class: 'proto-banner' }, 'PROTOTYPE, throwaway: EBSD Mode mockup (ticket 04)'),
+    h('div', { class: 'proto-row' }, groups, judge)));
+}
+
+// ── The Tool ──
+let stop = () => {};
+function mount() {
+  stop();
+  document.getElementById('stage').classList.toggle('narrow', pick.w === '420');
+  const frame = createFrame(document.getElementById('app'), { title: 'Electron Diffraction', layout: 'side' });
+  frame.menu.add({ id: 'share', label: 'Copy share link' });
+  frame.menu.add({ id: 'print', label: 'Print' });
+  const tabs = createTabs(frame, [['dg', 'Davisson–Germer'], ['tr', 'Transmission'], ['tem', 'TEM'], ['ebsd', 'EBSD']].map(([id, title]) => ({ id, title })), () => {});
+  for (const id of ['dg', 'tr', 'tem']) { tabs.buttons[id].disabled = true; tabs.buttons[id].title = 'Not in this mockup'; }
+
+  const hover = pick.labels === 'hover';
+  const switches = pick.families === 'switches';
+  const on = () => (switches ? view.on : Object.fromEntries(FAMILIES.map((f) => [f.name, true])));
+  const grain = () => grains[view.grain - 1];
+  let active = null; // the band pointed at or stepped to: index into bands()
+
+  // Controls
+  const V = slider({ id: 'V', name: 'V', label: '<i>V</i>', unit: 'kV', min: 10, max: 30, step: 0.5, value: view.V, reset: 20, decimals: 1,
+    onChange: (v) => { view.V = v; draw(); saveUrl(); } });
+  const toggles = FAMILIES.map((f) => toggle({ id: `band${f.name}`, name: `{${f.name}} bands`,
+    label: `{${f.name}}<span class="ed-d"><i>d</i> = ${fixed(f.d, 3)}${NNBSP}nm</span>`,
+    value: view.on[f.name], onChange: (v) => { view.on[f.name] = v; active = null; draw(); saveUrl(); } }));
+  const controls = h('div', { class: 'fw-controls' },
+    section('Beam', V.el),
+    switches ? section('Bands', ...toggles.map((t) => t.el)) : null,
+    section('Notes',
+      h('p', { class: 'fw-hint' }, 'The electrons first scatter in all directions inside the crystal.'),
+      h('p', { class: 'fw-hint' }, 'Simplified: the screen faces the sample. In a real microscope the sample is tilted by about 70°.')));
+
+  // Orientation map
+  const paths = grains.map((g) => s('path', { class: 'ed-grain', d: g.path, fill: `rgb(${g.rgb})`, role: 'radio', 'aria-label': `Grain ${g.n}` }));
+  const clip = s('clipPath', { id: 'ed-clip' }, s('path'));
+  const selected = ['ed-sel-dark', 'ed-sel-light'].map((c) => s('path', { class: `ed-sel ${c}`, 'clip-path': 'url(#ed-clip)' }));
+  const svg = s('svg', { viewBox: `0 0 ${M} ${M}`, role: 'radiogroup', 'aria-label': 'Grain' }, clip, ...paths, ...selected);
+  const choose = (n) => { view.grain = n; active = null; draw(); paths[n - 1].focus(); saveUrl(); };
+  paths.forEach((p, i) => p.addEventListener('click', () => choose(i + 1)));
+  svg.addEventListener('keydown', (e) => {
+    const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    const c = grain().centre;
+    const best = grains.map((g) => {
+      const dx = g.centre[0] - c[0]; const dy = g.centre[1] - c[1];
+      const along = dx * dir[0] + dy * dir[1]; const across = Math.abs(dx * dir[1]) + Math.abs(dy * dir[0]);
+      return { n: g.n, along, cost: along + 2 * across };
+    }).filter((o) => o.along > 20).sort((a, b) => a.cost - b.cost)[0];
+    if (best) choose(best.n);
+  });
+  const number = h('span', { class: 'ed-tag', 'aria-hidden': 'true' });
+  const bar = h('span', { style: 'display:block;height:3px;background:#111;margin:1px auto 2px' });
+  const scale = h('span', { class: 'ed-tag', style: 'right:6px;bottom:6px;transform:none;font-size:13px;text-align:center' }, `20${NNBSP}µm`, bar);
+  const keyDot = h('i');
+  const key = h('div', { class: 'ed-key', role: 'img', 'aria-label': 'Colour key: red for 001, green for 011, blue for 111' }, keyCanvas(), keyDot,
+    h('span', { style: 'left:0;bottom:2px' }, '001'), h('span', { style: 'left:78px;bottom:2px' }, '011'), h('span', { style: 'left:92px;top:2px' }, '111'));
+  const mapView = h('div', { class: 'ed-view ed-map' },
+    h('div', { class: 'ed-title' }, 'Orientation map', h('span', {}, ' of nickel')),
+    h('div', { class: 'ed-box' }, svg, number, scale),
+    h('div', { class: 'ed-side' }, key, h('p', {}, 'Colour: the crystal direction facing you. Pick a grain to see its pattern.')));
+
+  // Phosphor screen
+  const cv = h('canvas', { role: 'img' });
+  const over = s('svg', { class: 'ed-overlay', viewBox: '0 0 1 1', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  const tags = h('div');
+  const list = h('div', { class: 'fw-sr-only' });
+  const screen = h('div', { class: 'ed-box ed-screen', ...(hover ? { tabindex: '0', role: 'listbox', 'aria-label': 'Bands on the screen' } : {}) }, cv, over, tags, list);
+  const patternTitle = h('span');
+  const cube = s('svg', { class: 'ed-cube', viewBox: '-1.8 -1.8 3.6 3.6', role: 'img' });
+  const cubeText = h('p');
+  const patternView = h('div', { class: `ed-view ed-pattern${pick.cue === 'none' ? ' ed-nocue' : ''}` },
+    h('div', { class: 'ed-title' }, 'Phosphor screen', patternTitle),
+    screen,
+    h('div', { class: 'ed-side' }, ...(pick.cue === 'cube' ? [cube, cubeText] : [])));
+
+  /** The bands that cross the screen now, each with its centre line. */
+  const bands = () => FAMILIES.filter((f) => on()[f.name]).flatMap((f) => f.planes.map((p) => {
+    const n = mul(grain().R, p);
+    return { f, n, theta: thetaOf(f, view.V), line: trace(n, 0).filter(inside) };
+  })).filter((b) => b.line.length > 8);
+  const bandText = (b) => `{${b.f.name}}, ${fixed((2 * b.theta * 180) / Math.PI, 2)}° wide`;
+
+  function drawBands(at) {
+    over.replaceChildren(); tags.replaceChildren(); list.replaceChildren();
+    screen.removeAttribute('aria-activedescendant');
+    if (pick.labels === 'off') return;
+    const all = bands();
+    const size = screen.clientWidth;
+    if (!hover) {
+      // Greedy: longest bands first, each label on its line, clear of the labels already down and, where it can be, of crossings.
+      const placed = [];
+      for (const b of all.sort((p, q) => q.line.length - p.line.length)) {
+        let best = null;
+        for (const [fx, fy] of b.line) {
+          const p = [fx * size, fy * size];
+          if (p[0] < 24 || p[0] > size - 24 || p[1] < 12 || p[1] > size - 12) continue;
+          const clear = Math.min(9, ...placed.map((q) => Math.max(Math.abs(p[0] - q[0]) / 46, Math.abs(p[1] - q[1]) / 21)));
+          const d = [(2 * fx - 1) * HALF, (1 - 2 * fy) * HALF, 1]; const len = Math.hypot(...d);
+          const crossed = all.filter((q) => q !== b && Math.abs(q.n[0] * d[0] + q.n[1] * d[1] + q.n[2]) / len < Math.sin(q.theta)).length;
+          const score = Math.min(clear, 2.4) - 0.5 * crossed + (0.8 * Math.hypot(p[0] - size / 2, p[1] - size / 2)) / size;
+          if (clear >= 1 && (!best || score > best.score)) best = { p, score };
+        }
+        if (!best) continue;
+        placed.push(best.p);
+        tags.append(h('span', { class: 'ed-tag', style: `left:${best.p[0]}px;top:${best.p[1]}px;font-size:13px;padding:0 3px` }, `{${b.f.name}}`));
+      }
+      return;
+    }
+    all.forEach((b, i) => list.append(h('div', { role: 'option', id: `ed-band-${i}`, 'aria-selected': String(i === active) }, bandText(b))));
+    const b = all[active];
+    if (!b) return;
+    screen.setAttribute('aria-activedescendant', `ed-band-${active}`);
+    for (const sign of [1, -1]) {
+      let pen = 'M';
+      const d = trace(b.n, sign * b.theta).map((p) => {
+        if (!p) { pen = 'M'; return ''; }
+        const step = `${pen}${p[0].toFixed(4)} ${p[1].toFixed(4)}`;
+        pen = 'L';
+        return step;
+      }).join('');
+      over.append(s('path', { d, fill: 'none', stroke: '#ffb347', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }));
+    }
+    const p = at ?? b.line[Math.floor(b.line.length / 2)];
+    const tag = h('span', { class: 'ed-tag' }, bandText(b));
+    tags.append(tag);
+    const half = tag.offsetWidth / 2 + 3;
+    tag.style.left = `${Math.min(size - half, Math.max(half, p[0] * size))}px`;
+    tag.style.top = `${p[1] * size < 48 ? p[1] * size + 30 : p[1] * size - 26}px`;
+  }
+  if (hover) {
+    const point = (e) => {
+      const r = cv.getBoundingClientRect();
+      const at = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+      const d = [(2 * at[0] - 1) * HALF, (1 - 2 * at[1]) * HALF, 1]; const len = Math.hypot(...d);
+      let best = null;
+      bands().forEach((b, i) => {
+        const off = Math.asin(Math.abs(b.n[0] * d[0] + b.n[1] * d[1] + b.n[2]) / len) / b.theta;
+        if (off < 1.15 && (!best || off < best.off)) best = { i, off };
+      });
+      active = best ? best.i : null;
+      drawBands(at);
+    };
+    screen.addEventListener('pointermove', point);
+    screen.addEventListener('pointerdown', point);
+    screen.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { active = null; drawBands(); } });
+    screen.addEventListener('focus', () => { if (active === null && screen.matches(':focus-visible')) { active = 0; drawBands(); } });
+    screen.addEventListener('blur', () => { active = null; drawBands(); });
+    screen.addEventListener('keydown', (e) => {
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      const n = bands().length;
+      if (e.key === 'Escape') active = null;
+      else if (step && n) active = active === null ? 0 : (active + step + n) % n;
+      else return;
+      e.preventDefault();
+      drawBands();
+    });
+  }
+
+  function drawCube(g) {
+    const P = (v) => { const [x, y] = mul(g.R, v); return `${x.toFixed(3)},${(-y).toFixed(3)}`; };
+    const faces = [];
+    for (let k = 0; k < 3; k++) for (const sign of [1, -1]) {
+      const at = (a, b) => { const v = [0, 0, 0]; v[k] = sign; v[(k + 1) % 3] = a; v[(k + 2) % 3] = b; return v; };
+      const m = mul(g.R, at(0, 0)); // the face's normal
+      if (m[2] < 1e-6) continue;
+      const lit = 0.5 + 0.5 * Math.max(0, -0.35 * m[0] + 0.45 * m[1] + 0.82 * m[2]);
+      faces.push(s('polygon', { points: [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)].map(P).join(' '),
+        fill: `rgb(${g.rgb.map((c) => Math.round((c * 0.7 + 255 * 0.3) * lit))})`, stroke: '#1A1008', 'stroke-width': 0.05, 'stroke-linejoin': 'round' }));
+    }
+    cube.replaceChildren(...faces);
+  }
+
+  function draw() {
+    const g = grain();
+    paths.forEach((p, i) => { p.setAttribute('aria-checked', String(i + 1 === g.n)); p.setAttribute('tabindex', i + 1 === g.n ? '0' : '-1'); });
+    clip.firstChild.setAttribute('d', g.path);
+    for (const p of selected) p.setAttribute('d', g.path);
+    number.textContent = g.n;
+    number.style.left = `${g.centre[0] / 10}%`; number.style.top = `${g.centre[1] / 10}%`;
+    bar.style.width = `${svg.clientWidth * 0.2 - 2}px`;
+    const [X, Y] = stereo(reduced(g.R[2]));
+    keyDot.style.left = `${14 + (X / KEY_W) * 80}px`; keyDot.style.top = `${2 + (1 - Y / KEY_H) * 72}px`;
+    patternTitle.replaceChildren(': ', h('span', { class: 'ed-wide' }, 'Kikuchi bands of '), `grain ${g.n}`);
+    cv.setAttribute('aria-label', `Kikuchi bands of grain ${g.n} at ${fixed(view.V, 1)} kV`);
+    cube.setAttribute('aria-label', `Cube turned to the orientation of grain ${g.n}`);
+    cubeText.textContent = `Nickel’s cubic unit cell in grain ${g.n}, seen from the screen.`;
+    drawCube(g);
+    drawPattern(cv, g.R, view.V, on());
+    drawBands();
+  }
+
+  tabs.panels.ebsd.append(h('div', { class: 'fw-tool ed-tool' }, controls,
+    h('div', { class: 'fw-displays' }, h('div', { class: 'fw-display ed-display' }, h('div', { class: 'ed-grid' }, mapView, patternView)))));
+  controlsBar(tabs.panels.ebsd);
+  tabs.select('ebsd');
+  frame.updateForm();
+  const ro = new ResizeObserver(draw);
+  ro.observe(screen);
+  stop = () => ro.disconnect();
+  draw();
+}
+
+buildBar();
+mount();
+</script>
+</body>
+</html>
