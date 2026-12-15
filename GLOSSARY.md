@@ -135,3 +135,7 @@ _Avoid_: preview, demo
 **Picture** (Gaussian Statistics):
 Which of the three views of convolution the Gaussian Statistics Tool's Convolution Mode shows: the Dice grid (the 6 × 6 outcomes of two dice, a sum's cells lit along their anti-diagonal), the Joint plane (sampled (x, y) points with a band x + y = z) or Flip and slide (g(z − x) slid over f(x)). It is a Control, so Setups and Tasks can set or lock it.
 _Avoid_: view, panel, diagram
+
+**Error source** (Gaussian Statistics):
+One named, independent contribution to the error in a hand-timed period, with its own parent shape: the *start delay* and the *stop delay* (reaction delays, each right-skewed: an exponentially modified Gaussian of mean 200 ms and σ 36 ms), the *timing error* (stop delay − start delay, nearly symmetric with mean 0) and the *stopwatch resolution* (uniform, ±5 ms). The Convolution Mode offers them beside the abstract shapes (uniform, triangular, exponential, bimodal, Gaussian), and offers *Start delay, subtracted* for Y, so stop − start is built by adding a mirrored shape.
+_Avoid_: error term, noise source, component
