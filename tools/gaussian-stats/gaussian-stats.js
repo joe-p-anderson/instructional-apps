@@ -12,8 +12,9 @@
 
 import { defineTool, modesOf } from '../../framework/v1/tool.js';
 import * as convolution from './modes/convolution.js';
+import * as clt from './modes/clt.js';
 
-const MODES = [convolution];
+const MODES = [convolution, clt];
 
 function mount(container, modeId = MODES[0].id, setup = {}) {
   const mode = MODES.find((m) => m.id === modeId);
