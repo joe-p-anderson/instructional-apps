@@ -5,7 +5,7 @@ import { copyShareLink } from './helpers/share-link.js';
 // (tests/unit/electron-diffraction/engine.test.js); this checks the wiring only.
 
 const PAGE = '/tools/electron-diffraction/';
-const MODES = ['davisson-germer'];
+const MODES = ['davisson-germer', 'transmission'];
 const SETUP_KEYS = ['V', 'azimuth', 'phi', 'sweepFrom', 'sweepTo'];
 
 async function open(page, url = PAGE) {
@@ -20,7 +20,7 @@ const modeTabs = (page) => page.locator('.fw-tabs').getByRole('tab');
 test('the Standalone page opens on the Davisson–Germer Mode, with the apparatus, the meter and the layer waves open', async ({ page }) => {
   await open(page);
   await expect(page).toHaveTitle('Electron Diffraction');
-  await expect(modeTabs(page)).toHaveText(['Davisson–Germer']);
+  await expect(modeTabs(page)).toHaveText(['Davisson–Germer', 'Transmission']);
   expect(await page.evaluate(() => window.toolHost.modes.map((m) => m.id))).toEqual(MODES);
   const dg = panel(page);
   await expect(dg.locator('[data-display="apparatus"]')).toBeVisible();
@@ -80,4 +80,35 @@ test('a share link carries only the Setup keys and restores them', async ({ page
   await page.evaluate(() => localStorage.clear());
   await open(page, url);
   expect((await state(page)).V).toBe(65);
+});
+
+test('the Transmission Mode shows one Flake and its spots; a spot is picked by keyboard, and a share link restores the pick', async ({ page }) => {
+  await open(page);
+  await modeTabs(page).filter({ hasText: 'Transmission' }).click();
+  const tr = panel(page, 'transmission');
+  await expect(tr.locator('[data-display="flake"] canvas')).toBeVisible();
+  await expect(tr.locator('[data-display="detector"] canvas')).toBeVisible();
+  await expect(tr).toContainText('very thin');
+  for (const absent of ['λ', 'θ', 'ruler']) await expect(tr).not.toContainText(absent);
+  expect(await state(page, 'transmission')).toEqual({ mode: 'transmission', V: 3, rotation: 0, reflection: '10', spot: 0 });
+  // The arrow keys move around a ring and out to the next one; the live region names the planes.
+  const detector = tr.getByRole('application', { name: /Detector/ });
+  await detector.focus();
+  await detector.press('ArrowUp');
+  await detector.press('ArrowLeft');
+  await detector.press('ArrowLeft');
+  expect(await state(page, 'transmission')).toMatchObject({ reflection: '11', spot: 2 });
+  await expect(tr.locator('[aria-live="polite"]')).toHaveText(/\(11\).*0\.123 nm apart/);
+  const rotation = tr.getByRole('spinbutton', { name: 'Rotation (°)' });
+  await rotation.fill('40');
+  await rotation.press('Enter');
+  const volts = tr.getByRole('spinbutton', { name: 'Voltage V (kV)' });
+  await volts.fill('4.5');
+  await volts.press('Enter');
+  const url = await copyShareLink(page);
+  const shared = JSON.parse(Buffer.from(url.split('#s=')[1], 'base64url').toString('utf8'));
+  expect(shared).toEqual({ mode: 'transmission', state: { V: 4.5, rotation: 40, reflection: '11', spot: 2 } });
+  await page.evaluate(() => localStorage.clear());
+  await open(page, url);
+  expect(await state(page, 'transmission')).toEqual({ mode: 'transmission', V: 4.5, rotation: 40, reflection: '11', spot: 2 });
 });
