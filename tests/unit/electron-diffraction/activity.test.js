@@ -18,7 +18,7 @@ const ACTIVITY_FILE = new URL('../../../tools/electron-diffraction/activities/el
 const activity = JSON.parse(readFileSync(ACTIVITY_FILE, 'utf8'));
 
 // Every Control id each Mode registers, so a Task naming an id its Mode lacks throws here.
-const extras = (mode) => [...(LAYERS[mode] ?? []), ...(STANDALONE_ONLY[mode] ?? [])];
+const extras = (mode) => [...new Set([...(LAYERS[mode] ?? []), ...(STANDALONE_ONLY[mode] ?? [])])];
 const CONTROLS = {
   'davisson-germer': ['V', 'phi', 'sweepFrom', 'sweepTo', 'sweep', 'record', 'resetMax', 'copy-csv', ...extras('davisson-germer')],
   transmission: ['V', 'rotation', 'flakes', 'reflection', 'spot', ...extras('transmission')],
@@ -390,6 +390,19 @@ test('the TEM\'s manual aperture Controls, off-centre presets, dragging and magn
   for (const t of tem.tasks) for (const id of ids) assert.ok((t.hide ?? []).includes(id), `${t.id} hides ${id}`);
   const { runner, tool } = startPart(tem);
   const hidden = () => ids.every((id) => tool.controls.get(id).isVisible === false);
+  assert.ok(hidden(), 'at the start');
+  for (const t of tem.tasks) {
+    tool.setState(DOES.tem[t.id]);
+    assert.equal(runner.submit(tem.id, t.id, rightAnswers(t)).passed, true, t.id);
+    assert.ok(hidden(), `after ${t.id}`);
+  }
+});
+
+test('the resolution panel (a Revealable layer) and its Controls are Standalone only: hidden from the start to the end of Part 3', () => {
+  assert.ok(LAYERS.tem.includes('resolution'), 'the resolution panel is a Revealable layer');
+  for (const id of ['resolution', 'panelV', 'corrector']) assert.ok(STANDALONE_ONLY.tem.includes(id), `${id} is Standalone only`);
+  const { runner, tool } = startPart(tem);
+  const hidden = () => ['resolution', 'panelV', 'corrector'].every((id) => tool.controls.get(id).isVisible === false);
   assert.ok(hidden(), 'at the start');
   for (const t of tem.tasks) {
     tool.setState(DOES.tem[t.id]);

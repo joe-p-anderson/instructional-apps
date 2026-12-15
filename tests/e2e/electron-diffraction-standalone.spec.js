@@ -258,3 +258,52 @@ test('the TEM Mode, Standalone only: off-centre presets, the manual aperture and
   await expect(panel(page, 'tem').getByRole('radio', { name: 'One (10) beam only' })).toBeChecked();
   await expect(panel(page, 'tem').getByRole('radio', { name: /^Low/ })).toBeChecked();
 });
+
+test('the TEM Mode\'s resolution panel: minimized at first under the rays, with its own V and corrector, and it never changes the image', async ({ page }) => {
+  await open(page);
+  await modeTabs(page).filter({ hasText: 'TEM' }).click();
+  const tem = panel(page, 'tem');
+  // The image's pixels, once its frame has been painted.
+  const imageNow = () => page.evaluate(async () => {
+    for (let i = 0; i < 3; i++) await new Promise((done) => requestAnimationFrame(done));
+    return document.querySelector('[data-mode="tem"] [data-display="image"] canvas').toDataURL();
+  });
+  await expect(tem.getByRole('img', { name: /^Image/ })).toBeVisible();
+  const before = await imageNow();
+  await tem.getByRole('tab', { name: 'Ray diagram' }).click();
+  const ray = tem.locator('[data-display="ray"]');
+  const res = ray.locator('[data-display="resolution"]');
+  const bar = res.getByRole('button', { name: /Resolution of a real lens/ });
+  await expect(bar).toHaveAttribute('aria-expanded', 'false');
+  await expect(res).toContainText('Does not change the image');
+  await expect(res.getByRole('slider', { name: /V/ })).not.toBeVisible();
+  await bar.click();
+  await expect(bar).toHaveAttribute('aria-expanded', 'true');
+  await expect(tem.getByRole('img', { name: /^Ray diagram/ })).toBeVisible();
+  const plot = res.getByRole('img', { name: /Resolution against aperture angle/ });
+  await expect(plot).toBeVisible();
+  await expect(plot).toContainText('0.213');
+  await expect(plot).toContainText('0.123');
+  // 200 kV: λ 2.51 pm relativistic, 2.74 pm Newtonian; best 0.232 nm near 7.7 mrad, so (10) is not resolved.
+  await expect(res).toContainText(/2\.51\s*pm relativistic/);
+  await expect(res).toContainText(/2\.74\s*pm Newtonian/);
+  await expect(res).toContainText(/Best 0\.232\s*nm at 7\.7\s*mrad/);
+  await expect(res).toContainText(/\(10\) not resolved/);
+  await res.getByRole('checkbox', { name: 'Aberration corrector' }).check();
+  await expect(res).toContainText(/Best 0\.124\s*nm at 17\s*mrad/);
+  await expect(res).toContainText(/\(10\) resolved/);
+  expect(await state(page, 'tem')).toMatchObject({ panelV: 200, corrector: true });
+  await res.locator('input[type="number"]').fill('300');
+  await res.locator('input[type="number"]').press('Enter');
+  await expect.poll(async () => (await state(page, 'tem')).panelV).toBe(300);
+  await expect(res).toContainText(/\(11\) resolved/);
+  // The image keeps an ideal lens, and the page says so.
+  await expect(res).toContainText('ideal lens');
+  await tem.getByRole('tab', { name: 'Image' }).click();
+  expect(await imageNow() === before, 'the image is unchanged').toBe(true);
+  expect(await state(page, 'tem')).toMatchObject({ apertureR: 0, apertureRadius: 16 });
+  // The panel is a Revealable layer: hiding it hides the panel.
+  await page.evaluate(() => window.toolHost.instances[2].controls.get('resolution').hide());
+  await tem.getByRole('tab', { name: 'Ray diagram' }).click();
+  await expect(res).toBeHidden();
+});

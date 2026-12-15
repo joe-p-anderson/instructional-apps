@@ -65,6 +65,10 @@ test('Part 3 opens with only the central beam admitted, and + (10) passes with S
   await page.getByRole('tab', { name: /Part 3/ }).click();
   const p3 = part(page, /Part 3: TEM/);
   await expect(p3.getByRole('radio', { name: 'Central beam only' })).toBeChecked();
+  // The resolution panel is Standalone only: hidden in the Ray diagram tab.
+  await p3.getByRole('tab', { name: 'Ray diagram' }).click();
+  await expect(p3.getByRole('img', { name: /^Ray diagram/ })).toBeVisible();
+  await expect(p3.locator('[data-display="resolution"]')).toBeHidden();
   const first = p3.getByRole('region', { name: 'Task 3.1' });
   await first.getByRole('radio', { name: /^No lattice/ }).check();
   await p3.getByRole('button', { name: 'Submit Task 3.1' }).click();

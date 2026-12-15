@@ -307,7 +307,10 @@
             "apertureRadius",
             "apertureOffCentre",
             "aperturePosition",
-            "magnification"
+            "magnification",
+            "resolution",
+            "panelV",
+            "corrector"
           ],
           "condition": "enc1:PQwPBUVBFwRRT0MNXQEXABAAFzdMWAIfBAtcRQdHXxBtZiZPXBIKAUhHHFoTVAITFBAVIEwGABhHSFARBhEAKAAXT1ISCUVCJCU_AF9eXEhGB18TQkUXQw5ZGk5eEAQAAFBIRw8ERRkRDElFIQQBSTQ3cAwSRFFDARJZVAsWTVVfVxUDQUZfREtCR0lMAEEZAhxPbBIHAExjfnBUWFUQcgMZWQRQTEMDFhQMTEIKCQ1FAgAAHRFUSRgk",
           "questions": [
@@ -348,7 +351,10 @@
             "apertureRadius",
             "apertureOffCentre",
             "aperturePosition",
-            "magnification"
+            "magnification",
+            "resolution",
+            "panelV",
+            "corrector"
           ],
           "condition": "enc1:PQwPBUVBFwRRT0MNXQEXABAAFzdMWAIfBAtcRQdHXxBtZiZPXBIKAUhHHFoTVAITFBAVIEwGABhHSFARBhEAQEVRChBaRRVSJDc3VBJNHEpEBFkXRUVBW1EUEQlfEBAGACATAQcBU0lJW09BAQIAVGN-YxYcEkReClUXRh8QVk1RAQAeSgEROAQQFwlMTgIfDRwbC1NNVBBoZCJSVUNVRUQKAQ0TUxcABxBDVg8XDRsSMwYKAwcCR0ccSlUSCRYCezAgVVUcEkUHBUoTRWwCAxYZQ1YPNw0bElITEQEZU0sKFxcABwpFQykhMUsQSV9EFFdMGEJXBhNRCDw",
           "questions": [
@@ -389,7 +395,10 @@
             "apertureRadius",
             "apertureOffCentre",
             "aperturePosition",
-            "magnification"
+            "magnification",
+            "resolution",
+            "panelV",
+            "corrector"
           ],
           "condition": "enc1:PQwPBUVBFwRRT0MNXQEXABAAFzdMWAIfBAtcRQdHXxBtZiZPXBIKAUhHHFoTVAITFBAVIEwGABhHSFARBhEAQEVRChFaRRVSJDc3VBJNHEpEBFkXRUVBW1EUEQlfEBAGACATAQcBU0lJW09BAQIAVGN-YBIcEkReClUXRh8QVk1RAQAeSgEROAQQFwlMTgIfDRwbC1NNVBFoZCJSVUNVRUQKcA",
           "questions": [
