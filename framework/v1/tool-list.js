@@ -9,6 +9,7 @@ export const TOOLS = Object.freeze([
   { id: 'diodes', title: 'Diode Circuit Behavior' },
   { id: 'electrostatics', title: 'Electrostatics' },
   { id: 'fourier', title: 'Fourier Series' },
+  { id: 'gaussian-stats', title: 'Gaussian Statistics' },
   { id: 'least-squares', title: 'Least Squares Fitting' },
   { id: 'muons', title: 'Muon Time Dilation' },
   { id: 'oscilloscope', title: 'Oscilloscope' },

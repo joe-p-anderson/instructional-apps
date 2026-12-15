@@ -131,3 +131,7 @@ _Avoid_: grid, cursor
 **Live view**:
 The Oscilloscope Mode's scope face in real time, whenever no Exposure plays: one trace per through-going muon (about 21/s), fading in about 0.1 s, with an occasional decay double pulse. "Mask on" lays the mask over it, so it shows the masked face an Exposure records. It adds to no counter.
 _Avoid_: preview, demo
+
+**Picture** (Gaussian Statistics):
+Which of the three views of convolution the Gaussian Statistics Tool's Convolution Mode shows: the Dice grid (the 6 × 6 outcomes of two dice, a sum's cells lit along their anti-diagonal), the Joint plane (sampled (x, y) points with a band x + y = z) or Flip and slide (g(z − x) slid over f(x)). It is a Control, so Setups and Tasks can set or lock it.
+_Avoid_: view, panel, diagram
