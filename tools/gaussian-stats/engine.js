@@ -148,3 +148,239 @@ export function createSampleSet({ seed, draw, bin = (v) => v, drawn = 0, n = 0 }
   take(kept, true);
   return set;
 }
+
+// ── Continuous shapes (ticket 03): the Error sources and the abstract shapes ──
+//
+// Units are ms throughout. Every continuous shape is built on a lattice of step dx anchored at
+// 0 (its grid's x0 is a whole number of steps), so any two shapes built with one dx convolve,
+// and the Flip and slide product lines up with the convolution.
+
+/** A standard normal draw from rng (Box–Muller, two uniforms per draw). */
+export function normal(rng) {
+  const u = 1 - rng(); // (0, 1]
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng());
+}
+
+/** A grid of step dx from a density pdf(x) over [lo, hi]: masses pdf(x)·dx, normalised to 1. */
+function gridFromPdf(pdf, lo, hi, dx) {
+  const k0 = Math.floor(lo / dx);
+  const k1 = Math.ceil(hi / dx);
+  const p = [];
+  for (let k = k0; k <= k1; k += 1) p.push(Math.max(0, pdf(k * dx)));
+  return normalised({ x0: k0 * dx, dx, p });
+}
+
+/** A grid of step dx from a distribution function cdf(x) over [lo, hi]: the mass of each cell. */
+function gridFromCdf(cdf, lo, hi, dx) {
+  const k0 = Math.floor(lo / dx);
+  const k1 = Math.ceil(hi / dx);
+  const p = [];
+  for (let k = k0; k <= k1; k += 1) p.push(Math.max(0, cdf((k + 0.5) * dx) - cdf((k - 0.5) * dx)));
+  return normalised({ x0: k0 * dx, dx, p });
+}
+
+function normalised(grid) {
+  const total = grid.p.reduce((a, b) => a + b, 0);
+  return { ...grid, p: grid.p.map((v) => v / total) };
+}
+
+const gaussPdf = (mu, s) => (x) => Math.exp(-0.5 * ((x - mu) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
+
+function gaussian({ sigma, dx, mean = 0 }) {
+  return {
+    mean,
+    sigma,
+    grid: gridFromPdf(gaussPdf(mean, sigma), mean - 9 * sigma, mean + 9 * sigma, dx),
+    sample: (rng) => mean + sigma * normal(rng),
+  };
+}
+
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+
+/** Uniform on mean ± σ√3. */
+function uniform({ sigma, dx, mean = 0 }) {
+  const a = sigma * Math.sqrt(3);
+  return {
+    mean,
+    sigma,
+    grid: gridFromCdf((x) => clamp01((x - mean + a) / (2 * a)), mean - a - dx, mean + a + dx, dx),
+    sample: (rng) => mean + a * (2 * rng() - 1),
+  };
+}
+
+/** Symmetric triangle on ±σ√6 (the sum of two uniforms). */
+function triangular({ sigma, dx }) {
+  const a = sigma * Math.sqrt(6);
+  const cdf = (x) => {
+    if (x <= -a) return 0;
+    if (x >= a) return 1;
+    return x < 0 ? (x + a) ** 2 / (2 * a * a) : 1 - (a - x) ** 2 / (2 * a * a);
+  };
+  return { mean: 0, sigma, grid: gridFromCdf(cdf, -a - dx, a + dx, dx), sample: (rng) => a * (rng() + rng() - 1) };
+}
+
+/** Exponential from 0 with mean (and σ) τ = sigma. */
+function exponential({ sigma, dx }) {
+  const cdf = (x) => (x <= 0 ? 0 : 1 - Math.exp(-x / sigma));
+  return { mean: sigma, sigma, grid: gridFromCdf(cdf, 0, 30 * sigma, dx), sample: (rng) => -sigma * Math.log(1 - rng()) };
+}
+
+/**
+ * Two equal Gaussian humps at ±a, each of width a/3 (well apart): σ² = a² + a²/9, so a = 3σ/√10.
+ */
+function bimodal({ sigma, dx }) {
+  const a = (3 * sigma) / Math.sqrt(10);
+  const w = a / 3;
+  const left = gaussPdf(-a, w);
+  const right = gaussPdf(a, w);
+  return {
+    mean: 0,
+    sigma,
+    grid: gridFromPdf((x) => (left(x) + right(x)) / 2, -a - 9 * w, a + 9 * w, dx),
+    sample: (rng) => (rng() < 0.5 ? -a : a) + w * normal(rng),
+  };
+}
+
+/**
+ * The grid step for shapes of these σ's: the largest of 1, 2, 2.5, 5 × 10^k at most min σ / 8,
+ * so every shape has at least 8 steps per σ.
+ */
+export function gridStep(...sigmas) {
+  const target = Math.min(...sigmas) / 8;
+  const decade = 10 ** Math.floor(Math.log10(target));
+  return [5, 2.5, 2, 1].map((m) => m * decade).find((v) => v <= target * (1 + 1e-12));
+}
+
+/** The grid of −X from the grid of X. */
+export function mirror({ x0, dx, p }) {
+  return { x0: -(Math.round(x0 / dx) + p.length - 1) * dx, dx, p: [...p].reverse() };
+}
+
+/** The grid without its leading and trailing masses below eps (still on its lattice). */
+function trim({ x0, dx, p }, eps = 1e-11) {
+  let a = 0; let b = p.length - 1;
+  while (a < b && p[a] < eps) a += 1;
+  while (b > a && p[b] < eps) b -= 1;
+  return normalised({ x0: (Math.round(x0 / dx) + a) * dx, dx, p: p.slice(a, b + 1) });
+}
+
+/**
+ * The reaction delay (start or stop), tuned for hand timing: an exponentially modified Gaussian
+ * (a Gaussian plus an independent exponential tail) with mean 200 ms. Its Gaussian part has
+ * σ_g = 0.5547 σ and its tail τ = 0.83205 σ (0.5547² + 0.83205² = 1), so rescaling keeps the
+ * shape; at the default σ = 36 ms, σ_g ≈ 20 ms and τ ≈ 30 ms, and the skewness is 2(τ/σ)³ ≈ 1.15.
+ * One start–stop pair then has a timing error of σ = √2 · 36 ≈ 51 ms (a few hundredths of a s).
+ */
+export const DELAY = { mean: 200, sigma: 36, gaussPart: 0.5547, tailPart: 0.83205 };
+
+function delay({ sigma, dx }) {
+  const sg = DELAY.gaussPart * sigma;
+  const tau = DELAY.tailPart * sigma;
+  const mg = DELAY.mean - tau;
+  const g = gridFromPdf(gaussPdf(mg, sg), mg - 9 * sg, mg + 9 * sg, dx);
+  const e = gridFromCdf((x) => (x <= 0 ? 0 : 1 - Math.exp(-x / tau)), 0, 26 * tau, dx);
+  return {
+    mean: DELAY.mean,
+    sigma,
+    grid: trim(convolve(g, e)),
+    sample: (rng) => mg + sg * normal(rng) - tau * Math.log(1 - rng()),
+  };
+}
+
+/** The start delay, subtracted: −(start delay), so X + Y is X − start. */
+function delaySubtracted(opts) {
+  const d = delay(opts);
+  return { mean: -d.mean, sigma: d.sigma, grid: mirror(d.grid), sample: (rng) => -d.sample(rng) };
+}
+
+/** The timing error, stop delay − start delay, each of σ/√2: symmetric, mean 0. */
+function timingError({ sigma, dx }) {
+  const d = delay({ sigma: sigma / Math.SQRT2, dx });
+  return { mean: 0, sigma, grid: trim(convolve(d.grid, mirror(d.grid))), sample: (rng) => d.sample(rng) - d.sample(rng) };
+}
+
+/** Stopwatch resolution: uniform, ±5 ms for a display reading to 0.01 s (σ = 10/√12 ms). */
+const RESOLUTION_HALF_WIDTH = 5;
+
+const BUILDERS = {
+  startDelay: delay,
+  stopDelay: delay,
+  timingError,
+  resolution: uniform,
+  startDelaySubtracted: delaySubtracted,
+  uniform,
+  triangular,
+  exponential,
+  bimodal,
+  gaussian,
+};
+
+/**
+ * A continuous shape rescaled to σ = sigma, on a grid of step dx:
+ * shape(id, { sigma, dx }) -> { id, label, discrete: false, grid, mean, sigma, sample(rng) }.
+ */
+export function shape(id, { sigma, dx }) {
+  const info = SHAPES.find((s) => s.value === id);
+  if (!info) throw new RangeError(`shape: no shape '${id}'`);
+  return { id, label: info.label, discrete: false, ...BUILDERS[id]({ sigma, dx }) };
+}
+
+/**
+ * The shapes the student chooses from: value, label, group ('source' for the Error sources,
+ * 'abstract'), default σ in ms, and yOnly for the one offered for Y alone.
+ */
+export const SHAPES = [
+  { value: 'startDelay', label: 'Start delay', group: 'source', sigma: DELAY.sigma },
+  { value: 'stopDelay', label: 'Stop delay', group: 'source', sigma: DELAY.sigma },
+  { value: 'timingError', label: 'Timing error (stop − start)', group: 'source', sigma: Math.round(DELAY.sigma * Math.SQRT2) },
+  { value: 'resolution', label: 'Stopwatch resolution', group: 'source', sigma: (2 * RESOLUTION_HALF_WIDTH) / Math.sqrt(12) },
+  { value: 'startDelaySubtracted', label: 'Start delay, subtracted', group: 'source', sigma: DELAY.sigma, yOnly: true },
+  { value: 'uniform', label: 'Uniform', group: 'abstract', sigma: 20 },
+  { value: 'triangular', label: 'Triangular', group: 'abstract', sigma: 20 },
+  { value: 'exponential', label: 'Exponential', group: 'abstract', sigma: 20 },
+  { value: 'bimodal', label: 'Bimodal', group: 'abstract', sigma: 20 },
+  { value: 'gaussian', label: 'Gaussian', group: 'abstract', sigma: 20 },
+];
+
+/** The density (per unit of x) of a grid at any x: its masses / dx, linear between points; 0 off it. */
+export function densityAt({ x0, dx, p }, x) {
+  const t = (x - x0) / dx;
+  const i = Math.floor(t);
+  const fr = t - i;
+  const at = (k) => (k >= 0 && k < p.length ? p[k] : 0);
+  return (at(i) * (1 - fr) + at(i + 1) * fr) / dx;
+}
+
+/** The x range [lo, hi] of a grid where its density is at least `frac` of its peak. */
+export function extent({ x0, dx, p }, frac = 1e-3) {
+  const top = Math.max(...p) * frac;
+  const first = p.findIndex((v) => v >= top);
+  const last = p.findLastIndex((v) => v >= top);
+  return [x0 + first * dx, x0 + last * dx];
+}
+
+/**
+ * Flip and slide at z, from the grids of f and g (one step dx):
+ * flipAndSlide(f, g, z, { lo, hi }) -> { x0, dx, f, g, product, area }
+ *   f[k], g[k], product[k]  f(x), g(z − x) (ms⁻¹) and f(x)·g(z − x) (ms⁻²) at x = x0 + k·dx, for
+ *                           the lattice points of [lo, hi] (default: f's grid)
+ *   area                    ∫ f(x) g(z − x) dx over all x, which is h(z), the density of X + Y
+ *                           at z (ms⁻¹): exactly the convolution's density there.
+ */
+export function flipAndSlide(f, g, z, { lo = f.x0, hi = f.x0 + (f.p.length - 1) * f.dx } = {}) {
+  const { dx } = f;
+  let area = 0;
+  f.p.forEach((pf, i) => { if (pf) area += pf * densityAt(g, z - (f.x0 + i * dx)); });
+  const k0 = Math.floor(lo / dx + 1e-9);
+  const k1 = Math.ceil(hi / dx - 1e-9);
+  const out = { x0: k0 * dx, dx, f: [], g: [], product: [], area };
+  for (let k = k0; k <= k1; k += 1) {
+    const x = k * dx;
+    const fx = densityAt(f, x);
+    const gx = densityAt(g, z - x);
+    out.f.push(fx);
+    out.g.push(gx);
+    out.product.push(fx * gx);
+  }
+  return out;
+}
