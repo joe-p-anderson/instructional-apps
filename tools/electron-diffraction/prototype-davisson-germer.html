@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE: throwaway. Not part of the Electron Diffraction Tool and not shipped.
+  Ticket: .scratch/electron-diffraction/issues/02-mockup-davisson-germer.md   Spec: ../spec.md there
+  Question: how should the Davisson–Germer Mode look and behave (trace placement, earlier voltages,
+  meter, readings table, noise level, Sweep duration) before it is built?
+  Every switch is a URL query key, so a link reproduces a view:
+    trace=overlay|beside  earlier=three|none  meter=needle|number  table=tab|under
+    noise=0|1|2.5|5 (% of the 54 V peak)  sweep=2.5|5|10 (s)  w=420 (narrow frame)  bar=0  notes=1
+  Rough-physics shortcuts (the engine ticket replaces all of it):
+    - lobe angle: sin φ = λ/D, exact, non-relativistic λ; lobe width is a made-up Gaussian in
+      parallel momentum, 2.4 /nm along the radius and 5 /nm in azimuth;
+    - lobe strength: a geometric sum over (111) layers (0.2034 nm, amplitude ratio 0.5, ±1/3 cycle
+      stacking shift, 13 V inner potential). The ratio sets how weak 44 V and 65 V look: a guess;
+    - the lobe is switched on smoothly over the first few volts above 32.5 V, and faded at grazing
+      exit; the background is 0.5 cos φ; the noise is Gaussian and grows as the square root of the current;
+    - the drawn trace is damped over ±1°; the meter and the readings are not;
+    - no second-order lobe, no fall of scattering strength with V.
+-->
+<html lang="en" class="fw-root">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PROTOTYPE · Davisson–Germer mockup</title>
+<link rel="stylesheet" href="../../framework/v1/theme.css">
+<style>
+  /* ── prototype chrome, outside the Tool frame ── */
+  html.fw-root body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+  .proto { flex: none; font: 12px/1.4 system-ui, sans-serif; color: #ddd; background: #333; }
+  .proto button { font: 600 12px system-ui, sans-serif; background: #555; color: #fff; border: 0; border-radius: 4px; padding: 3px 8px; cursor: pointer; }
+  .proto button[aria-pressed="true"], .proto button[aria-expanded="true"] { background: #ffd84d; color: #222; }
+  .proto button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  .proto-banner { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; background: #222; color: #ffd84d; font-weight: 600; padding: 4px 10px; }
+  .proto-banner span { flex: 1 1 200px; }
+  .proto-bar { display: flex; flex-wrap: wrap; gap: 5px 16px; padding: 5px 10px; max-height: 40vh; overflow: auto; }
+  .proto-bar[hidden] { display: none; }
+  .proto-group { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+  .proto-group > span { margin-right: 3px; }
+  .proto-stage { flex: 1; min-height: 0; display: flex; justify-content: center; background: #777; position: relative; }
+  .proto-frame { flex: 1; min-width: 0; min-height: 0; }
+  .proto-frame .fw-app { height: 100%; }
+  .proto-notes { flex: none; width: 330px; overflow: auto; background: #fffbe6; border-left: 2px dashed #b8860b; padding: 6px 14px 12px; font: 13px/1.45 system-ui, sans-serif; color: #333; }
+  .proto-notes[hidden] { display: none; }
+  .proto-notes h2 { font-size: 13px; margin: 10px 0 2px; color: #7a5600; }
+  .proto-notes ul { margin: 2px 0; padding-left: 18px; }
+  @media (max-width: 700px) { .proto-notes { position: absolute; inset: 0; width: auto; z-index: 20; } }
+  .proto-tag { display: inline-block; margin: 0 0 6px; padding: 0 6px; border: 1.5px dashed #b8860b; background: #fffbe6; color: #7a5600; font: 600 12px/1.5 system-ui, sans-serif; }
+
+  /* ── the Tool: what the real Mode might carry ── */
+  .fw-tab:disabled { cursor: default; color: var(--fw-text-dim); }
+  .ed-tool .fw-slider { margin-bottom: 8px; }
+  .ed-tool .fw-section .fw-hint { margin: 0 0 8px; }
+  .ed-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ed-buttons .fw-button { padding: 6px 4px; letter-spacing: .02em; }
+  .ed-buttons .ed-record { background: var(--fw-blue); color: #fff; }
+  .ed-buttons .ed-record:hover { background: var(--fw-blue-dk); }
+  .ed-status { min-height: 2.8em; margin: 6px 0 0 !important; font-size: 13px !important; }
+  .ed-given { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
+  .ed-main { display: flex; flex-direction: column; }
+  .ed-main.under { overflow-y: auto; }
+  .ed-main.under .ed-pane { flex: 1 0 auto; }
+  .ed-pane { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; background: var(--fw-paper); position: relative; overflow: hidden auto; }
+  .ed-stage { flex: 1 1 0; min-height: 0; position: relative; user-select: none; }
+  .ed-grab { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; touch-action: none; }
+  .ed-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .ed-stage text { font-family: var(--fw-font); font-size: 13px; fill: var(--fw-text); }
+  .ed-stage .halo { paint-order: stroke; stroke: var(--fw-paper); stroke-width: 5px; stroke-linejoin: round; }
+  .ed-meter { width: 176px; border: 1.5px solid var(--fw-border-dk); background: var(--fw-surface); padding: 6px 8px; text-align: center; font-size: 13px; color: var(--fw-text-dim); }
+  .ed-meter svg { display: block; width: 100%; }
+  .ed-meter svg text { font: 13px var(--fw-font); fill: var(--fw-text-dim); }
+  .ed-meter-num { font-size: 24px; font-weight: 700; color: var(--fw-blue); font-variant-numeric: tabular-nums lining-nums; line-height: 1.25; }
+  .ed-meter[data-place="inside"] { position: absolute; left: 14px; pointer-events: none; }
+  .ed-meter[data-place="strip"] { flex: none; width: auto; border-width: 1.5px 0 0; display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .ed-meter[data-place="strip"] svg { width: 150px; }
+  .ed-log-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; font-size: 14px; }
+  .ed-log-pane.under { flex: 0 0 158px; padding: 6px 10px; gap: 4px; border-top: 1.5px solid var(--fw-border-dk); }
+  .ed-log-title { font-weight: 700; }
+  .ed-log-wrap { flex: 0 1 auto; min-height: 0; overflow: auto; max-width: 560px; border: 1px solid var(--fw-border); background: var(--fw-bg); }
+  .ed-log { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .ed-log th, .ed-log td { padding: 3px 10px; text-align: right; border-bottom: 1px solid var(--fw-border); }
+  .ed-log th { position: sticky; top: 0; background: var(--fw-surface); color: var(--fw-text-dim); font-weight: 600; }
+  .ed-log .none { text-align: left; color: var(--fw-text-dim); }
+  .under .ed-log th, .under .ed-log td { padding: 1px 10px; }
+  .ed-del { border: 0; background: none; font: inherit; font-size: 16px; line-height: 1; padding: 2px 6px; color: var(--fw-text-dim); cursor: pointer; }
+  .ed-del:hover { color: var(--fw-red); }
+  .ed-del:focus-visible { outline: 2px solid var(--fw-blue); }
+  .ed-csv { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .ed-csv .fw-button { font-size: 14px; letter-spacing: .02em; }
+  .ed-badge { display: inline-block; min-width: 1.5em; margin-left: 6px; padding: 0 5px; border: 1px solid var(--fw-border-dk); border-radius: 9px; font-size: 13px; text-align: center; }
+  .ed-badge[data-new="true"] { background: var(--fw-green); border-color: var(--fw-green); color: #fff; }
+</style>
+</head>
+<body>
+<div class="proto">
+  <div class="proto-banner"><span>PROTOTYPE · throwaway · Davisson–Germer mockup (ticket 02) · rough physics, not the real Tool</span>
+    <button id="barBtn" type="button">Switches</button><button id="notesBtn" type="button">To judge</button></div>
+  <div class="proto-bar" id="bar"></div>
+</div>
+<div class="proto-stage">
+  <div class="proto-frame" id="frame"></div>
+  <aside class="proto-notes" id="notes" aria-label="To judge">
+    <h2>Open points (the spec suggests the first of each)</h2>
+    <ul>
+      <li><b>Polar trace:</b> over the apparatus, so the lobe points at the collector, or in its own plot? Are the labels still clear?</li>
+      <li><b>Earlier voltages:</b> keep the last three, or only the trace being drawn? Press “Fill 44, 54, 65 V” to see this at once.</li>
+      <li><b>Meter:</b> is the needle worth its space?</li>
+      <li><b>Readings table:</b> in its own tab, or always in sight with a smaller drawing?</li>
+    </ul>
+    <h2>Also to judge</h2>
+    <ul>
+      <li><b>Noise:</b> enough to make students judge the peak, not so much that they chase it. Changing it redraws the traces already there. Percentages are of the 54 V peak.</li>
+      <li><b>Sweep duration:</b> students sweep six or more times in Part 1.</li>
+      <li><b>44 V and 65 V:</b> about a quarter as tall as 54 V here. Easy enough to find?</li>
+    </ul>
+    <h2>Try</h2>
+    <ul>
+      <li>Drag the collector, or use the φ slider and arrow keys.</li>
+      <li>Sweep at 28 V (no lobe), then 36, 44, 54 and 65 V.</li>
+      <li>Sweep at 100 V. The lobe grows again above about 80 V, because the spec's layer sum has its next maximum near 105 V. Is that acceptable on a 20–100 V range?</li>
+      <li>Set the azimuth to 60° and sweep at 54 V and 69 V.</li>
+    </ul>
+  </aside>
+</div>
+
+<script type="module">
+import { createFrame, createTabs, printItem } from '../../framework/v1/tool-host.js';
+import { controlsBar } from '../../framework/v1/controls-bar.js';
+import { button, displayTabs, h, section, slider } from '../../framework/v1/ui-kit.js';
+import { redrawOnResize } from '../../framework/v1/canvas.js';
+import { copyText } from '../../framework/v1/export.js';
+import { fixed } from '../../framework/v1/format.js';
+
+const NB = ' '; // thin no-break space before a unit
+const rad = (d) => d * Math.PI / 180;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+// ================= rough physics =================
+const D = 0.215, LAYER = 0.2034, V0 = 13, RATIO = 0.5, G = 2 * Math.PI / D; // nm, volts, 1/nm
+const waveNumber = (volts) => 2 * Math.PI * Math.sqrt(volts) / 1.2264;
+function strength(V, shift) { // 1 when the layers add in step
+  const K = waveNumber(V + V0);
+  const phase = LAYER * (K + Math.sqrt(Math.max(0, K * K - G * G))) + shift * 2 * Math.PI / 3;
+  return (1 - RATIO) ** 2 / (1 + RATIO ** 2 - 2 * RATIO * Math.cos(phase));
+}
+function current(V, phi, az) {
+  const k = waveNumber(V), p = k * Math.sin(rad(phi)), cos = Math.cos(rad(phi));
+  let lobe = 0;
+  for (let j = 0; j < 6; j++) {
+    const a = rad(az - 60 * j), along = p * Math.cos(a) - G, across = p * Math.sin(a);
+    lobe += strength(V, j % 2 ? 1 : -1) * Math.exp(-(along ** 2) / (2 * 2.4 ** 2) - across ** 2 / (2 * 5 ** 2));
+  }
+  const open = V > 32.54 ? 1 - Math.exp(-(((V - 32.54) / 4) ** 2)) : 0;
+  return 0.5 * cos + 3.6 * lobe * open * (1 - Math.exp(-((cos / 0.18) ** 2)));
+}
+const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+const measured = (V, phi, az, z) => { const i = current(V, phi, az); return Math.max(0, i + z * (Number(pick.noise) / 100) * 2 * Math.sqrt(i + 0.05)); };
+
+// ================= prototype switches =================
+const SWITCHES = {
+  trace: ['Polar trace', { overlay: 'Over the apparatus', beside: 'Plot beside it' }, 'overlay'],
+  earlier: ['Earlier voltages', { three: 'Last three stay, faint', none: 'Only the current trace' }, 'three'],
+  meter: ['Meter', { needle: 'Needle and number', number: 'Number only' }, 'needle'],
+  table: ['Readings table', { tab: 'Display tab', under: 'Under the apparatus' }, 'tab'],
+  noise: ['Noise', { 0: 'None', 1: '1%', 2.5: '2.5%', 5: '5%' }, '2.5'],
+  sweep: ['Sweep takes', { 2.5: '2.5 s', 5: '5 s', 10: '10 s' }, '5'],
+  w: ['Frame', { full: 'Full width', 420: 'Narrow (420 px)' }, 'full'],
+};
+const $ = (id) => document.getElementById(id);
+const query = new URLSearchParams(location.search);
+const pick = Object.fromEntries(Object.entries(SWITCHES).map(([k, [, opts, def]]) => [k, query.get(k) in opts ? query.get(k) : def]));
+let barOpen = query.has('bar') ? query.get('bar') !== '0' : innerWidth >= 700;
+let notesOpen = query.get('notes') === '1';
+
+function renderBar() {
+  $('bar').replaceChildren(...Object.entries(SWITCHES).map(([key, [name, opts]]) =>
+    h('div', { class: 'proto-group', role: 'group', 'aria-label': name }, h('span', {}, `${name}:`),
+      ...Object.keys(opts).sort((a, b) => (Number(a) || 0) - (Number(b) || 0)).map((v) => h('button', { type: 'button', 'data-key': key, 'data-value': v, 'aria-pressed': String(pick[key] === v),
+        onclick: () => { pick[key] = v; applySwitches(); document.querySelector(`[data-key="${key}"][data-value="${v}"]`).focus(); } }, opts[v])))),
+  h('div', { class: 'proto-group' }, h('button', { type: 'button', id: 'fill', onclick: fillExample }, 'Fill 44, 54, 65 V')));
+  $('bar').hidden = !barOpen;
+  $('barBtn').setAttribute('aria-expanded', String(barOpen));
+  $('notes').hidden = !notesOpen;
+  $('notesBtn').setAttribute('aria-expanded', String(notesOpen));
+}
+$('barBtn').onclick = () => { barOpen = !barOpen; applySwitches(); };
+$('notesBtn').onclick = () => { notesOpen = !notesOpen; applySwitches(); };
+
+function applySwitches() {
+  const q = new URLSearchParams(Object.entries(pick).filter(([k, v]) => v !== SWITCHES[k][2]));
+  if (!barOpen) q.set('bar', '0');
+  if (notesOpen) q.set('notes', '1');
+  history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}`);
+  $('frame').style.maxWidth = pick.w === 'full' ? 'none' : `${pick.w}px`;
+  renderBar();
+  layOut();
+  readLive();
+}
+
+// ================= state =================
+let V = 54, phi = 75, az = 0;
+const PHI = { min: 20, max: 90 };
+const newTrace = () => ({ V, az, points: new Map() }); // φ in whole degrees -> its noise draw
+let trace = newTrace();
+let earlier = []; // newest last, at most three
+const readings = [];
+let nextN = 1, unseen = 0, live = 0, sweeping = null, dragging = null, tints = 0;
+
+const TINTS = ['var(--fw-red)', 'var(--fw-green)', 'var(--fw-orange)', 'var(--fw-text-dim)'];
+const sameSetting = (a, b) => a.V === b.V && a.az === b.az;
+
+function finishTrace() { // the voltage or azimuth changed
+  if (trace.points.size >= 12) {
+    trace.tint = TINTS[tints++ % TINTS.length];
+    earlier = [...earlier.filter((t) => !sameSetting(t, trace)), trace].slice(-3);
+  }
+  trace = newTrace();
+}
+function addPoints(from, to) {
+  if (!trace.points.size) earlier = earlier.filter((t) => !sameSetting(t, trace));
+  const a = Math.round(from), b = Math.round(to), step = Math.sign(b - a) || 1;
+  for (let d = a; d !== b + step; d += step) trace.points.set(d, gauss());
+}
+function moveArm(to, { draws = true } = {}) {
+  const was = phi;
+  phi = clamp(to, PHI.min, PHI.max);
+  if (draws && phi !== was) addPoints(was, phi);
+  readLive();
+  draw();
+}
+function readLive() { live = measured(V, phi, az, gauss()); showNumber(); }
+
+// ================= Controls =================
+let quiet = false;
+const vCtl = slider({ id: 'V', label: 'Voltage <i>V</i>', unit: 'V', min: 20, max: 100, step: 1, value: V, decimals: 0,
+  onChange: (v) => { const n = Math.round(v); if (n !== v) { vCtl.set(n); return; } if (n === V) return; V = n; finishTrace(); readLive(); draw(); } });
+const phiCtl = slider({ id: 'phi', label: 'Angle <i>φ</i>', unit: '°', min: PHI.min, max: PHI.max, step: 0.5, value: phi, decimals: 1,
+  onChange: (v) => { if (!quiet) moveArm(v); } });
+const azCtl = slider({ id: 'azimuth', label: 'Azimuth', unit: '°', min: 0, max: 360, step: 1, value: 0, decimals: 0,
+  onChange: (v) => { if (v === az) return; az = v; finishTrace(); readLive(); draw(); } });
+const showPhi = () => { quiet = true; phiCtl.set(Math.round(phi * 2) / 2); quiet = false; };
+const sweepBtn = button({ id: 'sweep', name: 'Sweep', title: 'Swing the collector from 20° to 90° and draw the whole trace', onClick: () => (sweeping ? stopSweep() : startSweep()) });
+const recordBtn = button({ id: 'record', name: 'Record', title: 'Add a Collector reading to the table', onClick: record });
+recordBtn.el.classList.add('ed-record');
+const status = h('p', { class: 'fw-hint ed-status', role: 'status' });
+
+function startSweep() {
+  trace = newTrace();
+  for (const c of [vCtl, phiCtl, azCtl]) c.lock();
+  sweepBtn.el.textContent = 'Stop';
+  sweepBtn.el.setAttribute('aria-label', 'Stop');
+  sweeping = { from: phi, start: performance.now() };
+  if (tabs) tabs.show('apparatus');
+}
+function stopSweep() {
+  sweeping = null;
+  phi = Math.round(phi * 2) / 2;
+  for (const c of [vCtl, phiCtl, azCtl]) c.unlock();
+  sweepBtn.el.textContent = 'Sweep';
+  sweepBtn.el.setAttribute('aria-label', 'Sweep');
+  showPhi(); readLive(); draw();
+}
+function stepSweep(now) {
+  const GLIDE = 500, t = now - sweeping.start; // the arm first swings back to 20°, drawing nothing
+  if (t < GLIDE) { phi = sweeping.from + (PHI.min - sweeping.from) * t / GLIDE; showPhi(); draw(); return; }
+  if (!trace.points.size) phi = PHI.min;
+  const next = PHI.min + (PHI.max - PHI.min) * Math.min(1, (t - GLIDE) / (1000 * Number(pick.sweep)));
+  addPoints(phi, next);
+  phi = next;
+  showPhi(); draw();
+  if (next >= PHI.max) stopSweep();
+}
+
+function record() {
+  const at = Math.round(phi * 2) / 2;
+  readings.push({ n: nextN, V, phi: at, current: Number(live.toFixed(2)) });
+  status.textContent = `Reading ${nextN} added: ${fixed(V, 0)}${NB}V, ${fixed(at, 1)}°, ${fixed(live, 2)}`;
+  nextN += 1;
+  if (tabs?.current() === 'apparatus') unseen += 1;
+  showReadings();
+}
+
+function fillExample() {
+  if (sweeping) stopSweep();
+  earlier = []; tints = 0;
+  for (const v of [44, 65, 54]) {
+    trace = newTrace(); vCtl.set(v); trace = newTrace();
+    addPoints(PHI.min, PHI.max);
+    if (v !== 54) finishTrace();
+  }
+  moveArm(51, { draws: false }); showPhi(); draw();
+}
+
+// ================= Readings table =================
+const body = h('tbody');
+const csvStatus = h('span', { role: 'status' });
+const csv = () => ['reading,V (V),phi (deg),current (arb. units)', ...readings.map((r) => `${r.n},${r.V},${r.phi.toFixed(1)},${r.current.toFixed(2)}`)].join('\n');
+const copyBtn = button({ id: 'copy', name: 'Copy CSV', title: 'Copy the table, to paste into a spreadsheet', onClick: () => copyText(csv(), csvStatus) });
+const logPane = h('div', { class: 'ed-log-pane' },
+  h('div', { class: 'ed-csv' }, h('span', { class: 'ed-log-title' }, 'Collector readings'), copyBtn.el, csvStatus),
+  h('div', { class: 'ed-log-wrap', role: 'region', 'aria-label': 'Collector readings', tabindex: '0' }, h('table', { class: 'ed-log' },
+    h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', { html: '<i>V</i> (V)' }), h('th', { html: '<i>φ</i> (°)' }), h('th', {}, 'Current (arb. units)'), h('th', { 'aria-label': 'Delete' }))), body)));
+const tabLabel = () => ['Collector readings', h('span', { class: 'ed-badge', 'data-new': unseen > 0 ? 'true' : null }, String(readings.length))];
+function showReadings() {
+  body.replaceChildren(...(readings.length ? readings.map((r) => h('tr', {}, h('td', {}, String(r.n)), h('td', {}, fixed(r.V, 0)), h('td', {}, fixed(r.phi, 1)), h('td', {}, fixed(r.current, 2)),
+    h('td', {}, h('button', { type: 'button', class: 'ed-del', 'aria-label': `Delete reading ${r.n}`, title: 'Delete this reading',
+      onclick: () => { readings.splice(readings.indexOf(r), 1); showReadings(); } }, '×')))) : [h('tr', {}, h('td', { class: 'none', colspan: '5' }, 'No readings yet. Press Record.'))]));
+  logPane.lastElementChild.scrollTop = 1e6;
+  tabs?.label('readings', tabLabel());
+}
+
+// ================= Meter =================
+const meter = h('div', { class: 'ed-meter' });
+let number = null, needle = null, needleAt = 0;
+const FULL = 5; // full scale of the dial
+const dialAngle = (i) => -60 + 120 * clamp(i / FULL, 0, 1);
+function buildMeter() {
+  const ticks = Array.from({ length: 11 }, (_, i) => {
+    const a = rad(dialAngle(i / 2)), long = i % 2 === 0, p = (r) => `${(80 + r * Math.sin(a)).toFixed(1)} ${(86 - r * Math.cos(a)).toFixed(1)}`;
+    const [x, y] = p(72).split(' ');
+    return `<path d="M${p(60)} L${p(long ? 51 : 55)}" stroke="var(--fw-text-dim)" stroke-width="1.3"/>${long ? `<text x="${x}" y="${Number(y) + 4}" text-anchor="middle">${i / 2}</text>` : ''}`;
+  }).join('');
+  number = h('div', { class: 'ed-meter-num' });
+  meter.replaceChildren(...[
+    pick.meter === 'needle' ? h('div', { html: `<svg viewBox="0 0 160 92" aria-hidden="true">${ticks}<path d="M28 56 A60 60 0 0 1 132 56" fill="none" stroke="var(--fw-text-dim)" stroke-width="1.3"/><path class="needle" d="M80 86 V30" stroke="var(--fw-red)" stroke-width="2" stroke-linecap="round"/><circle cx="80" cy="86" r="5" fill="var(--fw-text)"/></svg>` }) : null,
+    h('div', {}, h('div', {}, 'Collector current'), number, h('div', {}, 'arb. units'))].filter(Boolean));
+  needle = meter.querySelector('.needle');
+}
+function showNumber() { if (number) number.textContent = fixed(live, 2); }
+
+// ================= Frame and layout =================
+const frame = createFrame($('frame'), { title: 'Electron Diffraction', course: 'PHY 2300', layout: 'side' });
+frame.menu.add(printItem());
+const modes = createTabs(frame, [{ id: 'dg', title: 'Davisson–Germer' }, { id: 'transmission', title: 'Transmission' }, { id: 'tem', title: 'TEM' }, { id: 'ebsd', title: 'EBSD' }]);
+for (const k of ['transmission', 'tem', 'ebsd']) { modes.buttons[k].disabled = true; modes.buttons[k].title = 'Not in this mockup'; }
+const main = h('div', { class: 'fw-display ed-main' });
+const stage = h('div', { class: 'ed-stage' });
+const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+svg.setAttribute('role', 'img');
+const grab = h('div', { class: 'ed-grab' }); // the collector's touch target; the keyboard route is the φ Control
+stage.append(svg, grab);
+const pane = h('div', { class: 'ed-pane' }, stage, meter);
+let tabs = null;
+modes.panels.dg.append(h('div', { class: 'fw-tool ed-tool' },
+  h('div', { class: 'fw-controls' },
+    section('Electron gun', vCtl.el),
+    section('Collector', phiCtl.el, h('p', { class: 'fw-hint', html: '<i>φ</i> is measured from the incoming beam.' }), h('div', { class: 'ed-buttons' }, sweepBtn.el, recordBtn.el), status),
+    section('Nickel crystal', h('p', { class: 'ed-given', html: `The rows of atoms are <i>D</i> = 0.215${NB}nm apart.` }),
+      h('span', { class: 'proto-tag' }, 'Standalone only'), azCtl.el, h('p', { class: 'fw-hint' }, 'Turns the crystal about the beam.'))),
+  h('div', { class: 'fw-displays' }, main)));
+const ctlBar = controlsBar(modes.panels.dg);
+if (ctlBar && !ctlBar.isConnected) modes.panels.dg.querySelector('.fw-tool').prepend(ctlBar);
+modes.select('dg');
+
+let laidOut = '';
+function layOut() {
+  if (laidOut !== pick.table) {
+    const was = tabs?.current();
+    for (const el of [logPane, main]) el.classList.toggle('under', pick.table === 'under');
+    tabs = null;
+    if (pick.table === 'tab') {
+      tabs = displayTabs({ name: 'Apparatus or Collector readings', panes: [{ id: 'apparatus', label: 'Apparatus', el: pane }, { id: 'readings', label: tabLabel(), el: logPane }],
+        onShow: (id) => { if (id === 'readings') { unseen = 0; showReadings(); } } });
+      main.replaceChildren(tabs.el);
+      if (was) tabs.show(was);
+    } else { unseen = 0; main.replaceChildren(pane, logPane); }
+    laidOut = pick.table;
+    showReadings();
+  }
+  buildMeter();
+  draw();
+}
+
+// ================= Drawing =================
+let geo = null; // { ox, oy, R } of the apparatus, for dragging
+const n1 = (x) => x.toFixed(1);
+const at = (g, r, d) => [g.ox + r * Math.sin(rad(d)), g.oy - r * Math.cos(rad(d))]; // φ from the beam, clockwise
+const arc = (g, r, a, b) => `M${at(g, r, a).map(n1).join(' ')} A${n1(r)} ${n1(r)} 0 0 1 ${at(g, r, b).map(n1).join(' ')}`;
+const TOP_CURRENT = 4.6;
+const radiusOf = (g, i) => 0.88 * g.R * Math.min(1, i / TOP_CURRENT);
+
+function draw() {
+  const box = stage.getBoundingClientRect();
+  if (!box.width) return;
+  const beside = pick.trace === 'beside';
+  // The meter sits in the empty left of a wide drawing, and in a strip below a narrow one.
+  const paneBox = pane.getBoundingClientRect();
+  const wide = paneBox.width >= (beside ? 860 : 560);
+  const place = wide ? 'inside' : 'strip';
+  if (meter.dataset.place !== place) { meter.dataset.place = place; draw(); return; }
+  const need = beside && !wide ? '500px' : wide ? '260px' : '270px';
+  if (stage.style.minHeight !== need) { stage.style.minHeight = need; draw(); return; }
+  const W = box.width, H = box.height;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('aria-label', `Electron gun at ${V} V above a nickel crystal, collector at ${phi.toFixed(1)} degrees from the beam`);
+  const stacked = beside && !wide; // the plot goes under the apparatus on a narrow frame
+  const left = wide ? 204 : 94, right = 44;
+  const fit = (w, hgt, l) => Math.max(60, Math.min((hgt - 84) / 1.27, (w - l - right) / 1.1));
+  let aw = W, ah = H;
+  if (beside && wide) aw = W * 0.56;
+  if (stacked) ah = H * 0.54;
+  const R = fit(aw, ah, left);
+  const spare = Math.max(0, aw - left - right - 1.1 * R);
+  const g = geo = { R, ox: left + spare * 0.45, oy: (ah - 84 - 1.27 * R) / 2 + 1.27 * R + 10 };
+  if (wide) meter.style.top = `${Math.max(64, g.oy - 0.35 * R - meter.offsetHeight / 2)}px`;
+  let out = apparatus(g, !beside, aw);
+  if (beside) {
+    const px = wide ? aw + 34 : 44, pw = wide ? W - aw - 34 : W - 44, py = wide ? 0 : ah, ph = wide ? H : H - ah;
+    const pr = Math.max(50, Math.min((ph - 96) / 1.1, (pw - 46) / 1.1));
+    const p = { R: pr, ox: px + Math.max(0, (pw - 46 - 1.1 * pr) / 2), oy: py + 46 + (ph - 96 - 1.1 * pr) / 2 + 1.1 * pr, plot: true };
+    out += `<text x="${p.ox}" y="${n1(p.oy - 1.1 * pr - 22)}" text-anchor="start" font-weight="700">Current at each angle <tspan font-style="italic">φ</tspan></text>`
+      + `<path d="M${n1(p.ox)} ${n1(p.oy - pr)} V${n1(p.oy)} H${n1(p.ox + pr)}" fill="none" stroke="var(--fw-border-dk)" stroke-width="1.3"/>`
+      + angleScale(p) + polar(p);
+  }
+  svg.innerHTML = out;
+  const [gx, gy] = at(g, R, phi);
+  grab.style.left = `${gx}px`; grab.style.top = `${gy}px`;
+}
+
+function angleScale(g) {
+  let s = `<path d="${arc(g, 1.1 * g.R, 20, 90)}" fill="none" stroke="var(--fw-border-dk)"/>`;
+  for (let d = 20; d <= 90; d += 5) {
+    const [x1, y1] = at(g, 1.1 * g.R, d), [x2, y2] = at(g, 1.1 * g.R - (d % 10 ? 5 : 9), d);
+    s += `<path d="M${n1(x1)} ${n1(y1)} L${n1(x2)} ${n1(y2)}" stroke="var(--fw-border-dk)"/>`;
+    if (d % 10 === 0) { const [tx, ty] = at(g, 1.1 * g.R + 17, d); s += `<text x="${n1(tx)}" y="${n1(ty + 4.5)}" text-anchor="middle" style="fill:var(--fw-text-dim)">${d}°</text>`; }
+  }
+  return s;
+}
+
+function polar(g) {
+  let s = '';
+  for (let i = 1; i <= 4; i++) {
+    const r = radiusOf(g, i);
+    s += `<path d="${arc(g, r, 20, 90)}" fill="none" stroke="var(--fw-grid)"/>`;
+    if (i % 2 === 0 || g.plot) s += `<text x="${n1(g.ox + r)}" y="${n1(g.oy + 17)}" text-anchor="middle" style="fill:var(--fw-text-dim)">${i}</text>`;
+  }
+  s += `<text x="${n1(g.plot ? g.ox + radiusOf(g, 2.5) : Math.max(g.ox + radiusOf(g, 3), g.ox + halfCrystal(g, stage.clientWidth) + 74))}" y="${n1(g.oy + 35)}" text-anchor="middle" style="fill:var(--fw-text-dim)">current (arb. units)</text>`;
+  const taken = [{ x0: g.ox - 5, x1: g.ox + 5, y0: 0, y1: g.oy }]; // the beam, then each label
+  const labels = [];
+  const shown = [...(pick.earlier === 'three' ? earlier : []), trace];
+  for (const t of shown) {
+    const now = t === trace;
+    const angles = [...t.points.keys()].sort((a, b) => a - b);
+    const raw = (d) => measured(t.V, d, t.az, t.points.get(d));
+    const value = (d) => { // damped over ±1°, as a pen or needle would be
+      let sum = 0, weight = 0;
+      for (let k = -1; k <= 1; k++) if (t.points.has(d + k)) { const w = 2 - Math.abs(k); sum += w * raw(d + k); weight += w; }
+      return sum / weight;
+    };
+    const runs = [];
+    for (const d of angles) { if (runs.at(-1)?.at(-1) === d - 1) runs.at(-1).push(d); else runs.push([d]); }
+    const colour = now ? 'var(--fw-blue)' : t.tint;
+    for (const run of runs) {
+      const line = run.map((d) => at(g, radiusOf(g, value(d)), d).map(n1).join(' ')).join(' L');
+      if (now) s += `<path d="M${n1(g.ox)} ${n1(g.oy)} L${line} Z" fill="${colour}" opacity=".08"/>`;
+      s += `<path class="${now ? 'trace' : 'earlier'}" d="M${line}" fill="none" stroke="${colour}" stroke-width="${now ? 2.6 : 1.8}" stroke-linejoin="round" opacity="${now ? 1 : 0.5}"/>`;
+    }
+    if (angles.length >= 12 && !(now && sweeping)) labels.push({ t, now, colour, angles, value });
+  }
+  const avoid = (x, y, m) => taken.push({ x0: x - m, x1: x + m, y0: y - m, y1: y + m });
+  avoid(...at(g, radiusOf(g, live), phi), 7);
+  if (!g.plot) for (let r = 20; r < g.R; r += 8) avoid(...at(g, r, phi), 3); // the arm
+  for (const { t, angles, value } of labels) if (t === trace) for (const d of angles) avoid(...at(g, radiusOf(g, value(d)), d), 2);
+  for (const { t, now, colour, angles, value } of labels.reverse()) { // the current trace's label first
+    const smooth = (d) => { const near = angles.filter((x) => Math.abs(x - d) <= 3); return near.reduce((a, x) => a + value(x), 0) / near.length; };
+    const tip = angles.reduce((a, b) => (smooth(b) > smooth(a) ? b : a));
+    const r0 = radiusOf(g, smooth(tip));
+    const body = `${fixed(t.V, 0)}${NB}V${t.az ? `, ${fixed(t.az, 0)}°` : ''}`, w = body.length * 8.4;
+    let spot = null;
+    for (let r = r0 + 16; r < r0 + 170 && !spot; r += 6) {
+      for (const turn of [0, -5, 5, -10, 10, -15, 15, -20, 20, -25, 25]) {
+        const [x, y] = at(g, r, clamp(tip + turn, 8, 87));
+        const b = { x0: x - w / 2, x1: x + w / 2, y0: y - 9, y1: y + 9 };
+        if (taken.every((o) => b.x1 < o.x0 || b.x0 > o.x1 || b.y1 < o.y0 || b.y0 > o.y1)) { spot = { x, y, r }; taken.push(b); break; }
+      }
+    }
+    if (!spot) continue;
+    const [tx, ty] = at(g, r0, tip);
+    if (spot.r > r0 + 28) s += `<path d="M${n1(tx)} ${n1(ty)} L${n1(spot.x)} ${n1(spot.y)}" stroke="${colour}" stroke-width="1" opacity=".6"/>`;
+    s += `<text class="halo" x="${n1(spot.x)}" y="${n1(spot.y + 4.5)}" text-anchor="middle" ${now ? 'font-weight="700"' : ''} style="fill:${colour === 'var(--fw-orange)' ? 'var(--fw-yellow)' : colour}">${body}</text>`;
+  }
+  const [dx, dy] = at(g, radiusOf(g, live), phi);
+  return `${s}<circle class="live-dot" cx="${n1(dx)}" cy="${n1(dy)}" r="5" fill="var(--fw-blue)" stroke="var(--fw-paper)" stroke-width="1.5"/>`;
+}
+
+const halfCrystal = (g, W) => Math.max(W < 560 ? 36 : 46, 0.24 * g.R);
+
+function apparatus(g, withTrace, W) {
+  const { ox, oy, R } = g, gw = clamp(0.085 * R, 15, 30), ink = 'var(--fw-text)', dim = 'var(--fw-text-dim)';
+  const half = halfCrystal(g, W), deep = 46;
+  let s = angleScale(g);
+  // The arm, behind the trace
+  const turned = `transform="rotate(${n1(phi)} ${n1(ox)} ${n1(oy)})"`;
+  s += `<g ${turned}><path d="M${n1(ox)} ${n1(oy)} V${n1(oy - R)}" stroke="var(--fw-border)" stroke-width="3"/></g>`;
+  // Nickel: end-on rows, each layer shifted by D/3 from the one above (fcc stacking), not to scale
+  s += `<rect x="${n1(ox - half)}" y="${n1(oy)}" width="${n1(2 * half)}" height="${deep}" fill="var(--fw-hint-bg)" stroke="${ink}" stroke-width="1.5"/>`;
+  const gap = 24, side = az % 60 < 4 || az % 60 > 56 ? (Math.round(az / 60) % 2 ? -1 : 1) : 0;
+  if (side) for (let layer = 0; layer < 3; layer++) for (let i = -6; i <= 6; i++) {
+    const x = i * gap + side * layer * gap / 3;
+    if (Math.abs(x) < half - 5) s += `<circle cx="${n1(ox + x)}" cy="${n1(oy + 7 + layer * 14)}" r="4" fill="var(--fw-border-dk)"/>`;
+  }
+  if (side) s += `<path d="M${n1(ox)} ${n1(oy + deep + 4)} v8 M${n1(ox + gap)} ${n1(oy + deep + 4)} v8 M${n1(ox)} ${n1(oy + deep + 8)} h${gap}" stroke="${dim}" fill="none"/><text x="${n1(ox + gap + 7)}" y="${n1(oy + deep + 14)}" font-style="italic">D</text>`;
+  else s += `<text x="${n1(ox + 12)}" y="${n1(oy + deep + 16)}" style="fill:${dim}">turned ${fixed(az, 0)}°</text>`;
+  s += W >= 560 ? `<text x="${n1(ox - half - 8)}" y="${n1(oy + 20)}" text-anchor="end">Ni (111)</text>`
+    : `<text x="${n1(ox - half - 16)}" y="${n1(oy + deep + 16)}">Ni (111)</text>`;
+  // The beam, then the trace over it
+  s += `<path d="M${n1(ox)} ${n1(oy - R)} V${n1(oy - 8)}" stroke="var(--fw-red)" stroke-width="2"/><path d="M${n1(ox - 5)} ${n1(oy - 11)} h10 l-5 10 z" fill="var(--fw-red)"/>`;
+  if (withTrace) s += polar(g);
+  // The gun
+  const top = oy - 1.25 * R, muzzle = oy - 0.97 * R;
+  s += `<path d="M${n1(ox - gw)} ${n1(top)} H${n1(ox + gw)} V${n1(muzzle - 10)} L${n1(ox + 5)} ${n1(muzzle)} H${n1(ox - 5)} L${n1(ox - gw)} ${n1(muzzle - 10)} Z" fill="var(--fw-surface)" stroke="${ink}" stroke-width="1.5"/>`
+    + `<path d="M${n1(ox - 7)} ${n1(top + 8)} l4 9 l3 -9 l3 9 l4 -9" fill="none" stroke="var(--fw-red)" stroke-width="1.6"/>`
+    + `<text x="${n1(ox - gw - 7)}" y="${n1(top + 14)}" text-anchor="end">electron</text><text x="${n1(ox - gw - 7)}" y="${n1(top + 30)}" text-anchor="end">gun, ${fixed(V, 0)}${NB}V</text>`;
+  // φ, from the beam to the arm, between the trace and the collector
+  const [fx, fy] = at(g, 0.92 * R, Math.max(phi / 2, 12));
+  s += `<path d="${arc(g, 0.92 * R, 0, phi)}" fill="none" stroke="${dim}" stroke-width="1.2"/><text class="halo" x="${n1(fx)}" y="${n1(fy + 4.5)}" text-anchor="middle" font-style="italic" style="font-size:16px">φ</text>`;
+  // The collector: an open box facing the crystal, with arrows to say it moves
+  const cw = clamp(0.045 * R, 11, 16), cy = oy - R;
+  s += `<g ${turned}><path d="M${n1(ox - cw)} ${n1(cy + 10)} V${n1(cy - 14)} H${n1(ox + cw)} V${n1(cy + 10)} H${n1(ox + 4)} M${n1(ox - cw)} ${n1(cy + 10)} H${n1(ox - 4)}" fill="var(--fw-blue)" fill-opacity=".2" stroke="var(--fw-blue)" stroke-width="2.4"/>`
+    + `<path d="M${n1(ox - cw - 7)} ${n1(cy - 8)} l-7 6 l7 6 z M${n1(ox + cw + 7)} ${n1(cy - 8)} l7 6 l-7 6 z" fill="var(--fw-blue)"/></g>`;
+  let [lx, ly] = at(g, 1.1 * R + 40, phi), anchor = 'start';
+  if (lx + 68 > W) { [lx, ly] = at(g, R, phi); ly += cw + 30; lx = Math.min(lx, W - 40); anchor = 'middle'; }
+  return `${s}<text class="halo" x="${n1(lx)}" y="${n1(ly + 4)}" text-anchor="${anchor}" style="fill:var(--fw-blue)">collector</text>`;
+}
+
+// ================= Dragging the arm =================
+const pointer = (e) => {
+  const b = stage.getBoundingClientRect(), x = e.clientX - b.left - geo.ox, y = geo.oy - (e.clientY - b.top);
+  const angle = Math.atan2(x, y) * 180 / Math.PI, r = Math.hypot(x, y);
+  return { angle, near: !sweeping && r > 0.55 * geo.R && r < geo.R + 34 && Math.abs(rad(angle - phi)) * r < 26 };
+};
+stage.addEventListener('pointerdown', (e) => {
+  const p = pointer(e);
+  if (!p.near) return;
+  dragging = p.angle - phi;
+  stage.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+stage.addEventListener('pointermove', (e) => {
+  const p = pointer(e);
+  stage.style.cursor = dragging !== null ? 'grabbing' : p.near ? 'grab' : '';
+  if (dragging === null) return;
+  // Past straight down the angle would jump to the far side: hold it at the 90° stop.
+  moveArm(Math.round(2 * clamp(p.angle < -90 ? 180 : p.angle - dragging, PHI.min, PHI.max)) / 2);
+  showPhi();
+});
+for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, () => { dragging = null; stage.style.cursor = ''; });
+
+// ================= Running =================
+redrawOnResize(stage, draw);
+applySwitches();
+let lastRead = 0;
+requestAnimationFrame(function tick(now) {
+  if (sweeping) stepSweep(now);
+  if (now - lastRead > 220) { lastRead = now; readLive(); if (!sweeping) draw(); }
+  needleAt += (live - needleAt) * 0.15;
+  needle?.setAttribute('transform', `rotate(${dialAngle(needleAt).toFixed(2)} 80 86)`);
+  requestAnimationFrame(tick);
+});
+window.proto = { current, strength }; // for checking the rough physics from the console
+</script>
+</body>
+</html>
