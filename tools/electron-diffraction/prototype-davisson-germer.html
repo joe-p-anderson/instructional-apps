@@ -138,9 +138,9 @@
     <ul>
       <li>Drag the collector, or use the φ slider and arrow keys.</li>
       <li>Sweep at 28 V (no lobe), then 36, 44, 54 and 65 V.</li>
-      <li>Sweep at 100 V. The lobe grows again above about 80 V, because the spec's layer sum has its next maximum near 105 V. Is that acceptable on a 20–100 V range?</li>
+      <li>Sweep at 105 V. The layers come back into step there, so the lobe is as strong as at 54 V, near 34°.</li>
       <li>Put the collector at 51° and sweep the azimuth at 54 V. Watch the needle for three strong peaks. At 43.5° and 69 V they move by 60°.</li>
-      <li>Drag V slowly from 33 to 100 V and watch the layer waves slide in and out of step.</li>
+      <li>Drag V slowly from 33 to 110 V and watch the layer waves slide in and out of step.</li>
     </ul>
   </aside>
 </div>
@@ -233,7 +233,7 @@ function readLive() { live = measured(V, phi, az, gauss()); }
 
 // ================= Controls =================
 let quiet = false;
-const vCtl = slider({ id: 'V', label: 'Voltage <i>V</i>', unit: 'V', min: 20, max: 100, step: 1, value: V, decimals: 0,
+const vCtl = slider({ id: 'V', label: 'Voltage <i>V</i>', unit: 'V', min: 20, max: 110, step: 1, value: V, decimals: 0,
   onChange: (v) => { const n = Math.round(v); if (n !== v) { vCtl.set(n); return; } if (n === V) return; V = n; readLive(); draw(); } });
 const phiCtl = slider({ id: 'phi', label: 'Angle <i>φ</i>', unit: '°', min: PHI.min, max: PHI.max, step: 0.5, value: phi, decimals: 1,
   onChange: (v) => { if (!quiet) moveArm(v); } });
