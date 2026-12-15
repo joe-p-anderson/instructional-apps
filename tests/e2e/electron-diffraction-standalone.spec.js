@@ -90,7 +90,7 @@ test('the Transmission Mode shows one Flake and its spots; a spot is picked by k
   await expect(tr.locator('[data-display="detector"] canvas')).toBeVisible();
   await expect(tr).toContainText('very thin');
   for (const absent of ['λ', 'θ', 'ruler']) await expect(tr).not.toContainText(absent);
-  expect(await state(page, 'transmission')).toEqual({ mode: 'transmission', V: 3, rotation: 0, reflection: '10', spot: 0 });
+  expect(await state(page, 'transmission')).toEqual({ mode: 'transmission', V: 3, rotation: 0, flakes: 1, reflection: '10', spot: 0 });
   // The arrow keys move around a ring and out to the next one; the live region names the planes.
   const detector = tr.getByRole('application', { name: /Detector/ });
   await detector.focus();
@@ -107,8 +107,43 @@ test('the Transmission Mode shows one Flake and its spots; a spot is picked by k
   await volts.press('Enter');
   const url = await copyShareLink(page);
   const shared = JSON.parse(Buffer.from(url.split('#s=')[1], 'base64url').toString('utf8'));
-  expect(shared).toEqual({ mode: 'transmission', state: { V: 4.5, rotation: 40, reflection: '11', spot: 2 } });
+  expect(shared).toEqual({ mode: 'transmission', state: { V: 4.5, rotation: 40, flakes: 1, reflection: '11', spot: 2 } });
   await page.evaluate(() => localStorage.clear());
   await open(page, url);
-  expect(await state(page, 'transmission')).toEqual({ mode: 'transmission', V: 4.5, rotation: 40, reflection: '11', spot: 2 });
+  expect(await state(page, 'transmission')).toEqual({ mode: 'transmission', V: 4.5, rotation: 40, flakes: 1, reflection: '11', spot: 2 });
+});
+
+test('the Transmission Mode\'s Flakes step up to 1000 and stay responsive; the picked ring and the side view follow the pick', async ({ page }) => {
+  await open(page);
+  await modeTabs(page).filter({ hasText: 'Transmission' }).click();
+  const tr = panel(page, 'transmission');
+  const side = tr.getByRole('img', { name: /Side view/ });
+  await expect(side).toBeVisible();
+  await expect(tr.locator('[data-display="side"]')).toContainText('angles exaggerated');
+  await expect(tr).toContainText('Brightness is rescaled for each number of Flakes');
+  const count = tr.getByRole('group', { name: 'Number of Flakes' });
+  await expect(count.getByRole('button')).toHaveText(['1', '3', '10', '100', '1000']);
+  await count.getByRole('button', { name: '1000' }).click();
+  await expect(count.getByRole('button', { name: '1000' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await state(page, 'transmission')).toMatchObject({ flakes: 1000 });
+  await expect(tr.locator('[aria-live="polite"]')).toHaveText(/whole \(10\) ring/);
+  // Turning the selected Flake at 1000 Flakes keeps up: about a frame per step.
+  const ms = await page.evaluate(async (i) => {
+    const rotation = window.toolHost.instances[i].controls.get('rotation');
+    const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+    await frame();
+    const t0 = performance.now();
+    for (let r = 1; r <= 30; r++) { rotation.set(r); await frame(); }
+    return (performance.now() - t0) / 30;
+  }, MODES.indexOf('transmission'));
+  expect(ms).toBeLessThan(100);
+  // The side view follows the picked reflection.
+  const detector = tr.getByRole('application', { name: /Detector/ });
+  await detector.focus();
+  await detector.press('ArrowUp');
+  await expect(side).toHaveAttribute('aria-label', /\(11\) planes/);
+  const url = await copyShareLink(page);
+  await page.evaluate(() => localStorage.clear());
+  await open(page, url);
+  expect(await state(page, 'transmission')).toEqual({ mode: 'transmission', V: 3, rotation: 30, flakes: 1000, reflection: '11', spot: 0 });
 });
