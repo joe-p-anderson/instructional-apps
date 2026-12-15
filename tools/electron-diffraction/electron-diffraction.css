@@ -137,3 +137,8 @@
   .ed-tem > .ed-tem-display:first-child { grid-row: 2; }
   .ed-tem-foot { padding: 3px 8px; }
 }
+/* TEM, Standalone only: the aperture's handle covers it; a section an Activity has emptied goes. */
+.ed-tem-open { border-radius: 50%; }
+.ed-tool .ed-solo:not(:has(> .ed-solo-ctl:not([hidden]))) { display: none; }
+.ed-tool .ed-unavailable { opacity: .5; }
+.ed-tool .ed-unavailable * { cursor: not-allowed; }

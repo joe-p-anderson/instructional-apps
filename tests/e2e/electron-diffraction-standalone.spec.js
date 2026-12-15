@@ -186,9 +186,75 @@ test('the TEM Mode: the pattern stays in view, the aperture and the Display tabs
   await tem.getByRole('radio', { name: '+ (11)' }).check();
   const url = await copyShareLink(page);
   const shared = JSON.parse(Buffer.from(url.split('#s=')[1], 'base64url').toString('utf8'));
-  expect(shared).toEqual({ mode: 'tem', state: { apertureR: 0, apertureTheta: 0, apertureRadius: 22, showAtoms: true } });
+  expect(shared).toEqual({ mode: 'tem', state: { apertureR: 0, apertureTheta: 0, apertureRadius: 22, showAtoms: true, magnification: 'high' } });
   await page.evaluate(() => localStorage.clear());
   await open(page, url);
   expect(await state(page, 'tem')).toMatchObject({ apertureRadius: 22, showAtoms: true });
   await expect(panel(page, 'tem').getByRole('radio', { name: '+ (11)' })).toBeChecked();
+});
+
+test('the TEM Mode, Standalone only: off-centre presets, the manual aperture and dragging stay in step; low magnification; a share link restores them', async ({ page }) => {
+  await open(page);
+  await modeTabs(page).filter({ hasText: 'TEM' }).click();
+  const tem = panel(page, 'tem');
+  const image = tem.getByRole('img', { name: /^Image/ });
+  const ray = tem.locator('[data-display="ray"]');
+  const number = (name) => tem.getByRole('spinbutton', { name, exact: true });
+  // One (10) beam only: dark field. The sliders follow, and the ray diagram passes only that beam.
+  await tem.getByRole('radio', { name: 'One (10) beam only' }).check();
+  expect(await state(page, 'tem')).toMatchObject({ apertureR: 11.8, apertureTheta: 8, apertureRadius: 1.5 });
+  await expect(number('Centre r (mrad)')).toHaveValue('11.8');
+  await expect(number('Centre θ (°)')).toHaveValue('8');
+  await expect(number('Radius (mrad)')).toHaveValue('1.5');
+  await expect(tem.getByRole('radio', { name: '+ (10)' })).not.toBeChecked();
+  await expect(tem).toContainText('Dark field: screen brightened');
+  await expect(ray).toContainText('Through the aperture: 1 of 6 (10) from Flake 1');
+  await expect(ray.locator('[data-passed="10"]')).not.toHaveCount(0);
+  await expect(ray.locator('[data-passed="0"]')).toHaveCount(0);
+  // Central + one (10) beam: line fringes in Flake 1.
+  await tem.getByRole('radio', { name: 'Central + one (10) beam' }).check();
+  await expect(ray).toContainText('Through the aperture: central + 1 of 6 (10) from Flake 1');
+  await expect(ray.locator('[data-passed="0"]')).not.toHaveCount(0);
+  await expect(image).toHaveAttribute('aria-label', /line fringes/);
+  // The manual Controls move the aperture, and its handle on the pattern.
+  const handle = tem.getByRole('group', { name: 'Aperture position' });
+  await number('Centre r (mrad)').fill('20');
+  await number('Centre r (mrad)').press('Enter');
+  await number('Centre θ (°)').fill('90');
+  await number('Centre θ (°)').press('Enter');
+  expect(await state(page, 'tem')).toMatchObject({ apertureR: 20, apertureTheta: 90 });
+  await expect(handle).toContainText('x = 0.0 mrad, y = 20.0 mrad');
+  await expect(tem.getByRole('radio', { name: 'Central + one (10) beam' })).not.toBeChecked();
+  // The keyboard moves the handle, and the sliders follow.
+  await handle.focus();
+  await page.keyboard.press('ArrowDown');
+  expect((await state(page, 'tem')).apertureR).toBeCloseTo(19.5, 5);
+  await expect(number('Centre r (mrad)')).toHaveValue('19.5');
+  // A drag on the pattern: the aperture goes back to the centre.
+  const box = await handle.boundingBox();
+  const patternBox = await tem.locator('[data-display="pattern"] .ed-tem-body').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(patternBox.x + patternBox.width / 2 + 20, patternBox.y + patternBox.height / 2, { steps: 4 });
+  await page.mouse.move(patternBox.x + patternBox.width / 2, patternBox.y + patternBox.height / 2, { steps: 4 });
+  await page.mouse.up();
+  const dragged = await state(page, 'tem');
+  expect(dragged.apertureR).toBeLessThan(1);
+  await expect(number('Centre r (mrad)')).toHaveValue(dragged.apertureR.toFixed(1));
+  // Low magnification: a mosaic of Flakes, and Show atoms is unavailable.
+  await tem.getByRole('radio', { name: 'One (10) beam only' }).check();
+  await tem.getByRole('radio', { name: /^Low/ }).check();
+  expect((await state(page, 'tem')).magnification).toBe('low');
+  await expect(tem.getByRole('checkbox', { name: 'Show atoms' })).toBeDisabled();
+  await expect(image).toHaveAttribute('aria-label', /low magnification.*only the Flakes diffracting into the aperture light up/);
+  await expect(tem).toContainText('20 nm');
+  // The share link carries the aperture and the magnification, and restores them.
+  const url = await copyShareLink(page);
+  const shared = JSON.parse(Buffer.from(url.split('#s=')[1], 'base64url').toString('utf8'));
+  expect(shared).toEqual({ mode: 'tem', state: { apertureR: 11.8, apertureTheta: 8, apertureRadius: 1.5, showAtoms: false, magnification: 'low' } });
+  await page.evaluate(() => localStorage.clear());
+  await open(page, url);
+  expect(await state(page, 'tem')).toMatchObject({ apertureR: 11.8, apertureTheta: 8, apertureRadius: 1.5, magnification: 'low' });
+  await expect(panel(page, 'tem').getByRole('radio', { name: 'One (10) beam only' })).toBeChecked();
+  await expect(panel(page, 'tem').getByRole('radio', { name: /^Low/ })).toBeChecked();
 });

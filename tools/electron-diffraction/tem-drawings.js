@@ -11,18 +11,21 @@
 //                                centre for a centred aperture, else through the beam nearest it.
 //   diffractionPattern(W, H, scene)  SVG markup: both Flakes' spots on a dark ground, numbered on
 //                                their (10) spots, dimmed outside the aperture, which is a yellow
-//                                circle. Returns { markup, mradPx } (px per mrad, for a handle).
+//                                circle (at low magnification, every Flake's spots, smaller and
+//                                unnumbered). Returns { markup, mradPx } (px per mrad, for a handle).
 //   paintImage(ctx, W, H, scene, buffer)   the image, 2.5 nm wide: each pixel's intensity from the
 //                                Flake that covers it, on one fixed grey scale while the central
 //                                beam passes (brightened when it does not), drawn from a buffer of
 //                                at most BUFFER px across; then, with Show atoms, amber rings on
-//                                the true atom positions. Returns the buffer for reuse.
+//                                the true atom positions. At low magnification the field is
+//                                TEM.lowWidth wide, each Flake of the mosaic flat at its mean
+//                                intensity. Returns the buffer for reuse.
 //
-// scene: { aperture: { r, theta, radius }, flakes: TEM.flakes, beams: [temBeams per Flake],
-//          images: [flakeImage per Flake], showAtoms }. Colours are literal so svgSnapshot works.
+// scene: { aperture: { r, theta, radius }, low, flakes: TEM.flakes (or the mosaic when low),
+//          beams: [temBeams per Flake], images: [flakeImage per Flake], showAtoms }. Colours are literal so svgSnapshot works.
 
 import { fixed } from '../../framework/v1/format.js';
-import { TEM, flakeAtoms, imageFlake } from './engine.js';
+import { TEM, flakeAtoms, imageFlake, mosaicFlake } from './engine.js';
 
 export const COLOURS = Object.freeze({ 0: '#2A6E2A', 10: '#1B4F8A', 11: '#E8720C' });
 const SPOT = { 0: '#9be89b', 10: '#86b8ff', 11: '#ffab5e', 20: '#b9b3a6' };
@@ -108,18 +111,19 @@ export function rayDiagram(W, H, { aperture, beams }) {
   return s;
 }
 
-export function diffractionPattern(W, H, { aperture, beams }) {
+export function diffractionPattern(W, H, { aperture, beams, low }) {
   const m20 = orderAngle(beams[0], '20');
   const k = Math.min(W, H) / 2 / (m20 * 1.13); const X = (x) => W / 2 + x * k; const Y = (y) => H / 2 - y * k;
   const [ax, ay] = centreOf(aperture); const r = aperture.radius * k;
   let s = `<defs>${Object.entries(SPOT).map(([o, c]) => `<radialGradient id="ed-spot-${o}"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('')}</defs>`;
   s += `<rect width="${W}" height="${H}" fill="#14171a"/>`;
   const R = Math.max(4.5, k * 1.25);
+  const size = low ? 0.5 : 1;
   beams.forEach((flake, i) => {
     for (const b of flake) {
       if (b.order === '0') continue;
-      s += `<circle cx="${X(b.x)}" cy="${Y(b.y)}" r="${R * { 10: 1, 11: 0.95, 20: 0.6 }[b.order]}" fill="url(#ed-spot-${b.order})"/>`;
-      if (b.order === '10') s += text(X(b.x * 1.22), Y(b.y * 1.22) + 4, i + 1, 'text-anchor="middle" fill="#ddd"');
+      s += `<circle cx="${X(b.x)}" cy="${Y(b.y)}" r="${R * size * { 10: 1, 11: 0.95, 20: 0.6 }[b.order]}" fill="url(#ed-spot-${b.order})"/>`;
+      if (b.order === '10' && !low) s += text(X(b.x * 1.22), Y(b.y * 1.22) + 4, i + 1, 'text-anchor="middle" fill="#ddd"');
     }
   });
   s += `<circle cx="${X(0)}" cy="${Y(0)}" r="${R * 1.4}" fill="url(#ed-spot-0)"/>`;
@@ -131,7 +135,7 @@ export function diffractionPattern(W, H, { aperture, beams }) {
   return { markup: s, mradPx: k };
 }
 
-export function paintImage(ctx, W, H, { flakes, images, showAtoms }, buffer) {
+export function paintImage(ctx, W, H, { flakes, images, showAtoms, low }, buffer) {
   const s = TEM.imageWidth / W; // nm per CSS px
   if (!buffer) {
     const bw = Math.max(1, Math.min(BUFFER, Math.round(W))); const bh = Math.max(1, Math.round((bw * H) / W));
@@ -141,13 +145,14 @@ export function paintImage(ctx, W, H, { flakes, images, showAtoms }, buffer) {
     const bright = images.some((m) => m.beams.some((b) => b.order === '0'));
     // One fixed grey scale while the central beam passes; without it (dark field) the screen is
     // brightened to the brightest Flake.
-    const peak = bright ? 2.6 : 1.25 * Math.max(1e-9, ...images.map((m) => m.beams.reduce((t, b) => t + Math.abs(b.amplitude), 0) ** 2));
-    const bs = TEM.imageWidth / bw;
+    const peak = bright ? 2.6 : 1.25 * Math.max(1e-9, ...images.map((m) => (low ? m.mean : m.beams.reduce((t, b) => t + Math.abs(b.amplitude), 0) ** 2)));
+    const bs = (low ? TEM.lowWidth : TEM.imageWidth) / bw;
+    const at = low ? (x, y) => images[mosaicFlake(flakes, x, y)].mean : (x, y) => images[imageFlake(x, y)].intensity(x, y);
     for (let j = 0, n = 0; j < bh; j++) {
       const y = (bh / 2 - j - 0.5) * bs;
       for (let i = 0; i < bw; i++, n += 4) {
         const x = (i + 0.5 - bw / 2) * bs;
-        const g = 255 * Math.min(1, images[imageFlake(x, y)].intensity(x, y) / peak) ** 0.7;
+        const g = 255 * Math.min(1, at(x, y) / peak) ** 0.7;
         d[n] = g; d[n + 1] = g; d[n + 2] = g * 0.97; d[n + 3] = 255;
       }
     }
