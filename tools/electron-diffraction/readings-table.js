@@ -9,6 +9,7 @@
 
 import { h } from '../../framework/v1/ui-kit.js';
 import { fixed } from '../../framework/v1/format.js';
+import { AZIMUTH_COLUMN } from './readings.js';
 
 const HEADS = ['#', '<i>V</i> (V)', '<i>φ</i> (°)', 'Azimuth (°)', 'Current (arb. units)'];
 
@@ -21,7 +22,7 @@ export function createReadingsTable({ onDelete }) {
       body));
 
   const head = el.querySelector('thead tr');
-  const keep = (_, i) => azimuth || i !== 3; // the azimuth column
+  const keep = (_, i) => azimuth || i !== AZIMUTH_COLUMN;
   let shown = [];
 
   function set(readings) {

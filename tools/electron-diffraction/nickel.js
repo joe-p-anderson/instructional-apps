@@ -39,6 +39,8 @@ export const NICKEL = Object.freeze({
   presetAzimuth: 0, // degrees, the 54 V direction
   phiMin: 20, // degrees, the arm's range
   phiMax: 90,
+  vMin: 20, // V, the accelerating voltage's range
+  vMax: 110,
   meterFull: 5, // the dial's full scale, arbitrary units
 });
 

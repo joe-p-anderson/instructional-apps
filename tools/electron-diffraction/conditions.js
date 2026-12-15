@@ -9,7 +9,7 @@
 //     so the reading is the one on the lobe whose angle the student's answers use.
 //     Miss feedback names the student's own V and φ, never a key.
 
-const fixed1 = (x) => String(Math.round(x * 10) / 10);
+import { fixed1 } from './numbers.js';
 
 function edCollectorReading(c, state, info, { log }) {
   const vTol = c.vTol ?? 0;

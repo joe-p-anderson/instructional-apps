@@ -11,15 +11,14 @@
 
 import { h } from '../../framework/v1/ui-kit.js';
 import { fixed } from '../../framework/v1/format.js';
+import { uniqueId } from './ids.js';
 
 const NB = ' ';
 const SVG = 'http://www.w3.org/2000/svg';
 const n1 = (x) => x.toFixed(1);
 
-let count = 0;
-
 export function createWaves({ open = true } = {}) {
-  const bodyId = `ed-waves-body-${++count}`;
+  const bodyId = uniqueId('ed-waves-body');
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('role', 'img');
   const plot = h('div', { class: 'ed-plot' }, svg);

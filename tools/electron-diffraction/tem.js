@@ -33,6 +33,8 @@
 //   admits(aperture, beam)       whether an aperture { r, theta, radius } (mrad, degrees, mrad: its
 //                                centre's distance and direction from the central beam, and its
 //                                radius) lets the beam through
+//   isCentred(aperture)          whether the aperture sits on the central beam (within 0.25 mrad),
+//                                so it admits whole rings of beams from every Flake
 //   flakeImage(flake, aperture)  one Flake { rotation, origin: [x, y] (a hexagon centre, nm) }
 //                                through the aperture: { beams (admitted), intensity(x, y), mean }
 //                                (a Flake may also have a thickness, default 1: a thicker one sends
@@ -106,6 +108,8 @@ export function temBeams(rotation = 0) {
     return { order, gx, gy, x: gx * MRAD, y: gy * MRAD, amplitude };
   });
 }
+
+export const isCentred = (aperture) => aperture.r < 0.25;
 
 export function admits({ r, theta, radius }, beam) {
   return Math.hypot(beam.x - r * Math.cos(rad(theta)), beam.y - r * Math.sin(rad(theta))) < radius;

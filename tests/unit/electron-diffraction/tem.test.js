@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEM, admits, flakeAtoms, flakeImage, imageFlake, mosaic, mosaicFlake, temBeams } from '../../../tools/electron-diffraction/engine.js';
+import { TEM, admits, flakeAtoms, flakeImage, imageFlake, isCentred, mosaic, mosaicFlake, temBeams } from '../../../tools/electron-diffraction/engine.js';
 
 // The Electron Diffraction Tool's TEM image (TEM Mode), through the engine's one entry.
 // A 200 kV beam crosses a graphite Flake; an ideal objective lens brings every beam leaving the
@@ -212,4 +212,11 @@ test('in dark field only the Flakes diffracting into the aperture light up', () 
   assert.ok(lit >= 2 && lit < flakes.length / 3, `only some Flakes light up (${lit} of ${flakes.length})`);
   assert.ok(b[mosaicFlake(flakes, -3, 0)] > 0, 'Flake 1, whose spot the preset is on, lights up');
   assert.equal(b[mosaicFlake(flakes, 3, 0)], 0, 'Flake 2 does not');
+});
+
+test('an aperture counts as centred within a quarter mrad of the central beam, and the off-centre presets do not', () => {
+  assert.equal(isCentred({ r: 0, theta: 0, radius: 16 }), true);
+  assert.equal(isCentred({ r: 0.2, theta: 90, radius: 16 }), true);
+  assert.equal(isCentred({ r: 0.5, theta: 0, radius: 16 }), false);
+  for (const p of TEM.offCentre) assert.equal(isCentred(p), false, p.id);
 });
