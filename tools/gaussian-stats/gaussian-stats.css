@@ -1,0 +1,24 @@
+/* Gaussian Statistics Tool: styles on top of the v1 theme, linked inside each Mode's root
+   (styles.js); every rule is scoped to .gs-tool. */
+
+/* The Picture and the sum histogram: side by side (Dice grid, Joint plane) or stacked (Flip and
+   slide), taking the height the readouts leave. */
+.gs-tool .gs-stage { flex: 1; min-height: 0; display: flex; gap: 10px; }
+.gs-tool .gs-stage[data-arrange="stack"] { flex-direction: column; }
+.gs-tool .gs-stage > .fw-display { flex: 1; min-width: 0; }
+.gs-tool .gs-stage > .fw-display[hidden] { display: none; }
+.gs-tool .gs-display svg:focus-visible { outline: 2px solid var(--fw-blue); outline-offset: -2px; }
+
+/* The σ readouts under the Displays: three columns, σ of the parts, of the sum, and the two rules. */
+.gs-tool .gs-readouts {
+  display: grid; grid-template-columns: repeat(3, auto); justify-content: space-around; gap: 0 16px;
+  padding-top: 6px;
+}
+.gs-tool .gs-readouts .fw-metric { line-height: 1.6; white-space: nowrap; }
+.gs-tool .gs-readouts :is(sub, sup) { font-size: 13px; } /* the Display text floor */
+
+.gs-tool .gs-draws { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+
+.gs-tool .gs-swatch { display: inline-block; width: 22px; height: 12px; flex-shrink: 0; }
+.gs-tool .gs-swatch-counted { border: 2px solid var(--fw-plot-trace-1); background: color-mix(in srgb, var(--fw-plot-trace-1) 22%, transparent); }
+.gs-tool .gs-swatch-sampled { background: color-mix(in srgb, var(--fw-plot-trace-2) 80%, transparent); width: 12px; margin: 0 5px; }
