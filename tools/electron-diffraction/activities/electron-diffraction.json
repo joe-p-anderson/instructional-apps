@@ -302,6 +302,12 @@
           "title": "Central beam only",
           "prompt": "In 1931 Ernst Ruska and Max Knoll in Berlin were building the first electron microscope. When Ruska first heard of de Broglie's electron waves, that summer, he was very disappointed: the electron microscope's resolution would be limited by a wavelength, just as the light microscope's is. He was heartened at once when de Broglie's equation showed him that these waves must be about five orders of magnitude shorter than light waves. Ruska shared the 1986 Nobel Prize in Physics for the electron microscope.<br><br>Here 200&#8239;kV electrons pass through the same kind of graphite film. The objective lens brings the beams leaving the film to spots in its back focal plane, the diffraction pattern; an aperture there chooses which beams go on to form the image. The aperture now admits only the central beam. Compare the image with the diffraction pattern, and look in the Ray diagram tab at what passes the aperture.",
           "hide": [
+            "apertureR",
+            "apertureTheta",
+            "apertureRadius",
+            "apertureOffCentre",
+            "aperturePosition",
+            "magnification",
             "resolution",
             "panelV",
             "corrector"
@@ -340,6 +346,12 @@
           "title": "Admit (10)",
           "prompt": "Choose <b>+ (10)</b>, so the aperture also admits the six (10) beams of each Flake. Look at the image and decide where the atoms are. Then turn on <b>Show atoms</b> to check, and Submit with it on.",
           "hide": [
+            "apertureR",
+            "apertureTheta",
+            "apertureRadius",
+            "apertureOffCentre",
+            "aperturePosition",
+            "magnification",
             "resolution",
             "panelV",
             "corrector"
@@ -378,6 +390,12 @@
           "title": "Admit (11)",
           "prompt": "Now choose <b>+ (11)</b>, which also admits the six (11) beams, from planes closer together. What changes in the image? Then think back over all three apertures.",
           "hide": [
+            "apertureR",
+            "apertureTheta",
+            "apertureRadius",
+            "apertureOffCentre",
+            "aperturePosition",
+            "magnification",
             "resolution",
             "panelV",
             "corrector"

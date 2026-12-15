@@ -14,4 +14,5 @@ export { NICKEL, collectorCurrent, layerWaves, measuredCurrent } from './nickel.
 export { GRAPHITE, flakeSpots, reflection } from './graphite.js';
 export { FILM, filmSpots, flakeRotations } from './graphite.js';
 export { TEM, admits, flakeAtoms, flakeImage, imageFlake, temBeams } from './tem.js';
+export { mosaic, mosaicFlake } from './tem.js';
 export { RESOLUTION, bestResolution, resolution } from './resolution.js';

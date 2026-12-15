@@ -7,10 +7,12 @@
 //     azimuth, azimuthSweep  (Davisson–Germer) the nickel azimuth and Sweep azimuth
 //     azimuthColumn          (Davisson–Germer) the azimuth column of the Collector readings and their CSV
 //     (Transmission)         none
+//     apertureR, apertureTheta, apertureRadius  (TEM) the manual aperture control
+//     apertureOffCentre      (TEM) the two off-centre preset apertures
+//     aperturePosition       (TEM) the aperture's drag handle on the diffraction pattern
+//     magnification          (TEM) high or low magnification
 //     resolution, panelV, corrector  (TEM) the resolution panel, its voltage and its corrector
-//     (TEM)                  ticket 12 adds the manual aperture, the off-centre presets and
-//                            magnification here; the Activity test requires every TEM Task to
-//                            hide each one by name
+//     (the Activity test requires every TEM Task to hide each TEM id by name)
 export const LAYERS = Object.freeze({
   'davisson-germer': Object.freeze(['layerWaves']),
   tem: Object.freeze(['resolution']),
@@ -19,5 +21,6 @@ export const LAYERS = Object.freeze({
 export const STANDALONE_ONLY = Object.freeze({
   'davisson-germer': Object.freeze(['azimuth', 'azimuthSweep', 'azimuthColumn']),
   transmission: Object.freeze([]),
-  tem: Object.freeze(['resolution', 'panelV', 'corrector']),
+  tem: Object.freeze(['apertureR', 'apertureTheta', 'apertureRadius', 'apertureOffCentre', 'aperturePosition', 'magnification',
+    'resolution', 'panelV', 'corrector']),
 });

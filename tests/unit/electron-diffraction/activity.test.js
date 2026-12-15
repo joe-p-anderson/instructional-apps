@@ -384,6 +384,20 @@ test('the Standalone-only Controls each Mode lists are hidden in every Task of i
   }
 });
 
+test('the TEM\'s manual aperture Controls, off-centre presets, dragging and magnification are hidden in every Task of Part 3', () => {
+  const ids = ['apertureR', 'apertureTheta', 'apertureRadius', 'apertureOffCentre', 'aperturePosition', 'magnification'];
+  for (const id of ids) assert.ok(STANDALONE_ONLY.tem.includes(id), `layers.js lists ${id}`);
+  for (const t of tem.tasks) for (const id of ids) assert.ok((t.hide ?? []).includes(id), `${t.id} hides ${id}`);
+  const { runner, tool } = startPart(tem);
+  const hidden = () => ids.every((id) => tool.controls.get(id).isVisible === false);
+  assert.ok(hidden(), 'at the start');
+  for (const t of tem.tasks) {
+    tool.setState(DOES.tem[t.id]);
+    assert.equal(runner.submit(tem.id, t.id, rightAnswers(t)).passed, true, t.id);
+    assert.ok(hidden(), `after ${t.id}`);
+  }
+});
+
 test('the resolution panel (a Revealable layer) and its Controls are Standalone only: hidden from the start to the end of Part 3', () => {
   assert.ok(LAYERS.tem.includes('resolution'), 'the resolution panel is a Revealable layer');
   for (const id of ['resolution', 'panelV', 'corrector']) assert.ok(STANDALONE_ONLY.tem.includes(id), `${id} is Standalone only`);

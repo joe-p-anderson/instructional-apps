@@ -21,7 +21,9 @@
 // - Image. ψ(r) = Σ over admitted beams of a e^{2πi g·(r − o)}, o a hexagon centre of the Flake,
 //   and I = |ψ|², Flake by Flake. An ideal lens: no aberrations, no defocus.
 // - Dark-field brightness: a Flake's mean intensity, Σ|a|² over its admitted beams, the
-//   intensity it sends through the aperture.
+//   intensity it sends through the aperture. At low magnification (Standalone only) each Flake
+//   of the mosaic is drawn at that brightness: nearly alike in bright field, and in dark field
+//   lit only if it diffracts into the aperture.
 //
 //   TEM                          fixed numbers: volts (200 kV), the image width (nm), the aperture's
 //                                limits and its three centred presets (radii in mrad), and the two
@@ -33,7 +35,14 @@
 //                                radius) lets the beam through
 //   flakeImage(flake, aperture)  one Flake { rotation, origin: [x, y] (a hexagon centre, nm) }
 //                                through the aperture: { beams (admitted), intensity(x, y), mean }
+//                                (a Flake may also have a thickness, default 1: a thicker one sends
+//                                a little more into its diffracted beams)
 //   imageFlake(x, y)             which of TEM.flakes (0 or 1) covers a point of the image
+//   mosaic(seed)                 the low-magnification field's Flakes (Standalone only): TEM.flakes
+//                                either side of its centre, then ~170 more at seeded random
+//                                rotations and thicknesses: [{ rotation, origin, thickness,
+//                                centre: [x, y] (nm) }]
+//   mosaicFlake(flakes, x, y)    which of them covers a point of that field (the nearest centre)
 //   flakeAtoms(flake, box)       the Flake's atom positions [[x, y], …] inside { x0, x1, y0, y1 }
 
 import { GRAPHITE, reflection } from './graphite.js';
@@ -66,12 +75,20 @@ const UNTURNED = (() => {
 export const TEM = Object.freeze({
   volts: VOLTS,
   imageWidth: 2.5, // nm: wide enough to show the boundary, narrow enough that + (11) shows by eye
+  lowWidth: 120, // nm: the low-magnification field (Standalone only)
   centre: Object.freeze({ max: 25 }), // mrad from the central beam
   radius: Object.freeze({ min: 0.5, max: 25 }), // mrad
   presets: Object.freeze([
     Object.freeze({ id: 'central', label: 'Central beam only', radius: 6.4 }),
     Object.freeze({ id: '10', label: '+ (10)', radius: 16 }),
     Object.freeze({ id: '11', label: '+ (11)', radius: 22 }),
+  ]),
+  // Standalone only: two off-centre presets, both on Flake 1's (10) spot at 8°. The first
+  // admits the central beam and that spot (0.213 nm line fringes), the second the spot alone
+  // (dark field). r in mrad, theta in degrees, radius in mrad.
+  offCentre: Object.freeze([
+    Object.freeze({ id: 'central-one', label: 'Central + one (10) beam', r: 6, theta: 2, radius: 6.4 }),
+    Object.freeze({ id: 'one', label: 'One (10) beam only', r: 11.8, theta: 8, radius: 1.5 }),
   ]),
   // The high-magnification image: a straight boundary through its centre, at `boundary` degrees,
   // with Flake 1 to its left and Flake 2 to its right, (10) spots at 8° and 32°.
@@ -94,8 +111,10 @@ export function admits({ r, theta, radius }, beam) {
   return Math.hypot(beam.x - r * Math.cos(rad(theta)), beam.y - r * Math.sin(rad(theta))) < radius;
 }
 
-export function flakeImage({ rotation, origin }, aperture) {
-  const beams = temBeams(rotation).filter((b) => admits(aperture, b));
+export function flakeImage({ rotation, origin = [0, 0], thickness = 1 }, aperture) {
+  // A thicker Flake scatters a little more out of the central beam into the diffracted ones.
+  const scale = (b) => (b.order === '0' ? 1 - 0.25 * (thickness - 1) : thickness);
+  const beams = temBeams(rotation).filter((b) => admits(aperture, b)).map((b) => ({ ...b, amplitude: b.amplitude * scale(b) }));
   const waves = beams.map((b) => ({ kx: 2 * Math.PI * b.gx, ky: 2 * Math.PI * b.gy, a: b.amplitude }));
   const [ox, oy] = origin;
   return {
@@ -110,6 +129,33 @@ export function flakeImage({ rotation, origin }, aperture) {
       return re * re + im * im;
     },
   };
+}
+
+/** The low-magnification mosaic, from a seeded random source (Park–Miller), so it never changes. */
+export function mosaic(seed = 7) {
+  let n = seed;
+  const random = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  const normal = rad(TEM.boundary - 90); // from Flake 1 across the boundary to Flake 2
+  const half = 9; // nm from the centre of the field to each of the two boundary Flakes
+  const flakes = TEM.flakes.map((f, i) => ({
+    rotation: f.rotation, origin: [...f.origin], thickness: 1,
+    centre: [(i ? 1 : -1) * half * Math.cos(normal), (i ? 1 : -1) * half * Math.sin(normal)],
+  }));
+  const span = TEM.lowWidth * 1.4; const gap = 9.5;
+  for (let tries = 0; flakes.length < 170 && tries < 20000; tries++) {
+    const centre = [(random() - 0.5) * span, (random() - 0.5) * span];
+    if (Math.hypot(...centre) > 13 && flakes.every((f) => Math.hypot(f.centre[0] - centre[0], f.centre[1] - centre[1]) > gap)) {
+      flakes.push({ rotation: random() * 60, origin: [0, 0], thickness: 0.9 + 0.2 * random(), centre });
+    }
+  }
+  return flakes;
+}
+
+/** Which Flake of a mosaic covers a point (nm) of the low-magnification field: the nearest centre. */
+export function mosaicFlake(flakes, x, y) {
+  let best = Infinity; let k = 0;
+  flakes.forEach((f, i) => { const d = (f.centre[0] - x) ** 2 + (f.centre[1] - y) ** 2; if (d < best) { best = d; k = i; } });
+  return k;
 }
 
 export function imageFlake(x, y) {
