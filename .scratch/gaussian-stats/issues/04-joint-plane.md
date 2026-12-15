@@ -6,15 +6,15 @@ Spec: [spec.md](../spec.md). The look and behaviour were settled in [01](01-mock
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The scatter uses the Mode's own sample set, so the points and the histogram always describe the same draws.
-- [ ] The band's width equals the histogram's bin width. The bar at z is highlighted, and the points in the band are marked and counted.
-- [ ] The band is moved by the same z Control and handle as Flip and slide, by mouse and by arrow keys.
-- [ ] The plane and the sum histogram sit side by side. The exact convolution is always drawn whole here.
-- [ ] With no samples, the Display says to draw some.
-- [ ] The scatter stays responsive and readable with tens of thousands of samples.
-- [ ] Node test: the number of points in the band equals the histogram's count in that bin, for several z.
-- [ ] Playwright tests: switching to the Joint plane, drawing samples and dragging the band change the count.
+- [x] The scatter uses the Mode's own sample set, so the points and the histogram always describe the same draws.
+- [x] The band's width equals the histogram's bin width. The bar at z is highlighted, and the points in the band are marked and counted.
+- [x] The band is moved by the same z Control and handle as Flip and slide, by mouse and by arrow keys.
+- [x] The plane and the sum histogram sit side by side. The exact convolution is always drawn whole here.
+- [x] With no samples, the Display says to draw some.
+- [x] The scatter stays responsive and readable with tens of thousands of samples.
+- [x] Node test: the number of points in the band equals the histogram's count in that bin, for several z.
+- [x] Playwright tests: switching to the Joint plane, drawing samples and dragging the band change the count.
 
 ## Comments
