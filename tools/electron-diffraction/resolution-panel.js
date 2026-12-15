@@ -7,7 +7,7 @@
 // 0.213 and 0.123 nm. Beside the plot: its own voltage V (1–300 kV), the aberration corrector,
 // λ relativistic and Newtonian, the best resolution, and whether each spacing is resolved.
 // It never changes the TEM image, which keeps an ideal lens, and says so. Whether it is open is
-// not State and not saved; its V and corrector are State (panelV, corrector).
+// not State and not saved; its V and corrector are State and saved (the TEM Setup keys panelV, corrector).
 //
 //   createResolutionPanel({ kV, corrector, onChange }) -> { el, controls, draw(), value() }
 //     controls  the three Controls: 'resolution' (the panel, a Revealable layer: ../layers.js

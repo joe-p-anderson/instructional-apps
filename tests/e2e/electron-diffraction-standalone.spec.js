@@ -67,6 +67,21 @@ test('Sweep locks the Setup, swings the arm from stop to stop and records nothin
   expect((await state(page)).phi).toBe(42);
 });
 
+test('a Sweep stop refuses a value that is not a number', async ({ page }) => {
+  await open(page);
+  const set = (key, v) => page.evaluate(([k, x]) => window.toolHost.instances[0].controls.get(k).set(x), [key, v]);
+  await set('sweepFrom', 40);
+  await set('sweepTo', 60);
+  for (const bad of ['', '  ', null, true, false, 'forty', [], '1e']) {
+    await set('sweepFrom', bad);
+    await set('sweepTo', bad);
+  }
+  expect(await state(page)).toMatchObject({ sweepFrom: 40, sweepTo: 60 });
+  await expect(panel(page).getByRole('spinbutton', { name: 'Sweep from (°)' })).toHaveValue('40');
+  await set('sweepFrom', '45');
+  expect((await state(page)).sweepFrom).toBe(45);
+});
+
 test('a share link carries only the Setup keys and restores them', async ({ page }) => {
   await open(page);
   const dg = panel(page);
@@ -186,7 +201,7 @@ test('the TEM Mode: the pattern stays in view, the aperture and the Display tabs
   await tem.getByRole('radio', { name: '+ (11)' }).check();
   const url = await copyShareLink(page);
   const shared = JSON.parse(Buffer.from(url.split('#s=')[1], 'base64url').toString('utf8'));
-  expect(shared).toEqual({ mode: 'tem', state: { apertureR: 0, apertureTheta: 0, apertureRadius: 22, showAtoms: true, magnification: 'high' } });
+  expect(shared).toEqual({ mode: 'tem', state: { apertureR: 0, apertureTheta: 0, apertureRadius: 22, showAtoms: true, magnification: 'high', panelV: 200, corrector: false } });
   await page.evaluate(() => localStorage.clear());
   await open(page, url);
   expect(await state(page, 'tem')).toMatchObject({ apertureRadius: 22, showAtoms: true });
@@ -251,7 +266,7 @@ test('the TEM Mode, Standalone only: off-centre presets, the manual aperture and
   // The share link carries the aperture and the magnification, and restores them.
   const url = await copyShareLink(page);
   const shared = JSON.parse(Buffer.from(url.split('#s=')[1], 'base64url').toString('utf8'));
-  expect(shared).toEqual({ mode: 'tem', state: { apertureR: 11.8, apertureTheta: 8, apertureRadius: 1.5, showAtoms: false, magnification: 'low' } });
+  expect(shared).toEqual({ mode: 'tem', state: { apertureR: 11.8, apertureTheta: 8, apertureRadius: 1.5, showAtoms: false, magnification: 'low', panelV: 200, corrector: false } });
   await page.evaluate(() => localStorage.clear());
   await open(page, url);
   expect(await state(page, 'tem')).toMatchObject({ apertureR: 11.8, apertureTheta: 8, apertureRadius: 1.5, magnification: 'low' });
@@ -306,4 +321,38 @@ test('the TEM Mode\'s resolution panel: minimized at first under the rays, with 
   await page.evaluate(() => window.toolHost.instances[2].controls.get('resolution').hide());
   await tem.getByRole('tab', { name: 'Ray diagram' }).click();
   await expect(res).toBeHidden();
+});
+
+test('the TEM Mode\'s resolution panel V and corrector are saved: a reload and a share link restore them, and unreadable values are ignored', async ({ page }) => {
+  await open(page);
+  await modeTabs(page).filter({ hasText: 'TEM' }).click();
+  const set = (key, v) => page.evaluate(([k, x]) => window.toolHost.instances[2].controls.get(k).set(x), [key, v]);
+  await set('panelV', 120);
+  await set('corrector', true);
+  expect(await state(page, 'tem')).toMatchObject({ panelV: 120, corrector: true });
+  // A reload restores them from the autosave.
+  await page.reload();
+  await page.waitForFunction(() => window.toolHost);
+  expect(await state(page, 'tem')).toMatchObject({ panelV: 120, corrector: true });
+  // A share link carries them.
+  await modeTabs(page).filter({ hasText: 'TEM' }).click();
+  const url = await copyShareLink(page);
+  const shared = JSON.parse(Buffer.from(url.split('#s=')[1], 'base64url').toString('utf8'));
+  expect(shared.state).toMatchObject({ panelV: 120, corrector: true });
+  await page.evaluate(() => localStorage.clear());
+  await open(page, url);
+  expect(await state(page, 'tem')).toMatchObject({ panelV: 120, corrector: true });
+  // restore() ignores what it can't read.
+  const after = await page.evaluate(() => {
+    const tem = window.toolHost.instances[2];
+    tem.restore({ panelV: 'lots', corrector: 'yes' });
+    const a = tem.state.snapshot();
+    tem.restore({ panelV: 900, corrector: 1 });
+    const b = tem.state.snapshot();
+    tem.restore({ panelV: '75', corrector: false });
+    return [a, b, tem.state.snapshot()];
+  });
+  expect(after[0]).toMatchObject({ panelV: 120, corrector: true });
+  expect(after[1]).toMatchObject({ panelV: 120, corrector: true });
+  expect(after[2]).toMatchObject({ panelV: 75, corrector: false });
 });

@@ -157,8 +157,9 @@ export function mount(container, setup = {}) {
     } });
 
   // The Sweep stops: whole degrees, at least GAP apart; moving one past the other pushes it along.
+  // A value that is not a number is refused (Number() would read '', null and booleans as 0 or 1).
   function setStop(which, v) {
-    const n = Math.round(Number(v));
+    const n = Math.round(number(v));
     if (Number.isFinite(n)) {
       if (which === 'from') {
         s.from = clamp(n, PHI.min, PHI.max - GAP);

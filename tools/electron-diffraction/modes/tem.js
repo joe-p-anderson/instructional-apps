@@ -4,14 +4,15 @@
 // image, built only from the beams the aperture admits, go from blank to a lattice to finer
 // detail (Abbe). The image spans the boundary between two Flakes with different rotations.
 //
-// Setup: { apertureR, apertureTheta, apertureRadius, showAtoms, magnification } (any).
+// Setup: { apertureR, apertureTheta, apertureRadius, showAtoms, magnification, panelV, corrector } (any).
 //   apertureR the aperture centre's distance from the central beam, 0–25 mrad (0); apertureTheta
 //   its direction, 0–360° counterclockwise from the right (0); apertureRadius its radius,
 //   0.5–25 mrad (16, the + (10) preset); showAtoms whether the true atom positions are ringed on
 //   the image (false); magnification 'high' (the 2.5 nm image across two Flakes) or 'low' (a
-//   120 nm field, a mosaic of Flakes) ('high').
-// State: mode ('tem'), the Setup keys, and the resolution panel's panelV (200, kV) and corrector
-//   (false). The panel's two are State but not Setup keys: not saved, and an Activity hides the panel.
+//   120 nm field, a mosaic of Flakes) ('high'); panelV the resolution panel's own voltage, whole kV
+//   1–300 (200), and corrector whether its aberration corrector is on (false). The panel is
+//   Standalone only (an Activity hides it), but its two values are saved like the rest.
+// State: mode ('tem') and the Setup keys.
 // Controls (sections of the side column):
 //   Preset apertures: 'aperture' (radio group: Central beam only, + (10), + (11); each centres the
 //     aperture and sets its radius; none is checked when the aperture matches no preset);
@@ -45,15 +46,15 @@ import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { displayTabs, h, handle, section, slider, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { fixed } from '../../../framework/v1/format.js';
 import { canvasSnapshot, prepCanvas, redrawOnResize, svgSnapshot } from '../../../framework/v1/canvas.js';
-import { TEM, flakeImage, mosaic, temBeams } from '../engine.js';
+import { RESOLUTION, TEM, flakeImage, mosaic, temBeams } from '../engine.js';
 import { COLOURS, diffractionPattern, isCentred, paintImage, rayDiagram } from '../tem-drawings.js';
 import { createResolutionPanel } from '../resolution-panel.js';
 
 export const id = 'tem';
 export const title = 'TEM';
-export const setupKeys = ['apertureR', 'apertureTheta', 'apertureRadius', 'showAtoms', 'magnification'];
+export const setupKeys = ['apertureR', 'apertureTheta', 'apertureRadius', 'showAtoms', 'magnification', 'panelV', 'corrector'];
 
-const DEFAULTS = { apertureR: 0, apertureTheta: 0, apertureRadius: 16, showAtoms: false, magnification: 'high' };
+const DEFAULTS = { apertureR: 0, apertureTheta: 0, apertureRadius: 16, showAtoms: false, magnification: 'high', panelV: 200, corrector: false };
 const MOSAIC = mosaic();
 const NB = ' ';
 
@@ -73,6 +74,7 @@ const reader = (lo, hi) => (v) => { const n = number(v); return Number.isFinite(
 const readR = reader(0, TEM.centre.max);
 const readTheta = reader(0, 360);
 const readRadius = reader(TEM.radius.min, TEM.radius.max);
+const readPanelV = (v) => { const n = number(v); return Number.isFinite(n) && n >= RESOLUTION.kV.min && n <= RESOLUTION.kV.max ? Math.round(n) : null; };
 const readBool = (v) => (typeof v === 'boolean' ? v : null);
 const readMagnification = (v) => (v === 'high' || v === 'low' ? v : null);
 const round = (v, places) => Math.round(v * 10 ** places) / 10 ** places;
@@ -88,11 +90,12 @@ export function mount(container, setup = {}) {
     showAtoms: readBool(setup?.showAtoms) ?? DEFAULTS.showAtoms,
     magnification: readMagnification(setup?.magnification) ?? DEFAULTS.magnification,
   };
-  const serialize = () => ({ apertureR: s.apertureR, apertureTheta: s.apertureTheta, apertureRadius: s.apertureRadius,
-    showAtoms: s.showAtoms, magnification: s.magnification });
-  const resolutionPanel = createResolutionPanel({ kV: 200, corrector: false, onChange: () => emit() });
+  const resolutionPanel = createResolutionPanel({ kV: readPanelV(setup?.panelV) ?? DEFAULTS.panelV,
+    corrector: readBool(setup?.corrector) ?? DEFAULTS.corrector, onChange: () => emit() });
   const panelState = () => { const p = resolutionPanel.value(); return { panelV: p.kV, corrector: p.corrector }; };
-  const getState = () => ({ mode: id, ...serialize(), ...panelState() });
+  const serialize = () => ({ apertureR: s.apertureR, apertureTheta: s.apertureTheta, apertureRadius: s.apertureRadius,
+    showAtoms: s.showAtoms, magnification: s.magnification, ...panelState() });
+  const getState = () => ({ mode: id, ...serialize() });
   const emit = () => { if (!quiet) changes.emit(getState()); };
   const aperture = () => ({ r: s.apertureR, theta: s.apertureTheta, radius: s.apertureRadius });
 
@@ -319,6 +322,8 @@ export function mount(container, setup = {}) {
         const rr = readRadius(saved?.apertureRadius); if (rr !== null) s.apertureRadius = rr;
         const a = readBool(saved?.showAtoms); if (a !== null) showAtoms.set(a);
         const m = readMagnification(saved?.magnification); if (m !== null) s.magnification = m;
+        const kV = readPanelV(saved?.panelV); if (kV !== null) resolutionPanel.controls.panelV.set(kV);
+        const c = readBool(saved?.corrector); if (c !== null) resolutionPanel.controls.corrector.set(c);
         sync();
       } finally {
         quiet = false;
