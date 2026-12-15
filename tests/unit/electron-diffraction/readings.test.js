@@ -44,3 +44,12 @@ test('the CSV is a header line, then one row per Collector reading in the order 
 test('with no Collector readings the CSV is the header alone', () => {
   assert.equal(readingsCsv([]), 'reading,V (V),phi (deg),azimuth (deg),current (arb. units)\n');
 });
+
+test('with the azimuth column hidden (as in the Activity), the CSV leaves it out', () => {
+  const text = readingsCsv([reading(), reading({ n: 2, azimuth: 60 })], { azimuth: false });
+  assert.deepEqual(text.trimEnd().split('\n'), [
+    'reading,V (V),phi (deg),current (arb. units)',
+    '1,54,50.5,3.80',
+    '2,54,50.5,3.80',
+  ]);
+});

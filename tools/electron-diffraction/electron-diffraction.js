@@ -32,3 +32,6 @@ export default defineTool({
   layout: 'side',
   mount,
 });
+
+// The registered Condition types (./conditions.js), which the Activity page passes to the runner.
+export { conditionTypes } from './conditions.js';
