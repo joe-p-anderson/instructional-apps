@@ -11,7 +11,7 @@
 
 import { prepCanvas } from '../../framework/v1/canvas.js';
 import { fixed } from '../../framework/v1/format.js';
-import { text } from './detector.js';
+import { text } from './canvas-text.js';
 
 const rad = (d) => (d * Math.PI) / 180;
 const hexagon = (r) => Array.from({ length: 6 }, (_, i) => [r * Math.cos(rad(60 * i)), r * Math.sin(rad(60 * i))]);
@@ -164,6 +164,6 @@ export function drawFlake(cv, view, colors) {
   ctx.restore();
 
   text(ctx, `(${reflection.id}) planes, *d* = ${fixed(reflection.d, 3)} nm`, cx, H - bottom / 2,
-    { size: W > 380 ? 16 : 14, color: colors.rust, font: colors.font, bold: true, align: 'center', box: 'rgba(255,255,255,.93)' });
+    { size: colors.size + (W > 380 ? 3 : 1), color: colors.rust, font: colors.font, bold: true, align: 'center', box: 'rgba(255,255,255,.93)' });
   return { cx, cy };
 }

@@ -37,14 +37,16 @@
 // Seams: the physics is ../engine.js (GRAPHITE, FILM, flakeSpots, flakeRotations, reflection).
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
-import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
+import { createEmitter } from '../../../framework/v1/tool.js';
 import { h, section, slider, themeVars, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, redrawOnResize } from '../../../framework/v1/canvas.js';
+import { plotTheme } from '../../../framework/v1/plot-theme.js';
 import { fixed } from '../../../framework/v1/format.js';
 import { FILM, GRAPHITE, flakeRotations, flakeSpots, reflection as reflectionOf } from '../engine.js';
 import { drawDetector, spotAt } from '../detector.js';
 import { drawFlake } from '../flake.js';
 import { drawSide } from '../side.js';
+import { inRange, number } from '../numbers.js';
 
 export const id = 'transmission';
 export const title = 'Transmission';
@@ -68,8 +70,6 @@ const STATE_INFO = {
   spot: { label: 'Picked spot of its six (0–5, counterclockwise)', unit: '' },
 };
 
-const number = (v) => (readsAsNumber(v) ? Number(v) : NaN);
-const inRange = (n, lo, hi) => Number.isFinite(n) && n >= lo && n <= hi;
 const mod = (x, m) => ((x % m) + m) % m;
 const readV = (v) => { const n = number(v); return inRange(n, KV.min, KV.max) ? Math.round(n / KV.step) * KV.step : null; };
 const readRotation = (v) => { const n = number(v); return inRange(n, 0, 360) ? Math.round(n * 10) / 10 : null; };
@@ -201,7 +201,7 @@ export function mount(container, setup = {}) {
   let colors = null;
   const readTheme = () => {
     colors = { ...themeVars(root, { ink: '--fw-text', blue: '--fw-blue', orange: '--fw-orange', paper: '--fw-paper', font: '--fw-font',
-      border: '--fw-border-dk', dim: '--fw-text-dim' }),
+      border: '--fw-border-dk', dim: '--fw-text-dim' }), size: Math.max(13, plotTheme(root).font.size),
       rust: '#A34700', det: [20, 23, 26], light: [250, 244, 226], picked: [255, 165, 60], own: '143,193,255' };
   };
   let flakeGeo = null; let detGeo = null; let frame = 0;

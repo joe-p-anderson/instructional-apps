@@ -11,7 +11,7 @@
 //     halfAngle the detector's half-angle (degrees of 2θ)
 
 import { prepCanvas } from '../../framework/v1/canvas.js';
-import { text } from './detector.js';
+import { text } from './canvas-text.js';
 import { arrowHead } from './flake.js';
 
 const rad = (d) => (d * Math.PI) / 180;
@@ -33,7 +33,7 @@ export function drawSide(cv, view, colors) {
   if (!laidOut) return;
   const { reflection, halfAngle } = view;
   const font = colors.font;
-  const big = H > 300; const below = big ? 76 : 42; const above = 34; const size = big ? 17 : 15;
+  const big = H > 300; const below = big ? 76 : 42; const above = 34; const size = colors.size + (big ? 4 : 2);
   const y0 = H - below; const Rmax = Math.max(20, Math.min(H - below - above, W * 0.36));
   const Lpx = Math.min(W * 0.5, Rmax / Math.tan(rad(DRAWN_EDGE)));
   const lead = Math.min(Lpx * 0.8, W * 0.3);
@@ -50,7 +50,7 @@ export function drawSide(cv, view, colors) {
   line(ctx, [[x0 - lead, y0], [x0, y0]], { color: colors.blue, width: 3 });
   arrowHead(ctx, x0 - lead * 0.45, y0, 0, 13, colors.blue);
   line(ctx, [[x0, y0], [x1, y0]], { color: colors.blue, width: 1.5, dash: [5, 4] });
-  text(ctx, 'beam', x0 - lead, y0 - 14, { size: 14, color: colors.blue, font });
+  text(ctx, 'beam', x0 - lead, y0 - 14, { size: colors.size + 1, color: colors.blue, font });
   // The picked planes, at θ to the beam: halfway between the two beams.
   const half = Math.min(Lpx * 0.16, big ? 60 : 36); const gap = view.d * (big ? 85 : 55);
   ctx.save();
@@ -87,7 +87,7 @@ export function drawSide(cv, view, colors) {
   };
   bar([x1 + 18, y0], [x1 + 18, y0 - R], '*R*', x1 + 18 + (R < 45 ? 14 : 0), y0 - R / 2);
   bar([x0, H - 10], [x1, H - 10], '*L*', x0 + Lpx / 2, H - 10);
-  text(ctx, 'film', x0, y0 - film - 11, { size: 14, color: colors.dim, font, align: 'center' });
-  text(ctx, 'detector', x1 + 3, y0 - Rmax - 11, { size: 14, color: colors.dim, font, align: 'center' });
-  if (W > 620) text(ctx, `(${reflection}) planes`, x0 - half - 8, y0 - film * 0.75, { size: 14, color: colors.rust, font, bold: true, align: 'right' });
+  text(ctx, 'film', x0, y0 - film - 11, { size: colors.size + 1, color: colors.dim, font, align: 'center' });
+  text(ctx, 'detector', x1 + 3, y0 - Rmax - 11, { size: colors.size + 1, color: colors.dim, font, align: 'center' });
+  if (W > 620) text(ctx, `(${reflection}) planes`, x0 - half - 8, y0 - film * 0.75, { size: colors.size + 1, color: colors.rust, font, bold: true, align: 'right' });
 }
