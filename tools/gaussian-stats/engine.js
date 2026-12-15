@@ -114,9 +114,11 @@ export function sampleStats(values) {
 
 /**
  * A sample set: draws from one seeded sequence, tallied by bin, with running statistics.
- * createSampleSet({ seed, draw, bin = identity, drawn = 0, n = 0 })
+ * createSampleSet({ seed, draw, bin = identity, drawn = 0, n = 0, onKeep })
  *   draw(rng) -> value   one sample (e.g. X + Y)
  *   bin(value) -> key    the histogram bin a value counts in
+ *   onKeep(value)        optional: called for each sample that goes into the set, right after
+ *                        its draw (createPairSet uses it to keep the (x, y) points)
  *   drawn, n             a saved position: `drawn` samples have come off the sequence and the
  *                        last `n` of them are in the set (Clear sets n to 0 but not drawn, so
  *                        later draws carry on instead of repeating). The set replays them.
@@ -124,7 +126,7 @@ export function sampleStats(values) {
  *   add(k), clear(), toJSON() -> { seed, drawn, n } }.
  * The samples themselves are not kept: the set is a summary, regenerated from its seed.
  */
-export function createSampleSet({ seed, draw, bin = (v) => v, drawn = 0, n = 0 }) {
+export function createSampleSet({ seed, draw, bin = (v) => v, drawn = 0, n = 0, onKeep }) {
   const rng = createRng(seed);
   const set = { seed, drawn: 0, n: 0, tally: new Map() };
   let acc = emptyStats();
@@ -135,6 +137,7 @@ export function createSampleSet({ seed, draw, bin = (v) => v, drawn = 0, n = 0 }
         const key = bin(v);
         set.tally.set(key, (set.tally.get(key) ?? 0) + 1);
         addStats(acc, [v]);
+        onKeep?.(v);
       }
     }
     set.drawn += k;
@@ -147,6 +150,46 @@ export function createSampleSet({ seed, draw, bin = (v) => v, drawn = 0, n = 0 }
   const kept = Math.min(Math.max(0, Math.trunc(n)), Math.max(0, Math.trunc(drawn)));
   take(Math.max(0, Math.trunc(drawn)) - kept, false);
   take(kept, true);
+  return set;
+}
+
+/**
+ * The sample set of X + Y that also keeps each kept draw's (x, y) point, for the Joint plane
+ * (ticket 04). The tally bins x + y by w ([k·w, (k + 1)·w)), as the binned histogram does.
+ * createPairSet({ seed, X, Y, w, drawn = 0, n = 0 }): X, Y shapes (anything with sample(rng));
+ * drawn, n as createSampleSet. Returns that set plus
+ *   points() -> { x, y }        Float64Arrays of the n points in the set (views; don't keep them)
+ *   band(z) -> { k, w, lo, hi, count }  the band lo ≤ x + y < hi of the bin holding z, and the
+ *                               points counted in it (counted from the points, not the tally)
+ * The draws are the same as createSampleSet's with draw = X.sample(rng) + Y.sample(rng).
+ */
+export function createPairSet({ seed, X, Y, w, drawn = 0, n = 0 }) {
+  let xs = new Float64Array(1024);
+  let ys = new Float64Array(1024);
+  let len = 0;
+  let lastX = 0;
+  let lastY = 0;
+  const draw = (rng) => { lastX = X.sample(rng); lastY = Y.sample(rng); return lastX + lastY; };
+  const onKeep = () => {
+    if (len === xs.length) {
+      const grow = (a) => { const b = new Float64Array(a.length * 2); b.set(a); return b; };
+      xs = grow(xs);
+      ys = grow(ys);
+    }
+    xs[len] = lastX;
+    ys[len] = lastY;
+    len += 1;
+  };
+  const set = createSampleSet({ seed, draw, bin: (v) => Math.floor(v / w), drawn, n, onKeep });
+  const clear = set.clear;
+  set.clear = () => { clear(); len = 0; };
+  set.points = () => ({ x: xs.subarray(0, len), y: ys.subarray(0, len) });
+  set.band = (z) => {
+    const k = Math.floor(z / w);
+    let count = 0;
+    for (let i = 0; i < len; i += 1) if (Math.floor((xs[i] + ys[i]) / w) === k) count += 1;
+    return { k, w, lo: k * w, hi: (k + 1) * w, count };
+  };
   return set;
 }
 

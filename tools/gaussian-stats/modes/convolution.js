@@ -1,7 +1,7 @@
 // Gaussian Statistics Tool, Convolution Mode: the distribution of X + Y, built by convolution.
 //
 // Setup: { picture, sum, seed, shapeX, sigmaX, shapeY, sigmaY, z } (any subset). picture is a
-//   Picture id (PICTURES below: 'dice', 'slide'; ticket 04 adds 'joint'); sum is the dice sum s,
+//   Picture id (PICTURES below: 'dice', 'joint', 'slide'); sum is the dice sum s,
 //   2 … 12 (default 7); seed is the sampling seed, a whole number (default: a fresh one per mount,
 //   so each new Run gets its own; serialize() keeps it, so a reload brings the same draws back).
 //   shapeX, shapeY (engine SHAPES ids; 'startDelaySubtracted' for Y only), sigmaX, sigmaY (2 … 60
@@ -10,7 +10,7 @@
 //   with sum s), shapeX, shapeY ('die' in the Dice grid), sigmaX, sigmaY (each shape's exact σ),
 //   sigmaSum (exact σ of X + Y, from the convolution), sigmaSampled (sample σ of the drawn
 //   X + Y; null below two samples), sigmaLinear (σ_X + σ_Y), sigmaQuad (√(σ_X² + σ_Y²)), n
-//   (samples in the histogram shown), z and hz (Flip and slide's z and h(z), the density of
+//   (samples in the histogram shown), z and hz (z and h(z), the density of
 //   X + Y there, whatever the Picture), seed. The σ's follow the Picture: the dice's in the Dice
 //   grid, the shapes' otherwise. Units: '' for the dice (pips), ms for the shapes; describe()
 //   gives the current Picture's. Single values only: samples are a summary regenerated from
@@ -23,10 +23,12 @@
 //   In the continuous Pictures: selects 'shapeX', 'shapeY', sliders 'sigmaX', 'sigmaY' and 'z'
 //   (a kit handle on the binned histogram), all from ../shape-pair.js. The Draw buttons and
 //   Clear act on the sample set of the Picture shown (dice, or the shapes).
-// Displays: 'picture' (the current Picture: the Dice grid, or Flip and slide stacked above the
-//   histogram) and 'sum' (the Dice grid's sum histogram: the counted bar of each sum picked so
+// Displays: 'picture' (the current Picture: the Dice grid; the Joint plane, the sampled (x, y)
+//   points with the band x + y = z one bin wide, beside the histogram (../joint-plane.js); or
+//   Flip and slide stacked above the histogram) and 'sum' (the Dice grid's sum histogram: the counted bar of each sum picked so
 //   far and the sampled bars, on one "ways out of 36" scale; or, for the shapes, the binned
-//   histogram with h(z) traced over the z visited, ../binned-histogram.js).
+//   histogram with h(z) traced over the z visited, or whole in the Joint plane, which also
+//   highlights the bar of the band, ../binned-histogram.js).
 //   Beside them (below them on a narrow Display), while ticked and not hidden, the σ triangle,
 //   which is not in displays: a hidden layer must leave no trace, not even a blank snapshot.
 //   Below them, the σ readouts (DOM text, not a Display), which the triangle never changes.
@@ -40,6 +42,7 @@ import { sig } from '../../../framework/v1/format.js';
 import { SEED_MAX, convolve, createSampleSet, diceCounts, die, moments, newSeed } from '../engine.js';
 import { diceGrid } from '../dice-grid.js';
 import { flipSlide } from '../flip-slide.js';
+import { jointPlane } from '../joint-plane.js';
 import { shapePair } from '../shape-pair.js';
 import { sumHistogram } from '../sum-histogram.js';
 import { sigmaTriangle } from '../sigma-triangle.js';
@@ -52,6 +55,7 @@ export const setupKeys = ['picture', 'sum', 'seed', 'shapeX', 'sigmaX', 'shapeY'
 /** The Pictures: id, label, and how it sits beside the sum histogram ('side' or 'stack'). */
 export const PICTURES = [
   { value: 'dice', label: 'Dice grid', arrange: 'side' },
+  { value: 'joint', label: 'Joint plane', arrange: 'side' },
   { value: 'slide', label: 'Flip and slide', arrange: 'stack' },
 ];
 
@@ -73,7 +77,7 @@ const STATE_INFO = {
   sigmaLinear: { label: 'σ_X + σ_Y', unit: '' },
   sigmaQuad: { label: '√(σ_X² + σ_Y²)', unit: '' },
   n: { label: 'Samples drawn', unit: '' },
-  z: { label: 'z (Flip and slide)', unit: 'ms' },
+  z: { label: 'z (Flip and slide, Joint plane)', unit: 'ms' },
   hz: { label: 'h(z), the density of X + Y at z', unit: 'ms⁻¹' },
   seed: { label: 'Sampling seed', unit: '' },
 };
@@ -100,7 +104,7 @@ export function mount(container, setup = {}) {
   const picked = new Set([sum]);
   const drawSum = (rng) => X.sample(rng) + Y.sample(rng);
   let samples = createSampleSet({ seed: isSeed(start.seed) ? start.seed : newSeed(), draw: drawSum });
-  // X and Y as continuous shapes, for Flip and slide; same seed, its own sample set.
+  // X and Y as continuous shapes, for the Joint plane and Flip and slide; same seed, its own sample set.
   const pair = shapePair({ setup: start, seed: samples.seed, onChange: () => update() });
   const isDice = () => picture === 'dice';
   const unit = () => (isDice() ? '' : 'ms');
@@ -161,7 +165,8 @@ export function mount(container, setup = {}) {
   const grid = diceGrid({ faces: FACES, get: () => sum, pick, enabled: canPick });
   const histogram = sumHistogram({ ...dice, get: () => sum, pick, enabled: canPick });
   const slide = flipSlide();
-  const pictures = { dice: grid, slide };
+  const joint = jointPlane();
+  const pictures = { dice: grid, joint, slide };
   // The histogram that goes with each Picture: the dice counts, or the binned one for the shapes.
   const sumDisplay = () => (isDice() ? histogram : pair.histogram);
 
@@ -179,7 +184,7 @@ export function mount(container, setup = {}) {
   const readoutRow = h('div', { class: 'gs-readouts', role: 'group', 'aria-label': 'σ readouts' },
     col('sigmaX', 'sigmaY'), col('sigmaSum', 'sigmaSampled'), col('sigmaLinear', 'sigmaQuad'));
 
-  const stage = h('div', { class: 'gs-stage' }, grid.el, slide.el, histogram.el, pair.histogram.el);
+  const stage = h('div', { class: 'gs-stage' }, grid.el, joint.el, slide.el, histogram.el, pair.histogram.el);
   // The board: the stage, with the σ triangle beside it (below it on a narrow Display).
   const board = h('div', { class: 'gs-board' }, stage, triangle.el);
   const legendRow = (cls, text) => h('div', { class: 'fw-legend-row' }, h('span', { class: `gs-swatch ${cls}` }), h('span', {}, text));
@@ -194,6 +199,10 @@ export function mount(container, setup = {}) {
     legendRow('gs-swatch-g', 'g(z − x): Y’s, flipped, slid to z'),
     legendRow('gs-swatch-product', 'f·g, and h(z) where z has been'),
     legendRow('gs-swatch-binned', 'Sampled X + Y (density)'));
+  const jointLegend = section('Legend',
+    legendRow('gs-swatch-binned', 'Sampled (x, y) and X + Y'),
+    legendRow('gs-swatch-band', 'The band x + y = z (one bin) and its bar'),
+    legendRow('gs-swatch-h', 'h(z): exact density of X + Y'));
   const root = h('div', { class: 'fw-tool gs-tool', 'data-tool': 'gaussian-stats', 'data-mode': id },
     toolStyles(),
     h('aside', { class: 'fw-controls' },
@@ -203,6 +212,7 @@ export function mount(container, setup = {}) {
       section('Samples of X + Y', h('div', { class: 'gs-draws' }, ...drawButtons.map((b) => b.el), clearBtn.el), samplesNote),
       diceLegend,
       slideLegend,
+      jointLegend,
       section('Quadrature', triangle.control.el)),
     h('div', { class: 'fw-displays' }, board, readoutRow));
   container.append(root);
@@ -216,10 +226,14 @@ export function mount(container, setup = {}) {
     sumSection.hidden = !isDice();
     diceLegend.hidden = !isDice();
     shapesSection.hidden = isDice();
-    slideLegend.hidden = isDice();
+    slideLegend.hidden = picture !== 'slide';
+    jointLegend.hidden = picture !== 'joint';
     if (isDice()) {
       grid.render();
       histogram.render({ picked, tally: samples.tally, n: samples.n });
+    } else if (picture === 'joint') {
+      joint.render(pair.jointView());
+      pair.render({ joint: true });
     } else {
       slide.render(pair.slideView());
       pair.render();
@@ -268,6 +282,7 @@ export function mount(container, setup = {}) {
       grid.destroy();
       histogram.destroy();
       slide.destroy();
+      joint.destroy();
       pair.destroy();
       triangle.destroy();
       changes.clear();

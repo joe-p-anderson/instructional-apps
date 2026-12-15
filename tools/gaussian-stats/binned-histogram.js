@@ -8,11 +8,13 @@
 //   resize(), destroy() }
 //   view: { range: [lo, hi] (ms), w (bin width, ms), tally: Map(bin k -> count) for bins
 //           [k·w, (k + 1)·w), n, curve(z) -> h(z) (ms⁻¹), peak (max of h), visited: [[from, to], …],
-//           z, hz }
+//           z, hz, band (optional: { lo, hi, count }, the Joint plane's band, whose bar is
+//           highlighted) }
 //   toScreen(z, d): client position of (z ms, d ms⁻¹), or null until laid out; fromScreenX(cx): z
 //   at a client x. onDraw (optional, set by the Mode) runs after each draw, e.g. to place the handle.
-// Bars carry data-bar="sampled", data-lo, data-hi, data-density; each visited stretch is a path
-// with data-trace="h", data-from and data-to.
+// Bars carry data-bar="sampled", data-lo, data-hi, data-density, data-count; each visited
+// stretch is a path with data-trace="h", data-from and data-to. The band's bar (drawn even when
+// empty) also has data-band-bar.
 
 import { h } from '../../framework/v1/ui-kit.js';
 import { axes, frame } from './axes.js';
@@ -37,7 +39,7 @@ export function binnedHistogram() {
     if (n) {
       for (const [k, count] of tally) {
         const density = count / (n * view.w);
-        bars.push({ lo: k * view.w, hi: (k + 1) * view.w, density });
+        bars.push({ lo: k * view.w, hi: (k + 1) * view.w, density, count });
         topBar = Math.max(topBar, density);
       }
     }
@@ -50,10 +52,18 @@ export function binnedHistogram() {
     svg.append(s('clipPath', { id: clipId }, s('rect', { x: plot.x, y: plot.y, width: plot.w, height: plot.h })));
     const inside = s('g', { 'clip-path': `url(#${clipId})` });
     svg.append(inside);
+    const { band } = view;
+    if (band) { // the band's column, faint, so it shows even with no samples in it
+      inside.append(s('rect', { x: map.x(band.lo), y: plot.y, width: Math.max(1, map.x(band.hi) - map.x(band.lo)), height: plot.h,
+        fill: translucent(theme.traces[1], 0.12) }));
+      if (!bars.some((b) => b.lo === band.lo)) bars.push({ lo: band.lo, hi: band.hi, density: 0, count: 0 });
+    }
     for (const b of bars) {
+      const inBand = band && b.lo === band.lo;
       inside.append(s('rect', { x: map.x(b.lo), y: map.y(b.density), width: Math.max(0.5, map.x(b.hi) - map.x(b.lo)),
-        height: map.y(0) - map.y(b.density), fill: translucent(theme.text, 0.35), stroke: theme.paper, 'stroke-width': 0.5,
-        'data-bar': 'sampled', 'data-lo': b.lo, 'data-hi': b.hi, 'data-density': b.density }));
+        height: map.y(0) - map.y(b.density), fill: inBand ? theme.traces[1] : translucent(theme.text, 0.35), stroke: theme.paper,
+        'stroke-width': 0.5, 'data-bar': 'sampled', 'data-lo': b.lo, 'data-hi': b.hi, 'data-density': b.density, 'data-count': b.count,
+        'data-band-bar': inBand ? '' : null }));
     }
     // The curve of the sum, only where z has been.
     const pxPerMs = plot.w / (hi - lo);
