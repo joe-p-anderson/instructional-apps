@@ -1,0 +1,10 @@
+// Electron Diffraction Tool: the physics engine's one entry (pure, no DOM; safe to import from
+// Node). Every Mode and every test imports the physics from here, never from the files behind it,
+// so the engine can be split or grown (the graphite spots and rings for Transmission, the image
+// and resolution for TEM) without its callers changing.
+//
+//   ./wavelength.js  the electron's wavelength, Newtonian and relativistic
+//   ./nickel.js      the nickel lobe of the Davisson–Germer Mode
+
+export { wavelength, wavelengthNewtonian } from './wavelength.js';
+export { NICKEL, collectorCurrent, layerWaves, measuredCurrent } from './nickel.js';

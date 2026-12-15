@@ -1,0 +1,50 @@
+/* Electron Diffraction Tool: every rule scoped under .ed-tool (theme variables from framework v1). */
+
+/* ── Controls ── */
+.ed-tool .fw-slider { margin-bottom: 8px; }
+.ed-tool .fw-section .fw-hint { margin: 0 0 8px; }
+.ed-stops { display: flex; white-space: nowrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 14px; }
+.ed-stops .fw-number { width: 52px; }
+.ed-tool .ed-wide { width: 100%; margin-bottom: 8px; padding: 6px 4px; letter-spacing: .02em; }
+.ed-given { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
+
+/* ── Davisson–Germer apparatus pane: drawing, meter and layer waves ── */
+.ed-main { display: flex; flex-direction: column; }
+.ed-pane { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; background: var(--fw-paper);
+  position: relative; overflow: hidden; container-type: size; }
+.ed-stage { flex: 1 1 0; min-height: 0; position: relative; user-select: none; touch-action: none; }
+.ed-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ed-stage text { font-family: var(--fw-font); font-size: 13px; fill: var(--fw-text); }
+.ed-stage .ed-halo { paint-order: stroke; stroke: var(--fw-paper); stroke-width: 5px; stroke-linejoin: round; }
+
+/* The meter: the dial is a fixed 200 px wide so its numbers stay at 13 px. */
+.ed-meter { border: 1.5px solid var(--fw-border-dk); background: var(--fw-surface); padding: 6px 8px; text-align: center;
+  font-size: 13px; color: var(--fw-text-dim); }
+.ed-dial svg { display: block; width: 200px; margin: 0 auto; }
+.ed-dial svg text { font: 10.5px var(--fw-font); fill: var(--fw-text-dim); }
+.ed-meter .fw-button { margin-top: 5px; padding: 3px 10px; font-size: 13px; letter-spacing: .02em; }
+.ed-meter[data-place="inside"] { position: absolute; left: 14px; bottom: 14px; width: 250px; }
+.ed-meter[data-place="strip"] { flex: none; border-width: 1.5px 0 0; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 4px 8px; }
+.ed-meter[data-place="strip"] .ed-dial svg { margin: 0; }
+
+/* The layer waves window */
+.ed-waves { font-size: 13px; line-height: 1.4; border: 1.5px solid var(--fw-border-dk); background: var(--fw-paper); }
+.ed-waves[hidden] { display: none; }
+.ed-waves-bar { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 5px 8px; border: 0;
+  background: var(--fw-surface); color: var(--fw-text); font: 700 14px var(--fw-font); text-align: left; cursor: pointer; }
+.ed-waves-bar:hover { color: var(--fw-blue); }
+.ed-waves-bar:focus-visible { outline: 2px solid var(--fw-blue); outline-offset: -2px; }
+.ed-waves-bar:disabled { cursor: default; color: var(--fw-text-dim); }
+.ed-waves-bar span { font-size: 18px; line-height: 1; }
+.ed-waves-body { display: flex; flex-direction: column; padding: 6px 10px; border-top: 1px solid var(--fw-border); }
+.ed-waves-body[hidden] { display: none; }
+.ed-waves p { margin: 0; color: var(--fw-text-dim); }
+.ed-waves .ed-say { min-height: 2.8em; }
+.ed-plot { flex: 1 1 0; min-height: 0; position: relative; }
+.ed-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ed-plot text { font: 13px var(--fw-font); fill: var(--fw-text-dim); }
+.ed-pane[data-place="inside"] .ed-waves { position: absolute; left: 14px; top: 14px; width: 290px; }
+.ed-pane[data-place="inside"] .ed-waves-body { height: clamp(200px, calc(100cqh - 275px), 300px); }
+.ed-pane[data-place="strip"] .ed-waves { flex: none; border-width: 1.5px 0 0; }
+.ed-pane[data-place="strip"] .ed-waves-body { height: clamp(200px, calc(100cqh - 400px), 260px); }
+.ed-pane[data-place="strip"] .ed-stage { min-height: 160px; }
