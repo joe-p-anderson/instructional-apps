@@ -6,8 +6,10 @@
 //   ./wavelength.js  the electron's wavelength, Newtonian and relativistic
 //   ./nickel.js      the nickel lobe of the Davisson–Germer Mode
 //   ./graphite.js    graphite's spots in the Transmission Mode
+//   ./tem.js         the TEM image: beams, the aperture and the image, Flake by Flake
 
 export { wavelength, wavelengthNewtonian } from './wavelength.js';
 export { NICKEL, collectorCurrent, layerWaves, measuredCurrent } from './nickel.js';
 export { GRAPHITE, flakeSpots, reflection } from './graphite.js';
 export { FILM, filmSpots, flakeRotations } from './graphite.js';
+export { TEM, admits, flakeAtoms, flakeImage, imageFlake, temBeams } from './tem.js';

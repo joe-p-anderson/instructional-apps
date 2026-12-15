@@ -15,8 +15,9 @@
 import { defineTool, modesOf } from '../../framework/v1/tool.js';
 import * as davissonGermer from './modes/davisson-germer.js';
 import * as transmission from './modes/transmission.js';
+import * as tem from './modes/tem.js';
 
-const MODES = [davissonGermer, transmission];
+const MODES = [davissonGermer, transmission, tem];
 
 function mount(container, modeId = MODES[0].id, setup = {}) {
   const mode = MODES.find((m) => m.id === modeId);
