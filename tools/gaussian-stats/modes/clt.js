@@ -1,34 +1,50 @@
-// Gaussian Statistics Tool, CLT Mode: the sum or the mean of n draws of one parent, sampled,
-// with the exact n-fold convolution and the Gaussian of the same μ and σ laid over it.
+// Gaussian Statistics Tool, CLT Mode: the sum, the mean or the standardized z of n draws of one
+// parent, sampled, with the exact n-fold convolution and the Gaussian of the same μ and σ laid
+// over it; a row of small plots for n = 1, 2, 3, 5, 10, 30; and the width against n.
 //
 // Setup: { parent, n, quantity, seed } (any subset). parent is a CLT_PARENTS id (engine.js:
 //   'die', the default, every Error source and every abstract shape, each at its default σ);
-//   n is 1 … 50 (default 1); quantity is 'sum' (default) or 'mean'; seed is the sampling seed,
-//   a whole number (default: a fresh one per mount; serialize() keeps it).
+//   n is 1 … 50 (default 1); quantity is 'sum' (default), 'mean' or 'z'; seed is the sampling
+//   seed, a whole number (default: a fresh one per mount; serialize() keeps it).
 // State (state.snapshot()): mode ('clt'), parent, n, quantity, sigmaParent (the parent's exact
-//   σ), sigmaExact (σ of the sum or mean of n, from the exact n-fold convolution), sigmaSampled
-//   (sample σ of the drawn sums or means; null below two samples), sigmaSqrtN (σ·√n) and
-//   sigmaOverSqrtN (σ/√n) from the parent σ (published for answer keys, never shown as
-//   readouts: students find them; ticket 07 adds them as a Revealable layer), samples (how
-//   many sums are in the histogram), seed. Units: '' for the die (pips), ms for the shapes.
-// Controls: select 'parent' ("Parent"); slider 'n' (1 … 50); radio group 'quantity' ("Sum or
-//   mean": Sum, Mean); buttons 'draw1', 'draw100', 'draw10000' (append seeded samples, each the
-//   n draws of the parent added up) and 'clear'. Changing the parent or n empties the
-//   histogram (the next draws come from a sequence of their own, seeded from the Mode's seed,
-//   the parent and n). Sum and Mean show the same draws, so switching keeps the histogram.
+//   σ), sigmaExact (σ of the sum, mean or z of n, from the exact n-fold convolution; 1 for z),
+//   sigmaSampled (sample σ of the drawn sums, means or z; null below two samples), sigmaSqrtN
+//   (σ·√n) and sigmaOverSqrtN (σ/√n) from the parent σ (published for answer keys, never
+//   shown as readouts: students find them; the √n rule layer draws them), samples (how many
+//   sums are in the histogram), seed. Units: '' for the die (pips), ms for the shapes; z has
+//   none, so sigmaExact and sigmaSampled are unitless while z is shown.
+// Controls: select 'parent' ("Parent"); slider 'n' (1 … 50; locking or hiding it also stops
+//   the row's frames from setting it); radio group 'quantity' ("Sum, mean or z"); 'zChoice',
+//   the z radio and its formula z = (S − nμ)/(σ√n) inside that group, a Control of its own
+//   so a Task can hide z (hidden: neither shows, and z falls back to the sum; shown by
+//   default, so Standalone mode always offers it); toggle 'sqrtN' ("Show √n rule", a
+//   Revealable layer, ../layers.js, off by default); buttons 'draw1', 'draw100', 'draw10000'
+//   (append seeded samples, each the n draws of the parent added up) and 'clear'. Changing
+//   the parent or n empties the histogram (the next draws come from a sequence of their own,
+//   seeded from the Mode's seed, the parent and n). Sum, Mean and z show the same draws, so
+//   switching keeps the histogram.
 // Displays: 'parent' (the parent's density; after Draw 1, the n values drawn marked on its
-//   axis) and 'histogram' (the sampled sums or means as densities, the exact distribution and
-//   the Gaussian with its μ and σ). The axis follows the width for the sum and stays at the
-//   parent's range for the mean. Below them, the σ readouts (DOM text, not a Display).
-// serialize() is { parent, n, quantity, seed, drawn, kept }; restore() validates each and
-//   replays the draws from the seed.
+//   axis), 'histogram' (the sampled quantity as densities, the exact distribution and the
+//   Gaussian with its μ and σ; the axis follows the width for the sum, stays at the parent's
+//   range for the mean and at −4 … 4 for z) and 'width' (width-plot.js: the sampled σ of the
+//   quantity at each n with 100 or more samples, kept across n, cleared by a new parent; the
+//   √n rule over it while 'sqrtN' is ticked and not hidden). Above them the row of n
+//   (row-of-n.js, not a Display for Reports): an empty numbered frame per n until that n has
+//   been set for this parent, then its exact distribution with its Gaussian; clicking a frame
+//   sets that n; a new parent clears every frame but the current n's. Below them, the σ
+//   readouts (DOM text, not a Display).
+// serialize() is { parent, n, quantity, seed, drawn, kept, visited (the n set), widths
+//   ({ n: sampled σ of the sum }), sqrtN }; restore() validates each and replays the draws
+//   from the seed.
 
 import { controlRegistry, createControl } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, metric, section, select, slider } from '../../../framework/v1/ui-kit.js';
 import { sig } from '../../../framework/v1/format.js';
-import { CLT_PARENTS, SEED_MAX, cltDistribution, createSampleSet, extent, nFold, newSeed, parent as parentOf } from '../engine.js';
+import { CLT_PARENTS, SEED_MAX, cltDistribution, cltMap, createSampleSet, extent, nFold, newSeed, parent as parentOf } from '../engine.js';
 import { densityPlot } from '../density-plot.js';
+import { rowOfN } from '../row-of-n.js';
+import { widthPlot } from '../width-plot.js';
 import { niceStep } from '../axes.js';
 import { toolStyles } from '../styles.js';
 
@@ -37,20 +53,27 @@ export const title = 'CLT';
 export const setupKeys = ['parent', 'n', 'quantity', 'seed'];
 
 export const N_MAX = 50;
-/** The quantities the histogram can show (ticket 07 adds z). */
-export const QUANTITIES = [{ value: 'sum', label: 'Sum' }, { value: 'mean', label: 'Mean' }];
+/** The quantities the histogram can show; z's radio belongs to its own Control, 'zChoice'. */
+export const QUANTITIES = [{ value: 'sum', label: 'Sum' }, { value: 'mean', label: 'Mean' }, { value: 'z', label: 'z' }];
+export const Z_FORMULA = 'z = (S − nμ)/(σ√n)';
+/** The fixed x range of z. */
+const Z_RANGE = [-4, 4];
 const DEFAULTS = { parent: 'die', n: 1, quantity: 'sum' };
 const DRAWS = [1, 100, 10000];
+/** The n of the row of small plots above the histogram. */
+export const ROW_NS = [1, 2, 3, 5, 10, 30];
+/** The samples an n needs before the width plot takes its σ. */
+export const WIDTH_MIN_SAMPLES = 100;
 const GROUPS = [['die', 'Die'], ['source', 'Error sources'], ['abstract', 'Abstract shapes']];
 
 const STATE_INFO = {
   mode: { label: 'Mode', unit: '' },
   parent: { label: 'Parent', unit: '' },
   n: { label: 'n, draws in each sample', unit: '' },
-  quantity: { label: 'Quantity shown (sum or mean)', unit: '' },
+  quantity: { label: 'Quantity shown (sum, mean or z)', unit: '' },
   sigmaParent: { label: 'σ of the parent', unit: '' },
-  sigmaExact: { label: 'σ of the sum or mean of n (exact)', unit: '' },
-  sigmaSampled: { label: 'σ of the sum or mean of n (sampled)', unit: '' },
+  sigmaExact: { label: 'σ of the sum, mean or z of n (exact)', unit: '' },
+  sigmaSampled: { label: 'σ of the sum, mean or z of n (sampled)', unit: '' },
   sigmaSqrtN: { label: 'σ·√n', unit: '' },
   sigmaOverSqrtN: { label: 'σ/√n', unit: '' },
   samples: { label: 'Samples drawn', unit: '' },
@@ -72,19 +95,33 @@ const streamSeed = (seed, parentId, n) =>
 
 let groups = 0; // radio-group names, unique per instance on a page
 
-/** The Sum / Mean switch: a radio group, one registered Control. */
+/**
+ * The Sum / Mean / z switch: a radio group, one registered Control ('quantity'). The z radio,
+ * with its formula, is a second Control ('zChoice') inside the group, so a Task can hide z on
+ * its own (its formula gives σ/√n away): while it is hidden neither shows, and the switch
+ * neither offers nor keeps z (z falls back to the sum).
+ */
 function quantitySwitch({ value, onChange }) {
   let current = value;
   const name = `gs-quantity-${++groups}`;
   const radios = QUANTITIES.map((q) => h('input', { type: 'radio', name, value: q.value, 'aria-label': q.label }));
-  const el = h('div', { class: 'gs-switch', role: 'radiogroup', 'aria-label': 'Sum or mean' },
-    radios.map((r, i) => h('label', { class: 'gs-switch-option' }, r, h('span', {}, QUANTITIES[i].label))));
+  const option = (i) => h('label', { class: 'gs-switch-option' }, radios[i], h('span', {}, QUANTITIES[i].label));
+  const zEl = h('span', { class: 'gs-z-choice' }, option(2), h('span', { class: 'gs-z-formula' }, Z_FORMULA));
+  const el = h('div', { class: 'gs-switch', role: 'radiogroup', 'aria-label': 'Sum, mean or z' }, option(0), option(1), zEl);
+  const zHidden = () => zChoice.isHidden();
   const render = () => { for (const r of radios) r.checked = r.value === current; };
-  const set = (v) => { if (!isQuantity(v)) return; current = v; render(); onChange(v); };
+  const set = (v) => {
+    if (!isQuantity(v) || (v === 'z' && zHidden())) return;
+    current = v; render(); onChange(v);
+  };
   for (const r of radios) r.addEventListener('change', () => { if (r.checked) set(r.value); });
+  const ctl = createControl({ id: 'quantity', label: 'Sum, mean or z', el, get: () => current, set });
+  const zChoice = createControl({ id: 'zChoice', label: 'z choice', el: zEl, get: () => !zHidden(),
+    set: (v) => { if (v) set('z'); },
+    onHide: (hidden) => { if (hidden && current === 'z') set('sum'); else onChange(current); } });
   render();
-  const ctl = createControl({ id: 'quantity', label: 'Sum or mean', el, get: () => current, set });
-  ctl.write = (v) => { current = v; render(); }; // restore: no onChange
+  ctl.write = (v) => { current = v === 'z' && zHidden() ? 'sum' : v; render(); }; // restore: no onChange
+  ctl.zChoice = zChoice;
   return ctl;
 }
 
@@ -115,6 +152,8 @@ export function mount(container, setup = {}) {
   let w = 1; // bin width of the sum
   let lastDraw = null; // the n values of the latest single draw, while they are on show
   let marks = []; // what the parent plot marks: the values of the last Draw 1
+  let visited = new Set([n]); // the n set for this parent (the row's frames fill for these)
+  let widths = new Map(); // n -> sampled σ of the sum S, for each n with enough samples (this parent)
 
   function newParent() {
     P = parentOf(parentId);
@@ -140,7 +179,9 @@ export function mount(container, setup = {}) {
 
   const unit = () => (P.discrete ? '' : 'ms');
   const exact = () => cltDistribution(P, powers, n, quantity);
-  const scale = () => (quantity === 'mean' ? 1 / n : 1);
+  /** The quantity shown is a + k·S, S the sum of the n draws. */
+  const map = () => cltMap(P, n, quantity);
+  const quantityUnit = () => (quantity === 'z' ? '' : unit());
 
   const getState = () => {
     const sampled = samples.stats().sigma;
@@ -151,7 +192,7 @@ export function mount(container, setup = {}) {
       quantity,
       sigmaParent: P.sigma,
       sigmaExact: exact().sigma,
-      sigmaSampled: Number.isFinite(sampled) ? sampled * scale() : null,
+      sigmaSampled: Number.isFinite(sampled) ? sampled * map().k : null,
       sigmaSqrtN: P.sigma * Math.sqrt(n),
       sigmaOverSqrtN: P.sigma / Math.sqrt(n),
       samples: samples.n,
@@ -159,31 +200,47 @@ export function mount(container, setup = {}) {
     };
   };
 
-  // ── Controls ──
-  const parentCtl = parentSelect({ value: parentId, onChange: (v) => { parentId = v; newParent(); newSamples(); update(); } });
-  const nCtl = slider({ id: 'n', name: 'n', label: '<i>n</i>', min: 1, max: N_MAX, step: 1, decimals: 0, value: n,
-    reset: DEFAULTS.n, onChange: (v) => { const next = Math.round(v); if (next !== n) { n = next; newSamples(); } update(); } });
+  // ── Controls ── (the width plot owns the √n rule's Control, so it comes first)
+  const width = widthPlot({ onChange: () => update() });
+  const parentCtl = parentSelect({ value: parentId, onChange: (v) => {
+    parentId = v; newParent(); newSamples(); visited = new Set([n]); widths = new Map(); update();
+  } });
+  const nSlider = slider({ id: 'n', name: 'n', label: '<i>n</i>', min: 1, max: N_MAX, step: 1, decimals: 0, value: n,
+    reset: DEFAULTS.n, onChange: (v) => {
+      const next = Math.round(v);
+      if (next !== n) { n = next; newSamples(); visited.add(n); }
+      update();
+    } });
+  // n is one Control: its lock and hide also stop the row's frames from setting it.
+  const nCtl = { ...nSlider,
+    lock() { nSlider.lock(); update(); },
+    unlock() { nSlider.unlock(); update(); },
+    hide() { nSlider.hide(); update(); },
+    show() { nSlider.show(); update(); } };
+  const canPick = () => !nSlider.isLocked() && !nSlider.isHidden();
   const quantityCtl = quantitySwitch({ value: quantity, onChange: (v) => { quantity = v; update(); } });
   const drawButtons = DRAWS.map((k) => button({ id: `draw${k}`, name: `Draw ${k === 10000 ? '10 000' : k}`,
     label: `Draw ${grouped(k)}`, onClick: () => { samples.add(k); marks = k === 1 ? [...lastDraw] : []; update(); } }));
   const clearBtn = button({ id: 'clear', name: 'Clear', onClick: () => { samples.clear(); marks = []; update(); } });
   const samplesNote = h('div', { class: 'fw-hint gs-samples-note', role: 'status', 'aria-label': 'Samples' });
-  const controls = { parent: parentCtl, n: nCtl, quantity: quantityCtl,
+  const controls = { parent: parentCtl, n: nCtl, quantity: quantityCtl, zChoice: quantityCtl.zChoice, sqrtN: width.control,
     ...Object.fromEntries(drawButtons.map((b) => [b.id, b])), clear: clearBtn };
 
   // ── Displays ──
   const parentPlot = densityPlot({ display: 'parent', label: 'The parent', compact: true });
-  const histogram = densityPlot({ display: 'histogram', label: 'Histogram of the sum or mean of n draws' });
+  const histogram = densityPlot({ display: 'histogram', label: 'Histogram of the sum, mean or z of n draws' });
+  const row = rowOfN({ ns: ROW_NS, onPick: (k) => { if (canPick()) nCtl.set(k); } });
 
-  const readout = (name) => {
-    const m = metric({ name, label: '', format: (v) => (Number.isFinite(v) && unit() ? `${sig(v, 3)} ${unit()}` : sig(v, 3)) });
+  const readout = (name, u = unit) => {
+    const m = metric({ name, label: '', format: (v) => (Number.isFinite(v) && u() ? `${sig(v, 3)} ${u()}` : sig(v, 3)) });
     return { ...m, label: m.el.firstChild };
   };
-  const readouts = { sigmaParent: readout('σ of the parent'), sigmaExact: readout('σ, exact'), sigmaSampled: readout('σ, sampled') };
+  const readouts = { sigmaParent: readout('σ of the parent'), sigmaExact: readout('σ, exact', quantityUnit),
+    sigmaSampled: readout('σ, sampled', quantityUnit) };
   const readoutRow = h('div', { class: 'gs-readouts gs-clt-readouts', role: 'group', 'aria-label': 'σ readouts' },
     ...Object.values(readouts).map((r) => h('div', { class: 'gs-readout-col' }, r.el)));
 
-  const stage = h('div', { class: 'gs-clt-stage' }, parentPlot.el, histogram.el);
+  const stage = h('div', { class: 'gs-clt-stage' }, row.el, h('div', { class: 'gs-clt-main' }, parentPlot.el, histogram.el, width.el));
   const legendRow = (cls, text) => h('div', { class: 'fw-legend-row' }, h('span', { class: `gs-swatch ${cls}` }), h('span', {}, text));
   const root = h('div', { class: 'fw-tool gs-tool', 'data-tool': 'gaussian-stats', 'data-mode': id },
     toolStyles(),
@@ -191,6 +248,7 @@ export function mount(container, setup = {}) {
       section('Parent', parentCtl.el),
       section('Draws in each sample', nCtl.el, quantityCtl.el),
       section('Samples', h('div', { class: 'gs-draws' }, ...drawButtons.map((b) => b.el), clearBtn.el), samplesNote),
+      section('Width against n', width.control.el),
       section('Legend',
         legendRow('gs-swatch-exact', 'Exact: n-fold convolution'),
         legendRow('gs-swatch-gauss', 'Gaussian, same μ and σ'),
@@ -199,17 +257,19 @@ export function mount(container, setup = {}) {
     h('div', { class: 'fw-displays' }, stage, readoutRow));
   container.append(root);
 
-  /** The histogram's bars for the quantity shown: the sums' bins, divided by n for the mean. */
+  /** The histogram's bars for the quantity shown: the sums' bins, mapped to the mean or z. */
   function bars() {
-    const k = scale();
+    const { a, k } = map();
     const out = [];
     for (const [bin, count] of samples.tally) {
       const [lo, hi] = P.discrete ? [bin - 0.5, bin + 0.5] : [bin * w, (bin + 1) * w];
-      out.push({ lo: lo * k, hi: hi * k, density: count / (samples.n * (hi - lo) * k) });
+      out.push({ lo: a + lo * k, hi: a + hi * k, density: count / (samples.n * (hi - lo) * k) });
     }
     return out;
   }
-  /** The x range: the sum's own width, or the parent's for the mean. */
+  /** The x range of the quantity at n: its own width for the sum, fixed for the mean and z. */
+  const quantityRange = (grid) => (quantity === 'z' ? Z_RANGE : range(quantity === 'mean' ? P.grid : grid));
+  /** The x range: the grid's own width, padded. */
   function range(grid) {
     const half = P.discrete ? grid.dx / 2 : 0;
     const [lo, hi] = extent(grid);
@@ -218,23 +278,33 @@ export function mount(container, setup = {}) {
 
   function update() {
     const u = unit() ? ` (${unit()})` : '';
+    const qu = quantityUnit() ? ` (${quantityUnit()})` : '';
     const d = exact();
-    const what = quantity === 'mean' ? 'Mean' : 'Sum';
+    const what = { sum: 'Sum', mean: 'Mean', z: 'z' }[quantity];
     const draws = P.discrete ? (n === 1 ? 'die' : 'dice') : (n === 1 ? 'draw' : 'draws');
     parentPlot.render({ range: range(P.grid), exact: { discrete: P.discrete, grid: P.grid }, marks,
       xLabel: `${P.discrete ? 'One die' : `${P.label}, one draw`}${u}` });
     histogram.render({
-      range: range(quantity === 'mean' ? P.grid : d.grid),
+      range: quantityRange(d.grid),
       bars: samples.n ? bars() : [],
       exact: { discrete: P.discrete, grid: d.grid },
       gauss: { mean: d.mean, sigma: d.sigma },
-      xLabel: `${what} of ${n} ${draws}${u}`,
-      yLabel: P.discrete ? 'Probability density' : 'Density (ms⁻¹)',
+      xLabel: `${what} of ${n} ${draws}${qu}`,
+      yLabel: P.discrete || quantity === 'z' ? 'Probability density' : 'Density (ms⁻¹)',
     });
+    row.render(Object.fromEntries(ROW_NS.map((k) => {
+      if (!visited.has(k)) return [k, null];
+      const dk = cltDistribution(P, powers, k, quantity);
+      return [k, { range: quantityRange(dk.grid), exact: { discrete: P.discrete, grid: dk.grid }, gauss: { mean: dk.mean, sigma: dk.sigma } }];
+    })), { enabled: canPick() });
+    if (samples.n >= WIDTH_MIN_SAMPLES) widths.set(n, samples.stats().sigma);
+    width.render({ quantity, n, sigmaParent: P.sigma, unit: unit(),
+      points: [...widths].sort(([a], [b]) => a - b).map(([k, sd]) => ({ n: k, sigma: sd * cltMap(P, k, quantity).k })) });
     const st = getState();
     readouts.sigmaParent.label.innerHTML = 'σ of the parent';
-    readouts.sigmaExact.label.innerHTML = `σ of the ${quantity}, exact`;
-    readouts.sigmaSampled.label.innerHTML = `σ of the ${quantity}, sampled`;
+    const of = quantity === 'z' ? 'z' : `the ${quantity}`;
+    readouts.sigmaExact.label.innerHTML = `σ of ${of}, exact`;
+    readouts.sigmaSampled.label.innerHTML = `σ of ${of}, sampled`;
     for (const [k, m] of Object.entries(readouts)) m.update(st[k] ?? NaN);
     samplesNote.textContent = st.samples === 1 ? '1 sample' : `${grouped(st.samples)} samples`;
     changes.emit(st);
@@ -247,6 +317,8 @@ export function mount(container, setup = {}) {
       describe: () => {
         const info = structuredClone(STATE_INFO);
         for (const k of SIGMA_KEYS) info[k].unit = unit();
+        info.sigmaExact.unit = quantityUnit();
+        info.sigmaSampled.unit = quantityUnit();
         return info;
       },
       onChange: (fn) => changes.on(fn),
@@ -254,10 +326,12 @@ export function mount(container, setup = {}) {
     controls: controlRegistry(controls),
     displays: [
       { id: 'parent', label: 'Parent', snapshot: () => parentPlot.snapshot(), toScreen: (x, d) => parentPlot.toScreen(x, d) },
-      { id: 'histogram', label: 'Histogram of the sum or mean', snapshot: () => histogram.snapshot(),
+      { id: 'histogram', label: 'Histogram of the sum, mean or z', snapshot: () => histogram.snapshot(),
         toScreen: (x, d) => histogram.toScreen(x, d) },
+      { id: 'width', label: 'Width against n', snapshot: () => width.snapshot(), toScreen: (k, sd) => width.toScreen(k, sd) },
     ],
-    serialize: () => ({ parent: parentId, n, quantity, seed, drawn: samples.drawn, kept: samples.n }),
+    serialize: () => ({ parent: parentId, n, quantity, seed, drawn: samples.drawn, kept: samples.n,
+      visited: [...visited].sort((a, b) => a - b), widths: Object.fromEntries(widths), sqrtN: width.control.get() }),
     restore(saved = {}) {
       if (isParent(saved.parent)) { parentId = saved.parent; parentCtl.el.querySelector('select').value = parentId; }
       if (isQuantity(saved.quantity)) { quantity = saved.quantity; quantityCtl.write(quantity); }
@@ -265,13 +339,19 @@ export function mount(container, setup = {}) {
       newParent();
       const nextN = isN(saved.n) ? saved.n : n;
       n = nextN;
+      visited = new Set([n, ...(Array.isArray(saved.visited) ? saved.visited.filter(isN) : [])]);
+      widths = new Map(Object.entries(saved.widths && typeof saved.widths === 'object' ? saved.widths : {})
+        .map(([k, v]) => [Number(k), v]).filter(([k, v]) => isN(k) && Number.isFinite(v) && v > 0));
+      if (typeof saved.sqrtN === 'boolean') width.control.el.querySelector('input').checked = saved.sqrtN;
       newSamples({ drawn: isCount(saved.drawn) ? saved.drawn : 0, kept: isCount(saved.kept) ? saved.kept : 0 });
-      nCtl.set(n); // n unchanged, so this keeps the samples; it updates and reports once
+      nSlider.set(n); // n unchanged, so this keeps the samples; it updates and reports once
     },
-    resize() { parentPlot.resize(); histogram.resize(); },
+    resize() { parentPlot.resize(); histogram.resize(); row.resize(); width.resize(); },
     destroy() {
       parentPlot.destroy();
       histogram.destroy();
+      row.destroy();
+      width.destroy();
       changes.clear();
       root.remove();
     },

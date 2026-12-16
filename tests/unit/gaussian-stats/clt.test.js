@@ -65,3 +65,30 @@ test("every parent's 50-fold convolution is quick enough to follow the n slider"
     assert.ok(ms < 250, `${value}: n = 1 … 50 took ${ms.toFixed(0)} ms`);
   }
 });
+
+test('the standardized sum z = (S − nμ)/(σ√n) has mean 0 and σ = 1 for every parent and n, and equals (mean − μ)/(σ/√n)', () => {
+  for (const { value } of CLT_PARENTS) {
+    const p = parent(value);
+    const powers = nFold(p.grid);
+    for (const n of [1, 2, 3, 10, 30, 50]) {
+      const z = cltDistribution(p, powers, n, 'z');
+      close(z.mean, 0, 1e-9, `${value} n = ${n} mean of z`);
+      close(z.sigma, 1, 1e-9, `${value} n = ${n} σ of z`);
+      close(moments(z.grid).total, 1, 1e-9, `${value} n = ${n} total`);
+      // The same number as the mean, standardized with the standard error σ/√n.
+      const mean = cltDistribution(p, powers, n, 'mean');
+      const { mean: mu, sigma } = moments(p.grid);
+      const se = sigma / Math.sqrt(n);
+      close(z.grid.x0, (mean.grid.x0 - mu) / se, 1e-9, `${value} n = ${n} x0`);
+      close(z.grid.dx, mean.grid.dx / se, 1e-12, `${value} n = ${n} dx`);
+      assert.deepEqual(z.grid.p, mean.grid.p);
+    }
+  }
+});
+
+test('z of the sum of dice: one die gives z = (k − 3.5)/√(35/12) for k = 1 … 6', () => {
+  const p = parent('die');
+  const z = cltDistribution(p, nFold(p.grid), 1, 'z');
+  close(z.grid.x0, -2.5 / Math.sqrt(35 / 12), 1e-12, 'lowest face');
+  close(z.grid.dx, 1 / Math.sqrt(35 / 12), 1e-12, 'step');
+});

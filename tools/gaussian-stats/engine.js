@@ -483,13 +483,30 @@ export function nFold(grid) {
 }
 
 /**
- * The exact distribution of the sum or the mean of n draws of a parent, from its nFold powers:
- * cltDistribution(parent, powers, n, 'sum' | 'mean') -> { grid, mean, sigma, skewness }.
- * The mean's grid is the sum's with x (and the step) divided by n.
+ * The map from the sum S of n draws to the quantity shown: q = a + k·S. The sum is S itself,
+ * the mean S/n and the standardized z = (S − nμ)/(σ√n), with μ and σ the parent grid's own
+ * (so z has mean 0 and σ = 1 exactly). cltMap(parent, n, 'sum' | 'mean' | 'z') -> { a, k }.
+ */
+export function cltMap(par, n, quantity = 'sum') {
+  if (quantity === 'mean') return { a: 0, k: 1 / n };
+  if (quantity === 'z') {
+    const { mean, sigma } = moments(par.grid);
+    const k = 1 / (sigma * Math.sqrt(n));
+    return { a: -n * mean * k, k };
+  }
+  return { a: 0, k: 1 };
+}
+
+/**
+ * The exact distribution of the sum, the mean or the standardized z of n draws of a parent,
+ * from its nFold powers: cltDistribution(parent, powers, n, 'sum' | 'mean' | 'z') ->
+ * { grid, mean, sigma, skewness }. The mean's and z's grids are the sum's with x mapped by
+ * cltMap (the same masses).
  */
 export function cltDistribution(par, powers, n, quantity = 'sum') {
   const sum = powers(n);
-  const grid = quantity === 'mean' ? { x0: sum.x0 / n, dx: sum.dx / n, p: sum.p } : sum;
+  const { a, k } = cltMap(par, n, quantity);
+  const grid = k === 1 && a === 0 ? sum : { x0: a + k * sum.x0, dx: k * sum.dx, p: sum.p };
   const { mean, sigma, skewness } = moments(grid);
   return { grid, mean, sigma, skewness };
 }
