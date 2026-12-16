@@ -3,7 +3,8 @@
 //
 // gaussianTails() -> { el, render(view), snapshot(), toScreen(z, y), resize(), destroy() }
 //   view: { z, cut } (the shaded tails' area is the two-tailed p, read out beside the Display)
-//   The axis runs over ±5.8, wider when |z| lies beyond.
+//   The axis runs over ±5.8, wider when |z| lies beyond (zReach; the svg carries data-reach).
+//   phi, zReach and plotBox are shared with Repeat's histogram (z-histogram.js).
 //   toScreen(z, y): client position of (z, φ) on the plot, or null until laid out.
 // Marks: data-tail="left|right" (shaded areas), data-cut="<cut>" (one per side), data-mark="z".
 
@@ -13,7 +14,14 @@ import { axes, frame } from './axes.js';
 import { drawTheme, s, svgBox, svgSnapshot } from './svg.js';
 import { translucent } from './colour.js';
 
-const phi = (z) => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+/** φ(z), the standard Gaussian's density. */
+export const phi = (z) => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+
+/** The half-width of the z axis for a test's z: ±5.8, wider when |z| lies beyond. Repeat's histogram shares it. */
+export const zReach = (z) => Math.max(5.8, Math.abs(z) * 1.08);
+
+/** The plot area inside a w × h Display, the same for this Display and Repeat's histogram so their axes match. */
+export const plotBox = (w, h, font) => ({ x: font * 4.6, y: font * 1.8, w: Math.max(20, w - font * 4.6 - 10), h: Math.max(20, h - font * 1.8 - font * 3.4) });
 
 export function gaussianTails() {
   const el = h('div', { class: 'fw-display gs-display', 'data-display': 'gaussian' });
@@ -26,8 +34,9 @@ export function gaussianTails() {
     if (!view) return;
     const font = theme.font.size;
     const { z, cut } = view;
-    const reach = Math.max(5.8, Math.abs(z) * 1.08);
-    const plot = { x: font * 4.6, y: font * 1.8, w: Math.max(20, w - font * 4.6 - 10), h: Math.max(20, ht - font * 1.8 - font * 3.4) };
+    const reach = zReach(z);
+    svg.setAttribute('data-reach', String(reach));
+    const plot = plotBox(w, ht, font);
     map = frame(plot, [-reach, reach], [0, 0.45]);
     axes(svg, map, theme, { xLabel: 'z (σ from H₀)', yLabel: 'φ(z)' });
     const text = (x, y, str, extra = {}) => s('text', { x, y, 'font-family': theme.font.family, 'font-size': font,
