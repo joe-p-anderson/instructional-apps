@@ -400,6 +400,7 @@
       "mode": "tests",
       "setup": {
         "testType": "one-sample",
+        "sigmaSource": "known",
         "nA": 5,
         "nB": 5,
         "offset": 1.5,

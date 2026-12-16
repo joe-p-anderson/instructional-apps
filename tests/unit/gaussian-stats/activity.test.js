@@ -372,7 +372,7 @@ test('no Part 2 text before the z Task mentions √n or z', () => {
 // ---- Part 3: Tests ----
 
 test('Part 3 opens on the one-sample test at 2σ, with group B set to 5 timings on a pendulum 1.5 cm long, σ known', () => {
-  assert.deepEqual(part3.setup, { testType: 'one-sample', nA: 5, nB: 5, offset: 1.5, cut: 2 });
+  assert.deepEqual(part3.setup, { testType: 'one-sample', sigmaSource: 'known', nA: 5, nB: 5, offset: 1.5, cut: 2 });
   assert.deepEqual(part3.tasks.map((t) => t.id), ['one-sample', 'repeat', 'two-sample', 'what-sigma-means']);
 });
 

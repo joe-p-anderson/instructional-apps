@@ -80,6 +80,8 @@ async function expectNoOffset(page) {
     .flatMap((e) => ['aria-label', 'title', 'aria-valuetext', 'placeholder'].map((a) => e.getAttribute(a)).filter(Boolean)));
   for (const a of attrs) expect(a).not.toMatch(OFFSET_LEAK);
   for (const t of await p3.locator('svg text, svg title').allTextContents()) expect(t).not.toMatch(OFFSET_LEAK);
+  // σ known throughout: with the σ-source selector hidden, nothing speaks of an estimated σ.
+  expect(await p3.locator('[data-mode="tests"]').innerText()).not.toMatch(/estimated|Student|d\.o\.f\./);
 }
 
 /** Part 3 from start to finish, checking the page for the offset after each Task. */
@@ -89,10 +91,11 @@ async function workPart3(page) {
   await page.evaluate(() => window.activityHost.instances.tests.restore({ seed: 42, repeatSeed: 4242 }));
   await expect(p3.getByRole('combobox', { name: 'Test type', exact: true })).toBeDisabled();
   await expect(p3.getByRole('slider', { name: /offset/i })).toBeHidden();
+  await expect(p3.getByRole('combobox', { name: 'σ from', exact: true })).toBeHidden();
   await expectNoOffset(page);
 
   const one = await state(page, 3);
-  expect(one).toMatchObject({ testType: 'one-sample', nA: 5, cut: 2, seed: 42 });
+  expect(one).toMatchObject({ testType: 'one-sample', sigmaSource: 'known', nA: 5, cut: 2, seed: 42 });
   await submit(p3, '3.1', {
     'By how many σ does your g disagree with 9.80 m/s²?': Math.abs(one.z).toPrecision(2),
     'Decision at your Cut: 1 to reject H₀ (g = 9.80 m/s²), 0 not to': String(one.reject),
