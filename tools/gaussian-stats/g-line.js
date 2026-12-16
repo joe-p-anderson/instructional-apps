@@ -1,14 +1,17 @@
 // Gaussian Statistics Tool, Tests Mode: g on a number line. The measured g with its ±1σ error
-// bar, the accepted value as a line, and between them a ruler marked in units of σ (σ_g in the
-// one-sample test; ticket 09 passes √(σ_A² + σ_B²) for two samples), so the disagreement reads
-// as a count of σ rather than as "do the bars overlap".
+// bar, the value it is tested against, and between them a ruler marked in units of σ (σ_g in
+// the one-sample test, √(σ_A² + σ_B²) in the two-sample test), so the disagreement reads as a
+// count of σ rather than as "do the bars overlap".
 //
 // gLine() -> { el, render(view), snapshot(), toScreen(g), resize(), destroy() }
-//   view: { g, sigma (the error bar, m/s²), reference (9.80), referenceLabel, unit (the ruler's
-//           σ, m/s²) }
+//   view: { g, sigma (the error bar, m/s²), reference, referenceLabel, unit (the ruler's σ, m/s²),
+//           b (optional): { g, sigma } }
+//   One sample: reference is 9.80, drawn as a line labelled referenceLabel. Two samples: pass b,
+//   group B's g ± σ, drawn as a second error bar; reference is then b.g and the line is not drawn.
 //   toScreen(g): client position of g (m/s²) on the axis, or null until laid out.
-// Marks: data-mark="g" (data-g, data-sigma), data-mark="accepted" (data-g), the ruler
-// data-mark="ruler" (data-from, data-to, data-unit) with one data-ruler-mark="k" per whole σ.
+// Marks: data-mark="g" (data-g, data-sigma), data-mark="accepted" (data-g) or data-mark="gB"
+// (data-g, data-sigma), the ruler data-mark="ruler" (data-from, data-to, data-unit) with one
+// data-ruler-mark="k" per whole σ.
 
 import { h } from '../../framework/v1/ui-kit.js';
 import { sig } from '../../framework/v1/format.js';
@@ -25,32 +28,43 @@ export function gLine() {
     theme = drawTheme(el);
     if (!view) return;
     const font = theme.font.size;
-    const { g, sigma, reference, referenceLabel, unit } = view;
+    const { g, sigma, referenceLabel, unit, b } = view;
+    const reference = b ? b.g : view.reference;
     const mid = (g + reference) / 2;
-    const reach = Math.max(Math.abs(g - reference) / 2 + 1.6 * Math.max(sigma, unit), 4 * unit);
+    const reach = Math.max(Math.abs(g - reference) / 2 + 1.6 * Math.max(sigma, unit, b ? b.sigma : 0), 4 * unit);
     const plot = { x: font * 1.2, y: font * 0.6, w: Math.max(20, w - font * 2.4), h: Math.max(20, ht - font * 0.6 - font * 3.4) };
     map = frame(plot, [mid - reach, mid + reach], [0, 1]);
     axes(svg, map, theme, { xLabel: 'g (m/s²)', yTicks: false });
     const text = (x, y, str, extra = {}) => s('text', { x, y, 'font-family': theme.font.family, 'font-size': font,
       fill: theme.text, 'text-anchor': 'middle', 'dominant-baseline': 'central', ...extra }, str);
 
-    const yBar = plot.y + plot.h * 0.32;
-    const yRuler = plot.y + plot.h * 0.72;
-    // The accepted value: a line the height of the plot, labelled at its top.
+    const yBar = plot.y + plot.h * (b ? 0.26 : 0.32);
+    const yRuler = plot.y + plot.h * (b ? 0.8 : 0.72);
     const xr = map.x(reference);
-    const acc = s('g', { 'data-mark': 'accepted', 'data-g': reference });
-    acc.append(s('line', { x1: xr, x2: xr, y1: plot.y + font * 1.4, y2: plot.y + plot.h, stroke: theme.traces[1], 'stroke-width': 2 }));
-    acc.append(text(xr, plot.y + font * 0.6, referenceLabel, { fill: theme.traces[1] }));
-    svg.append(acc);
-
-    // g ± 1σ.
-    const [x0, x1] = [map.x(g - sigma), map.x(g + sigma)];
-    const mark = s('g', { 'data-mark': 'g', 'data-g': g, 'data-sigma': sigma });
-    mark.append(s('line', { x1: x0, x2: x1, y1: yBar, y2: yBar, stroke: theme.traces[0], 'stroke-width': 2.5 }));
-    for (const x of [x0, x1]) mark.append(s('line', { x1: x, x2: x, y1: yBar - 7, y2: yBar + 7, stroke: theme.traces[0], 'stroke-width': 2.5 }));
-    mark.append(s('circle', { cx: map.x(g), cy: yBar, r: 5, fill: theme.traces[0], stroke: theme.paper, 'stroke-width': 1.5 }));
-    mark.append(text(map.x(g), yBar - font * 1.2, 'g ± σ', { fill: theme.traces[0] }));
-    svg.append(mark);
+    // g ± 1σ, labelled above.
+    const errorBar = (attrs, v, sd, y, colour, label) => {
+      const [x0, x1] = [map.x(v - sd), map.x(v + sd)];
+      const mark = s('g', attrs);
+      mark.append(s('line', { x1: x0, x2: x1, y1: y, y2: y, stroke: colour, 'stroke-width': 2.5 }));
+      for (const x of [x0, x1]) mark.append(s('line', { x1: x, x2: x, y1: y - 7, y2: y + 7, stroke: colour, 'stroke-width': 2.5 }));
+      mark.append(s('circle', { cx: map.x(v), cy: y, r: 5, fill: colour, stroke: theme.paper, 'stroke-width': 1.5 }));
+      mark.append(text(map.x(v), y - font * 1.2, label, { fill: colour }));
+      svg.append(mark);
+    };
+    if (b) {
+      // Group B: a second error bar, with a faint line down to the ruler.
+      const yB = plot.y + plot.h * 0.56;
+      svg.append(s('line', { x1: xr, x2: xr, y1: yB, y2: yRuler, stroke: theme.traces[2], 'stroke-width': 1, 'stroke-dasharray': '3 3' }));
+      errorBar({ 'data-mark': 'gB', 'data-g': b.g, 'data-sigma': b.sigma }, b.g, b.sigma, yB, theme.traces[2], 'B: g ± σ');
+    } else {
+      // The accepted value: a line the height of the plot, labelled at its top.
+      const acc = s('g', { 'data-mark': 'accepted', 'data-g': reference });
+      acc.append(s('line', { x1: xr, x2: xr, y1: plot.y + font * 1.4, y2: plot.y + plot.h, stroke: theme.traces[1], 'stroke-width': 2 }));
+      acc.append(text(xr, plot.y + font * 0.6, referenceLabel, { fill: theme.traces[1] }));
+      svg.append(acc);
+    }
+    if (b) svg.append(s('line', { x1: map.x(g), x2: map.x(g), y1: yBar, y2: yRuler, stroke: theme.traces[0], 'stroke-width': 1, 'stroke-dasharray': '3 3' }));
+    errorBar({ 'data-mark': 'g', 'data-g': g, 'data-sigma': sigma }, g, sigma, yBar, theme.traces[0], b ? 'A: g ± σ' : 'g ± σ');
 
     // The ruler from g to the accepted value, one mark per whole σ.
     const dir = Math.sign(reference - g) || 1;

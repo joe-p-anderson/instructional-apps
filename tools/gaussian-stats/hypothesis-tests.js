@@ -101,3 +101,24 @@ export function oneSampleTest({ seed, n }) {
 
 /** The seed of the next experiment: one on, wrapping from SEED_MAX back to 1. */
 export const nextSeed = (seed) => (seed >= SEED_MAX ? 1 : seed + 1);
+
+/** Group B's seed, derived from the experiment's so A's timings don't change when B is added. */
+export const groupBSeed = (seed) => 1 + ((seed + 1540483476) % SEED_MAX);
+
+/**
+ * The two-sample test of one seeded experiment: twoSampleTest({ seed, nA, nB, offset = 0 }) ->
+ * { a, b, sigma, z, p }. a and b are each { periods, n, meanPeriod, sigmaMean, g, sigmaG }; A is
+ * oneSampleTest's experiment. offset (m) is how much longer B's pendulum truly is; B still
+ * computes g with 1.000 m. B's random errors come from its own seed and don't depend on offset.
+ * z = (g_A − g_B)/σ with σ = √(σ_A² + σ_B²), σ known.
+ */
+export function twoSampleTest({ seed, nA, nB, offset = 0 }) {
+  const group = (s, n, length) => {
+    const periods = timePeriods({ seed: s, n, length });
+    return { periods, ...gFromPeriods(periods) };
+  };
+  const a = group(seed, nA, PENDULUM.length);
+  const b = group(groupBSeed(seed), nB, PENDULUM.length + offset);
+  const sigma = Math.hypot(a.sigmaG, b.sigmaG);
+  return { a, b, sigma, ...zTest(a.g, sigma, b.g) };
+}
