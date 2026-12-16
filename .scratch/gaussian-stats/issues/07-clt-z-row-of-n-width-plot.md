@@ -10,18 +10,18 @@ Spec: [spec.md](../spec.md). The look and behaviour were settled in [01](01-mock
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] z has mean 0 and σ = 1 at every n, no unit, and a fixed axis. Its formula is shown with it. The draws are shared with Sum and Mean.
-- [ ] A Task can hide the z choice on its own, because its formula gives σ/√n away. The framework hides whole Controls, not single choices, so the z choice gets its own Control that adds it to the switch. While hidden, neither the choice nor the formula appears. Standalone mode always shows it.
-- [ ] Each small plot is an empty, numbered frame until its n has been set. Then it shows the exact convolution with its Gaussian and stays. Clicking a frame, filled or not, sets that n. Changing the parent clears the row.
-- [ ] The width plot gains a point for an n once it has 100 or more samples. Points stay when n changes and clear when the parent changes. Sum and Mean each have their own points.
-- [ ] The √n rule (√n·σ or σ/√n) is a Revealable layer on the width plot.
-- [ ] With z chosen, the width plot shows σ = 1 at every n.
-- [ ] What has been visited and the width points survive a reload.
-- [ ] State's quantity gains the value z.
-- [ ] The Display never scrolls, including on a narrow screen.
-- [ ] Node tests: the standardized sum has mean 0 and σ = 1 for every parent and n, and equals (mean − μ)/(σ/√n).
-- [ ] Playwright tests: frames fill as n is visited, points persist across n, the rule toggles, and hiding the z Control removes the choice.
+- [x] z has mean 0 and σ = 1 at every n, no unit, and a fixed axis. Its formula is shown with it. The draws are shared with Sum and Mean.
+- [x] A Task can hide the z choice on its own, because its formula gives σ/√n away. The framework hides whole Controls, not single choices, so the z choice gets its own Control that adds it to the switch. While hidden, neither the choice nor the formula appears. Standalone mode always shows it.
+- [x] Each small plot is an empty, numbered frame until its n has been set. Then it shows the exact convolution with its Gaussian and stays. Clicking a frame, filled or not, sets that n. Changing the parent clears the row.
+- [x] The width plot gains a point for an n once it has 100 or more samples. Points stay when n changes and clear when the parent changes. Sum and Mean each have their own points.
+- [x] The √n rule (√n·σ or σ/√n) is a Revealable layer on the width plot.
+- [x] With z chosen, the width plot shows σ = 1 at every n.
+- [x] What has been visited and the width points survive a reload.
+- [x] State's quantity gains the value z.
+- [x] The Display never scrolls, including on a narrow screen.
+- [x] Node tests: the standardized sum has mean 0 and σ = 1 for every parent and n, and equals (mean − μ)/(σ/√n).
+- [x] Playwright tests: frames fill as n is visited, points persist across n, the rule toggles, and hiding the z Control removes the choice.
 
 ## Comments
