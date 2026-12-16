@@ -1,6 +1,6 @@
 # Spec: the Gaussian Statistics Tool (convolution, the CLT and hypothesis tests)
 
-Status: ready-for-agent
+Status: resolved
 
 Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md), plus the new terms **Error source**, **Picture** and **Cut** defined below. Builds on framework v1 ([Spec 0001](../../docs/specs/0001-framework-v1.md)). Respects [ADR 0001](../../docs/adr/0001-json-report-with-report-viewer.md), [ADR 0002](../../docs/adr/0002-one-tool-per-activity-with-modes.md) (one Tool, several Modes), [ADR 0004](../../docs/adr/0004-activities-stored-as-json.md) and [ADR 0005](../../docs/adr/0005-state-expression-answer-keys.md). Follows the [Fourier spec](../fourier/spec.md) for structure and test seams.
 
