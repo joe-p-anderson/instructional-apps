@@ -16,8 +16,8 @@
 // data-cut="<threshold>" (one per side, while it lies on the axis).
 
 import { h } from '../../framework/v1/ui-kit.js';
-import { axes, frame } from './axes.js';
-import { drawTheme, s, svgBox, svgSnapshot } from './svg.js';
+import { axes, frame, functionPath } from './axes.js';
+import { drawTheme, s, svgBox, svgText } from './svg.js';
 import { translucent } from './colour.js';
 import { cutLabel, density, plotBox } from './gaussian-tails.js';
 
@@ -27,10 +27,9 @@ export function zHistogram() {
   const el = h('div', { class: 'fw-display gs-display', 'data-display': 'repeats' });
   let view = null;
   let map = null;
-  let theme = null;
 
   function draw(svg, { w, h: ht }) {
-    theme = drawTheme(el);
+    const theme = drawTheme(el);
     if (!view) return;
     const font = theme.font.size;
     const { zs, cut, reach, note, df = null } = view;
@@ -54,8 +53,7 @@ export function zHistogram() {
     map = frame(plot, [-reach, reach], [0, Math.max(0.45, top * 1.05)]);
     map.reach = reach;
     axes(svg, map, theme, { xLabel: `${df ? 't' : 'z'} of each repeat`, yLabel: 'Density', xStep: 5 });
-    const text = (x, y, str, extra = {}) => s('text', { x, y, 'font-family': theme.font.family, 'font-size': font,
-      fill: theme.text, 'text-anchor': 'middle', 'dominant-baseline': 'central', ...extra }, str);
+    const text = svgText(theme);
 
     const clipId = `gs-clip-${Math.random().toString(36).slice(2, 8)}`;
     svg.append(s('clipPath', { id: clipId }, s('rect', { x: plot.x, y: plot.y, width: plot.w, height: plot.h })));
@@ -72,12 +70,7 @@ export function zHistogram() {
     }
     // φ(z) (or Student's t) over the bars: what the 1000 values should follow.
     const f = density(df);
-    const steps = Math.max(40, Math.ceil(plot.w / 2));
-    let d = '';
-    for (let i = 0; i <= steps; i += 1) {
-      const v = -reach + (2 * reach * i) / steps;
-      d += `${i ? 'L' : 'M'}${map.x(v).toFixed(1)},${map.y(f(v)).toFixed(1)}`;
-    }
+    const d = functionPath(map, f, -reach, reach, { steps: Math.max(40, Math.ceil(plot.w / 2)) });
     inside.append(s('path', { d, fill: 'none', stroke: theme.traces[0], 'stroke-width': 2.5, 'data-curve': '', 'data-df': df ?? '' }));
     if (cutLabel({ cut, threshold, df }, map, plot, font).inside) {
       for (const sign of [-1, 1]) {
@@ -107,7 +100,7 @@ export function zHistogram() {
   return {
     el,
     render(next) { if (next) view = next; box.redraw(); },
-    snapshot: () => svgSnapshot(box.svg, theme?.paper ?? '#fff'),
+    snapshot: () => box.snapshot(),
     toScreen(z, y) {
       if (!map || !el.offsetParent) return null;
       const rect = box.svg.getBoundingClientRect();

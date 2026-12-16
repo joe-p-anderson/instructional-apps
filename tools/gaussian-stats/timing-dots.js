@@ -15,17 +15,16 @@
 
 import { h } from '../../framework/v1/ui-kit.js';
 import { axes, frame } from './axes.js';
-import { drawTheme, s, svgBox, svgSnapshot } from './svg.js';
+import { drawTheme, s, svgBox, svgText } from './svg.js';
 
 export function timingDots() {
   const el = h('div', { class: 'fw-display gs-display', 'data-display': 'timings' });
   let view = null;
   let map = null;
-  let theme = null;
   let rowY = () => 0;
 
   function draw(svg, { w, h: ht }) {
-    theme = drawTheme(el);
+    const theme = drawTheme(el);
     if (!view) return;
     const font = theme.font.size;
     const { groups, sigmaPeriod, center, estimated = false } = view;
@@ -68,8 +67,7 @@ export function timingDots() {
       g.append(s('rect', { x: map.x(meanPeriod) - 4, y: y - 4, width: 8, height: 8, fill: ink }));
       const label = groups.length === 1 ? `T̄ ± ${sd}(T̄)` : `${gr.id}: T̄ ± ${sd}(T̄)`;
       const right = map.x(meanPeriod) < plot.x + plot.w / 2;
-      g.append(s('text', { x: right ? x1 + 8 : x0 - 8, y, 'font-family': theme.font.family, 'font-size': font, fill: theme.text,
-        'text-anchor': right ? 'start' : 'end', 'dominant-baseline': 'central' }, label));
+      g.append(svgText(theme)(right ? x1 + 8 : x0 - 8, y, label, { 'text-anchor': right ? 'start' : 'end' }));
       group.append(g);
       svg.append(group);
     }
@@ -79,7 +77,7 @@ export function timingDots() {
   return {
     el,
     render(next) { if (next) view = next; box.redraw(); },
-    snapshot: () => svgSnapshot(box.svg, theme?.paper ?? '#fff'),
+    snapshot: () => box.snapshot(),
     toScreen(T, row) {
       if (!map || !el.offsetParent) return null;
       const rect = box.svg.getBoundingClientRect();

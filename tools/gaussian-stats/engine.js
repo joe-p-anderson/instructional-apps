@@ -228,7 +228,8 @@ function normalised(grid) {
   return { ...grid, p: grid.p.map((v) => v / total) };
 }
 
-const gaussPdf = (mu, s) => (x) => Math.exp(-0.5 * ((x - mu) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
+/** The Gaussian density of mean mu and σ s, as a function of x (the one copy in the Tool). */
+export const gaussPdf = (mu, s) => (x) => Math.exp(-0.5 * ((x - mu) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
 
 function gaussian({ sigma, dx, mean = 0 }) {
   return {

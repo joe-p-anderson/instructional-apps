@@ -70,6 +70,8 @@ test('z shows the same draws standardized: mean 0, σ = 1 at every n, no unit, a
   expect(z.sigmaSampled).toBeGreaterThan(0.97);
   expect(z.sigmaSampled).toBeLessThan(1.03);
   expect(z.sigmaSampled / z.sigmaExact).toBeCloseTo(sum.sigmaSampled / sum.sigmaExact, 2);
+  await expect(mode(page).getByRole('status', { name: 'σ, exact' })).toBeHidden(); // shown with the √n rule
+  await ruleToggle(page).check();
   await expect(mode(page).getByRole('status', { name: 'σ, exact' })).toHaveText('1.00');
   const i = await cltIndex(page);
   const info = await page.evaluate((k) => window.toolHost.instances[k].state.describe(), i);
@@ -99,6 +101,7 @@ test('hiding the z Control removes the choice and its formula (and falls back to
   await ruleToggle(page).check();
   await control(page, 'sqrtN', 'hide');
   await expect(mode(page).getByText(/√n/).filter({ visible: true })).toHaveCount(0);
+  await expect(mode(page).getByRole('status', { name: 'σ, exact' })).toBeHidden(); // ticked, but the rule is hidden
   await expect(widthPlot(page).locator('[data-rule]')).toHaveCount(0);
   await control(page, 'zChoice', 'show');
   await expect(radio(page, 'z')).toBeVisible();

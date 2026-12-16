@@ -10,7 +10,8 @@
 //   σ), sigmaExact (σ of the sum, mean or z of n, from the exact n-fold convolution; 1 for z),
 //   sigmaSampled (sample σ of the drawn sums, means or z; null below two samples), sigmaSqrtN
 //   (σ·√n) and sigmaOverSqrtN (σ/√n) from the parent σ (published for answer keys, never
-//   shown as readouts: students find them; the √n rule layer draws them), samples (how many
+//   shown as readouts: students find them; the √n rule layer draws them; sigmaExact is read
+//   out only alongside that layer), samples (how many
 //   sums are in the histogram), seed. Units: '' for the die (pips), ms for the shapes; z has
 //   none, so sigmaExact and sigmaSampled are unitless while z is shown.
 // Controls: select 'parent' ("Parent"); slider 'n' (1 … 50; locking or hiding it also stops
@@ -32,7 +33,8 @@
 //   (row-of-n.js, not a Display for Reports): an empty numbered frame per n until that n has
 //   been set for this parent, then its exact distribution with its Gaussian; clicking a frame
 //   sets that n; a new parent clears every frame but the current n's. Below them, the σ
-//   readouts (DOM text, not a Display).
+//   readouts (DOM text, not a Display): the parent's σ, the sampled σ and, only while the √n
+//   rule is ticked and not hidden (it is σ·√n or σ/√n), the exact σ.
 // serialize() is { parent, n, quantity, seed, drawn, kept, visited (the n set), widths
 //   ({ n: sampled σ of the sum }), sqrtN }; restore() validates each and replays the draws
 //   from the seed.
@@ -41,12 +43,13 @@ import { controlRegistry, createControl } from '../../../framework/v1/control.js
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, metric, section, select, slider } from '../../../framework/v1/ui-kit.js';
 import { sig } from '../../../framework/v1/format.js';
-import { CLT_PARENTS, SEED_MAX, cltDistribution, cltMap, createSampleSet, extent, nFold, newSeed, parent as parentOf } from '../engine.js';
+import { CLT_PARENTS, cltDistribution, cltMap, createSampleSet, extent, nFold, newSeed, parent as parentOf } from '../engine.js';
 import { densityPlot } from '../density-plot.js';
 import { rowOfN } from '../row-of-n.js';
 import { widthPlot } from '../width-plot.js';
 import { niceStep } from '../axes.js';
 import { toolStyles } from '../styles.js';
+import { grouped, isCount, isSeed, redrawing } from '../mode-kit.js';
 
 export const id = 'clt';
 export const title = 'CLT';
@@ -81,12 +84,9 @@ const STATE_INFO = {
 };
 const SIGMA_KEYS = ['sigmaParent', 'sigmaExact', 'sigmaSampled', 'sigmaSqrtN', 'sigmaOverSqrtN'];
 
-const isSeed = (v) => Number.isInteger(v) && v >= 0 && v <= SEED_MAX;
-const isCount = (v) => Number.isInteger(v) && v >= 0;
 const isParent = (v) => CLT_PARENTS.some((p) => p.value === v);
 const isN = (v) => Number.isInteger(v) && v >= 1 && v <= N_MAX;
 const isQuantity = (v) => QUANTITIES.some((q) => q.value === v);
-const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const pad = ([lo, hi], f = 0.05) => [lo - f * (hi - lo), hi + f * (hi - lo)];
 
 /** The seed of one (parent, n) sequence, from the Mode's seed: each has draws of its own. */
@@ -212,11 +212,7 @@ export function mount(container, setup = {}) {
       update();
     } });
   // n is one Control: its lock and hide also stop the row's frames from setting it.
-  const nCtl = { ...nSlider,
-    lock() { nSlider.lock(); update(); },
-    unlock() { nSlider.unlock(); update(); },
-    hide() { nSlider.hide(); update(); },
-    show() { nSlider.show(); update(); } };
+  const nCtl = redrawing(nSlider, () => update());
   const canPick = () => !nSlider.isLocked() && !nSlider.isHidden();
   const quantityCtl = quantitySwitch({ value: quantity, onChange: (v) => { quantity = v; update(); } });
   const drawButtons = DRAWS.map((k) => button({ id: `draw${k}`, name: `Draw ${k === 10000 ? '10 000' : k}`,
@@ -237,8 +233,9 @@ export function mount(container, setup = {}) {
   };
   const readouts = { sigmaParent: readout('σ of the parent'), sigmaExact: readout('σ, exact', quantityUnit),
     sigmaSampled: readout('σ, sampled', quantityUnit) };
+  const readoutCols = Object.fromEntries(Object.entries(readouts).map(([k, r]) => [k, h('div', { class: 'gs-readout-col' }, r.el)]));
   const readoutRow = h('div', { class: 'gs-readouts gs-clt-readouts', role: 'group', 'aria-label': 'σ readouts' },
-    ...Object.values(readouts).map((r) => h('div', { class: 'gs-readout-col' }, r.el)));
+    ...Object.values(readoutCols));
 
   const stage = h('div', { class: 'gs-clt-stage' }, row.el, h('div', { class: 'gs-clt-main' }, parentPlot.el, histogram.el, width.el));
   const legendRow = (cls, text) => h('div', { class: 'fw-legend-row' }, h('span', { class: `gs-swatch ${cls}` }), h('span', {}, text));
@@ -306,6 +303,8 @@ export function mount(container, setup = {}) {
     readouts.sigmaExact.label.innerHTML = `σ of ${of}, exact`;
     readouts.sigmaSampled.label.innerHTML = `σ of ${of}, sampled`;
     for (const [k, m] of Object.entries(readouts)) m.update(st[k] ?? NaN);
+    // The exact σ of the sum or mean is σ·√n or σ/√n: read out only while the √n rule is shown.
+    readoutCols.sigmaExact.hidden = !width.shown();
     samplesNote.textContent = st.samples === 1 ? '1 sample' : `${grouped(st.samples)} samples`;
     changes.emit(st);
   }

@@ -4,7 +4,7 @@
   "title": "Gaussian Statistics: Why σ, Why Gaussian",
   "course": "PHY 4120",
   "tool": "gaussian-stats",
-  "notes": "Activity “Gaussian Statistics: Why σ, Why Gaussian” (PHY 4120), on the gaussian-stats Tool, for one 50-minute class. The running story is hand-timing a pendulum to measure g. Part 1 (Convolution Mode, about 15 minutes): count the ways on the Dice grid, drag z in Flip and slide and read h(z) as an area, then judge σ_X + σ_Y against √(σ_X² + σ_Y²) for two Error sources before the σ triangle is revealed. Part 2 (CLT Mode, about 15 minutes): dice at growing n, the skewed reaction delay, the width of the mean at n = 4 and 16, then z, revealed with the √n rule for the closing Task. Part 3 (Tests Mode, about 20 minutes): test our g against 9.80 m/s² at a chosen Cut, Repeat ×1000 to find that a 2σ Cut rejects about 5% of honest experiments, then test against group B, whose pendulum the Setup makes 1.5 cm too long without telling the student (the instructor explains it in class), and close on what “2.7σ” means.\n\nNo Setup fixes the seed, so each student samples their own draws; numeric keys on draws are State expressions (ADR 0005) on exact values in State, with tolerances that fit the samples asked for (4–5% for 10 000). Conditions, numeric and choice keys, and Hints that would give an answer away are encoded answer keys (framework/v1/authoring/encode-keys.html, or encodeKey() from framework/v1/runner/keys.js). The Revealable layers (σ triangle, √n rule, z choice) are hidden by the first Task of their Part and shown by the Task after the one they would give away; show does not tick a toggle, so those prompts ask the student to. tests/unit/gaussian-stats/activity.test.js checks the keys against the engine.",
+  "notes": "Activity “Gaussian Statistics: Why σ, Why Gaussian” (PHY 4120), on the gaussian-stats Tool, for one 50-minute class. The running story is hand-timing a pendulum to measure g. Part 1 (Convolution Mode, about 15 minutes): count the ways on the Dice grid, drag z in Flip and slide and read h(z) as an area, then judge σ_X + σ_Y against √(σ_X² + σ_Y²) for two Error sources before the σ triangle is revealed. Part 2 (CLT Mode, about 15 minutes): dice at growing n, the skewed reaction delay, the width of the mean at two values of n, then z, revealed with the width rule for the closing Task. Part 3 (Tests Mode, about 20 minutes): test our g against 9.80 m/s² at a chosen Cut, Repeat ×1000 to find how often a 2σ Cut turns down honest experiments, then test against group B, whose Setup differs from group A’s in a way the student is not told (the instructor explains it in class), and close on what “2.7σ” means.\n\nNo Setup fixes the seed, so each student samples their own draws; numeric keys on draws are State expressions (ADR 0005) on the student’s own readouts in State, with tolerances for reading them off the page. Conditions, numeric and choice keys, and Hints that would give an answer away are encoded answer keys (framework/v1/authoring/encode-keys.html, or encodeKey() from framework/v1/runner/keys.js); these notes are not encoded, so they name no answer. The Revealable layers (σ triangle, width rule, z choice) are hidden by the first Task of their Part and shown by the Task after the one they would give away; show does not tick a toggle, so those prompts ask the student to. tests/unit/gaussian-stats/activity.test.js checks the keys against the engine.",
   "parts": [
     {
       "id": "convolution",
@@ -19,7 +19,7 @@
         "sigmaY": 36,
         "z": -150
       },
-      "notes": "About 15 minutes. The Setup opens the Dice grid at s = 7 and sets the Flip and slide shapes to the timing error (stop delay + start delay, subtracted, both at the default 36 ms), with z off to the left. The first Task locks the Picture and the shapes and hides the σ triangle; flip-slide opens the Picture (its Condition needs Flip and slide) and z; quadrature locks the Picture where it is (Flip and slide) and opens the shapes and σ’s; why-sigma shows the σ triangle (show does not tick it, so the prompt asks for the tick). No seed in the Setup: each student samples their own draws, and the numeric keys on draws are State expressions.",
+      "notes": "About 15 minutes. The Setup opens the Dice grid at s = 7 and sets the Flip and slide shapes to the timing error (stop delay + start delay, subtracted, both at the default 36 ms), with z off to the left. The first Task locks the Picture and the shapes and hides the σ triangle; flip-slide opens the Picture and z; quadrature locks the Picture where it is and opens the shapes and σ’s; why-sigma shows the σ triangle (show does not tick it, so the prompt asks for the tick). No seed in the Setup: each student samples their own draws, and the numeric keys on draws are State expressions on the student’s readouts.",
       "tasks": [
         {
           "id": "dice-count",
@@ -138,8 +138,8 @@
               "id": "sigmaMeasured",
               "kind": "numeric",
               "prompt": "σ of X + Y from your samples (ms)",
-              "answer": "enc1:HVVIDkFSQVtRBggLQAU2AQhQDw",
-              "relTol": 0.04,
+              "answer": "enc1:HVVIDkFSQVtRBggLQAU2FQgCHgAKVl0",
+              "relTol": 0.02,
               "points": 1
             },
             {
@@ -198,7 +198,7 @@
         "n": 1,
         "quantity": "sum"
       },
-      "notes": "About 15 minutes. The Setup starts on one die, n = 1, the sum. The first Task hides the √n rule and the z choice (both give σ/√n away) and locks the parent on the die; delay-skew opens the parent (its Condition needs a reaction delay); mean-width locks it there; z-closing shows the √n rule, the z choice and the parent (show does not tick the √n rule or select z, so the prompt asks for both). The width keys are σ/√n from the parent’s exact σ in State, with a 5% tolerance for 10 000 means (about 0.8% standard error at the delay’s kurtosis). The z key is the exact σ of z (1), 5% for 10 000 samples.",
+      "notes": "About 15 minutes. The Setup starts on one die, n = 1, the sum. The first Task hides the width rule and the z choice (both would answer the width Tasks) and locks the parent on the die; delay-skew opens the parent; mean-width-4 and mean-width-16 lock it there, one Task per n because a State expression reads the State at Submit, which holds the sampled σ of the n on show only; z-closing shows the width rule, the z choice and the parent (show does not tick the rule or select z, so the prompt asks for both). The width and z keys are the student’s sampled σ readout in State, with a tolerance for reading it off to 3 figures.",
       "tasks": [
         {
           "id": "dice-bell",
@@ -275,28 +275,41 @@
           "points": 1
         },
         {
-          "id": "mean-width",
+          "id": "mean-width-4",
           "title": "The width of the mean",
-          "prompt": "In lab you time the pendulum n times and report the mean. Keep the reaction delay as the parent and switch the histogram to the Mean. Set n = 4, press Draw 10 000 and read the sampled σ of the mean; then do the same at n = 16. The width plot keeps a point for each n.",
+          "prompt": "In lab you time the pendulum n times and report the mean. Keep the reaction delay as the parent and switch the histogram to the Mean. Set n = 4, press Draw 10 000 and read the sampled σ of the mean. The width plot keeps a point for each n.",
           "lock": [
             "parent"
           ],
-          "condition": "enc1:PQwPBUVBFwRRT0MdWAULAAwGC0dCVkUaEBhXU1FfR00kJTwCHBJEUBQQSAJ9QQEEH1dbTlkMAFQoFxMLTAkMEEcNQlAWR18CMyU8R1USHBMVA0wCVAJZQwAUDBxBARZWSVATBwECRUlfQAIZSklHVCA2NUVEfFFTAxsPTBMRU0FDRVFMQhZFGQoAF0UDEUEFFllfUhISCwI8GQ",
+          "condition": "enc1:PQwPBUVBFwRRT0MdWAULAAwGC0dCVkUaEBhXU1FfR00kJTwCHBJEUBQQSAJ9QQEEH1dbTlkMAFQoFxMLTAkMEEcKT0EHAEcaYypwDBJVQUQHG15UCxRPQwcUEwtIECkVBxceR1RWTktYWQ8CDkkeAjU9IkUSChJDBxlKExMMQRIHFBUJD15HBwQfAgkLBwJHRxhZTwUARxp4fWsZHBJEUBQQSAJ9QQEEH1dbThxURURVQlIKHFRNBBccG00WBAtTYSAgQUdeEkw7",
           "questions": [
             {
               "id": "width4",
               "kind": "numeric",
               "prompt": "σ of the mean of 4 delays (ms)",
-              "answer": "enc1:HVVIDkFSQVtRBggLQAU1FRcXHBFOWwAYFAtPCEdMR10",
-              "relTol": 0.05,
+              "answer": "enc1:HVVIDkFSQVtRBggLQAU2FQgCHgAKVl0",
+              "relTol": 0.02,
               "points": 1
-            },
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Set n = 4, press Draw 10 000, and copy the sampled σ readout while the Mean is shown."
+          }
+        },
+        {
+          "id": "mean-width-16",
+          "title": "A longer mean",
+          "prompt": "Now time the pendulum 16 times instead of 4. Keep the Mean, set n = 16, press Draw 10 000 and read the sampled σ of the mean again. Compare the two points on the width plot.",
+          "condition": "enc1:PQwPBUVBFwRRT0MdWAULAAwGC0dCVkUaEBhXU1FfR00kJTwCHBJEUBQQSAJ9QQEEH1dbTlkMAFQoFxMLTAkMEEcKT0EHAEcaYypwDBJVQUQHG15UCxFVTVEBAB5KARE4BBAXCUxOAgVFRBsRRUcYDDpmJllAVRILRAVMGFZFQU1RBhUNWQFHTkcBEwgeGEUYR1UZQREKE0VjfmsZCQkcExIWXxFUVC8AERANThdGVERFQkJVThtSSwgWSUVTCABBLzdyREJRR19ECnA",
+          "questions": [
             {
               "id": "width16",
               "kind": "numeric",
               "prompt": "σ of the mean of 16 delays (ms)",
-              "answer": "enc1:HVVIDkFSQVtRBggLQAU1FRcXHBFOWwAYFAtPCEJTTAI8",
-              "relTol": 0.05,
+              "answer": "enc1:HVVIDkFSQVtRBggLQAU2FQgCHgAKVl0",
+              "relTol": 0.02,
               "points": 1
             },
             {
@@ -328,7 +341,7 @@
           "points": 1,
           "hint": {
             "after": 2,
-            "text": "Set n, press Draw 10 000, and copy the sampled σ readout while the Mean is shown; then change n and draw again (a new n empties the histogram)."
+            "text": "Set n = 16 and press Draw 10 000 (a new n empties the histogram), then copy the sampled σ readout while the Mean is shown."
           }
         },
         {
@@ -346,8 +359,8 @@
               "id": "sigmaZ",
               "kind": "numeric",
               "prompt": "Sampled σ of z, for the parent shown",
-              "answer": "enc1:HVVIDkFSQVtRBggLQAUgDAQRBkcT",
-              "relTol": 0.05,
+              "answer": "enc1:HVVIDkFSQVtRBggLQAU2FQgCHgAKVl0",
+              "relTol": 0.02,
               "points": 1
             },
             {
@@ -406,7 +419,7 @@
         "offset": 1.5,
         "cut": 2
       },
-      "notes": "About 20 minutes. The Setup opens the one-sample test at the 2σ Cut with 5 timings, and gives group B 5 timings on a pendulum 1.5 cm longer than the 1.000 m it believes (σ known, the Mode’s default). The first Task hides the offset and the σ-source selector, never shown or locked again (lock would show them), and locks the test type and n; no Task text, Hint or Condition label names the offset. repeat needs 1000 repeats at the 2σ Cut; two-sample opens the test type (its Condition needs the test against group B) and locks the Cut and both n’s, so the groups keep 5 timings each. With the offset about 99.6% of seeds reject at 2σ (median 4.6σ), so the decisions are keyed on the State decision (1 or 0) and are numeric Questions: a choice key is a fixed choice and could not follow the roughly 1 student in 250 whose groups agree. The disagreement in σ is keyed with ±0.06 for the 2-figure readout; the rejected fraction on α of the Cut ± 0.02 (3 binomial standard errors at 1000 repeats).",
+      "notes": "About 20 minutes. The Setup opens the one-sample test at the 2σ Cut with 5 timings, gives group B 5 timings and sets the Setup value the instructor explains in class (σ known, the Mode’s default). The first Task hides that value’s Control and the σ-source selector, never shown or locked again (lock would show them), and locks the test type and n; no Task text, Hint or Condition label names it. repeat needs 1000 repeats at the 2σ Cut; two-sample opens the test type and locks the Cut and both n’s, so the groups keep 5 timings each. The decisions are keyed on the State decision (1 or 0) and are numeric Questions: a choice key is a fixed choice and could not follow each student’s own draws. The disagreement in σ is keyed with ±0.06 for the 2-figure readout; the fraction of repeats turned down on the student’s own published fraction, ±0.002 for reading it to 2 figures.",
       "tasks": [
         {
           "id": "one-sample",
@@ -450,8 +463,8 @@
               "id": "fraction",
               "kind": "numeric",
               "prompt": "Fraction of the 1000 repeats rejected at 2σ, as a decimal",
-              "answer": "enc1:HVVIDkFSQVtRFA0cRQVHCQ",
-              "tol": 0.02,
+              "answer": "enc1:HVVIDkFSQVtRBwQGSAcRHQocNBcPF1QCChcZXQ",
+              "tol": 0.002,
               "points": 1
             },
             {

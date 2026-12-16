@@ -7,9 +7,11 @@
 //                                labels; xStep (optional) is the x tick step when it leaves room for the labels
 //   curvePath(f, x0, dx, values, { closed })   an SVG path through (x0 + k·dx, values[k]), thinned
 //                                to about two points per pixel; closed adds the baseline (a fill)
+//   functionPath(f, fn, from, to, { steps, closed })   curvePath through fn(x) at steps + 1 points
+//                                from `from` to `to` (default steps: about one per two pixels)
 
 import { tick } from '../../framework/v1/format.js';
-import { s } from './svg.js';
+import { s, svgText } from './svg.js';
 
 export function niceStep(span, count = 5) {
   const raw = span / Math.max(1, count);
@@ -34,8 +36,7 @@ export function frame(plot, [x0, x1], [y0, y1]) {
 export function axes(svg, f, theme, { xLabel, yLabel, xTicks = true, yTicks = true, yFormat, xStep } = {}) {
   const { plot, xr, yr } = f;
   const font = theme.font.size;
-  const text = (x, y, str, extra = {}) => s('text', { x, y, 'font-family': theme.font.family, 'font-size': font,
-    fill: theme.text, 'text-anchor': 'middle', 'dominant-baseline': 'central', ...extra }, str);
+  const text = svgText(theme);
   svg.append(s('rect', { x: plot.x, y: plot.y, width: plot.w, height: plot.h, fill: theme.background }));
   if (xTicks) {
     const auto = niceStep(xr[1] - xr[0], Math.max(2, Math.floor(plot.w / (font * 6))));
@@ -59,6 +60,11 @@ export function axes(svg, f, theme, { xLabel, yLabel, xTicks = true, yTicks = tr
   }
   svg.append(s('line', { x1: plot.x, x2: plot.x + plot.w, y1: plot.y + plot.h, y2: plot.y + plot.h, stroke: theme.axis, 'stroke-width': 1.5 }));
   svg.append(s('line', { x1: plot.x, x2: plot.x, y1: plot.y, y2: plot.y + plot.h, stroke: theme.axis, 'stroke-width': 1.5 }));
+}
+
+export function functionPath(f, fn, from, to, { steps = Math.max(1, Math.ceil(Math.abs(f.x(to) - f.x(from)) / 2)), closed = false } = {}) {
+  const dx = (to - from) / steps;
+  return curvePath(f, from, dx, Array.from({ length: steps + 1 }, (_, i) => fn(from + i * dx)), { closed });
 }
 
 export function curvePath(f, x0, dx, values, { closed = false } = {}) {

@@ -57,7 +57,7 @@ import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, metric, section, select, slider } from '../../../framework/v1/ui-kit.js';
 import { fixed, sig } from '../../../framework/v1/format.js';
-import { SEED_MAX, newSeed } from '../engine.js';
+import { newSeed } from '../engine.js';
 import { CUTS, PENDULUM, REPEATS, SIGMA_SOURCES, cutThreshold, nextRepeatSeed, nextSeed, oneSampleTest, rejected, rejects,
   repeatSeed, repeatUnderH0, twoSampleTest } from '../hypothesis-tests.js';
 import { timingDots } from '../timing-dots.js';
@@ -65,6 +65,7 @@ import { gLine } from '../g-line.js';
 import { gaussianTails, testReach } from '../gaussian-tails.js';
 import { zHistogram } from '../z-histogram.js';
 import { toolStyles } from '../styles.js';
+import { isSeed, redrawing } from '../mode-kit.js';
 
 export const id = 'tests';
 export const title = 'Tests';
@@ -99,7 +100,6 @@ const STATE_INFO = {
 };
 const CHUNK = 100; // repeats per task, so the page stays responsive while Repeat runs
 
-const isSeed = (v) => Number.isInteger(v) && v >= 0 && v <= SEED_MAX;
 const isN = (v) => Number.isInteger(v) && v >= N_MIN && v <= N_MAX;
 const isCut = (v) => CUTS.some((c) => c.value === v);
 const isType = (v) => TEST_TYPES.includes(v);
@@ -189,11 +189,7 @@ export function mount(container, setup = {}) {
   // The offset's explanation lives inside its Control, so hiding the Control hides it too.
   offsetSlider.el.append(h('div', { class: 'fw-hint' }, `B’s pendulum is this much longer than B thinks; B still computes g with ${fixed(PENDULUM.length, 3)} m.`));
   // The offset is one Control: hiding or showing it also redraws the repeats, whose note names it only while it shows.
-  const offsetCtl = {
-    ...offsetSlider,
-    hide() { offsetSlider.hide(); update(); },
-    show() { offsetSlider.show(); update(); },
-  };
+  const offsetCtl = redrawing(offsetSlider, () => update(), ['hide', 'show']);
   const repeatBtn = button({ id: 'repeat', name: 'Repeat ×1000', onClick: () => startRepeat() });
   const controls = { testType: typeCtl, sigmaSource: sourceCtl, nA: nSlider, nB: nBSlider, offset: offsetCtl, cut: cutCtl, newExperiment: newBtn, repeat: repeatBtn };
 

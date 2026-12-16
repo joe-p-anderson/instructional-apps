@@ -19,3 +19,5 @@ Spec: [spec.md](../spec.md). The look and behaviour were settled in [01](01-mock
 - [x] Playwright tests: the Mode tab loads, every Control changes the Display, and changing n empties the histogram.
 
 ## Comments
+
+- 2026-12-15 (gs-review-fixes): code review. The "σ of the sum/mean, exact" readout is σ·√n or σ/√n, so it gave the rule away; it now shows only while the √n rule layer (ticket 07) is ticked and not hidden. State still publishes sigmaExact. `tools/gaussian-stats/modes/clt.js`, `tests/e2e/gaussian-stats-clt.spec.js`, `tests/e2e/gaussian-stats-clt-z.spec.js`.

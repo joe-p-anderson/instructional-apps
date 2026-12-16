@@ -242,12 +242,13 @@ const repeatExperimentSeed = (seed, i) => 1 + ((Math.max(1, seed) - 1 + i) % SEE
 
 /**
  * The whole experiment repeated with H₀ true: repeatUnderH0({ testType, seed, nA, nB,
- * sigmaSource = 'known', offset, from = 0, count = REPEATS }) -> [z] (each test's statistic: t
- * for t) for experiments from … from + count − 1 of the run seeded `seed` (so a run can be
- * computed in chunks). testType is 'one-sample' or 'two-sample'; any offset is set aside (each
- * repeat is honest), so it never changes the result. Count them with rejected(zs, cutThreshold(…)).
+ * sigmaSource = 'known', from = 0, count = REPEATS }) -> [z] (each test's statistic: t for t)
+ * for experiments from … from + count − 1 of the run seeded `seed` (so a run can be computed in
+ * chunks). testType is 'one-sample' or 'two-sample'. It takes no offset: each repeat is honest,
+ * so an offset passed in is ignored and never changes the result. Count them with
+ * rejected(zs, cutThreshold(…)).
  */
-export function repeatUnderH0({ testType, seed, nA, nB, sigmaSource = 'known', offset: _setAside = 0, from = 0, count = REPEATS }) {
+export function repeatUnderH0({ testType, seed, nA, nB, sigmaSource = 'known', from = 0, count = REPEATS }) {
   const zs = [];
   for (let i = from; i < from + count; i += 1) {
     const s = repeatExperimentSeed(seed, i);

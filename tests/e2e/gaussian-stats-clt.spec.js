@@ -75,7 +75,7 @@ test('Draw buttons fill the histogram under the exact distribution and its Gauss
   await expect(bars(page)).toHaveCount(0);
 });
 
-test('changing n empties the histogram, widens the sum by √n and reshapes the curve; σ·√n and σ/√n are in State but not shown', async ({ page }) => {
+test('changing n empties the histogram, widens the sum by √n and reshapes the curve; σ·√n, σ/√n and the exact σ are in State but not shown until the √n rule is', async ({ page }) => {
   await openClt(page);
   await draw(page, 'Draw 100').click();
   const exact1 = await path(page, 'exact');
@@ -93,7 +93,18 @@ test('changing n empties the histogram, widens the sum by √n and reshapes the 
   // The √n rule is for students to find: no readout shows it (the z formula and the rule's
   // layer, which do, are Controls a Task can hide: gaussian-stats-clt-z.spec.js).
   await expect(mode(page).locator('.gs-clt-readouts')).not.toContainText('√n');
-  await expect(mode(page).getByRole('status', { name: 'σ, exact' })).toHaveText('3.42');
+  // The exact σ of the sum or mean is σ·√n or σ/√n, so it is read out only once the √n rule is shown.
+  const exactReadout = mode(page).getByRole('status', { name: 'σ, exact' });
+  await expect(exactReadout).toBeHidden();
+  await expect(mode(page).locator('.gs-clt-readouts')).not.toContainText('exact', { useInnerText: true });
+  await mode(page).getByRole('checkbox', { name: 'Show √n rule' }).check();
+  await expect(exactReadout).toBeVisible();
+  await expect(exactReadout).toHaveText('3.42');
+  await radio(page, 'Mean').check();
+  await expect(exactReadout).toHaveText('0.854');
+  await mode(page).getByRole('checkbox', { name: 'Show √n rule' }).uncheck();
+  await expect(exactReadout).toBeHidden();
+  expect((await state(page)).sigmaExact).toBeCloseTo(Math.sqrt(35 / 12) / 2, 6); // State still publishes it
 
   // The slider moves n too, one step per arrow key.
   await mode(page).getByRole('slider', { name: 'n' }).focus();

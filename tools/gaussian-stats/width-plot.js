@@ -16,7 +16,7 @@
 
 import { h, toggle } from '../../framework/v1/ui-kit.js';
 import { axes, curvePath, frame } from './axes.js';
-import { drawTheme, s, svgBox, svgSnapshot } from './svg.js';
+import { drawTheme, s, svgBox, svgText } from './svg.js';
 
 /** The rule's σ at n, for each quantity, from the parent's σ. */
 const RULES = {
@@ -30,14 +30,13 @@ export function widthPlot({ value = false, onChange = () => {} }) {
   const el = h('div', { class: 'fw-display gs-display', 'data-display': 'width', role: 'img', 'aria-label': 'Width against n' });
   let view = null;
   let map = null;
-  let theme = null;
   const control = toggle({ id: 'sqrtN', name: 'Show √n rule', label: 'Show √n rule', value,
     onChange: () => { box.redraw(); onChange(control.get()); },
     onHide: () => { box.redraw(); onChange(control.get()); } });
   const shown = () => control.get() && !control.isHidden();
 
   function draw(svg, { w, h: ht }) {
-    theme = drawTheme(el);
+    const theme = drawTheme(el);
     if (!view) return;
     const font = theme.font.size;
     const { quantity, n, sigmaParent, unit, points } = view;
@@ -64,8 +63,7 @@ export function widthPlot({ value = false, onChange = () => {} }) {
       // The label sits above the curve, 60% of the way along, where the points leave room.
       const at = 0.6 * xMax;
       const y = Math.max(plot.y + font, map.y(ruleAt(at)) - font * 1.1);
-      svg.append(s('text', { x: map.x(at), y, 'font-family': theme.font.family, 'font-size': font,
-        fill: theme.text, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'data-rule-label': '' }, rule.label));
+      svg.append(svgText(theme)(map.x(at), y, rule.label, { 'data-rule-label': '' }));
     }
     for (const p of points) {
       const current = p.n === n;
@@ -82,7 +80,7 @@ export function widthPlot({ value = false, onChange = () => {} }) {
     control,
     shown,
     render(next) { if (next) view = next; box.redraw(); },
-    snapshot: () => svgSnapshot(box.svg, theme?.paper ?? '#fff'),
+    snapshot: () => box.snapshot(),
     toScreen(n, sigma) {
       if (!map || !el.offsetParent) return null;
       const r = box.svg.getBoundingClientRect();

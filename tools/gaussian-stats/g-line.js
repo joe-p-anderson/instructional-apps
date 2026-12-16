@@ -17,16 +17,15 @@
 import { h } from '../../framework/v1/ui-kit.js';
 import { sig } from '../../framework/v1/format.js';
 import { axes, frame } from './axes.js';
-import { drawTheme, s, svgBox, svgSnapshot } from './svg.js';
+import { drawTheme, s, svgBox, svgText } from './svg.js';
 
 export function gLine() {
   const el = h('div', { class: 'fw-display gs-display', 'data-display': 'g' });
   let view = null;
   let map = null;
-  let theme = null;
 
   function draw(svg, { w, h: ht }) {
-    theme = drawTheme(el);
+    const theme = drawTheme(el);
     if (!view) return;
     const font = theme.font.size;
     const { g, sigma, referenceLabel, unit, b, estimated = false } = view;
@@ -39,8 +38,7 @@ export function gLine() {
     const plot = { x: font * 1.2, y: font * 0.6, w: Math.max(20, w - font * 2.4), h: Math.max(20, ht - font * 0.6 - font * 3.4) };
     map = frame(plot, [mid - reach, mid + reach], [0, 1]);
     axes(svg, map, theme, { xLabel: 'g (m/s²)', yTicks: false });
-    const text = (x, y, str, extra = {}) => s('text', { x, y, 'font-family': theme.font.family, 'font-size': font,
-      fill: theme.text, 'text-anchor': 'middle', 'dominant-baseline': 'central', ...extra }, str);
+    const text = svgText(theme);
 
     const yBar = plot.y + plot.h * (b ? 0.26 : 0.32);
     const yRuler = plot.y + plot.h * (b ? 0.8 : 0.72);
@@ -95,7 +93,7 @@ export function gLine() {
   return {
     el,
     render(next) { if (next) view = next; box.redraw(); },
-    snapshot: () => svgSnapshot(box.svg, theme?.paper ?? '#fff'),
+    snapshot: () => box.snapshot(),
     toScreen(g) {
       if (!map || !el.offsetParent) return null;
       const rect = box.svg.getBoundingClientRect();

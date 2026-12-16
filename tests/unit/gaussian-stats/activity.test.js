@@ -131,13 +131,14 @@ const P1 = {
   'why-sigma': { answers: { whySigma: 'Variances add under convolution.' } },
 };
 
+// A student's own draws: the sampled σ of the mean sits off the exact one, as 10 000 means allow.
+const width4State = cltState('startDelay', 4, 'mean', 1.01);
+const width16State = cltState('startDelay', 16, 'mean', 0.99);
 const P2 = {
   'dice-bell': { state: cltState('die', 5, 'sum'), answers: { shape2: 'triangle' } },
   'delay-skew': { state: cltState('startDelay', 10, 'sum'), answers: { skew: 'slower' } },
-  'mean-width': {
-    state: cltState('startDelay', 16, 'mean', 0.99),
-    answers: { width4: '18.1', width16: '8.95', fall: 'half' },
-  },
+  'mean-width-4': { state: width4State, answers: { width4: width4State.sigmaSampled.toPrecision(3) } },
+  'mean-width-16': { state: width16State, answers: { width16: width16State.sigmaSampled.toPrecision(3), fall: 'half' } },
   'z-closing': { state: cltState('die', 30, 'z', 1.01), answers: { sigmaZ: '1.01', same: 'same' } },
   'why-gaussian': { answers: { whyGaussian: 'Only μ and σ survive repeated convolution.' } },
 };
@@ -147,9 +148,10 @@ const part3 = activity.parts[2];
 
 const one = testsState(ONE_REJECTS);
 const two = testsState(TWO_REJECTS, { testType: 'two-sample' });
+const repeated = { ...one, repeats: 1000, rejectionFraction: 0.051 };
 const P3 = {
   'one-sample': { state: one, answers: { zOne: zText(one.z), decisionOne: '1' } },
-  repeat: { state: { ...one, repeats: 1000, rejectionFraction: 0.051 }, answers: { fraction: '0.051', alphaMeans: 'honest' } },
+  repeat: { state: repeated, answers: { fraction: '0.051', alphaMeans: 'honest' } },
   'two-sample': {
     state: two,
     answers: { sigmaAB: Math.hypot(two.sigmaA, two.sigmaB).toPrecision(2), quadrature: 'quadrature', zTwo: zText(two.z), decisionTwo: '1' },
@@ -249,17 +251,19 @@ test('Flip and slide passes only with z at the peak of h, the engine\'s peak of 
   ]);
 });
 
-test('quadrature: two Error sources of similar σ, 10 000 sums, and the measured σ is judged against the exact σ of the sum', () => {
+test('quadrature: two Error sources of similar σ, 10 000 sums, and the measured σ is keyed on the student\'s own sampled σ', () => {
   const key = decodeKey(questionOf(part1, 'quadrature', 'sigmaMeasured').answer);
-  const s = pairState('startDelay', 36, 'stopDelay', 36);
-  assert.ok(Math.abs(workOut(key.expr, s).value - Math.SQRT2 * 36) < 0.1, 'σ of the sum by the engine is √2·36');
+  const s = pairState('startDelay', 36, 'stopDelay', 36, 1.03);
+  assert.ok(Math.abs(workOut(key.expr, s).value - s.sigmaSampled) < 1e-12, 'the key is the sampled σ of the sum');
   const resolution = SHAPES.find((x) => x.value === 'resolution').sigma;
   checkJudging(part1, P1, 'quadrature', [
     [{}, {}, true],
     [pairState('stopDelay', 36, 'startDelaySubtracted', 36, 0.99), { sigmaMeasured: '50.4' }, true],
     [pairState('timingError', 51, 'startDelay', 36, 1.01), { sigmaMeasured: '63' }, true],
     [{}, { sigmaMeasured: '72' }, false], // σ_X + σ_Y
-    [{}, { sigmaMeasured: '48' }, false], // 6% low: outside what 10 000 sums allow
+    [{}, { sigmaMeasured: '48' }, false], // 6% below the student's own sampled σ
+    [pairState('startDelay', 36, 'stopDelay', 36, 0.97), { sigmaMeasured: '49.4' }, true], // their own draws, 3% low
+    [pairState('startDelay', 36, 'stopDelay', 36, 0.96), { sigmaMeasured: '50.9' }, false], // the exact σ, not their draws
     [{}, { rule: 'linear' }, false],
     [{ n: 1000 }, {}, false],
     [pairState('uniform', 36, 'stopDelay', 36), {}, false], // an abstract shape
@@ -281,14 +285,14 @@ test('the σ triangle is hidden until the Task after quadrature', () => {
 
 test('Part 2 opens on one die, n = 1, the sum', () => {
   assert.deepEqual(part2.setup, { parent: 'die', n: 1, quantity: 'sum' });
-  assert.deepEqual(part2.tasks.map((t) => t.id), ['dice-bell', 'delay-skew', 'mean-width', 'z-closing', 'why-gaussian']);
+  assert.deepEqual(part2.tasks.map((t) => t.id), ['dice-bell', 'delay-skew', 'mean-width-4', 'mean-width-16', 'z-closing', 'why-gaussian']);
 });
 
 test('the parent is locked on the die, opened for the reaction delay, locked on it for the width, then opened again', () => {
   const { runner, tools } = start();
   const locked = () => tools[part2.id].controls.get('parent').isLocked;
-  const expected = { 'dice-bell': true, 'delay-skew': false, 'mean-width': true, 'z-closing': false };
-  for (const task of part2.tasks.slice(0, 4)) {
+  const expected = { 'dice-bell': true, 'delay-skew': false, 'mean-width-4': true, 'mean-width-16': true, 'z-closing': false };
+  for (const task of part2.tasks.slice(0, 5)) {
     assert.equal(locked(), expected[task.id], task.id);
     for (const id of ['n', 'quantity', ...DRAWS]) assert.equal(tools[part2.id].controls.get(id).isLocked, false, `${task.id} ${id}`);
     tools[part2.id].setState(P2[task.id].state);
@@ -317,30 +321,37 @@ test('the reaction-delay Task passes on a delay parent at n of 10 or more, with 
   ]);
 });
 
-test('the width of the mean at n = 4 and 16 is keyed to σ/√n of the parent, with a 5% tolerance for 10 000 means', () => {
-  // The keys agree with the engine's exact σ of the mean at each n.
-  for (const [qId, n] of [['width4', 4], ['width16', 16]]) {
-    const s = cltState('startDelay', 16, 'mean');
-    const P = parent('startDelay');
-    assert.ok(Math.abs(workOut(keyOf(part2, 'mean-width', qId).expr, s).value - cltDistribution(P, nFold(P.grid), n, 'mean').sigma) < 0.05, qId);
+test('the width of the mean at n = 4, then at 16, is keyed on the student\'s own sampled σ of the mean', () => {
+  for (const [taskId, qId, st] of [['mean-width-4', 'width4', width4State], ['mean-width-16', 'width16', width16State]]) {
+    assert.ok(Math.abs(workOut(keyOf(part2, taskId, qId).expr, st).value - st.sigmaSampled) < 1e-12, qId);
   }
-  checkJudging(part2, P2, 'mean-width', [
+  const P = parent('startDelay');
+  const exact4 = cltDistribution(P, nFold(P.grid), 4, 'mean').sigma;
+  checkJudging(part2, P2, 'mean-width-4', [
     [{}, {}, true],
-    [{}, { width4: '17.3', width16: '9.4' }, true],
-    [{}, { width4: '9', width16: '2.25' }, false], // σ/n
-    [{}, { width4: '36', width16: '36' }, false], // the parent's σ
-    [{}, { width16: '8.4' }, false], // 7% low
+    [cltState('startDelay', 4, 'mean', 0.97), { width4: (exact4 * 0.97).toPrecision(3) }, true], // their own draws, 3% low
+    [cltState('startDelay', 4, 'mean', 0.96), { width4: exact4.toPrecision(3) }, false], // the exact σ, not their draws
+    [{}, { width4: (P.sigma / 4).toPrecision(3) }, false], // σ/n
+    [{}, { width4: P.sigma.toPrecision(3) }, false], // the parent's σ
+    [cltState('startDelay', 16, 'mean'), { width4: (P.sigma / 4).toPrecision(3) }, false], // n = 16, not 4
+    [cltState('startDelay', 4, 'sum'), {}, false],
+    [cltState('startDelay', 4, 'mean', 1, 1000), {}, false],
+  ]);
+  checkJudging(part2, P2, 'mean-width-16', [
+    [{}, {}, true],
+    [{}, { width16: (width16State.sigmaSampled * 0.94).toPrecision(3) }, false], // 6% low
+    [{}, { width16: (P.sigma / 16).toPrecision(3) }, false], // σ/n
     [{}, { fall: 'quarter' }, false],
+    [cltState('startDelay', 4, 'mean'), { width16: (P.sigma / 2).toPrecision(3) }, false], // n = 4, not 16
     [cltState('startDelay', 16, 'sum'), {}, false],
     [cltState('startDelay', 16, 'mean', 1, 1000), {}, false],
   ]);
 });
 
-test('the closing z Task passes with z shown at large n and its sampled σ read within 5% of the engine\'s 1', () => {
-  const P = parent('die');
+test('the closing z Task passes with z shown at large n, its σ keyed on the student\'s own sampled σ of z', () => {
   const key = keyOf(part2, 'z-closing', 'sigmaZ');
-  assert.ok(Math.abs(workOut(key.expr, cltState('die', 30, 'z')).value - cltDistribution(P, nFold(P.grid), 30, 'z').sigma) < 1e-9);
-  assert.ok(Math.abs(cltDistribution(P, nFold(P.grid), 30, 'z').sigma - 1) < 1e-6);
+  const st = cltState('die', 30, 'z', 1.03);
+  assert.ok(Math.abs(workOut(key.expr, st).value - st.sigmaSampled) < 1e-12);
   checkJudging(part2, P2, 'z-closing', [
     [{}, {}, true],
     [cltState('startDelay', 30, 'z', 0.98), { sigmaZ: '0.98' }, true],
@@ -348,6 +359,7 @@ test('the closing z Task passes with z shown at large n and its sampled σ read 
     [cltState('die', 10, 'z'), {}, false],
     [{}, { sigmaZ: '1.71' }, false], // the die's σ
     [{}, { sigmaZ: '0.9' }, false],
+    [cltState('die', 30, 'z', 0.96), { sigmaZ: '1.00' }, false], // the exact 1, not their draws
     [{}, { same: 'different' }, false],
   ]);
 });
@@ -363,7 +375,7 @@ test('the √n rule and the z choice are hidden until the Task after the width o
 });
 
 test('no Part 2 text before the z Task mentions √n or z', () => {
-  for (const task of part2.tasks.slice(0, 3)) {
+  for (const task of part2.tasks.slice(0, 4)) {
     const texts = [task.title, task.prompt, ...(task.questions ?? []).flatMap((q) => [q.prompt, ...(q.choices ?? []).map((c) => c.text)])];
     for (const text of texts) assert.doesNotMatch(text, /√n|\bz\b/, `Task "${task.id}": ${text}`);
   }
@@ -430,15 +442,15 @@ test('the one-sample Task keys |z| and the decision on the student\'s own result
   ]);
 });
 
-test('the Repeat Task needs 1000 repeats at the 2σ Cut, and its fraction has a tolerance that fits 1000 repeats', () => {
-  // The binomial standard error of the fraction at α = 4.55% over 1000 repeats is about 0.0066.
+test('the Repeat Task needs 1000 repeats at the 2σ Cut, and its fraction is keyed on the student\'s own repeats', () => {
+  assert.ok(Math.abs(workOut(keyOf(part3, 'repeat', 'fraction').expr, repeated).value - repeated.rejectionFraction) < 1e-12);
   const at2 = CUTS.find((c) => c.value === 2).alpha;
-  assert.ok(Math.abs(workOut(keyOf(part3, 'repeat', 'fraction').expr, P3.repeat.state).value - at2) < 1e-12);
-  assert.equal(questionOf(part3, 'repeat', 'fraction').tol, 0.02);
   checkJudging(part3, P3, 'repeat', [
     [{}, {}, true],
-    [{}, { fraction: '0.04' }, true],
-    [{}, { fraction: '0.062' }, true],
+    [{}, { fraction: '0.05' }, true], // read to 2 figures
+    [{ rejectionFraction: 0.038 }, { fraction: '0.038' }, true], // an unlucky set of repeats
+    [{ rejectionFraction: 0.038 }, { fraction: at2.toPrecision(2) }, false], // the Cut's α, not their repeats
+    [{}, { fraction: '0.062' }, false],
     [{}, { fraction: '5.1' }, false], // a percentage, not a fraction
     [{}, { fraction: '0.0027' }, false], // the 3σ Cut's α
     [{}, { fraction: '0.32' }, false], // a 1σ Cut's
@@ -507,15 +519,21 @@ test('Conditions, numeric and choice keys are encoded, and numeric keys on draws
     if (q.kind === 'choice') assert.ok(isEncodedKey(q.correct), q.id);
   }
   for (const [part, taskId, qId] of [[part1, 'flip-slide', 'hzPeak'], [part1, 'quadrature', 'sigmaMeasured'],
-    [part2, 'mean-width', 'width4'], [part2, 'mean-width', 'width16'], [part2, 'z-closing', 'sigmaZ'],
+    [part2, 'mean-width-4', 'width4'], [part2, 'mean-width-16', 'width16'], [part2, 'z-closing', 'sigmaZ'],
     [part3, 'one-sample', 'zOne'], [part3, 'one-sample', 'decisionOne'], [part3, 'repeat', 'fraction'],
     [part3, 'two-sample', 'sigmaAB'], [part3, 'two-sample', 'zTwo'], [part3, 'two-sample', 'decisionTwo']]) {
     assert.equal(typeof keyOf(part, taskId, qId).expr, 'string', `${taskId} ${qId}`);
   }
-  for (const leak of ['sigmaSum', 'sigmaOverSqrtN', 'sigmaParent', 'sigmaExact', '"equals"', '"above"', '"below"', '0.1666',
-    'reject"', 'rejectionFraction', 'sigmaA^2', 'abs(z)', '0.0455']) {
+  for (const leak of ['sigmaSum', 'sigmaSampled', 'sigmaOverSqrtN', 'sigmaParent', 'sigmaExact', '"equals"', '"above"', '"below"',
+    '0.1666', 'reject"', 'rejectionFraction', 'sigmaA^2', 'abs(z)', '0.0455']) {
     assert.ok(!SOURCE.includes(leak), `source contains "${leak}"`);
   }
+});
+
+test('no notes give an answer away (they are stored unencoded)', () => {
+  const leak = /σ\/√n|√n|sqrt|1\.5|\bcm\b|longer|offset|\d\s*%|\bhalf\b|reject|\bkeyed? (on|to) .*\(1\)|exact σ of z/i;
+  const notes = [activity.notes, ...activity.parts.flatMap((p) => [p.notes, ...p.tasks.map((t) => t.notes)])].filter(Boolean);
+  for (const text of notes) assert.doesNotMatch(text, leak, text);
 });
 
 test('no Hint states the value that passes its Task', () => {
@@ -523,7 +541,8 @@ test('no Hint states the value that passes its Task', () => {
     'dice-count': [/\b6\b/, /\b3\b/, /0\.16/, /1\/6/],
     'flip-slide': [/z\s*=\s*0/, /\b0 ms/, /0\.009/],
     quadrature: [/5[01](\.\d)?\s*ms/, /√2/],
-    'mean-width': [/18/, /\b9\b/, /√n|sqrt/, /\bhalf/i],
+    'mean-width-4': [/18/, /√n|sqrt/, /\bhalf/i],
+    'mean-width-16': [/\b9\b/, /√n|sqrt/, /\bhalf/i],
     'z-closing': [/σ\s*=\s*1\b/, /\b1\.0/],
     'one-sample': [/\b[01]\b.*(reject|keep)/i],
     repeat: [/0\.04|4\.5|5\s*%|1 in 20/],
