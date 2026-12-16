@@ -4,7 +4,7 @@
   "title": "Gaussian Statistics: Why σ, Why Gaussian",
   "course": "PHY 4120",
   "tool": "gaussian-stats",
-  "notes": "Activity “Gaussian Statistics: Why σ, Why Gaussian” (PHY 4120), on the gaussian-stats Tool, for one 50-minute class. The running story is hand-timing a pendulum to measure g. Part 1 (Convolution Mode, about 15 minutes): count the ways on the Dice grid, drag z in Flip and slide and read h(z) as an area, then judge σ_X + σ_Y against √(σ_X² + σ_Y²) for two Error sources before the σ triangle is revealed. Part 2 (CLT Mode, about 15 minutes): dice at growing n, the skewed reaction delay, the width of the mean at n = 4 and 16, then z, revealed with the √n rule for the closing Task. Part 3 (Tests Mode, about 20 minutes) follows.\n\nNo Setup fixes the seed, so each student samples their own draws; numeric keys on draws are State expressions (ADR 0005) on exact values in State, with tolerances that fit the samples asked for (4–5% for 10 000). Conditions, numeric and choice keys, and Hints that would give an answer away are encoded answer keys (framework/v1/authoring/encode-keys.html, or encodeKey() from framework/v1/runner/keys.js). The Revealable layers (σ triangle, √n rule, z choice) are hidden by the first Task of their Part and shown by the Task after the one they would give away; show does not tick a toggle, so those prompts ask the student to. tests/unit/gaussian-stats/activity.test.js checks the keys against the engine.",
+  "notes": "Activity “Gaussian Statistics: Why σ, Why Gaussian” (PHY 4120), on the gaussian-stats Tool, for one 50-minute class. The running story is hand-timing a pendulum to measure g. Part 1 (Convolution Mode, about 15 minutes): count the ways on the Dice grid, drag z in Flip and slide and read h(z) as an area, then judge σ_X + σ_Y against √(σ_X² + σ_Y²) for two Error sources before the σ triangle is revealed. Part 2 (CLT Mode, about 15 minutes): dice at growing n, the skewed reaction delay, the width of the mean at n = 4 and 16, then z, revealed with the √n rule for the closing Task. Part 3 (Tests Mode, about 20 minutes): test our g against 9.80 m/s² at a chosen Cut, Repeat ×1000 to find that a 2σ Cut rejects about 5% of honest experiments, then test against group B, whose pendulum the Setup makes 1.5 cm too long without telling the student (the instructor explains it in class), and close on what “2.7σ” means.\n\nNo Setup fixes the seed, so each student samples their own draws; numeric keys on draws are State expressions (ADR 0005) on exact values in State, with tolerances that fit the samples asked for (4–5% for 10 000). Conditions, numeric and choice keys, and Hints that would give an answer away are encoded answer keys (framework/v1/authoring/encode-keys.html, or encodeKey() from framework/v1/runner/keys.js). The Revealable layers (σ triangle, √n rule, z choice) are hidden by the first Task of their Part and shown by the Task after the one they would give away; show does not tick a toggle, so those prompts ask the student to. tests/unit/gaussian-stats/activity.test.js checks the keys against the engine.",
   "parts": [
     {
       "id": "convolution",
@@ -387,6 +387,176 @@
               "id": "whyGaussian",
               "kind": "text",
               "prompt": "Why Gaussian? A timed period’s error is the sum of several skewed and flat errors, yet we treat it as Gaussian with only a σ. Explain why, using what you saw as n grew.",
+              "points": 1
+            }
+          ],
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "tests",
+      "title": "Part 3: Tests, or What 2.7σ Means",
+      "mode": "tests",
+      "setup": {
+        "testType": "one-sample",
+        "sigmaSource": "known",
+        "nA": 5,
+        "nB": 5,
+        "offset": 1.5,
+        "cut": 2
+      },
+      "notes": "About 20 minutes. The Setup opens the one-sample test at the 2σ Cut with 5 timings, and gives group B 5 timings on a pendulum 1.5 cm longer than the 1.000 m it believes (σ known, the Mode’s default). The first Task hides the offset and the σ-source selector, never shown or locked again (lock would show them), and locks the test type and n; no Task text, Hint or Condition label names the offset. repeat needs 1000 repeats at the 2σ Cut; two-sample opens the test type (its Condition needs the test against group B) and locks the Cut and both n’s, so the groups keep 5 timings each. With the offset about 99.6% of seeds reject at 2σ (median 4.6σ), so the decisions are keyed on the State decision (1 or 0) and are numeric Questions: a choice key is a fixed choice and could not follow the roughly 1 student in 250 whose groups agree. The disagreement in σ is keyed with ±0.06 for the 2-figure readout; the rejected fraction on α of the Cut ± 0.02 (3 binomial standard errors at 1000 repeats).",
+      "tasks": [
+        {
+          "id": "one-sample",
+          "title": "Our g against 9.80",
+          "prompt": "You time 10 swings of a 1.000 m pendulum, 5 times, and get g ± σ_g. Does it agree with the accepted 9.80 m/s²? The number line marks the gap between them in units of σ_g, and the shaded tails of the Gaussian are p, the chance of a gap at least that large if g really is 9.80. Choose a Cut (decide before you look), then read the disagreement and the decision.",
+          "lock": [
+            "testType",
+            "nA"
+          ],
+          "hide": [
+            "offset",
+            "sigmaSource"
+          ],
+          "questions": [
+            {
+              "id": "zOne",
+              "kind": "numeric",
+              "prompt": "By how many σ does your g disagree with 9.80 m/s²?",
+              "answer": "enc1:HVVIDkFSQVtRFAMfBR5MVhg",
+              "tol": 0.06,
+              "points": 1
+            },
+            {
+              "id": "decisionOne",
+              "kind": "numeric",
+              "prompt": "Decision at your Cut: 1 to reject H₀ (g = 9.80 m/s²), 0 not to",
+              "answer": "enc1:HVVIDkFSQVtRBwQGSAcRVhg",
+              "tol": 0,
+              "points": 1
+            }
+          ],
+          "points": 1
+        },
+        {
+          "id": "repeat",
+          "title": "1000 honest experiments",
+          "prompt": "Your pendulum’s g really is 9.80 m/s², so H₀ is true. Still, a test sometimes rejects it. How often? Set the Cut to 2σ and press Repeat ×1000: the whole experiment is run 1000 times with H₀ true, and the 1000 values of z are drawn over the standard Gaussian.",
+          "condition": "enc1:PQwPBUVBFwRRT0MPWBBHWEcXAxAPGFNJX0sXAgcEF0ckMB5BUlVcE1xVWR5UAFGu8FUiGVlGGFgeUAYcHhECUUcLWk4UAEcMYzcmQURVEgtEBUgGVEEXElFZQw1PCxMRR0hLXFdYAh8EC1xFBykEQiQocBoSAQABVldfE0FFAhUAVRMZQ0YYKQ",
+          "questions": [
+            {
+              "id": "fraction",
+              "kind": "numeric",
+              "prompt": "Fraction of the 1000 repeats rejected at 2σ, as a decimal",
+              "answer": "enc1:HVVIDkFSQVtRFA0cRQVHCQ",
+              "tol": 0.02,
+              "points": 1
+            },
+            {
+              "id": "alphaMeans",
+              "kind": "choice",
+              "prompt": "What does the α printed beside a Cut tell you?",
+              "choices": [
+                {
+                  "id": "h0-true",
+                  "text": "The chance that H₀ is true once the test rejects it"
+                },
+                {
+                  "id": "honest",
+                  "text": "The fraction of honest experiments (H₀ true) that the Cut rejects"
+                },
+                {
+                  "id": "error",
+                  "text": "The fractional uncertainty in g"
+                }
+              ],
+              "correct": "enc1:RB9CGFRTF0M",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "The Repeats readout counts the rejected repeats out of 1000; divide by 1000. Each press of Repeat ×1000 runs a fresh set."
+          }
+        },
+        {
+          "id": "two-sample",
+          "title": "Against group B",
+          "prompt": "Group B, at the next bench, times its own 1.000 m pendulum 5 times. Do the two groups agree? Switch the Test type to “Against group B”. H₀ is now g_A = g_B, and the test compares the difference g_A − g_B with its own σ.",
+          "show": [
+            "testType"
+          ],
+          "lock": [
+            "cut",
+            "nA",
+            "nB"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0MYSBcRIBwCF0dCVkUaEBhXU1FfR1Q2K39TUV1AXQNVAVRFQREGFgEtDU8BCVZfUAYNC1RUDhYNG0EUBAxOMjByR0JfRUFGNQ8LbA",
+          "questions": [
+            {
+              "id": "sigmaAB",
+              "kind": "numeric",
+              "prompt": "σ of g_A − g_B (m/s²)",
+              "answer": "enc1:HVVIDkFSQVtRBhAeWUwWHQIfEyQwRgBARQpSRx4EJ35zbXBd",
+              "relTol": 0.03,
+              "points": 1
+            },
+            {
+              "id": "quadrature",
+              "kind": "choice",
+              "prompt": "Why is the σ of g_A − g_B equal to √(σ_A² + σ_B²)?",
+              "choices": [
+                {
+                  "id": "linear",
+                  "text": "Uncertainties of a difference add directly: σ_A + σ_B"
+                },
+                {
+                  "id": "quadrature",
+                  "text": "g_A and g_B have independent errors, and independent errors add in quadrature, as in Part 1, for a difference as for a sum"
+                },
+                {
+                  "id": "subtract",
+                  "text": "A difference subtracts the uncertainties too, so they partly cancel"
+                }
+              ],
+              "correct": "enc1:RAZYF1VSAhUGBwRO",
+              "points": 1
+            },
+            {
+              "id": "zTwo",
+              "kind": "numeric",
+              "prompt": "By how many σ do the two groups disagree?",
+              "answer": "enc1:HVVIDkFSQVtRFAMfBR5MVhg",
+              "tol": 0.06,
+              "points": 1
+            },
+            {
+              "id": "decisionTwo",
+              "kind": "numeric",
+              "prompt": "Decision at 2σ: 1 to reject H₀ (g_A = g_B), 0 not to",
+              "answer": "enc1:HVVIDkFSQVtRBwQGSAcRVhg",
+              "tol": 0,
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "The readouts under the plots give √(σ_A² + σ_B²), the number of σ between the groups and the decision at the Cut."
+          }
+        },
+        {
+          "id": "what-sigma-means",
+          "title": "What 2.7σ means",
+          "prompt": "Answer in a few sentences.",
+          "questions": [
+            {
+              "id": "whatSigma",
+              "kind": "text",
+              "prompt": "A lab report says “our g disagrees with 9.80 m/s² by 2.7σ.” What does 2.7σ mean? Say how often honest experiments disagree by that much, and what you would decide at a 2σ Cut and at a 5σ Cut.",
               "points": 1
             }
           ],

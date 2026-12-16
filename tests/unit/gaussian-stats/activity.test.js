@@ -12,6 +12,8 @@ import {
 import { LAYERS } from '../../../tools/gaussian-stats/layers.js';
 import * as convolutionMode from '../../../tools/gaussian-stats/modes/convolution.js';
 import * as cltMode from '../../../tools/gaussian-stats/modes/clt.js';
+import * as testsMode from '../../../tools/gaussian-stats/modes/tests.js';
+import { CUTS, oneSampleTest, rejects, twoSampleTest } from '../../../tools/gaussian-stats/hypothesis-tests.js';
 import { stubTool } from '../runner/stub-tool.js';
 
 const ACTIVITY_FILE = new URL('../../../tools/gaussian-stats/activities/why-sigma-why-gaussian.json', import.meta.url);
@@ -22,14 +24,17 @@ const DRAWS = ['draw1', 'draw100', 'draw10000', 'clear'];
 const CONTROLS = {
   convolution: ['picture', 'sum', 'shapeX', 'sigmaX', 'shapeY', 'sigmaY', 'z', ...LAYERS.convolution, ...DRAWS],
   clt: ['parent', 'n', 'quantity', ...LAYERS.clt, ...DRAWS],
+  // sigmaSource is ticket 11's σ-source selector ("σ from"), which the Activity hides throughout.
+  tests: ['testType', 'sigmaSource', 'nA', 'nB', 'offset', 'cut', 'newExperiment', 'repeat'],
 };
-const SETUP_KEYS = { convolution: convolutionMode.setupKeys, clt: cltMode.setupKeys };
+const SETUP_KEYS = { convolution: convolutionMode.setupKeys, clt: cltMode.setupKeys, tests: testsMode.setupKeys };
+const DISPLAYS = { convolution: ['picture', 'sum'], clt: ['parent', 'histogram', 'width'], tests: ['timings', 'g', 'gaussian', 'repeats'] };
 
 // A stub Tool for one Part: its Mode's Controls, and State that starts at the Setup.
 function gaussianStats(part) {
   const state = { mode: { value: part.mode }, n: { value: 0 }, samples: { value: 0 } };
   for (const [k, value] of Object.entries(part.setup)) state[k] = { value };
-  return stubTool({ state, controls: CONTROLS[part.mode], displays: part.mode === 'clt' ? ['parent', 'histogram', 'width'] : ['picture', 'sum'] });
+  return stubTool({ state, controls: CONTROLS[part.mode], displays: DISPLAYS[part.mode] });
 }
 
 function start() {
@@ -95,6 +100,28 @@ function cltState(parentId, n, quantity, sampledFactor = 1, samples = 10000) {
   };
 }
 
+// The State the Tests Mode would publish for an experiment seed, by the engine (hypothesis-tests.js),
+// with the Part 3 Setup's group sizes and offset (cm in State, metres in the engine).
+function testsState(seed, { testType = 'one-sample', cut = 2, repeats = 0, rejectionFraction = null } = {}) {
+  const { nA, nB, offset } = part3.setup;
+  const two = twoSampleTest({ seed, nA, nB, offset: offset / 100 });
+  const { z, p } = testType === 'two-sample' ? two : oneSampleTest({ seed, n: nA });
+  return {
+    testType, cut, alpha: CUTS.find((c) => c.value === cut).alpha, nA, nB, offset, seed,
+    gA: two.a.g, sigmaA: two.a.sigmaG, gB: two.b.g, sigmaB: two.b.sigmaG,
+    z, p, reject: rejects(z, cut) ? 1 : 0, repeats, rejectionFraction,
+  };
+}
+// Seeds found by the engine: 170 puts the one-sample z at about +2.46 (rejects at 2σ), 2 at
+// about +0.53; with the Part 3 offset, 3 puts the two-sample z at about 4.5 and 128, one of the
+// rare seeds where the groups agree, at about 1.6.
+const ONE_REJECTS = 170;
+const ONE_KEEPS = 2;
+const TWO_REJECTS = 3;
+const TWO_AGREES = 128;
+const zText = (z) => Math.abs(z).toPrecision(2);
+const ZERO = { testType: 'one-sample' };
+
 // ---- Correct work, Part by Part ----
 
 const P1 = {
@@ -114,21 +141,34 @@ const P2 = {
   'z-closing': { state: cltState('die', 30, 'z', 1.01), answers: { sigmaZ: '1.01', same: 'same' } },
   'why-gaussian': { answers: { whyGaussian: 'Only μ and σ survive repeated convolution.' } },
 };
-const ANSWERS = { convolution: P1, clt: P2 };
-
 const part1 = activity.parts[0];
 const part2 = activity.parts[1];
+const part3 = activity.parts[2];
+
+const one = testsState(ONE_REJECTS);
+const two = testsState(TWO_REJECTS, { testType: 'two-sample' });
+const P3 = {
+  'one-sample': { state: one, answers: { zOne: zText(one.z), decisionOne: '1' } },
+  repeat: { state: { ...one, repeats: 1000, rejectionFraction: 0.051 }, answers: { fraction: '0.051', alphaMeans: 'honest' } },
+  'two-sample': {
+    state: two,
+    answers: { sigmaAB: Math.hypot(two.sigmaA, two.sigmaB).toPrecision(2), quadrature: 'quadrature', zTwo: zText(two.z), decisionTwo: '1' },
+  },
+  'what-sigma-means': { answers: { whatSigma: 'Honest experiments disagree by 2.7σ or more only about 0.7% of the time.' } },
+};
+const ANSWERS = { convolution: P1, clt: P2, tests: P3 };
 
 // ---- The Activity ----
 
-test('the Activity names the gaussian-stats Tool, for PHY 4120, with Parts on Convolution then the CLT', () => {
+test('the Activity names the gaussian-stats Tool, for PHY 4120, with Parts on Convolution, the CLT and Tests', () => {
   assert.equal(activity.id, 'why-sigma-why-gaussian');
   assert.equal(activity.tool, 'gaussian-stats');
   assert.equal(activity.course, 'PHY 4120');
   assert.equal(activity.title, 'Gaussian Statistics: Why σ, Why Gaussian');
-  assert.deepEqual(activity.parts.slice(0, 2).map((p) => [p.id, p.mode]), [['convolution', 'convolution'], ['clt', 'clt']]);
+  assert.deepEqual(activity.parts.map((p) => [p.id, p.mode]), [['convolution', 'convolution'], ['clt', 'clt'], ['tests', 'tests']]);
   assert.match(part1.title, /^Part 1: Convolution/);
   assert.match(part2.title, /^Part 2: /);
+  assert.match(part3.title, /^Part 3: /);
 });
 
 test('every Setup key is a Setup key of its Mode, and every Task names only Controls its Mode registers', () => {
@@ -146,9 +186,10 @@ test('no Setup fixes the seed, so each student samples their own draws', () => {
   for (const part of activity.parts) assert.equal(part.setup.seed, undefined, part.id);
 });
 
-test('every Task of Parts 1 and 2 passes with correct work, in order', () => {
+test('every Task of the three Parts passes with correct work, in order, and completes the Run', async () => {
   const { runner, tools } = start();
-  for (const part of [part1, part2]) passUpTo(runner, tools, part, null, ANSWERS[part.mode]);
+  for (const part of [part1, part2, part3]) passUpTo(runner, tools, part, null, ANSWERS[part.mode]);
+  assert.deepEqual((await runner.report()).parts.map((p) => p.id), ['convolution', 'clt', 'tests']);
 });
 
 // ---- Part 1: Convolution ----
@@ -328,10 +369,124 @@ test('no Part 2 text before the z Task mentions √n or z', () => {
   }
 });
 
+// ---- Part 3: Tests ----
+
+test('Part 3 opens on the one-sample test at 2σ, with group B set to 5 timings on a pendulum 1.5 cm long, σ known', () => {
+  assert.deepEqual(part3.setup, { testType: 'one-sample', sigmaSource: 'known', nA: 5, nB: 5, offset: 1.5, cut: 2 });
+  assert.deepEqual(part3.tasks.map((t) => t.id), ['one-sample', 'repeat', 'two-sample', 'what-sigma-means']);
+});
+
+test('the offset and the σ-source selector are hidden by the first Task and never shown or locked', () => {
+  assert.deepEqual([...part3.tasks[0].hide].sort(), ['offset', 'sigmaSource']);
+  for (const task of part3.tasks) {
+    for (const id of ['offset', 'sigmaSource']) {
+      assert.ok(!(task.show ?? []).includes(id) && !(task.lock ?? []).includes(id), `Task "${task.id}" exposes ${id}`);
+    }
+  }
+  const { runner, tools } = start();
+  passUpTo(runner, tools, part1, null, P1);
+  passUpTo(runner, tools, part2, null, P2);
+  for (const task of part3.tasks) {
+    for (const id of ['offset', 'sigmaSource']) assert.equal(tools[part3.id].controls.get(id).isVisible, false, `${id} as "${task.id}" opens`);
+    tools[part3.id].setState(P3[task.id].state ?? {});
+    runner.submit(part3.id, task.id, P3[task.id].answers);
+  }
+  for (const id of ['offset', 'sigmaSource']) assert.equal(tools[part3.id].controls.get(id).isVisible, false, `${id} at the end`);
+});
+
+test('the test type is locked on the one-sample test until the Task against group B, and n stays at 5 per group', () => {
+  const { runner, tools } = start();
+  passUpTo(runner, tools, part1, null, P1);
+  passUpTo(runner, tools, part2, null, P2);
+  const ctl = (id) => tools[part3.id].controls.get(id);
+  assert.equal(ctl('testType').isLocked, true, 'one-sample');
+  assert.equal(ctl('nA').isLocked, true, 'one-sample nA');
+  passUpTo(runner, tools, part3, 'two-sample', P3);
+  assert.equal(ctl('testType').isLocked, false, 'two-sample');
+  for (const id of ['nA', 'nB', 'cut']) assert.equal(ctl(id).isLocked, true, `two-sample ${id}`);
+});
+
+test('the Setup offset makes the two-sample test reject at 2σ for about 99% of seeds', () => {
+  let rejected = 0;
+  const seeds = 2000;
+  for (let seed = 1; seed <= seeds; seed++) rejected += testsState(seed, { testType: 'two-sample' }).reject;
+  assert.ok(rejected / seeds > 0.98 && rejected / seeds < 1, `rejected ${rejected} of ${seeds}`);
+  assert.equal(testsState(TWO_REJECTS, { testType: 'two-sample' }).reject, 1);
+  assert.equal(testsState(TWO_AGREES, { testType: 'two-sample' }).reject, 0);
+});
+
+test('the one-sample Task keys |z| and the decision on the student\'s own result', () => {
+  const keeps = testsState(ONE_KEEPS);
+  assert.equal(keeps.reject, 0);
+  checkJudging(part3, P3, 'one-sample', [
+    [{}, {}, true],
+    [{}, { zOne: (Math.abs(one.z) + 0.04).toFixed(2) }, true], // read off the 2 s.f. readout
+    [{}, { zOne: '-' + zText(one.z) }, false], // a number of σ, not signed
+    [{}, { zOne: (Math.abs(one.z) + 0.3).toFixed(2) }, false],
+    [{}, { decisionOne: '0' }, false],
+    [keeps, { zOne: zText(keeps.z), decisionOne: '0' }, true],
+    [keeps, { zOne: zText(keeps.z), decisionOne: '1' }, false],
+    [testsState(ONE_REJECTS, { cut: 3 }), { decisionOne: '0' }, true], // at a 3σ Cut the same z isn't rejected
+  ]);
+});
+
+test('the Repeat Task needs 1000 repeats at the 2σ Cut, and its fraction has a tolerance that fits 1000 repeats', () => {
+  // The binomial standard error of the fraction at α = 4.55% over 1000 repeats is about 0.0066.
+  const at2 = CUTS.find((c) => c.value === 2).alpha;
+  assert.ok(Math.abs(workOut(keyOf(part3, 'repeat', 'fraction').expr, P3.repeat.state).value - at2) < 1e-12);
+  assert.equal(questionOf(part3, 'repeat', 'fraction').tol, 0.02);
+  checkJudging(part3, P3, 'repeat', [
+    [{}, {}, true],
+    [{}, { fraction: '0.04' }, true],
+    [{}, { fraction: '0.062' }, true],
+    [{}, { fraction: '5.1' }, false], // a percentage, not a fraction
+    [{}, { fraction: '0.0027' }, false], // the 3σ Cut's α
+    [{}, { fraction: '0.32' }, false], // a 1σ Cut's
+    [{}, { alphaMeans: 'h0-true' }, false],
+    [{ repeats: 0, rejectionFraction: null }, {}, false],
+    [{ ...testsState(ONE_REJECTS, { cut: 3 }), repeats: 1000, rejectionFraction: 0.003 }, {}, false],
+  ]);
+});
+
+test('the two-sample Task keys the combined σ, |z| and the decision on the student\'s own result, so a student whose groups agree passes too', () => {
+  const agrees = testsState(TWO_AGREES, { testType: 'two-sample' });
+  const sigmaAB = keyOf(part3, 'two-sample', 'sigmaAB');
+  assert.ok(Math.abs(workOut(sigmaAB.expr, two).value - Math.hypot(two.sigmaA, two.sigmaB)) < 1e-12);
+  assert.equal(decodeKey(questionOf(part3, 'two-sample', 'decisionTwo').answer).expr, 'reject');
+  checkJudging(part3, P3, 'two-sample', [
+    [{}, {}, true],
+    [{}, { sigmaAB: (two.sigmaA + two.sigmaB).toPrecision(2) }, false], // σ_A + σ_B
+    [{}, { quadrature: 'linear' }, false],
+    [{}, { zTwo: (Math.abs(two.z) * Math.SQRT2).toFixed(1) }, false], // divided by one group's σ
+    [{}, { decisionTwo: '0' }, false],
+    [agrees, { zTwo: zText(agrees.z), decisionTwo: '0' }, true],
+    [agrees, { zTwo: zText(agrees.z), decisionTwo: '1' }, false],
+    [{ ...one }, { zTwo: zText(one.z) }, false], // still the test against 9.80
+  ]);
+});
+
+test('no Part 3 text, Hint, Condition label or choice gives the offset away', () => {
+  const leak = /offset|longer|shorter|systematic|true length|mis-?measur|hidden|\bcm\b|1\.5|0\.015|1\.015|mistake|wrong length/i;
+  const decoded = (v) => (isEncodedKey(v) ? JSON.stringify(decodeKey(v)) : v ?? '');
+  for (const task of part3.tasks) {
+    const texts = [task.title, task.prompt, decoded(task.condition), decoded(task.hint?.text),
+      ...(task.questions ?? []).flatMap((q) => [q.prompt, ...(q.choices ?? []).map((c) => c.text)])];
+    for (const text of texts) assert.doesNotMatch(text, leak, `Task "${task.id}": ${text}`);
+  }
+  assert.doesNotMatch(part3.title, leak);
+});
+
+test('a Question ties the combined σ of the two groups to the quadrature of Part 1', () => {
+  const q = questionOf(part3, 'two-sample', 'quadrature');
+  const correct = q.choices.find((c) => c.id === decodeKey(q.correct));
+  assert.match(correct.text, /quadrature/);
+  assert.match(correct.text, /Part 1/);
+});
+
 // ---- Shared ----
 
 test('free-text Questions are recorded and not graded, and each Part closes on one', () => {
-  for (const part of [part1, part2]) {
+  for (const part of [part1, part2, part3]) {
     const last = part.tasks.at(-1);
     assert.deepEqual(last.questions.map((q) => q.kind), ['text'], part.id);
     const { runner, tools } = start();
@@ -342,6 +497,7 @@ test('free-text Questions are recorded and not graded, and each Part closes on o
   }
   assert.match(part1.tasks.at(-1).questions[0].prompt, /why σ|Why σ/);
   assert.match(part2.tasks.at(-1).questions[0].prompt, /why Gaussian|Why Gaussian|why the Gaussian/i);
+  assert.match(part3.tasks.at(-1).questions[0].prompt, /2\.7σ/);
 });
 
 test('Conditions, numeric and choice keys are encoded, and numeric keys on draws are State expressions', () => {
@@ -351,10 +507,13 @@ test('Conditions, numeric and choice keys are encoded, and numeric keys on draws
     if (q.kind === 'choice') assert.ok(isEncodedKey(q.correct), q.id);
   }
   for (const [part, taskId, qId] of [[part1, 'flip-slide', 'hzPeak'], [part1, 'quadrature', 'sigmaMeasured'],
-    [part2, 'mean-width', 'width4'], [part2, 'mean-width', 'width16'], [part2, 'z-closing', 'sigmaZ']]) {
+    [part2, 'mean-width', 'width4'], [part2, 'mean-width', 'width16'], [part2, 'z-closing', 'sigmaZ'],
+    [part3, 'one-sample', 'zOne'], [part3, 'one-sample', 'decisionOne'], [part3, 'repeat', 'fraction'],
+    [part3, 'two-sample', 'sigmaAB'], [part3, 'two-sample', 'zTwo'], [part3, 'two-sample', 'decisionTwo']]) {
     assert.equal(typeof keyOf(part, taskId, qId).expr, 'string', `${taskId} ${qId}`);
   }
-  for (const leak of ['sigmaSum', 'sigmaOverSqrtN', 'sigmaParent', 'sigmaExact', '"equals"', '"above"', '"below"', '0.1666']) {
+  for (const leak of ['sigmaSum', 'sigmaOverSqrtN', 'sigmaParent', 'sigmaExact', '"equals"', '"above"', '"below"', '0.1666',
+    'reject"', 'rejectionFraction', 'sigmaA^2', 'abs(z)', '0.0455']) {
     assert.ok(!SOURCE.includes(leak), `source contains "${leak}"`);
   }
 });
@@ -366,6 +525,9 @@ test('no Hint states the value that passes its Task', () => {
     quadrature: [/5[01](\.\d)?\s*ms/, /√2/],
     'mean-width': [/18/, /\b9\b/, /√n|sqrt/, /\bhalf/i],
     'z-closing': [/σ\s*=\s*1\b/, /\b1\.0/],
+    'one-sample': [/\b[01]\b.*(reject|keep)/i],
+    repeat: [/0\.04|4\.5|5\s*%|1 in 20/],
+    'two-sample': [/0\.03/, /\bdisagree\b|\breject\b.*\b1\b/i],
   };
   for (const task of allTasks().filter((t) => t.hint)) {
     const text = isEncodedKey(task.hint.text) ? decodeKey(task.hint.text) : task.hint.text;
