@@ -5,7 +5,7 @@ import { readReport } from '../../framework/v1/report.js';
 // The Activity "Gaussian Statistics: Why σ, Why Gaussian" on the gaussian-stats Tool.
 
 const PAGE = '/tools/gaussian-stats/activities/why-sigma-why-gaussian.html';
-const PART_IDS = { 1: 'convolution', 2: 'clt' };
+const PART_IDS = { 1: 'convolution', 2: 'clt', 3: 'tests' };
 
 async function open(page) {
   await page.goto(PAGE);
@@ -64,6 +64,64 @@ async function setN(scope, n) {
   const box = scope.getByRole('spinbutton', { name: 'n', exact: true });
   await box.fill(String(n));
   await box.press('Enter');
+}
+
+// Part 3 (Tests): the experiment's seeds are set so the page's numbers are fixed (the leak check
+// looks for "1.5" among them, and the Repeat fraction is then a known one). The State numbers are
+// the student's own readouts.
+const OFFSET_LEAK = /offset|longer|shorter|systematic|true length|mis-?measur|hidden|\bcm\b|1\.5|0\.015|1\.015|wrong length/i;
+
+async function expectNoOffset(page) {
+  const p3 = part(page, 3);
+  expect(await p3.innerText()).not.toMatch(OFFSET_LEAK);
+  expect(await p3.ariaSnapshot()).not.toMatch(OFFSET_LEAK);
+  const attrs = await p3.evaluate((el) => [...el.querySelectorAll('*')]
+    .filter((e) => e.getClientRects().length)
+    .flatMap((e) => ['aria-label', 'title', 'aria-valuetext', 'placeholder'].map((a) => e.getAttribute(a)).filter(Boolean)));
+  for (const a of attrs) expect(a).not.toMatch(OFFSET_LEAK);
+  for (const t of await p3.locator('svg text, svg title').allTextContents()) expect(t).not.toMatch(OFFSET_LEAK);
+}
+
+/** Part 3 from start to finish, checking the page for the offset after each Task. */
+async function workPart3(page) {
+  await page.getByRole('tab', { name: /Part 3/ }).click();
+  const p3 = part(page, 3);
+  await page.evaluate(() => window.activityHost.instances.tests.restore({ seed: 42, repeatSeed: 4242 }));
+  await expect(p3.getByRole('combobox', { name: 'Test type', exact: true })).toBeDisabled();
+  await expect(p3.getByRole('slider', { name: /offset/i })).toBeHidden();
+  await expectNoOffset(page);
+
+  const one = await state(page, 3);
+  expect(one).toMatchObject({ testType: 'one-sample', nA: 5, cut: 2, seed: 42 });
+  await submit(p3, '3.1', {
+    'By how many σ does your g disagree with 9.80 m/s²?': Math.abs(one.z).toPrecision(2),
+    'Decision at your Cut: 1 to reject H₀ (g = 9.80 m/s²), 0 not to': String(one.reject),
+  });
+
+  await p3.getByRole('button', { name: 'Repeat ×1000' }).click();
+  await expect.poll(async () => (await state(page, 3)).repeats).toBe(1000);
+  const { rejectionFraction } = await state(page, 3);
+  await expectNoOffset(page);
+  await choose(p3, 'The fraction of honest experiments (H₀ true) that the Cut rejects');
+  await submit(p3, '3.2', { 'Fraction of the 1000 repeats rejected at 2σ, as a decimal': rejectionFraction.toFixed(3) });
+
+  await expect(p3.getByRole('combobox', { name: 'Cut', exact: true })).toBeDisabled();
+  await p3.getByRole('combobox', { name: 'Test type', exact: true }).selectOption('two-sample');
+  const two = await state(page, 3);
+  expect(two).toMatchObject({ testType: 'two-sample', nA: 5, nB: 5, offset: 1.5 });
+  expect(two.reject).toBe(1); // the groups disagree, though nothing on the page says why
+  await expect(p3.getByRole('slider', { name: /offset/i })).toBeHidden();
+  await expectNoOffset(page);
+  await choose(p3, /^g_A and g_B have independent errors/);
+  await submit(p3, '3.3', {
+    'σ of g_A − g_B (m/s²)': Math.hypot(two.sigmaA, two.sigmaB).toPrecision(2),
+    'By how many σ do the two groups disagree?': Math.abs(two.z).toPrecision(2),
+    'Decision at 2σ: 1 to reject H₀ (g_A = g_B), 0 not to': String(two.reject),
+  });
+
+  await p3.getByRole('textbox', { name: /What does 2\.7σ mean\?/ }).fill('Honest experiments disagree that much less than 1% of the time.');
+  await submit(p3, '3.4');
+  await expectNoOffset(page);
 }
 
 test('the page title and header read the Activity title', async ({ page }) => {
@@ -135,7 +193,17 @@ test('Part 2 hides the √n rule and z until the Task after the width of the mea
   await expect(p2.getByRole('combobox', { name: 'Parent', exact: true })).toBeDisabled();
 });
 
-test('a full Run of Parts 1 and 2 downloads a Report with the answers and the histogram snapshots', async ({ page }) => {
+test('Part 3 can be worked from start to finish, and the page never mentions group B\'s offset', async ({ page }) => {
+  test.setTimeout(60_000);
+  await open(page);
+  await enterName(page);
+  await workPart3(page);
+  for (const task of ['3.1', '3.2', '3.3', '3.4']) {
+    await expect(part(page, 3).getByRole('region', { name: `Task ${task}` })).toHaveAttribute('data-status', 'passed');
+  }
+});
+
+test('a full Run of the three Parts downloads a Report with the answers and the histogram snapshots', async ({ page }) => {
   test.setTimeout(120_000);
   await open(page);
   await enterName(page);
@@ -182,6 +250,8 @@ test('a full Run of Parts 1 and 2 downloads a Report with the answers and the hi
   await p2.getByRole('textbox', { name: /^Why Gaussian\?/ }).fill('Repeated convolution leaves only μ and σ.');
   await submit(p2, '2.5');
 
+  await workPart3(page);
+
   const dialog = page.getByRole('dialog', { name: /Activity complete/ });
   const download = (await dialog.isVisible())
     ? dialog.getByRole('button', { name: 'Download Report' })
@@ -190,9 +260,9 @@ test('a full Run of Parts 1 and 2 downloads a Report with the answers and the hi
   const { report, checksumOk } = readReport(await readFile(await file.path(), 'utf8'));
   expect(checksumOk).toBe(true);
   expect(report.activity).toMatchObject({ id: 'why-sigma-why-gaussian', course: 'PHY 4120' });
-  const [r1, r2] = report.parts;
-  expect([r1.id, r2.id]).toEqual(['convolution', 'clt']);
-  expect([...r1.tasks, ...r2.tasks].every((t) => t.passed)).toBe(true);
+  const [r1, r2, r3] = report.parts;
+  expect(report.parts.map((r) => r.id)).toEqual(['convolution', 'clt', 'tests']);
+  expect([...r1.tasks, ...r2.tasks, ...r3.tasks].every((t) => t.passed)).toBe(true);
 
   const passed = (r, id) => r.tasks.find((t) => t.id === id).attempts.find((a) => a.passed);
   const png = expect.stringMatching(/^data:image\/png;base64,.{100,}/);
@@ -202,4 +272,7 @@ test('a full Run of Parts 1 and 2 downloads a Report with the answers and the hi
   expect(passed(r2, 'mean-width').answers).toMatchObject({ width4: widths[4], width16: widths[16], fall: 'half' });
   expect(passed(r1, 'why-sigma').answers.whySigma).toBe('Variances add under convolution, whatever the shapes.');
   expect(passed(r2, 'why-gaussian').answers.whyGaussian).toBe('Repeated convolution leaves only μ and σ.');
+  expect(passed(r3, 'two-sample').snapshots.map((s) => s.display)).toEqual(['timings', 'g', 'gaussian', 'repeats']);
+  expect(passed(r3, 'two-sample').state).toMatchObject({ testType: 'two-sample', reject: 1 });
+  expect(passed(r3, 'what-sigma-means').answers.whatSigma).toBe('Honest experiments disagree that much less than 1% of the time.');
 });
