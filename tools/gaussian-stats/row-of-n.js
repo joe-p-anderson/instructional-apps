@@ -13,9 +13,9 @@
 
 import { h } from '../../framework/v1/ui-kit.js';
 import { curvePath, frame as frameMap } from './axes.js';
-import { drawTheme, s, svgBox } from './svg.js';
+import { drawTheme, s, svgBox, svgText } from './svg.js';
+import { gaussPdf } from './engine.js';
 
-const gaussAt = (mean, sigma) => (x) => Math.exp(-0.5 * ((x - mean) / sigma) ** 2) / (sigma * Math.sqrt(2 * Math.PI));
 
 export function rowOfN({ ns, onPick = () => {} }) {
   const el = h('div', { class: 'fw-display gs-row', 'data-display': 'row', role: 'group', 'aria-label': 'Row of n' });
@@ -31,15 +31,14 @@ export function rowOfN({ ns, onPick = () => {} }) {
   function draw(svg, { w, h: ht }, n) {
     const theme = drawTheme(el);
     const font = theme.font.size;
-    svg.append(s('text', { x: 6, y: font * 0.9, 'font-family': theme.font.family, 'font-size': font, fill: theme.text,
-      'dominant-baseline': 'central', 'font-style': 'italic' }, `n = ${n}`));
+    svg.append(svgText(theme)(6, font * 0.9, `n = ${n}`, { 'text-anchor': null, 'font-style': 'italic' }));
     const plot = { x: 4, y: font * 1.8, w: Math.max(10, w - 8), h: Math.max(10, ht - font * 1.8 - 6) };
     svg.append(s('line', { x1: plot.x, x2: plot.x + plot.w, y1: plot.y + plot.h, y2: plot.y + plot.h, stroke: theme.axis, 'stroke-width': 1 }));
     const view = views[n];
     if (!view) return;
     const { range: [lo, hi], exact: { discrete, grid }, gauss } = view;
     const density = grid.p.map((v) => v / grid.dx);
-    const g = gaussAt(gauss.mean, gauss.sigma);
+    const g = gaussPdf(gauss.mean, gauss.sigma);
     const top = Math.max(g(gauss.mean), ...density) * 1.08;
     const map = frameMap(plot, [lo, hi], [0, top]);
     const colour = theme.traces[0];

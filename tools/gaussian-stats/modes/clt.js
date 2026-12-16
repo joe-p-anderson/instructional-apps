@@ -43,12 +43,13 @@ import { controlRegistry, createControl } from '../../../framework/v1/control.js
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, metric, section, select, slider } from '../../../framework/v1/ui-kit.js';
 import { sig } from '../../../framework/v1/format.js';
-import { CLT_PARENTS, SEED_MAX, cltDistribution, cltMap, createSampleSet, extent, nFold, newSeed, parent as parentOf } from '../engine.js';
+import { CLT_PARENTS, cltDistribution, cltMap, createSampleSet, extent, nFold, newSeed, parent as parentOf } from '../engine.js';
 import { densityPlot } from '../density-plot.js';
 import { rowOfN } from '../row-of-n.js';
 import { widthPlot } from '../width-plot.js';
 import { niceStep } from '../axes.js';
 import { toolStyles } from '../styles.js';
+import { grouped, isCount, isSeed, redrawing } from '../mode-kit.js';
 
 export const id = 'clt';
 export const title = 'CLT';
@@ -83,12 +84,9 @@ const STATE_INFO = {
 };
 const SIGMA_KEYS = ['sigmaParent', 'sigmaExact', 'sigmaSampled', 'sigmaSqrtN', 'sigmaOverSqrtN'];
 
-const isSeed = (v) => Number.isInteger(v) && v >= 0 && v <= SEED_MAX;
-const isCount = (v) => Number.isInteger(v) && v >= 0;
 const isParent = (v) => CLT_PARENTS.some((p) => p.value === v);
 const isN = (v) => Number.isInteger(v) && v >= 1 && v <= N_MAX;
 const isQuantity = (v) => QUANTITIES.some((q) => q.value === v);
-const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const pad = ([lo, hi], f = 0.05) => [lo - f * (hi - lo), hi + f * (hi - lo)];
 
 /** The seed of one (parent, n) sequence, from the Mode's seed: each has draws of its own. */
@@ -214,11 +212,7 @@ export function mount(container, setup = {}) {
       update();
     } });
   // n is one Control: its lock and hide also stop the row's frames from setting it.
-  const nCtl = { ...nSlider,
-    lock() { nSlider.lock(); update(); },
-    unlock() { nSlider.unlock(); update(); },
-    hide() { nSlider.hide(); update(); },
-    show() { nSlider.show(); update(); } };
+  const nCtl = redrawing(nSlider, () => update());
   const canPick = () => !nSlider.isLocked() && !nSlider.isHidden();
   const quantityCtl = quantitySwitch({ value: quantity, onChange: (v) => { quantity = v; update(); } });
   const drawButtons = DRAWS.map((k) => button({ id: `draw${k}`, name: `Draw ${k === 10000 ? '10 000' : k}`,

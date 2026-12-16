@@ -11,17 +11,16 @@
 
 import { h } from '../../framework/v1/ui-kit.js';
 import { cellsForSum } from './engine.js';
-import { drawTheme, s, svgBox, svgSnapshot } from './svg.js';
+import { drawTheme, s, svgBox, svgText } from './svg.js';
 import { sumPicker } from './sum-picker.js';
 import { translucent } from './colour.js';
 
 export function diceGrid({ faces = 6, get, pick, enabled }) {
   const el = h('div', { class: 'fw-display gs-display', 'data-display': 'picture', 'data-picture': 'dice' });
   let layout = null; // { left, top, cell } in svg px, from the last draw
-  let theme = null;
 
   function draw(svg, { w, h: ht }) {
-    theme = drawTheme(el);
+    const theme = drawTheme(el);
     const font = theme.font.size;
     const pad = 8;
     const left = pad + font * 3.2;
@@ -31,8 +30,7 @@ export function diceGrid({ faces = 6, get, pick, enabled }) {
     layout = { left: gx, top, cell };
     const sum = get();
     const lit = new Set(cellsForSum(sum, faces).map(([x, y]) => `${x},${y}`));
-    const text = (x, y, str, extra = {}) => s('text', { x, y, 'font-family': theme.font.family, 'font-size': font,
-      fill: theme.text, 'text-anchor': 'middle', 'dominant-baseline': 'central', ...extra }, str);
+    const text = svgText(theme);
 
     const mid = gx + (cell * faces) / 2;
     svg.append(text(mid, pad + font * 0.7, 'First die, x', { 'font-style': 'italic' }));
@@ -83,7 +81,7 @@ export function diceGrid({ faces = 6, get, pick, enabled }) {
   return {
     el,
     render() { box.redraw(); picker.sync(); },
-    snapshot: () => svgSnapshot(box.svg, theme?.paper ?? '#fff'),
+    snapshot: () => box.snapshot(),
     toScreen(x, y) {
       if (!layout || !el.offsetParent) return null;
       const r = box.svg.getBoundingClientRect();

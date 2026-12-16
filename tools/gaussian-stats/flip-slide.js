@@ -12,7 +12,7 @@
 import { h } from '../../framework/v1/ui-kit.js';
 import { sig, tick } from '../../framework/v1/format.js';
 import { axes, curvePath, frame } from './axes.js';
-import { drawTheme, s, svgBox, svgSnapshot } from './svg.js';
+import { drawTheme, s, svgBox, svgText } from './svg.js';
 import { translucent } from './colour.js';
 
 const SUPERSCRIPT = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
@@ -23,10 +23,9 @@ export function flipSlide() {
     role: 'img', 'aria-label': 'Flip and slide: f(x), g(z − x) and their product' });
   let view = null;
   let top = null; // the upper plot's frame, from the last draw
-  let theme = null;
 
   function draw(svg, { w, h: ht }) {
-    theme = drawTheme(el);
+    const theme = drawTheme(el);
     if (!view) return;
     const font = theme.font.size;
     const { slide, window: [lo, hi] } = view;
@@ -38,8 +37,7 @@ export function flipSlide() {
     const lowerH = Math.max(16, avail - upperH);
     const plotW = Math.max(20, w - left - right);
     top = frame({ x: left, y: font * 0.8, w: plotW, h: upperH }, [lo, hi], [0, view.densityMax]);
-    const text = (x, y, str, extra = {}) => s('text', { x, y, 'font-family': theme.font.family, 'font-size': font,
-      fill: theme.text, 'dominant-baseline': 'central', ...extra }, str);
+    const text = svgText(theme, { 'text-anchor': null });
 
     // Upper plot: f(x), and g(z − x) over it.
     const upper = s('g', { 'data-strip': 'shapes' });
@@ -79,7 +77,7 @@ export function flipSlide() {
   return {
     el,
     render(next) { if (next) view = next; box.redraw(); },
-    snapshot: () => svgSnapshot(box.svg, theme?.paper ?? '#fff'),
+    snapshot: () => box.snapshot(),
     toScreen(x, y) {
       if (!top || !el.offsetParent) return null;
       const r = box.svg.getBoundingClientRect();

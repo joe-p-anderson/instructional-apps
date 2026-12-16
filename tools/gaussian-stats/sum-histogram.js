@@ -14,7 +14,7 @@
 
 import { h } from '../../framework/v1/ui-kit.js';
 import { tick } from '../../framework/v1/format.js';
-import { drawTheme, s, svgBox, svgSnapshot } from './svg.js';
+import { drawTheme, s, svgBox, svgText } from './svg.js';
 import { sumPicker } from './sum-picker.js';
 import { translucent } from './colour.js';
 
@@ -24,12 +24,11 @@ export function sumHistogram({ sums, counts, total, get, pick, enabled }) {
   const hi = sums.at(-1);
   let data = { picked: new Set(), tally: new Map(), n: 0 };
   let map = null; // { xOf(s), yOf(ways), bw, plot: { x, y, w, h } } from the last draw
-  let theme = null;
 
   const sampledWays = (sum) => (data.n ? (total * (data.tally.get(sum) ?? 0)) / data.n : 0);
 
   function draw(svg, { w, h: ht }) {
-    theme = drawTheme(el);
+    const theme = drawTheme(el);
     const font = theme.font.size;
     const plot = { x: font * 4, y: font * 1.2, w: 0, h: 0 };
     plot.w = Math.max(10, w - plot.x - 10);
@@ -41,8 +40,7 @@ export function sumHistogram({ sums, counts, total, get, pick, enabled }) {
     const xOf = (sum) => plot.x + (sum - lo + 0.5) * bw;
     const yOf = (ways) => plot.y + plot.h * (1 - ways / yMax);
     map = { xOf, yOf, bw, plot };
-    const text = (x, y, str, extra = {}) => s('text', { x, y, 'font-family': theme.font.family, 'font-size': font,
-      fill: theme.text, 'text-anchor': 'middle', 'dominant-baseline': 'central', ...extra }, str);
+    const text = svgText(theme);
 
     const chosen = get();
     svg.append(s('rect', { x: plot.x, y: plot.y, width: plot.w, height: plot.h, fill: theme.background }));
@@ -103,7 +101,7 @@ export function sumHistogram({ sums, counts, total, get, pick, enabled }) {
   return {
     el,
     render(next = data) { data = next; box.redraw(); picker.sync(); },
-    snapshot: () => svgSnapshot(box.svg, theme?.paper ?? '#fff'),
+    snapshot: () => box.snapshot(),
     toScreen(sum, ways) {
       if (!map || !el.offsetParent) return null;
       const r = box.svg.getBoundingClientRect();

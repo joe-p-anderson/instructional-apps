@@ -16,11 +16,11 @@
 
 import { h } from '../../framework/v1/ui-kit.js';
 import { axes, frame } from './axes.js';
-import { drawTheme, s, svgBox, svgSnapshot } from './svg.js';
+import { drawTheme, s, svgBox, svgText } from './svg.js';
 import { translucent } from './colour.js';
+import { grouped } from './mode-kit.js';
 
 /** Thin-space thousands: 10000 -> '10 000'. */
-const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 /** Point size (CSS px) and opacity for n points: big and solid when few, small and faint when many. */
 function dot(n) {
@@ -32,7 +32,6 @@ export function jointPlane() {
     role: 'img', 'aria-label': 'Joint plane: sampled (x, y) points and the band x + y = z' });
   let view = null;
   let map = null; // the plot's frame from the last draw
-  let theme = null;
   let cache = { key: '', href: '' };
 
   /** The PNG of every point, painted at 2× into a canvas the size of the plot. */
@@ -57,7 +56,7 @@ export function jointPlane() {
   }
 
   function draw(svg, { w, h: ht }) {
-    theme = drawTheme(el);
+    const theme = drawTheme(el);
     if (!view) return;
     const font = theme.font.size;
     const { band, n } = view;
@@ -74,8 +73,7 @@ export function jointPlane() {
     const f = frame(plot, view.xRange, view.yRange);
     map = f;
     axes(svg, f, theme, { xLabel: 'x (ms)', yLabel: 'y (ms)' });
-    const text = (x, y, str, extra = {}) => s('text', { x, y, 'font-family': theme.font.family, 'font-size': font,
-      fill: theme.text, 'dominant-baseline': 'central', ...extra }, str);
+    const text = svgText(theme, { 'text-anchor': null });
 
     const clipId = `gs-clip-${Math.random().toString(36).slice(2, 8)}`;
     svg.append(s('clipPath', { id: clipId }, s('rect', { x: plot.x, y: plot.y, width: plot.w, height: plot.h })));
@@ -118,7 +116,7 @@ export function jointPlane() {
   return {
     el,
     render(next) { if (next) view = next; box.redraw(); },
-    snapshot: () => svgSnapshot(box.svg, theme?.paper ?? '#fff'),
+    snapshot: () => box.snapshot(),
     toScreen(x, y) {
       if (!map || !el.offsetParent) return null;
       const r = box.svg.getBoundingClientRect();

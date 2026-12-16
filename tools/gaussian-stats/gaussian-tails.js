@@ -16,13 +16,14 @@
 
 import { h } from '../../framework/v1/ui-kit.js';
 import { studentPdf } from './hypothesis-tests.js';
+import { gaussPdf } from './engine.js';
 import { sig } from '../../framework/v1/format.js';
-import { axes, frame } from './axes.js';
-import { drawTheme, s, svgBox, svgSnapshot } from './svg.js';
+import { axes, frame, functionPath } from './axes.js';
+import { drawTheme, s, svgBox, svgText } from './svg.js';
 import { translucent } from './colour.js';
 
 /** φ(z), the standard Gaussian's density. */
-export const phi = (z) => Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+export const phi = gaussPdf(0, 1);
 
 /** The curve the statistic follows under H₀: φ(z), or Student's t with df degrees of freedom. */
 export const density = (df) => (df ? (v) => studentPdf(v, df) : phi);
@@ -55,10 +56,9 @@ export function gaussianTails() {
   const el = h('div', { class: 'fw-display gs-display', 'data-display': 'gaussian' });
   let view = null;
   let map = null;
-  let theme = null;
 
   function draw(svg, { w, h: ht }) {
-    theme = drawTheme(el);
+    const theme = drawTheme(el);
     if (!view) return;
     const font = theme.font.size;
     const { z, cut, df = null, estimated = false } = view;
@@ -71,20 +71,10 @@ export function gaussianTails() {
     map.reach = reach;
     const stat = df ? 't' : 'z';
     axes(svg, map, theme, { xLabel: `${stat} (${estimated ? 'estimated σ' : 'σ'} from H₀)`, yLabel: df ? `f(t), ${df} d.o.f.` : 'φ(z)', xStep: 5 });
-    const text = (x, y, str, extra = {}) => s('text', { x, y, 'font-family': theme.font.family, 'font-size': font,
-      fill: theme.text, 'text-anchor': 'middle', 'dominant-baseline': 'central', ...extra }, str);
+    const text = svgText(theme);
 
     const steps = Math.max(40, Math.ceil(plot.w / 2));
-    const path = (from, to, closed) => {
-      let d = '';
-      for (let i = 0; i <= steps; i += 1) {
-        const v = from + ((to - from) * i) / steps;
-        d += `${i ? 'L' : 'M'}${map.x(v).toFixed(1)},${map.y(f(v)).toFixed(1)}`;
-      }
-      if (!closed) return d;
-      const base = map.y(0).toFixed(1);
-      return `M${map.x(from).toFixed(1)},${base}${d.replace(/^M/, 'L')}L${map.x(to).toFixed(1)},${base}Z`;
-    };
+    const path = (from, to, closed) => functionPath(map, f, from, to, { steps, closed });
     // The tails beyond ±|z|: their area is p.
     const a = Math.abs(z);
     const fill = translucent(theme.traces[1], 0.4);
@@ -116,7 +106,7 @@ export function gaussianTails() {
   return {
     el,
     render(next) { if (next) view = next; box.redraw(); },
-    snapshot: () => svgSnapshot(box.svg, theme?.paper ?? '#fff'),
+    snapshot: () => box.snapshot(),
     toScreen(z, y) {
       if (!map || !el.offsetParent) return null;
       const rect = box.svg.getBoundingClientRect();

@@ -32,6 +32,7 @@ import { sig } from '../../framework/v1/format.js';
 import { SHAPES, convolve, createPairSet, densityAt, extent, flipAndSlide, gridStep, moments, shape } from './engine.js';
 import { binnedHistogram } from './binned-histogram.js';
 import { niceStep } from './axes.js';
+import { isCount } from './mode-kit.js';
 
 export const SIGMA_MIN = 2;
 export const SIGMA_MAX = 60;
@@ -42,7 +43,6 @@ const shapeInfo = (v) => SHAPES.find((s) => s.value === v);
 const isShapeX = (v) => Boolean(shapeInfo(v)) && !shapeInfo(v).yOnly;
 const isShapeY = (v) => Boolean(shapeInfo(v));
 const isSigma = (v) => Number.isFinite(v) && v >= SIGMA_MIN && v <= SIGMA_MAX;
-const isCount = (v) => Number.isInteger(v) && v >= 0;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /** Add [a, b] to sorted, disjoint stretches, merging any it touches. */

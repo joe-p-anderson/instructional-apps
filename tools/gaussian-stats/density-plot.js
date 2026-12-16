@@ -18,21 +18,21 @@
 
 import { h } from '../../framework/v1/ui-kit.js';
 import { axes, curvePath, frame } from './axes.js';
-import { drawTheme, s, svgBox, svgSnapshot } from './svg.js';
+import { drawTheme, s, svgBox } from './svg.js';
 import { translucent } from './colour.js';
+import { gaussPdf } from './engine.js';
+import { fixed } from '../../framework/v1/format.js';
 
 /** A density tick in plain decimals (0.0008, not 8.0 × 10⁻⁴), so it fits the margin. */
-const plain = (v, step) => (Math.abs(v) < step / 2 ? '0' : v.toFixed(Math.max(0, -Math.floor(Math.log10(step) + 1e-9))));
-const gaussAt = (mean, sigma) => (x) => Math.exp(-0.5 * ((x - mean) / sigma) ** 2) / (sigma * Math.sqrt(2 * Math.PI));
+const plain = (v, step) => fixed(v, Math.max(0, -Math.floor(Math.log10(step) + 1e-9)), { trim: true });
 
 export function densityPlot({ display, label, compact = false }) {
   const el = h('div', { class: 'fw-display gs-display', 'data-display': display, role: 'img', 'aria-label': label });
   let view = null;
   let map = null;
-  let theme = null;
 
   function draw(svg, { w, h: ht }) {
-    theme = drawTheme(el);
+    const theme = drawTheme(el);
     if (!view) return;
     const font = theme.font.size;
     const { range: [lo, hi], exact, gauss, bars = [], marks = [] } = view;
@@ -41,7 +41,7 @@ export function densityPlot({ display, label, compact = false }) {
     let top = 0;
     grid.p.forEach((v, i) => { if (inRange(grid.x0 + i * grid.dx)) top = Math.max(top, v / grid.dx); });
     for (const b of bars) top = Math.max(top, b.density);
-    if (gauss) top = Math.max(top, gaussAt(gauss.mean, gauss.sigma)(gauss.mean));
+    if (gauss) top = Math.max(top, gaussPdf(gauss.mean, gauss.sigma)(gauss.mean));
     const left = compact ? font * 1.2 : font * 5.4;
     const plot = { x: left, y: font * 0.8, w: Math.max(20, w - left - 12), h: Math.max(20, ht - font * 0.8 - font * 3.4) };
     map = frame(plot, [lo, hi], [0, top * 1.12 || 1]);
@@ -79,7 +79,7 @@ export function densityPlot({ display, label, compact = false }) {
     // The Gaussian with the same μ and σ.
     if (gauss) {
       const steps = Math.max(2, Math.ceil(plot.w / 2));
-      const g = gaussAt(gauss.mean, gauss.sigma);
+      const g = gaussPdf(gauss.mean, gauss.sigma);
       const values = Array.from({ length: steps + 1 }, (_, i) => g(lo + ((hi - lo) * i) / steps));
       inside.append(s('path', { d: curvePath(map, lo, (hi - lo) / steps, values), fill: 'none', stroke: theme.traces[1],
         'stroke-width': 2, 'stroke-dasharray': '6 4', 'data-curve': 'gauss' }));
@@ -100,7 +100,7 @@ export function densityPlot({ display, label, compact = false }) {
   return {
     el,
     render(next) { if (next) view = next; box.redraw(); },
-    snapshot: () => svgSnapshot(box.svg, theme?.paper ?? '#fff'),
+    snapshot: () => box.snapshot(),
     toScreen(x, d) {
       if (!map || !el.offsetParent) return null;
       const r = box.svg.getBoundingClientRect();

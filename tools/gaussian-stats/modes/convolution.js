@@ -39,7 +39,7 @@ import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, metric, section, select, slider } from '../../../framework/v1/ui-kit.js';
 import { sig } from '../../../framework/v1/format.js';
-import { SEED_MAX, convolve, createSampleSet, diceCounts, die, moments, newSeed } from '../engine.js';
+import { convolve, createSampleSet, diceCounts, die, moments, newSeed } from '../engine.js';
 import { diceGrid } from '../dice-grid.js';
 import { flipSlide } from '../flip-slide.js';
 import { jointPlane } from '../joint-plane.js';
@@ -47,6 +47,7 @@ import { shapePair } from '../shape-pair.js';
 import { sumHistogram } from '../sum-histogram.js';
 import { sigmaTriangle } from '../sigma-triangle.js';
 import { toolStyles } from '../styles.js';
+import { grouped, isCount, isSeed, redrawing } from '../mode-kit.js';
 
 export const id = 'convolution';
 export const title = 'Convolution';
@@ -82,13 +83,9 @@ const STATE_INFO = {
   seed: { label: 'Sampling seed', unit: '' },
 };
 
-const isSeed = (v) => Number.isInteger(v) && v >= 0 && v <= SEED_MAX;
-const isCount = (v) => Number.isInteger(v) && v >= 0;
 const isSum = (v) => Number.isInteger(v) && v >= 2 && v <= 2 * FACES;
 const isPicture = (v) => PICTURES.some((p) => p.value === v);
 const SIGMA_KEYS = ['sigmaX', 'sigmaY', 'sigmaSum', 'sigmaSampled', 'sigmaLinear', 'sigmaQuad'];
-/** A whole number with thin-space thousands: 10000 -> '10 000'. */
-const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 export function mount(container, setup = {}) {
   const start = { ...DEFAULTS, ...setup };
@@ -109,25 +106,30 @@ export function mount(container, setup = {}) {
   const isDice = () => picture === 'dice';
   const unit = () => (isDice() ? '' : 'ms');
 
+  /** The pair the σ's follow: the two dice in the Dice grid, the shapes otherwise. */
+  const shown = (ps) => {
+    if (!isDice()) return ps;
+    const sigma = samples.stats().sigma;
+    return { shapeX: 'die', shapeY: 'die', sigmaX: X.sigma, sigmaY: Y.sigma, sigmaSum: exact.sigma,
+      sigmaSampled: Number.isFinite(sigma) ? sigma : null, n: samples.n };
+  };
   const getState = () => {
-    const st = samples.stats();
     const ps = pair.state();
-    const [sx, sy] = isDice() ? [X.sigma, Y.sigma] : [ps.sigmaX, ps.sigmaY];
-    const sampled = isDice() ? (Number.isFinite(st.sigma) ? st.sigma : null) : ps.sigmaSampled;
+    const { shapeX, shapeY, sigmaX, sigmaY, sigmaSum, sigmaSampled, n } = shown(ps);
     return {
       mode: id,
       picture,
       sum,
       count: countFor(sum),
-      shapeX: isDice() ? 'die' : ps.shapeX,
-      shapeY: isDice() ? 'die' : ps.shapeY,
-      sigmaX: sx,
-      sigmaY: sy,
-      sigmaSum: isDice() ? exact.sigma : ps.sigmaSum,
-      sigmaSampled: sampled,
-      sigmaLinear: sx + sy,
-      sigmaQuad: Math.hypot(sx, sy),
-      n: isDice() ? samples.n : ps.n,
+      shapeX,
+      shapeY,
+      sigmaX,
+      sigmaY,
+      sigmaSum,
+      sigmaSampled,
+      sigmaLinear: sigmaX + sigmaY,
+      sigmaQuad: Math.hypot(sigmaX, sigmaY),
+      n,
       z: ps.z,
       hz: ps.hz,
       seed: samples.seed,
@@ -140,13 +142,7 @@ export function mount(container, setup = {}) {
   const sumSlider = slider({ id: 'sum', name: 'Sum s', label: 'Sum <i>s</i>', min: 2, max: 2 * FACES, step: 1,
     decimals: 0, value: sum, reset: DEFAULTS.sum, onChange: (v) => { sum = Math.round(v); picked.add(sum); update(); } });
   // The sum is one Control: its lock and hide also stop picking it on the Displays.
-  const sumCtl = {
-    ...sumSlider,
-    lock() { sumSlider.lock(); update(); },
-    unlock() { sumSlider.unlock(); update(); },
-    hide() { sumSlider.hide(); update(); },
-    show() { sumSlider.show(); update(); },
-  };
+  const sumCtl = redrawing(sumSlider, () => update());
   const canPick = () => !sumSlider.isLocked() && !sumSlider.isHidden();
   const pick = (s) => sumSlider.set(s);
 

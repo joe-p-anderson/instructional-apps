@@ -17,8 +17,8 @@
 // empty) also has data-band-bar.
 
 import { h } from '../../framework/v1/ui-kit.js';
-import { axes, frame } from './axes.js';
-import { drawTheme, s, svgBox, svgSnapshot } from './svg.js';
+import { axes, frame, functionPath } from './axes.js';
+import { drawTheme, s, svgBox } from './svg.js';
 import { translucent } from './colour.js';
 
 export function binnedHistogram() {
@@ -26,11 +26,10 @@ export function binnedHistogram() {
   const el = h('div', { class: 'fw-display gs-display', 'data-display': 'sum', 'data-histogram': 'binned' });
   let view = null;
   let map = null;
-  let theme = null;
   const api = { onDraw: null };
 
   function draw(svg, { w, h: ht }) {
-    theme = drawTheme(el);
+    const theme = drawTheme(el);
     if (!view) return;
     const font = theme.font.size;
     const { range: [lo, hi], tally, n } = view;
@@ -66,14 +65,8 @@ export function binnedHistogram() {
         'data-band-bar': inBand ? '' : null }));
     }
     // The curve of the sum, only where z has been.
-    const pxPerMs = plot.w / (hi - lo);
     for (const [from, to] of view.visited) {
-      const steps = Math.max(1, Math.ceil(((to - from) * pxPerMs) / 2));
-      let d = '';
-      for (let i = 0; i <= steps; i += 1) {
-        const z = from + ((to - from) * i) / steps;
-        d += `${i ? 'L' : 'M'}${map.x(z).toFixed(1)},${map.y(view.curve(z)).toFixed(1)}`;
-      }
+      const d = functionPath(map, view.curve, from, to);
       inside.append(s('path', { d, fill: 'none', stroke: theme.traces[2], 'stroke-width': 3, 'stroke-linecap': 'round',
         'data-trace': 'h', 'data-from': from, 'data-to': to }));
     }
@@ -92,7 +85,7 @@ export function binnedHistogram() {
     el,
     layer,
     render(next) { if (next) view = next; box.redraw(); },
-    snapshot: () => svgSnapshot(box.svg, theme?.paper ?? '#fff'),
+    snapshot: () => box.snapshot(),
     toScreen(z, d) {
       if (!map || !el.offsetParent) return null;
       const r = box.svg.getBoundingClientRect();

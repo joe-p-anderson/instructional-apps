@@ -24,7 +24,7 @@
 
 import { h, toggle } from '../../framework/v1/ui-kit.js';
 import { sig } from '../../framework/v1/format.js';
-import { drawTheme, s, svgBox, svgSnapshot } from './svg.js';
+import { drawTheme, s, svgBox, svgText } from './svg.js';
 
 const positive = (v) => Number.isFinite(v) && v > 0;
 
@@ -47,7 +47,6 @@ export function triangleLayout({ sigmaX, sigmaY, sigmaSampled }, { w, h: ht, fon
 
 export function sigmaTriangle({ get, value = false, onChange = () => {} }) {
   const el = h('div', { class: 'fw-display gs-display gs-triangle', 'data-display': 'triangle' });
-  let theme = null;
   const control = toggle({ id: 'triangle', name: 'Show σ triangle', label: 'Show σ triangle', value,
     onChange: () => { render(); onChange(control.get()); },
     onHide: () => { render(); onChange(control.get()); } });
@@ -55,13 +54,12 @@ export function sigmaTriangle({ get, value = false, onChange = () => {} }) {
 
   function draw(svg, { w, h: ht }) {
     if (!shown()) return;
-    theme = drawTheme(el);
+    const theme = drawTheme(el);
     const font = theme.font.size;
     const { sigmaX, sigmaY, sigmaSampled, unit = '' } = get();
     const g = triangleLayout({ sigmaX, sigmaY, sigmaSampled }, { w, h: ht, font });
     const value = (v) => `${sig(v, 3)}${unit ? ` ${unit}` : ''}`;
-    const text = (x, y, parts, extra = {}) => s('text', { x, y, 'font-family': theme.font.family, 'font-size': font,
-      fill: theme.text, 'text-anchor': 'middle', 'dominant-baseline': 'central', ...extra }, ...parts);
+    const text = svgText(theme);
     // σ with a subscript, kept at the Display text floor (13 px), lowered rather than shrunk.
     const sub = (t) => s('tspan', { 'baseline-shift': '-25%' }, t);
     const sigma = (t) => ['σ', sub(t)];
@@ -125,7 +123,7 @@ export function sigmaTriangle({ get, value = false, onChange = () => {} }) {
     control,
     shown,
     render,
-    snapshot: () => svgSnapshot(box.svg, theme?.paper ?? '#fff'),
+    snapshot: () => box.snapshot(),
     resize: () => { if (shown()) box.redraw(); },
     destroy: () => box.disconnect(),
   };

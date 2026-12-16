@@ -5,9 +5,13 @@
 //
 //   s(tag, attrs, ...children)    an SVG element (attrs as in h(); null/false skipped)
 //   svgBox(host, draw)            an <svg> filling host, calling draw(svg, { w, h }) whenever its
-//                                 size changes (and from redraw()); -> { svg, redraw(), disconnect() }
+//                                 size changes (and from redraw()); -> { svg, redraw(), snapshot(),
+//                                 disconnect() }; snapshot() is svgSnapshot on the theme's paper
 //   svgSnapshot(svg, background)  Promise<PNG data URL> of the SVG as it is now, at 2× its size
-//   drawTheme(el)                 the plot tokens (plotTheme) plus the paper colour, at el
+//   drawTheme(el)                 the plot tokens (plotTheme) plus the paper colour, both at el
+//   svgText(theme, defaults)      -> text(x, y, content, extra): a <text> in the theme's plot font
+//                                 and text colour, centred on (x, y); defaults and extra override
+//                                 its attributes ('text-anchor': null leaves it at the start)
 
 import { plotTheme } from '../../framework/v1/plot-theme.js';
 import { themeVars } from '../../framework/v1/ui-kit.js';
@@ -42,7 +46,8 @@ export function svgBox(host, draw) {
   };
   const observer = new ResizeObserver(() => redraw(false));
   observer.observe(host);
-  return { svg, redraw: () => redraw(true), disconnect: () => observer.disconnect() };
+  const snapshot = () => svgSnapshot(svg, themeVars(host, { paper: '--fw-paper' }).paper || '#fff');
+  return { svg, redraw: () => redraw(true), snapshot, disconnect: () => observer.disconnect() };
 }
 
 export async function svgSnapshot(svg, background) {
@@ -66,5 +71,11 @@ export async function svgSnapshot(svg, background) {
 }
 
 export function drawTheme(el) {
-  return { ...plotTheme(), ...themeVars(el, { paper: '--fw-paper' }) };
+  return { ...plotTheme(el), ...themeVars(el, { paper: '--fw-paper' }) };
+}
+
+export function svgText(theme, defaults = {}) {
+  const base = { 'font-family': theme.font.family, 'font-size': theme.font.size, fill: theme.text,
+    'text-anchor': 'middle', 'dominant-baseline': 'central', ...defaults };
+  return (x, y, content, extra = {}) => s('text', { x, y, ...base, ...extra }, content);
 }
