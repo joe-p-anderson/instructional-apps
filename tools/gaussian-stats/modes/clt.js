@@ -10,7 +10,8 @@
 //   σ), sigmaExact (σ of the sum, mean or z of n, from the exact n-fold convolution; 1 for z),
 //   sigmaSampled (sample σ of the drawn sums, means or z; null below two samples), sigmaSqrtN
 //   (σ·√n) and sigmaOverSqrtN (σ/√n) from the parent σ (published for answer keys, never
-//   shown as readouts: students find them; the √n rule layer draws them), samples (how many
+//   shown as readouts: students find them; the √n rule layer draws them; sigmaExact is read
+//   out only alongside that layer), samples (how many
 //   sums are in the histogram), seed. Units: '' for the die (pips), ms for the shapes; z has
 //   none, so sigmaExact and sigmaSampled are unitless while z is shown.
 // Controls: select 'parent' ("Parent"); slider 'n' (1 … 50; locking or hiding it also stops
@@ -32,7 +33,8 @@
 //   (row-of-n.js, not a Display for Reports): an empty numbered frame per n until that n has
 //   been set for this parent, then its exact distribution with its Gaussian; clicking a frame
 //   sets that n; a new parent clears every frame but the current n's. Below them, the σ
-//   readouts (DOM text, not a Display).
+//   readouts (DOM text, not a Display): the parent's σ, the sampled σ and, only while the √n
+//   rule is ticked and not hidden (it is σ·√n or σ/√n), the exact σ.
 // serialize() is { parent, n, quantity, seed, drawn, kept, visited (the n set), widths
 //   ({ n: sampled σ of the sum }), sqrtN }; restore() validates each and replays the draws
 //   from the seed.
@@ -237,8 +239,9 @@ export function mount(container, setup = {}) {
   };
   const readouts = { sigmaParent: readout('σ of the parent'), sigmaExact: readout('σ, exact', quantityUnit),
     sigmaSampled: readout('σ, sampled', quantityUnit) };
+  const readoutCols = Object.fromEntries(Object.entries(readouts).map(([k, r]) => [k, h('div', { class: 'gs-readout-col' }, r.el)]));
   const readoutRow = h('div', { class: 'gs-readouts gs-clt-readouts', role: 'group', 'aria-label': 'σ readouts' },
-    ...Object.values(readouts).map((r) => h('div', { class: 'gs-readout-col' }, r.el)));
+    ...Object.values(readoutCols));
 
   const stage = h('div', { class: 'gs-clt-stage' }, row.el, h('div', { class: 'gs-clt-main' }, parentPlot.el, histogram.el, width.el));
   const legendRow = (cls, text) => h('div', { class: 'fw-legend-row' }, h('span', { class: `gs-swatch ${cls}` }), h('span', {}, text));
@@ -306,6 +309,8 @@ export function mount(container, setup = {}) {
     readouts.sigmaExact.label.innerHTML = `σ of ${of}, exact`;
     readouts.sigmaSampled.label.innerHTML = `σ of ${of}, sampled`;
     for (const [k, m] of Object.entries(readouts)) m.update(st[k] ?? NaN);
+    // The exact σ of the sum or mean is σ·√n or σ/√n: read out only while the √n rule is shown.
+    readoutCols.sigmaExact.hidden = !width.shown();
     samplesNote.textContent = st.samples === 1 ? '1 sample' : `${grouped(st.samples)} samples`;
     changes.emit(st);
   }

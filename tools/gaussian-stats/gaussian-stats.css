@@ -77,6 +77,7 @@
 .gs-tool .gs-switch { flex-wrap: wrap; row-gap: 4px; }
 .gs-tool .gs-z-choice { flex-basis: 100%; display: flex; align-items: center; gap: 10px; }
 .gs-tool .gs-z-choice[hidden] { display: none; }
+.gs-tool .gs-readout-col[hidden] { display: none; }
 .gs-tool .gs-z-formula { font-style: italic; white-space: nowrap; }
 .gs-tool .gs-switch { display: flex; gap: 14px; margin-top: 6px; }
 .gs-tool .gs-switch-option { display: inline-flex; align-items: center; gap: 4px; }
