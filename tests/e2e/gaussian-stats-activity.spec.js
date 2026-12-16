@@ -106,6 +106,11 @@ async function workPart3(page) {
   const { rejectionFraction } = await state(page, 3);
   await expectNoOffset(page);
   await choose(p3, 'The fraction of honest experiments (H₀ true) that the Cut rejects');
+  // Keyed on the student's own repeats: 10 repeats off their count does not pass.
+  await p3.getByRole('textbox', { name: 'Fraction of the 1000 repeats rejected at 2σ, as a decimal', exact: true })
+    .fill((rejectionFraction + 0.01).toFixed(3));
+  await p3.getByRole('button', { name: 'Submit Task 3.2' }).click();
+  await expect(p3.getByRole('region', { name: 'Task 3.2' })).not.toHaveAttribute('data-status', 'passed');
   await submit(p3, '3.2', { 'Fraction of the 1000 repeats rejected at 2σ, as a decimal': rejectionFraction.toFixed(3) });
 
   await expect(p3.getByRole('combobox', { name: 'Cut', exact: true })).toBeDisabled();
@@ -235,13 +240,13 @@ test('a full Run of the three Parts downloads a Report with the answers and the 
   await expect(p2.getByRole('combobox', { name: 'Parent', exact: true })).toBeDisabled();
   await choose(p2, 'Mean');
   const widths = {};
-  for (const n of [4, 16]) {
+  for (const [n, task, prompt] of [[4, '2.3', 'σ of the mean of 4 delays (ms)'], [16, '2.4', 'σ of the mean of 16 delays (ms)']]) {
     await setN(p2, n);
     await draw10000(p2);
-    widths[n] = (await state(page, 2)).sigmaSampled.toFixed(2);
+    widths[n] = (await state(page, 2)).sigmaSampled.toPrecision(3);
+    if (n === 16) await choose(p2, 'Half as wide');
+    await submit(p2, task, { [prompt]: widths[n] });
   }
-  await choose(p2, 'Half as wide');
-  await submit(p2, '2.3', { 'σ of the mean of 4 delays (ms)': widths[4], 'σ of the mean of 16 delays (ms)': widths[16] });
 
   await p2.getByRole('checkbox', { name: 'Show √n rule', exact: true }).check();
   await choose(p2, 'z');
@@ -249,9 +254,9 @@ test('a full Run of the three Parts downloads a Report with the answers and the 
   await draw10000(p2);
   const { sigmaSampled } = await state(page, 2);
   await choose(p2, 'Both land on the same standard Gaussian, N(0, 1)');
-  await submit(p2, '2.4', { 'Sampled σ of z, for the parent shown': sigmaSampled.toFixed(3) });
+  await submit(p2, '2.5', { 'Sampled σ of z, for the parent shown': sigmaSampled.toPrecision(3) });
   await p2.getByRole('textbox', { name: /^Why Gaussian\?/ }).fill('Repeated convolution leaves only μ and σ.');
-  await submit(p2, '2.5');
+  await submit(p2, '2.6');
 
   await workPart3(page);
 
@@ -271,8 +276,9 @@ test('a full Run of the three Parts downloads a Report with the answers and the 
   const png = expect.stringMatching(/^data:image\/png;base64,.{100,}/);
   expect(passed(r1, 'quadrature').snapshots).toEqual([{ display: 'picture', png }, { display: 'sum', png }]);
   expect(passed(r1, 'quadrature').state).toMatchObject({ picture: 'slide', shapeX: 'startDelay', shapeY: 'stopDelay', n: 10000 });
-  expect(passed(r2, 'mean-width').snapshots.map((s) => s.display)).toEqual(['parent', 'histogram', 'width']);
-  expect(passed(r2, 'mean-width').answers).toMatchObject({ width4: widths[4], width16: widths[16], fall: 'half' });
+  expect(passed(r2, 'mean-width-16').snapshots.map((s) => s.display)).toEqual(['parent', 'histogram', 'width']);
+  expect(passed(r2, 'mean-width-4').answers).toMatchObject({ width4: widths[4] });
+  expect(passed(r2, 'mean-width-16').answers).toMatchObject({ width16: widths[16], fall: 'half' });
   expect(passed(r1, 'why-sigma').answers.whySigma).toBe('Variances add under convolution, whatever the shapes.');
   expect(passed(r2, 'why-gaussian').answers.whyGaussian).toBe('Repeated convolution leaves only μ and σ.');
   expect(passed(r3, 'two-sample').snapshots.map((s) => s.display)).toEqual(['timings', 'g', 'gaussian', 'repeats']);
