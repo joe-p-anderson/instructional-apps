@@ -44,7 +44,7 @@ test('the CLT tab opens on one die, n = 1, the sum, with every Control shown and
     const inst = window.toolHost.instances[k];
     return inst.controls.ids().map((id) => ({ id, locked: inst.controls.get(id).isLocked(), hidden: inst.controls.get(id).isHidden() }));
   }, i);
-  expect(controls.map((c) => c.id).sort()).toEqual(['clear', 'draw1', 'draw100', 'draw10000', 'n', 'parent', 'quantity']);
+  expect(controls.map((c) => c.id).sort()).toEqual(['clear', 'draw1', 'draw100', 'draw10000', 'n', 'parent', 'quantity', 'sqrtN', 'zChoice']);
   for (const c of controls) expect(c, c.id).toMatchObject({ locked: false, hidden: false });
 
   const st = await state(page);
@@ -90,8 +90,9 @@ test('changing n empties the histogram, widens the sum by √n and reshapes the 
   expect(await path(page, 'exact')).not.toBe(exact1);
   const range4 = await axisRange(page);
   expect(range4[1] - range4[0]).toBeGreaterThan(2 * (range1[1] - range1[0]));
-  // The √n rule is for students to find: no readout shows it.
-  await expect(mode(page).getByText(/√n/)).toHaveCount(0);
+  // The √n rule is for students to find: no readout shows it (the z formula and the rule's
+  // layer, which do, are Controls a Task can hide: gaussian-stats-clt-z.spec.js).
+  await expect(mode(page).locator('.gs-clt-readouts')).not.toContainText('√n');
   await expect(mode(page).getByRole('status', { name: 'σ, exact' })).toHaveText('3.42');
 
   // The slider moves n too, one step per arrow key.

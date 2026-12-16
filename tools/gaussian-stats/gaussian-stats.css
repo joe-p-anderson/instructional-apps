@@ -47,16 +47,37 @@
 .gs-tool .gs-swatch-band { border: 2px solid var(--fw-plot-trace-2); background: color-mix(in srgb, var(--fw-plot-trace-2) 30%, transparent); }
 .gs-tool .gs-swatch-h { border-top: 3px solid var(--fw-plot-trace-3); height: 0; margin-top: 6px; }
 
-/* The CLT Mode (ticket 06): the small parent plot beside the histogram (above it on a narrow
-   Display), and the Sum / Mean switch. */
-.gs-tool .gs-clt-stage { flex: 1; min-height: 0; min-width: 0; display: flex; gap: 10px; }
-.gs-tool .gs-clt-stage > [data-display="parent"] { flex: 0 0 30%; min-width: 0; }
-.gs-tool .gs-clt-stage > [data-display="histogram"] { flex: 1; min-width: 0; }
-@container (max-width: 759px) {
-  .gs-tool .gs-clt-stage { flex-direction: column; }
-  .gs-tool .gs-clt-stage > [data-display="parent"] { flex: 0 0 30%; min-height: 0; }
-  .gs-tool .gs-clt-stage > [data-display="histogram"] { min-height: 0; }
+/* The CLT Mode (tickets 06, 07): the row of n on top; under it the small parent plot, the
+   histogram and the width against n side by side. On a narrow Display the histogram takes the
+   whole width and the parent and width plots share a band below it. */
+.gs-tool .gs-clt-stage { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.gs-tool .gs-row { flex: 0 0 18%; min-height: 0; display: flex; gap: 6px; }
+.gs-tool .gs-row-frame {
+  flex: 1; min-width: 0; min-height: 0; padding: 0; margin: 0; cursor: pointer; color: inherit;
+  background: transparent; border: 1px solid var(--fw-border); border-radius: 4px;
 }
+.gs-tool .gs-row-frame[data-filled="false"] { border-style: dashed; }
+.gs-tool .gs-row-frame:disabled { cursor: not-allowed; }
+.gs-tool .gs-row-frame:focus-visible { outline: 2px solid var(--fw-blue); outline-offset: 1px; }
+.gs-tool .gs-clt-main {
+  flex: 1; min-height: 0; min-width: 0; display: grid; gap: 10px;
+  grid-template-columns: 22% minmax(0, 1fr) 26%; grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "parent histogram width";
+}
+.gs-tool .gs-clt-main > .fw-display { min-width: 0; min-height: 0; }
+.gs-tool .gs-clt-main > [data-display="parent"] { grid-area: parent; }
+.gs-tool .gs-clt-main > [data-display="histogram"] { grid-area: histogram; }
+.gs-tool .gs-clt-main > [data-display="width"] { grid-area: width; }
+@container (max-width: 759px) {
+  .gs-tool .gs-clt-main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 36%;
+    grid-template-areas: "histogram histogram" "parent width";
+  }
+}
+.gs-tool .gs-switch { flex-wrap: wrap; row-gap: 4px; }
+.gs-tool .gs-z-choice { flex-basis: 100%; display: flex; align-items: center; gap: 10px; }
+.gs-tool .gs-z-choice[hidden] { display: none; }
+.gs-tool .gs-z-formula { font-style: italic; white-space: nowrap; }
 .gs-tool .gs-switch { display: flex; gap: 14px; margin-top: 6px; }
 .gs-tool .gs-switch-option { display: inline-flex; align-items: center; gap: 4px; }
 .gs-tool .gs-swatch-exact { border-top: 3px solid var(--fw-plot-trace-1); height: 0; margin-top: 6px; }
