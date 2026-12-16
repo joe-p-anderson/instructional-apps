@@ -4,7 +4,8 @@
 //
 // timingDots() -> { el, render(view), snapshot(), toScreen(T, row), resize(), destroy() }
 //   view: { groups: [{ id ('A' | 'B'), periods: [s], meanPeriod, sigmaMean }], sigmaPeriod (one
-//           timing's σ, s), center (s) }
+//           timing's σ, s), center (s),
+//           estimated (optional: the error bars use the sample's s, labelled s(T̄)) }
 //   The axis is centred on `center` and spans at least ±4 σ_T, widening to keep every dot on it.
 //   toScreen(T, row): client position of period T (s) on row `row`, counting down the Display
 //   (group A's timings 0 … n_A − 1, then A's mean, then B's timings and B's mean), or null until
@@ -27,7 +28,8 @@ export function timingDots() {
     theme = drawTheme(el);
     if (!view) return;
     const font = theme.font.size;
-    const { groups, sigmaPeriod, center } = view;
+    const { groups, sigmaPeriod, center, estimated = false } = view;
+    const sd = estimated ? 's' : 'σ';
     const reach = Math.max(4 * sigmaPeriod,
       ...groups.flatMap((gr) => [...gr.periods.map((T) => Math.abs(T - center) * 1.1), Math.abs(gr.meanPeriod - center) + 2 * gr.sigmaMean]));
     const plot = { x: font * 1.2, y: font * 0.6, w: Math.max(20, w - font * 2.4), h: Math.max(20, ht - font * 0.6 - font * 3.4) };
@@ -64,7 +66,7 @@ export function timingDots() {
       g.append(s('line', { x1: x0, x2: x1, y1: y, y2: y, stroke: ink, 'stroke-width': 2 }));
       for (const x of [x0, x1]) g.append(s('line', { x1: x, x2: x, y1: y - 6, y2: y + 6, stroke: ink, 'stroke-width': 2 }));
       g.append(s('rect', { x: map.x(meanPeriod) - 4, y: y - 4, width: 8, height: 8, fill: ink }));
-      const label = groups.length === 1 ? 'T̄ ± σ(T̄)' : `${gr.id}: T̄ ± σ(T̄)`;
+      const label = groups.length === 1 ? `T̄ ± ${sd}(T̄)` : `${gr.id}: T̄ ± ${sd}(T̄)`;
       const right = map.x(meanPeriod) < plot.x + plot.w / 2;
       g.append(s('text', { x: right ? x1 + 8 : x0 - 8, y, 'font-family': theme.font.family, 'font-size': font, fill: theme.text,
         'text-anchor': right ? 'start' : 'end', 'dominant-baseline': 'central' }, label));

@@ -33,7 +33,7 @@ test('the Tests Mode tab opens on a one-sample test of 5 timings at a 2σ Cut, w
   for (const key of Object.keys(st)) expect(info[key], key).toMatchObject({ label: expect.any(String), unit: expect.any(String) });
 
   const ids = await call(page, (i) => i.controls.ids());
-  expect(ids.sort()).toEqual(['cut', 'nA', 'nB', 'newExperiment', 'offset', 'repeat', 'testType']);
+  expect(ids.sort()).toEqual(['cut', 'nA', 'nB', 'newExperiment', 'offset', 'repeat', 'sigmaSource', 'testType']);
 
   await expect(mode(page).locator('[data-display="timings"] [data-dot]')).toHaveCount(5);
   await expect(mode(page).locator('[data-display="g"] [data-mark="accepted"]')).toHaveCount(1);
@@ -100,10 +100,10 @@ test('a reload brings back the same experiment, Cut and n', async ({ page }) => 
   expect(await state(page)).toEqual(before);
 });
 
-for (const testType of ['one-sample', 'two-sample']) test(`at 1366×768 the ${testType} test fits without scrolling, and its Display text is at least 13 px`, async ({ page }) => {
+for (const [testType, sigmaSource] of [['one-sample', 'known'], ['two-sample', 'known'], ['one-sample', 't'], ['two-sample', 't']]) test(`at 1366×768 the ${testType} test with ${sigmaSource === 't' ? 't' : 'σ known'} fits without scrolling, and its Display text is at least 13 px`, async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await open(page);
-  await call(page, (i, t) => i.restore({ testType: t, nA: 20, nB: 20 }), testType);
+  await call(page, (i, [t, src]) => i.restore({ testType: t, sigmaSource: src, nA: 20, nB: 20 }), [testType, sigmaSource]);
   await mode(page).getByRole('button', { name: 'Repeat ×1000' }).click();
   await expect.poll(async () => (await state(page)).repeats).toBe(1000);
   const small = await mode(page).locator('.fw-displays text, .fw-displays .fw-metric, .fw-displays .gs-formula').evaluateAll((els) =>
@@ -382,4 +382,117 @@ test('on a wide frame the repeats sit beside the test, with no tabs', async ({ p
   expect(r.x).toBeGreaterThan(g.x + g.width - 1);
   expect(Math.abs(r.y - g.y)).toBeLessThan(2);
   expect(Math.abs(r.height - g.height)).toBeLessThan(2);
+});
+
+// ── σ known, s from the sample, or t (ticket 11) ──
+
+const sigmaSource = (page) => mode(page).getByRole('combobox', { name: 'σ from' });
+
+test('the σ selector offers σ known (the default), s from the sample and t, and State carries it with the degrees of freedom', async ({ page }) => {
+  await open(page);
+  await expect(sigmaSource(page).locator('option')).toHaveText(['σ known', 's from the sample', 't (Student)']);
+  await expect(sigmaSource(page)).toHaveValue('known');
+  expect(await state(page)).toMatchObject({ sigmaSource: 'known', nA: 5, df: 4 });
+  await mode(page).getByRole('combobox', { name: 'Test type' }).selectOption('two-sample');
+  expect((await state(page)).df).toBe(8);
+});
+
+test('with t the curve becomes Student\'s t with its d.o.f., the Cut moves out to keep α, and the decision and p follow t', async ({ page }) => {
+  await open(page);
+  await call(page, (i) => i.restore({ seed: 120, nA: 5 })); // σ known: z ≈ −2.33; with s, about −2.37
+  const gaussian = mode(page).locator('[data-display="gaussian"]');
+  await expect(gaussian.locator('[data-curve]')).toHaveAttribute('data-df', '');
+  await expect(decision(page)).toHaveText('Reject H₀ at 2σ');
+
+  await sigmaSource(page).selectOption('s');
+  let st = await state(page);
+  expect(st).toMatchObject({ sigmaSource: 's', reject: 1 });
+  expect(st.z).toBeCloseTo(-2.37, 1);
+  await expect(gaussian.locator('[data-cut="2"]')).toHaveCount(2);
+  await expect(mode(page).getByRole('status', { name: 'Disagreement' })).toHaveText('disagrees by 2.4 estimated σ');
+
+  await sigmaSource(page).selectOption('t');
+  const t = await state(page);
+  expect(t).toMatchObject({ sigmaSource: 't', df: 4, reject: 0 });
+  expect(t.z).toBe(st.z); // the same statistic, read against t
+  expect(t.p).toBeGreaterThan(st.p);
+  expect(t.p).toBeCloseTo(0.077, 3);
+  await expect(gaussian.locator('[data-curve]')).toHaveAttribute('data-df', '4');
+  const cuts = await gaussian.locator('[data-cut]').evaluateAll((els) => els.map((e) => Number(e.dataset.cut)));
+  expect(cuts).toHaveLength(2);
+  for (const c of cuts) expect(c).toBeCloseTo(2.869, 3);
+  await expect(gaussian.locator('text', { hasText: '4 d.o.f.' })).toHaveCount(1);
+  await expect(decision(page)).toHaveText('Don’t reject H₀ at 2σ’s α (|t| > 2.87)');
+  await expect(mode(page).getByRole('status', { name: 'Disagreement' })).toHaveText('t = −2.4: disagrees by 2.4 estimated σ');
+  await expect(mode(page).locator('.gs-formula')).toContainText('sT');
+  await expect(mode(page).locator('.gs-formula')).toContainText('from the sample');
+  await expect(mode(page).locator('.gs-formula')).not.toContainText('known');
+
+  // Two samples: pooled s, n_A + n_B − 2 d.o.f., and the readout writes s for σ.
+  await mode(page).getByRole('combobox', { name: 'Test type' }).selectOption('two-sample');
+  expect((await state(page)).df).toBe(8);
+  await expect(gaussian.locator('[data-curve]')).toHaveAttribute('data-df', '8');
+  await expect(mode(page).locator('.gs-test-values')).toContainText('√(sA² + sB²)');
+  await expect(mode(page).locator('.gs-formula')).toContainText('pooled');
+});
+
+test('changing the σ source clears the repeats; Repeat with t draws t over the bars and its Cut', async ({ page }) => {
+  await open(page);
+  await call(page, (i) => i.restore({ nA: 3 }));
+  await repeatBtn(page).click();
+  await repeated(page);
+  await sigmaSource(page).selectOption('s');
+  expect(await state(page)).toMatchObject({ repeats: 0, rejectionFraction: null });
+
+  await repeatBtn(page).click();
+  const s = await repeated(page);
+  expect(s.rejectionFraction).toBeGreaterThan(0.11); // about 18% at n = 3
+  await sigmaSource(page).selectOption('t');
+  expect((await state(page)).repeats).toBe(0);
+  await repeatBtn(page).click();
+  const t = await repeated(page);
+  expect(t.rejectionFraction).toBeLessThan(0.08);
+  const hist = mode(page).locator('[data-display="repeats"]');
+  await expect(hist.locator('[data-curve]')).toHaveAttribute('data-df', '2');
+  const cuts = await hist.locator('[data-cut]').evaluateAll((els) => els.map((e) => Number(e.dataset.cut)));
+  for (const c of cuts) expect(c).toBeCloseTo(4.527, 2);
+  const at = cuts[0] - 1e-6; // bin edges sit on the threshold, up to rounding
+  // The rejected bars are those beyond the t threshold, and they hold the rejected count.
+  const bars = await hist.locator('[data-bar]').evaluateAll((els) => els.map((e) => ({ lo: Number(e.dataset.lo), hi: Number(e.dataset.hi),
+    count: Number(e.dataset.count), rejected: e.dataset.rejected === '1' })));
+  for (const b of bars) expect(b.rejected, `bar at ${b.lo}`).toBe(b.lo >= at || b.hi <= -at);
+  const off = await offAxis(page);
+  expect(bars.filter((b) => b.rejected).reduce((k, b) => k + b.count, 0) + off).toBe(Math.round(t.rejectionFraction * 1000));
+  await expect(mode(page).getByRole('status', { name: 'Repeats' })).toContainText('rejected at 2σ’s α');
+});
+
+test('a reload brings back the σ source', async ({ page }) => {
+  await open(page);
+  await sigmaSource(page).selectOption('t');
+  const before = await state(page);
+  await page.reload();
+  await page.waitForFunction(() => window.toolHost);
+  expect(await state(page)).toEqual(before);
+  await page.getByRole('tab', { name: 'Tests' }).click();
+  await expect(sigmaSource(page)).toHaveValue('t');
+});
+
+test('a Task can hide the σ selector; the test then uses what the Setup gave (σ known by default)', async ({ page }) => {
+  await page.goto(PAGE);
+  await page.waitForFunction(() => window.toolHost);
+  const st = await page.evaluate(async () => {
+    document.body.replaceChildren();
+    const host = document.createElement('div');
+    host.style.cssText = 'width: 1100px; height: 700px; display: flex;';
+    document.body.append(host);
+    const mode = await import('/tools/gaussian-stats/modes/tests.js');
+    const inst = mode.mount(host, { nA: 5, seed: 120 });
+    inst.controls.get('sigmaSource').hide();
+    return inst.state.snapshot();
+  });
+  expect(st.sigmaSource).toBe('known');
+  const root = page.locator('[data-mode="tests"]');
+  await expect(root.getByRole('combobox', { name: 'σ from' })).toBeHidden();
+  await expect(root.getByRole('combobox', { name: 'Cut' })).toBeVisible();
+  expect(await root.innerText()).not.toMatch(/estimated|Student|d\.o\.f\./);
 });
