@@ -5,7 +5,8 @@
 //
 // gLine() -> { el, render(view), snapshot(), toScreen(g), resize(), destroy() }
 //   view: { g, sigma (the error bar, m/s²), reference, referenceLabel, unit (the ruler's σ, m/s²),
-//           b (optional): { g, sigma } }
+//           b (optional): { g, sigma }, estimated (optional: σ is the sample's s, so labels
+//           write an italic s for σ) }
 //   One sample: reference is 9.80, drawn as a line labelled referenceLabel. Two samples: pass b,
 //   group B's g ± σ, drawn as a second error bar; reference is then b.g and the line is not drawn.
 //   toScreen(g): client position of g (m/s²) on the axis, or null until laid out.
@@ -28,7 +29,10 @@ export function gLine() {
     theme = drawTheme(el);
     if (!view) return;
     const font = theme.font.size;
-    const { g, sigma, referenceLabel, unit, b } = view;
+    const { g, sigma, referenceLabel, unit, b, estimated = false } = view;
+    // σ, or an italic s when the test's σ is estimated from the sample (italic, so "2s" doesn't read as seconds).
+    const sym = () => (estimated ? s('tspan', { 'font-style': 'italic' }, 's') : 'σ');
+    const symText = (x, y, before, extra) => { const t = text(x, y, before, extra); t.append(sym()); return t; };
     const reference = b ? b.g : view.reference;
     const mid = (g + reference) / 2;
     const reach = Math.max(Math.abs(g - reference) / 2 + 1.6 * Math.max(sigma, unit, b ? b.sigma : 0), 4 * unit);
@@ -48,14 +52,14 @@ export function gLine() {
       mark.append(s('line', { x1: x0, x2: x1, y1: y, y2: y, stroke: colour, 'stroke-width': 2.5 }));
       for (const x of [x0, x1]) mark.append(s('line', { x1: x, x2: x, y1: y - 7, y2: y + 7, stroke: colour, 'stroke-width': 2.5 }));
       mark.append(s('circle', { cx: map.x(v), cy: y, r: 5, fill: colour, stroke: theme.paper, 'stroke-width': 1.5 }));
-      mark.append(text(map.x(v), y - font * 1.2, label, { fill: colour }));
+      mark.append(symText(map.x(v), y - font * 1.2, label, { fill: colour }));
       svg.append(mark);
     };
     if (b) {
       // Group B: a second error bar, with a faint line down to the ruler.
       const yB = plot.y + plot.h * 0.56;
       svg.append(s('line', { x1: xr, x2: xr, y1: yB, y2: yRuler, stroke: theme.traces[2], 'stroke-width': 1, 'stroke-dasharray': '3 3' }));
-      errorBar({ 'data-mark': 'gB', 'data-g': b.g, 'data-sigma': b.sigma }, b.g, b.sigma, yB, theme.traces[2], 'B: g ± σ');
+      errorBar({ 'data-mark': 'gB', 'data-g': b.g, 'data-sigma': b.sigma }, b.g, b.sigma, yB, theme.traces[2], 'B: g ± ');
     } else {
       // The accepted value: a line the height of the plot, labelled at its top.
       const acc = s('g', { 'data-mark': 'accepted', 'data-g': reference });
@@ -64,7 +68,7 @@ export function gLine() {
       svg.append(acc);
     }
     if (b) svg.append(s('line', { x1: map.x(g), x2: map.x(g), y1: yBar, y2: yRuler, stroke: theme.traces[0], 'stroke-width': 1, 'stroke-dasharray': '3 3' }));
-    errorBar({ 'data-mark': 'g', 'data-g': g, 'data-sigma': sigma }, g, sigma, yBar, theme.traces[0], b ? 'A: g ± σ' : 'g ± σ');
+    errorBar({ 'data-mark': 'g', 'data-g': g, 'data-sigma': sigma }, g, sigma, yBar, theme.traces[0], b ? 'A: g ± ' : 'g ± ');
 
     // The ruler from g to the accepted value, one mark per whole σ.
     const dir = Math.sign(reference - g) || 1;
@@ -79,11 +83,11 @@ export function gLine() {
         const x = map.x(g + dir * i * unit);
         const m = s('g', { 'data-ruler-mark': i });
         m.append(s('line', { x1: x, x2: x, y1: yRuler - 5, y2: yRuler + 5, stroke: theme.ink, 'stroke-width': 1.5 }));
-        if (i % every === 0 && Math.abs(x - xr) > font * 1.8) m.append(text(x, yRuler + font * 1.1, `${i}σ`));
+        if (i % every === 0 && Math.abs(x - xr) > font * 1.8) m.append(symText(x, yRuler + font * 1.1, `${i}`));
         ruler.append(m);
       }
     }
-    ruler.append(text((map.x(g) + xr) / 2, yRuler - font * 1.1, `${sig(k, 2)}σ`, { 'font-weight': 'bold', fill: theme.ink }));
+    ruler.append(symText((map.x(g) + xr) / 2, yRuler - font * 1.1, `${sig(k, 2)}`, { 'font-weight': 'bold', fill: theme.ink }));
     svg.append(ruler);
   }
 
