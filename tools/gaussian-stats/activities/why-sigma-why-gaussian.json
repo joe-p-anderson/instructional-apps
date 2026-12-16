@@ -1,0 +1,398 @@
+{
+  "id": "why-sigma-why-gaussian",
+  "version": 1,
+  "title": "Gaussian Statistics: Why σ, Why Gaussian",
+  "course": "PHY 4120",
+  "tool": "gaussian-stats",
+  "notes": "Activity “Gaussian Statistics: Why σ, Why Gaussian” (PHY 4120), on the gaussian-stats Tool, for one 50-minute class. The running story is hand-timing a pendulum to measure g. Part 1 (Convolution Mode, about 15 minutes): count the ways on the Dice grid, drag z in Flip and slide and read h(z) as an area, then judge σ_X + σ_Y against √(σ_X² + σ_Y²) for two Error sources before the σ triangle is revealed. Part 2 (CLT Mode, about 15 minutes): dice at growing n, the skewed reaction delay, the width of the mean at n = 4 and 16, then z, revealed with the √n rule for the closing Task. Part 3 (Tests Mode, about 20 minutes) follows.\n\nNo Setup fixes the seed, so each student samples their own draws; numeric keys on draws are State expressions (ADR 0005) on exact values in State, with tolerances that fit the samples asked for (4–5% for 10 000). Conditions, numeric and choice keys, and Hints that would give an answer away are encoded answer keys (framework/v1/authoring/encode-keys.html, or encodeKey() from framework/v1/runner/keys.js). The Revealable layers (σ triangle, √n rule, z choice) are hidden by the first Task of their Part and shown by the Task after the one they would give away; show does not tick a toggle, so those prompts ask the student to. tests/unit/gaussian-stats/activity.test.js checks the keys against the engine.",
+  "parts": [
+    {
+      "id": "convolution",
+      "title": "Part 1: Convolution, or Why σ",
+      "mode": "convolution",
+      "setup": {
+        "picture": "dice",
+        "sum": 7,
+        "shapeX": "stopDelay",
+        "sigmaX": 36,
+        "shapeY": "startDelaySubtracted",
+        "sigmaY": 36,
+        "z": -150
+      },
+      "notes": "About 15 minutes. The Setup opens the Dice grid at s = 7 and sets the Flip and slide shapes to the timing error (stop delay + start delay, subtracted, both at the default 36 ms), with z off to the left. The first Task locks the Picture and the shapes and hides the σ triangle; flip-slide opens the Picture (its Condition needs Flip and slide) and z; quadrature locks the Picture where it is (Flip and slide) and opens the shapes and σ’s; why-sigma shows the σ triangle (show does not tick it, so the prompt asks for the tick). No seed in the Setup: each student samples their own draws, and the numeric keys on draws are State expressions.",
+      "tasks": [
+        {
+          "id": "dice-count",
+          "title": "Counting the ways",
+          "prompt": "Before timing a pendulum, start with two dice. The total X + Y of two dice is a sum of two random quantities, just like a timed period with two errors in it. Pick a sum s on the grid or the histogram: its anti-diagonal lights up, and the count of lit cells fills the bar for s. Each of the 36 cells is equally likely. Then press Draw 10 000 to roll the dice for real and compare the sampled bars with your counts.",
+          "lock": [
+            "picture",
+            "shapeX",
+            "sigmaX",
+            "shapeY",
+            "sigmaY",
+            "z"
+          ],
+          "hide": [
+            "triangle"
+          ],
+          "condition": "enc1:PQwPAkhQBkNJVxMNQwMAVklQAREPAEVJX1tVAl9HBEIuMjcCCgkJCEpVWRdDRwYVPxQDCUFGX1ZUQkJVThtSSwgWSUVTFhBNMmQ2UlFHXhMbKg",
+          "questions": [
+            {
+              "id": "ways7",
+              "kind": "numeric",
+              "prompt": "Ways to make 7 (of 36)",
+              "answer": "enc1:UA",
+              "tol": 0,
+              "points": 1
+            },
+            {
+              "id": "p7",
+              "kind": "numeric",
+              "prompt": "P(7), as a decimal",
+              "answer": "enc1:VlkcQAcWVVdFQ1daG1JTQlNERA",
+              "relTol": 0.01,
+              "points": 1
+            },
+            {
+              "id": "ways10",
+              "kind": "numeric",
+              "prompt": "Ways to make 10 (of 36)",
+              "answer": "enc1:VQ",
+              "tol": 0,
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Every lit cell is one way to get s. P(s) is the number of ways divided by 36, written as a decimal. The histogram needs at least 1000 sums drawn."
+          }
+        },
+        {
+          "id": "flip-slide",
+          "title": "Flip and slide",
+          "prompt": "Counting the ways to make s is convolution. For a smooth shape the count becomes an integral, h(z) = ∫ f(x) g(z − x) dx. Your hand timing of a pendulum has two reaction delays: you stop the watch late by the stop delay (f, X), and you started it late by the start delay, which is subtracted (g, Y). Switch the Picture to Flip and slide. Drag z along the histogram: g(z − x) is g flipped and slid to z, the strip below shows the product f(x)·g(z − x), and its area is plotted as h(z). Find the z where h(z) is largest.",
+          "show": [
+            "picture",
+            "z"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0McRAcRARcXUElMEVEeBBVIAklHFkwoIDcCHBJEUBQQSAJ9QQEEH1dbTmsIDARFExwBTgdMAgEcGV1fHkdTNSUmRRIKEktEWw8CUFIEBAdXW1wBRhEbCVBIXUJWVAoXHl5UPwQHRS1maAJKEEdZAwVIVlkIGUhTHBJMQQUXEwABBkcTKQ",
+          "questions": [
+            {
+              "id": "hzPeak",
+              "kind": "numeric",
+              "prompt": "h(z) at its largest (ms⁻¹)",
+              "answer": "enc1:HVVIDkFSQVtRHRtOUA",
+              "relTol": 0.03,
+              "points": 1
+            },
+            {
+              "id": "area",
+              "kind": "choice",
+              "prompt": "What does h(z) measure in this Picture?",
+              "choices": [
+                {
+                  "id": "height-f",
+                  "text": "The height of f at x = z"
+                },
+                {
+                  "id": "product",
+                  "text": "f(z) times g(z)"
+                },
+                {
+                  "id": "area",
+                  "text": "The area under the product f(x)·g(z − x)"
+                },
+                {
+                  "id": "overlap-width",
+                  "text": "The width of the overlap of f and g"
+                }
+              ],
+              "correct": "enc1:RBZfE1AC",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Watch the shaded area in the product strip as you drag: it grows as f and the flipped g overlap more. Stop where it is largest, and read h(z) under the handle."
+          }
+        },
+        {
+          "id": "quadrature",
+          "title": "Adding two errors",
+          "prompt": "The Picture stays on Flip and slide; now you choose the shapes. Set X and Y to two Error sources from your pendulum timing with similar σ’s (each with its own σ), and press Draw 10 000. The readouts set σ_X + σ_Y beside √(σ_X² + σ_Y²) and the σ of your sampled sums.",
+          "show": [
+            "shapeX",
+            "shapeY",
+            "sigmaX",
+            "sigmaY"
+          ],
+          "lock": [
+            "picture"
+          ],
+          "condition": "enc1:PQwPAkhQBkNJVwACVCsDVklQEQoAEEkfDBZVU1FfPltjNyZBRFUSC0QERRdBRTtDX1cEHVgFCQdHSFAWGhVSHyEcV0EKRxgMOmYhVFFEVRNcVV4eUFAGOVFZQwlcEQQYFlBIRx0ATxshHFdBCkcYDDpmIVRRRFUTXFVeHlBQBjlRWUMJXBEEGBZQSEcaHU0CCx5-UgEKFwI8aCkCQ0RRRQNVF1RCSAIRFi1DQA8BFAEEHgFHVFZSDhYWV1UHDApOYzkPXRxLEkUfB0hUCwICDwo6B04BRgYbCxYbEQcbThhHQ2BbURYRQTUhcBoSQ1hQFhJ0VB0CBhAGFA0fD15HBxETABEqEUwKHFtGDAhHFlQgMDcCChJDWQcHSC8TDEEEAgAAAF5GX1YWBh0VKhFMChxbRgwIRxZUIDA3AgoSQ1kHB0gvEwxBBAIAAABeRl9WERsfDAATZRkXFkkCDkkeAjIwM1RVEgoTFR9MBlR5QU1REBAZTAgWVl9QAAAdG0weERBUTlEYSVtjNyZBRFUSC0QERRdBRTpDX1cEHVgFCQdHSFAWGhVSHyEcV0EKNhBCNTYzQ0RVVBMbKlBaSgIXGAMQQ1YPFgQaAhdQSUwHVAoRHBkaCEcAWDE2cBoSQ1lWCxZhH19FAhNTWkEfRAMIFTQHEwFMCQxJBBtUVhZHXxFvdX4CRFFCVgMDYRdTRQ9DSVcVG0JEIAYXHQBFHRtVGQYcSAAEDQpTJGSdo9KwqUJGFl8TEUMPDgAQQQlDCxATDVIGCk4ARQcJWU9IFkUXVS0hIQBRQFFDElVQWkoCFxgDEENWDxYEGgIXUElMB1QKERwZGlELRwxjJTBPRlUSC19OFE8dAhcAARIEGGEFBxEJUEhHX0QAW1VJG08BRQhPMyFyU0VdQxECBUwBXwIePA",
+          "questions": [
+            {
+              "id": "sigmaMeasured",
+              "kind": "numeric",
+              "prompt": "σ of X + Y from your samples (ms)",
+              "answer": "enc1:HVVIDkFSQVtRBggLQAU2AQhQDw",
+              "relTol": 0.04,
+              "points": 1
+            },
+            {
+              "id": "rule",
+              "kind": "choice",
+              "prompt": "Which rule matches the σ of the sum?",
+              "choices": [
+                {
+                  "id": "linear",
+                  "text": "σ_X + σ_Y"
+                },
+                {
+                  "id": "quadrature",
+                  "text": "√(σ_X² + σ_Y²)"
+                },
+                {
+                  "id": "neither",
+                  "text": "Neither"
+                }
+              ],
+              "correct": "enc1:RAZYF1VSAhUGBwRO",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "enc1:RCdEFVoAFxYcVSQeXwsXVBYdBxcNEVNLEhFUUxZFqqOjxMtTEFFCVEYWTxlEVEMVGxBBH0wJAFhFAQcGBlRBGEUNU0VTFhFBMzByQV5UEEISGF1WVUUPAAoGTUxZDAAaRTYABBlUEVtFSQsQUwQDVCQ2cllfRRBCAwMNAllFDkFbFEECSBNFBw0TAgBOEU0bERBeU1MRDUVhLDtTRF9XQwcaBFgRYwwRClUVBEhEFhUIAh4AClTv6EUWXQArRU4AGGQ0Ul9dEEUOEg0EVEEHDgYBEkIP"
+          }
+        },
+        {
+          "id": "why-sigma",
+          "title": "Why σ",
+          "prompt": "Tick “Show σ triangle”: the legs are σ_X and σ_Y, the hypotenuse is √(σ_X² + σ_Y²), and your sampled σ lies along it. Try a few other pairs, including lumpy or skewed abstract shapes, and watch the sampled σ stay on the hypotenuse.",
+          "show": [
+            "triangle"
+          ],
+          "questions": [
+            {
+              "id": "whySigma",
+              "kind": "text",
+              "prompt": "Why σ? Uncertainties in a timed period add in quadrature whatever the shapes of the errors. Explain why it is σ (through σ²) that adds this way, and what that means for combining the start delay, the stop delay and the stopwatch resolution.",
+              "points": 1
+            }
+          ],
+          "points": 0
+        }
+      ]
+    },
+    {
+      "id": "clt",
+      "title": "Part 2: The CLT, or Why Gaussian",
+      "mode": "clt",
+      "setup": {
+        "parent": "die",
+        "n": 1,
+        "quantity": "sum"
+      },
+      "notes": "About 15 minutes. The Setup starts on one die, n = 1, the sum. The first Task hides the √n rule and the z choice (both give σ/√n away) and locks the parent on the die; delay-skew opens the parent (its Condition needs a reaction delay); mean-width locks it there; z-closing shows the √n rule, the z choice and the parent (show does not tick the √n rule or select z, so the prompt asks for both). The width keys are σ/√n from the parent’s exact σ in State, with a 5% tolerance for 10 000 means (about 0.8% standard error at the delay’s kurtosis). The z key is the exact σ of z (1), 5% for 10 000 samples.",
+      "tasks": [
+        {
+          "id": "dice-bell",
+          "title": "Adding dice",
+          "prompt": "One die is flat. Raise n, the number of dice added together, through 2, 3 and on, pressing Draw 10 000 at each (a new n starts an empty histogram). The exact distribution of the sum and the Gaussian with the same μ and σ are drawn over your samples, and the row of small plots keeps each n you have set.",
+          "lock": [
+            "parent"
+          ],
+          "hide": [
+            "sqrtN",
+            "zChoice"
+          ],
+          "condition": "enc1:PQwPAkhQBkNJVxMNQwMAVklQAREPAEVJX1tVAl9HBEIuMjcCCgIcExIWXxFUVC8AERANThdGC1QKFFJWThtSSwgWSUVRGElbYzArUFUSChMUFkMRVAJPQwABABhIRl9WFhMfFQIRU0lJW1pCHBMAAnt9axkcEkRQFBBIAn1BAQQfV1tOHFRVREUdAEUDG1IORQpOTQBFAVIgMzwCTW0",
+          "questions": [
+            {
+              "id": "shape2",
+              "kind": "choice",
+              "prompt": "What shape is the sum of two dice?",
+              "choices": [
+                {
+                  "id": "flat",
+                  "text": "Flat"
+                },
+                {
+                  "id": "triangle",
+                  "text": "A triangle"
+                },
+                {
+                  "id": "bell",
+                  "text": "Already a Gaussian bell"
+                }
+              ],
+              "correct": "enc1:RANfH1BOBA0WVw",
+              "points": 1
+            }
+          ],
+          "points": 1
+        },
+        {
+          "id": "delay-skew",
+          "title": "A skewed error",
+          "prompt": "A reaction delay is nothing like a die: it is skewed, with a long tail of late presses. Set the parent to the start delay or the stop delay and raise n from 1 to 10 and beyond, drawing at each n. Watch how the skew of the sum fades.",
+          "show": [
+            "parent"
+          ],
+          "condition": "enc1:PQwPAkhQBkNJVwACVCsDVklQEQoAEEkfDBZVU1FfPltjNyZBRFUSC0QHTARUThdDX1cEHVgFCQdHSFAWGhVSHyEcV0EKRxgMOmYhVFFEVRNcVV0XQ0UNFVFZQwlcEQQYFlBIRx0ATxshHFdBCkcYfTxoKQJESUBURE0PBFBOBARRWUMfWQUREUdIUAtMWAIKBxZNRVFfXAxjMDNSV1VEfQcVSBoTGkEPUxoHTBxURRsXUh8KHBECFkkCGVQKFQACe2YgQV5XVRNKVV4CUFQGQ0lXEg1AFAkRFlBeRw8WTx0AWwEZSlxJAjUlIEdVRHxQBBJBVAsCUlFDRUEDX0QIGxcXUhYbGVNLAQtaVx1HGH0",
+          "questions": [
+            {
+              "id": "skew",
+              "kind": "choice",
+              "prompt": "Compared with the dice, how quickly does the sum of reaction delays become Gaussian?",
+              "choices": [
+                {
+                  "id": "faster",
+                  "text": "More quickly"
+                },
+                {
+                  "id": "same",
+                  "text": "Just as quickly"
+                },
+                {
+                  "id": "slower",
+                  "text": "More slowly: the skew needs a larger n to fade"
+                },
+                {
+                  "id": "never",
+                  "text": "It never does"
+                }
+              ],
+              "correct": "enc1:RARBGUZFEUM",
+              "points": 1
+            }
+          ],
+          "points": 1
+        },
+        {
+          "id": "mean-width",
+          "title": "The width of the mean",
+          "prompt": "In lab you time the pendulum n times and report the mean. Keep the reaction delay as the parent and switch the histogram to the Mean. Set n = 4, press Draw 10 000 and read the sampled σ of the mean; then do the same at n = 16. The width plot keeps a point for each n.",
+          "lock": [
+            "parent"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0MdWAULAAwGC0dCVkUaEBhXU1FfR00kJTwCHBJEUBQQSAJ9QQEEH1dbTlkMAFQoFxMLTAkMEEcNQlAWR18CMyU8R1USHBMVA0wCVAJZQwAUDBxBARZWSVATBwECRUlfQAIZSklHVCA2NUVEfFFTAxsPTBMRU0FDRVFMQhZFGQoAF0UDEUEFFllfUhISCwI8GQ",
+          "questions": [
+            {
+              "id": "width4",
+              "kind": "numeric",
+              "prompt": "σ of the mean of 4 delays (ms)",
+              "answer": "enc1:HVVIDkFSQVtRBggLQAU1FRcXHBFOWwAYFAtPCEdMR10",
+              "relTol": 0.05,
+              "points": 1
+            },
+            {
+              "id": "width16",
+              "kind": "numeric",
+              "prompt": "σ of the mean of 16 delays (ms)",
+              "answer": "enc1:HVVIDkFSQVtRBggLQAU1FRcXHBFOWwAYFAtPCEJTTAI8",
+              "relTol": 0.05,
+              "points": 1
+            },
+            {
+              "id": "fall",
+              "kind": "choice",
+              "prompt": "With 4 times as many timings in the mean, its width is…",
+              "choices": [
+                {
+                  "id": "same",
+                  "text": "Unchanged"
+                },
+                {
+                  "id": "half",
+                  "text": "Half as wide"
+                },
+                {
+                  "id": "quarter",
+                  "text": "A quarter as wide"
+                },
+                {
+                  "id": "sixteenth",
+                  "text": "A sixteenth as wide"
+                }
+              ],
+              "correct": "enc1:RB9MGlcC",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Set n, press Draw 10 000, and copy the sampled σ readout while the Mean is shown; then change n and draw again (a new n empties the histogram)."
+          }
+        },
+        {
+          "id": "z-closing",
+          "title": "One Gaussian for every parent",
+          "prompt": "Tick “Show √n rule”: the width of the sum grows as √n·σ and the mean’s shrinks as σ/√n, which is quadrature applied n times. Divide that width out and every parent looks alike: z = (S − nμ)/(σ√n), the same number as (mean − μ)/(σ/√n). Select z, set n = 30 and press Draw 10 000, first for the die and then for a reaction delay.",
+          "show": [
+            "sqrtN",
+            "zChoice",
+            "parent"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0MdWAULAAwGC0dCVkUaEBhXU1FfR1pjaHBUUUJXVBI7TBRUTEFbUQ9DEQEfRwAcAhdHVFZSCgseXgJfRxZUIDA3AgoSXhNKVUwUXlYGQ0lEWEAPEAQGAhcGKQ8WRQdHQxlOUwoDAHN0ck9CEF1eFBIPCx1bQRUKBQROF0YXFQsVF0dCVlMfBA1eAklHFkEsND5FQxIcEwcVQgBUAllYSkxYQA8QBAYCFwYpDxZFB0dDGRFDRVUQcWQ9UhBdX0MDV0kEUFcNQw4o",
+          "questions": [
+            {
+              "id": "sigmaZ",
+              "kind": "numeric",
+              "prompt": "Sampled σ of z, for the parent shown",
+              "answer": "enc1:HVVIDkFSQVtRBggLQAUgDAQRBkcT",
+              "relTol": 0.05,
+              "points": 1
+            },
+            {
+              "id": "same",
+              "kind": "choice",
+              "prompt": "At n = 30, how do z for the die and z for the reaction delay compare?",
+              "choices": [
+                {
+                  "id": "different",
+                  "text": "They keep their parents’ different shapes"
+                },
+                {
+                  "id": "width",
+                  "text": "Same shape, different widths"
+                },
+                {
+                  "id": "same",
+                  "text": "Both land on the same standard Gaussian, N(0, 1)"
+                }
+              ],
+              "correct": "enc1:RARMG1QC",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "z appears in the Sum / Mean / z switch. n must be large, and the σ asked for is the sampled σ readout while z is shown."
+          }
+        },
+        {
+          "id": "why-gaussian",
+          "title": "Why Gaussian",
+          "prompt": "Answer in a few sentences.",
+          "questions": [
+            {
+              "id": "whyGaussian",
+              "kind": "text",
+              "prompt": "Why Gaussian? A timed period’s error is the sum of several skewed and flat errors, yet we treat it as Gaussian with only a σ. Explain why, using what you saw as n grew.",
+              "points": 1
+            }
+          ],
+          "points": 0
+        }
+      ]
+    }
+  ]
+}
