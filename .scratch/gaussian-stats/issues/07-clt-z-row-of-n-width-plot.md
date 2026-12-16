@@ -25,3 +25,5 @@ Spec: [spec.md](../spec.md). The look and behaviour were settled in [01](01-mock
 - [x] Playwright tests: frames fill as n is visited, points persist across n, the rule toggles, and hiding the z Control removes the choice.
 
 ## Comments
+
+- 2026-12-15 (gs-review-fixes): code review. The exact σ readout (ticket 06) now sits behind the 'sqrtN' layer too: hidden while the rule is unticked or hidden, for the sum, the mean and z.

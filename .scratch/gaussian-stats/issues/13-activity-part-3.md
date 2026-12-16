@@ -25,3 +25,5 @@ Spec: [spec.md](../spec.md). The look and behaviour were settled in [01](01-mock
 ## Comments
 
 - Built on branch `gs-13-activity-part-3`. Part 3 has four Tasks (one-sample, repeat, two-sample, what-sigma-means), about 20 minutes; Parts 1 and 2 keep their 4 and 5 Tasks (about 15 minutes each), so the Activity is 13 Tasks for 50 minutes and nothing in them needed cutting. The decisions are numeric Questions ("1 to reject H₀, 0 not to") keyed on the State value `reject`, because a choice Question's key is a fixed choice and can't follow the student's result. The rejected fraction is keyed on α of the Cut ± 0.02 (3 binomial standard errors at 1000 repeats).
+
+- 2026-12-15 (gs-review-fixes): code review. The Repeat fraction is keyed on the published `rejectionFraction` with tol 0.002 (reading it to 2 figures), not on the Cut's α ± 0.02. The notes no longer name the offset, its size or the expected rejection rates. `repeatUnderH0` lost its unused `offset` parameter (an offset passed in is still ignored, and its test stays).
