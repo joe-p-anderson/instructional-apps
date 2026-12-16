@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CUTS, PENDULUM, gFromPeriods, nextSeed, oneSampleTest, rejects, timePeriods, twoTailedP, zTest } from '../../../tools/gaussian-stats/hypothesis-tests.js';
+import { CUTS, PENDULUM, gFromPeriods, nextSeed, oneSampleTest, rejects, timePeriods, twoSampleTest, twoTailedP, zTest } from '../../../tools/gaussian-stats/hypothesis-tests.js';
 import { SEED_MAX } from '../../../tools/gaussian-stats/engine.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
@@ -86,4 +86,56 @@ test('honest experiments: across 2000 seeds the z values have mean ≈ 0 and σ 
 test('New experiment advances the seed by one, wrapping after the largest seed', () => {
   assert.equal(nextSeed(41), 42);
   assert.equal(nextSeed(SEED_MAX), 1);
+});
+
+// ── The two-sample test (ticket 09) ──
+
+test('the two-sample z divides g_A − g_B by the quadrature √(σ_A² + σ_B²), not by either σ alone', () => {
+  const r = twoSampleTest({ seed: 42, nA: 5, nB: 5 });
+  // σ_g at n = 5 with σ_T = 5.108 ms: 2 × 9.80 × 2.284 ms / 2.007 s ≈ 0.0223 m/s² for each group,
+  // so the combined σ is √2 × 0.0223 ≈ 0.0316.
+  close(r.a.sigmaG, 0.0223, 3e-4, 'σ_A');
+  close(r.b.sigmaG, 0.0223, 3e-4, 'σ_B');
+  close(r.sigma, 0.0316, 4e-4, 'combined σ');
+  close(r.z * r.sigma, r.a.g - r.b.g, 1e-12, 'z × σ = g_A − g_B');
+  close(r.p, twoTailedP(r.z), 1e-12, 'p');
+});
+
+test('group A in the two-sample test is the same experiment as the one-sample test, and B has its own n', () => {
+  const one = oneSampleTest({ seed: 7, n: 6 });
+  const two = twoSampleTest({ seed: 7, nA: 6, nB: 11 });
+  assert.equal(two.a.g, one.g);
+  assert.equal(two.b.n, 11);
+  assert.equal(two.b.periods.length, 11);
+  assert.notEqual(two.b.periods[0], two.a.periods[0], 'B times its own pendulum, with its own errors');
+});
+
+test('a 1.5 cm offset on B shifts g_B by 9.80 × (1/1.015 − 1) ≈ −0.1448 m/s², keeping B\'s random errors and A unchanged', () => {
+  for (const seed of [1, 99, 123456]) {
+    const zero = twoSampleTest({ seed, nA: 5, nB: 5, offset: 0 });
+    const off = twoSampleTest({ seed, nA: 5, nB: 5, offset: 0.015 });
+    close(off.b.g - zero.b.g, -0.144828, 1e-3, `shift, seed ${seed}`);
+    assert.deepEqual(off.a, zero.a, 'A does not see the offset');
+    // Same errors: each period moves by the same amount, the change in the true period.
+    const dT = 2 * Math.PI * (Math.sqrt(1.015 / 9.8) - Math.sqrt(1 / 9.8));
+    off.b.periods.forEach((T, i) => close(T - zero.b.periods[i], dT, 1e-12, `period ${i}`));
+  }
+});
+
+test('with a 1.5 cm offset, 5 timings each and σ known, about 99% of seeds reject at 2σ, typically by about 4.6σ', () => {
+  const zs = [];
+  for (let seed = 1; seed <= 4000; seed += 1) zs.push(Math.abs(twoSampleTest({ seed, nA: 5, nB: 5, offset: 0.015 }).z));
+  const rejected = zs.filter((z) => rejects(z, 2)).length / zs.length;
+  assert.ok(rejected > 0.98 && rejected < 1, `rejected ${rejected}`);
+  const median = zs.sort((x, y) => x - y)[2000];
+  close(median, 4.6, 0.3, 'median |z|');
+});
+
+test('with no offset the two-sample z values are standard: mean ≈ 0, σ ≈ 1 across 2000 seeds', () => {
+  const zs = [];
+  for (let seed = 1; seed <= 2000; seed += 1) zs.push(twoSampleTest({ seed, nA: 4, nB: 9 }).z);
+  const mean = zs.reduce((a, b) => a + b, 0) / zs.length;
+  const sd = Math.sqrt(zs.reduce((a, b) => a + (b - mean) ** 2, 0) / (zs.length - 1));
+  close(mean, 0, 0.07, 'mean');
+  close(sd, 1, 0.05, 'σ');
 });
