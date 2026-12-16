@@ -198,3 +198,62 @@ test('the rejected count follows the Cut: fewer at 3σ than at 2σ, from the sam
   assert.equal(r5.count, 0);
   assert.equal(r2.fraction, r2.count / 1000);
 });
+
+// ── σ source: σ known, s from the sample, or Student's t (ticket 11) ──
+
+test('Student\'s t CDF matches tabled values: t₀.₉₇₅ is 12.706 at 1 d.o.f., 4.303 at 2, 2.776 at 4, 2.228 at 10', async () => {
+  const { studentCdf } = await import('../../../tools/gaussian-stats/hypothesis-tests.js');
+  // The table gives t to 3 decimals, so the CDF there is good to about 3 × 10⁻⁵.
+  close(studentCdf(12.706, 1), 0.975, 3e-5, 'df 1');
+  close(studentCdf(4.303, 2), 0.975, 3e-5, 'df 2');
+  close(studentCdf(2.776, 4), 0.975, 3e-5, 'df 4');
+  close(studentCdf(2.228, 10), 0.975, 3e-5, 'df 10');
+  close(studentCdf(3.169, 10), 0.995, 3e-5, 'df 10, 0.995');
+  close(studentCdf(1, 1), 0.75, 1e-9, 'Cauchy: atan');
+  close(studentCdf(-2, 2), 0.5 - 1 / Math.sqrt(6), 1e-9, 'df 2 closed form, negative t');
+  close(studentCdf(0, 7), 0.5, 1e-12, 'symmetric');
+  close(studentCdf(2, 1e6), 0.97725, 1e-5, 'many d.o.f.: the Gaussian');
+});
+
+test('at n = 3 in the one-sample test, a z test with the sample s rejects about 18% at 2σ; t, with 2 d.o.f. and the same α, comes back to 4.55%', async () => {
+  const { cutThreshold, degreesOfFreedom } = await import('../../../tools/gaussian-stats/hypothesis-tests.js');
+  const df = degreesOfFreedom({ testType: 'one-sample', nA: 3, nB: 10 });
+  assert.equal(df, 2);
+  assert.equal(cutThreshold({ cut: 2, sigmaSource: 's', df }), 2);
+  assert.equal(cutThreshold({ cut: 2, sigmaSource: 'known', df }), 2);
+  // With 2 d.o.f. the two-tailed p beyond t is exactly 1 − t/√(2 + t²), so the threshold can be checked by hand.
+  const t2 = cutThreshold({ cut: 2, sigmaSource: 't', df });
+  const alpha = CUTS[0].alpha;
+  close(1 - t2 / Math.sqrt(2 + t2 * t2), alpha, 1e-9, 'the t threshold keeps α');
+  assert.ok(t2 > 4.4 && t2 < 4.6, `t threshold ${t2}`);
+
+  const s = repeatUnderH0({ testType: 'one-sample', sigmaSource: 's', seed: 5, nA: 3, count: 20000 });
+  const fs = rejected(s, 2).fraction;
+  assert.ok(fs > 0.16 && fs < 0.21, `s rejects ${fs}`); // P(|t₂| > 2) = 0.184
+  const t = repeatUnderH0({ testType: 'one-sample', sigmaSource: 't', seed: 5, nA: 3, count: 20000 });
+  within(rejected(t, t2).fraction, 20000, 't, n = 3');
+  // s and t share the statistic; only the threshold (and so the p) differs.
+  assert.deepEqual(t, s);
+});
+
+test('two-sample t pools s over both groups, n_A + n_B − 2 d.o.f., and each group\'s error bar uses the pooled s', async () => {
+  const { degreesOfFreedom } = await import('../../../tools/gaussian-stats/hypothesis-tests.js');
+  assert.equal(degreesOfFreedom({ testType: 'two-sample', nA: 3, nB: 10 }), 11);
+  const r = twoSampleTest({ seed: 21, nA: 3, nB: 10, sigmaSource: 't' });
+  const variance = (xs) => { const m = xs.reduce((a, b) => a + b) / xs.length; return xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1); };
+  const pooled = Math.sqrt((2 * variance(r.a.periods) + 9 * variance(r.b.periods)) / 11);
+  close(r.a.sigmaMean, pooled / Math.sqrt(3), 1e-15, 'A uses the pooled s');
+  close(r.b.sigmaMean, pooled / Math.sqrt(10), 1e-15, 'B uses the pooled s');
+  close(r.sigma, Math.hypot(r.a.sigmaG, r.b.sigmaG), 1e-15, 'the two combine in quadrature');
+  assert.equal(r.df, 11);
+  // The p comes from t: larger than the Gaussian's for the same statistic.
+  assert.ok(r.p > twoTailedP(r.z), `${r.p} > ${twoTailedP(r.z)}`);
+});
+
+test('pooled t stays within bounds of α for n = 3 and 10, where z with s does not', async () => {
+  const { cutThreshold } = await import('../../../tools/gaussian-stats/hypothesis-tests.js');
+  const t = repeatUnderH0({ testType: 'two-sample', sigmaSource: 't', seed: 8, nA: 3, nB: 10, count: 20000 });
+  within(rejected(t, cutThreshold({ cut: 2, sigmaSource: 't', df: 11 })).fraction, 20000, 'pooled t, n = 3 and 10');
+  const fs = rejected(t, 2).fraction; // the same statistics read as z (s from the sample): P(|t₁₁| > 2) ≈ 0.071
+  assert.ok(fs > 0.06 && fs < 0.085, `s rejects ${fs}`);
+});
