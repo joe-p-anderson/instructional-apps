@@ -17,7 +17,8 @@ const files = readdirSync(TOOLS, { withFileTypes: true })
 test('every Activity on the site is stored as JSON', () => {
   const names = files.map((f) => `${f.tool}/${f.name}`);
   for (const name of ['oscilloscope/phase-period-amplitude', 'electrostatics/conductor-properties',
-    'fourier/fourier-series', 'phasors/phasors-impedance', 'spacetime/lab10']) {
+    'fourier/fourier-series', 'phasors/phasors-impedance', 'spacetime/lab10',
+    'gaussian-stats/why-sigma-why-gaussian']) {
     assert.ok(names.includes(name), name);
   }
 });

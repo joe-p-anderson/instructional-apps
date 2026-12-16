@@ -19,6 +19,7 @@ const ACTIVITIES = [
   '/tools/diodes/activities/diodes-load-line.html',
   '/tools/electrostatics/activities/conductor-properties.html',
   '/tools/fourier/activities/fourier-series.html',
+  '/tools/gaussian-stats/activities/why-sigma-why-gaussian.html',
   '/tools/oscilloscope/activities/phase-period-amplitude.html',
   '/tools/phasors/activities/phasors-impedance.html',
   '/tools/semiconductors/activities/energy-bands-and-doping.html',
