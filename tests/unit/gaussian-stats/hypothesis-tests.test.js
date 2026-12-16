@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CUTS, PENDULUM, gFromPeriods, nextSeed, oneSampleTest, rejects, timePeriods, twoSampleTest, twoTailedP, zTest } from '../../../tools/gaussian-stats/hypothesis-tests.js';
+import { CUTS, PENDULUM, REPEATS, gFromPeriods, nextSeed, oneSampleTest, rejected, rejects, repeatUnderH0, timePeriods, twoSampleTest, twoTailedP, zTest } from '../../../tools/gaussian-stats/hypothesis-tests.js';
 import { SEED_MAX } from '../../../tools/gaussian-stats/engine.js';
 
 const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b}`);
@@ -138,4 +138,63 @@ test('with no offset the two-sample z values are standard: mean ≈ 0, σ ≈ 1 
   const sd = Math.sqrt(zs.reduce((a, b) => a + (b - mean) ** 2, 0) / (zs.length - 1));
   close(mean, 0, 0.07, 'mean');
   close(sd, 1, 0.05, 'σ');
+});
+
+// ── Repeat ×1000 under H₀ (ticket 10) ──
+
+// 1000 repeats at α = 4.55 %: the binomial σ of the fraction is √(0.0455 × 0.9545 / 1000) ≈ 0.0066,
+// so 4σ bounds are 0.0191 … 0.0719.
+const ALPHA2 = 0.0455;
+const within = (fraction, count, msg) => {
+  const sd = Math.sqrt((ALPHA2 * (1 - ALPHA2)) / count);
+  assert.ok(Math.abs(fraction - ALPHA2) < 4 * sd, `${msg}: ${fraction} not within 4σ (${sd}) of ${ALPHA2}`);
+};
+
+test('Repeat runs 1000 experiments by default and the rejection fraction at 2σ is within binomial bounds of 4.55% for both test types', () => {
+  assert.equal(REPEATS, 1000);
+  for (const testType of ['one-sample', 'two-sample']) {
+    for (const seed of [1, 777, 99999]) {
+      const zs = repeatUnderH0({ testType, seed, nA: 5, nB: 5 });
+      assert.equal(zs.length, 1000);
+      const r = rejected(zs, 2);
+      assert.equal(r.count, zs.filter((z) => Math.abs(z) > 2).length);
+      within(r.fraction, 1000, `${testType}, seed ${seed}`);
+    }
+  }
+});
+
+test('many repeats pin the rejection fraction at 2σ close to 4.55%, with unequal groups too', () => {
+  const one = repeatUnderH0({ testType: 'one-sample', seed: 5, nA: 3, count: 20000 });
+  within(rejected(one, 2).fraction, 20000, 'one-sample, n = 3');
+  const two = repeatUnderH0({ testType: 'two-sample', seed: 5, nA: 3, nB: 10, count: 20000 });
+  within(rejected(two, 2).fraction, 20000, 'two-sample, n = 3 and 10');
+});
+
+test('the same seed gives the same repeats and the same fraction; another seed, another set', () => {
+  const a = repeatUnderH0({ testType: 'two-sample', seed: 42, nA: 5, nB: 7 });
+  assert.deepEqual(repeatUnderH0({ testType: 'two-sample', seed: 42, nA: 5, nB: 7 }), a);
+  assert.equal(rejected(a, 2).fraction, rejected(repeatUnderH0({ testType: 'two-sample', seed: 42, nA: 5, nB: 7 }), 2).fraction);
+  assert.notDeepEqual(repeatUnderH0({ testType: 'two-sample', seed: 43, nA: 5, nB: 7 }), a);
+});
+
+test('Repeat can run in chunks: from/count pieces join up to the whole run', () => {
+  const whole = repeatUnderH0({ testType: 'one-sample', seed: 9, nA: 4 });
+  const pieces = [0, 250, 500, 750].flatMap((from) => repeatUnderH0({ testType: 'one-sample', seed: 9, nA: 4, from, count: 250 }));
+  assert.deepEqual(pieces, whole);
+});
+
+test('an offset on B does not change the repeats: it is set aside, so H₀ holds', () => {
+  const zero = repeatUnderH0({ testType: 'two-sample', seed: 11, nA: 5, nB: 5 });
+  const off = repeatUnderH0({ testType: 'two-sample', seed: 11, nA: 5, nB: 5, offset: 0.015 });
+  assert.deepEqual(off, zero);
+  within(rejected(off, 2).fraction, 1000, 'with an offset');
+});
+
+test('the rejected count follows the Cut: fewer at 3σ than at 2σ, from the same values', () => {
+  const zs = repeatUnderH0({ testType: 'one-sample', seed: 3, nA: 5 });
+  const [r2, r3, r5] = [2, 3, 5].map((c) => rejected(zs, c));
+  assert.ok(r3.count < r2.count, `${r3.count} < ${r2.count}`);
+  assert.ok(r3.count <= 12, `3σ: ${r3.count}`); // α = 0.0027: about 3 of 1000
+  assert.equal(r5.count, 0);
+  assert.equal(r2.fraction, r2.count / 1000);
 });

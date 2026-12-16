@@ -122,3 +122,38 @@ export function twoSampleTest({ seed, nA, nB, offset = 0 }) {
   const sigma = Math.hypot(a.sigmaG, b.sigmaG);
   return { a, b, sigma, ...zTest(a.g, sigma, b.g) };
 }
+
+// ── Repeat under H₀ ──
+
+/** How many experiments Repeat runs. */
+export const REPEATS = 1000;
+
+/** Experiment i of a repeat run seeded `seed`: seeds run on from it, wrapping like nextSeed. */
+const repeatExperimentSeed = (seed, i) => 1 + ((Math.max(1, seed) - 1 + i) % SEED_MAX);
+
+/**
+ * The whole experiment repeated with H₀ true: repeatUnderH0({ testType, seed, nA, nB, offset,
+ * from = 0, count = REPEATS }) -> [z] for experiments from … from + count − 1 of the run seeded
+ * `seed` (so a run can be computed in chunks). testType is 'one-sample' or 'two-sample'; any
+ * offset is set aside (each repeat is honest), so it never changes the result.
+ */
+export function repeatUnderH0({ testType, seed, nA, nB, offset: _setAside = 0, from = 0, count = REPEATS }) {
+  const zs = [];
+  for (let i = from; i < from + count; i += 1) {
+    const s = repeatExperimentSeed(seed, i);
+    zs.push(testType === 'two-sample' ? twoSampleTest({ seed: s, nA, nB }).z : oneSampleTest({ seed: s, n: nA }).z);
+  }
+  return zs;
+}
+
+/** How many of the z values a Cut of `cut` σ rejects: { count, fraction }. */
+export function rejected(zs, cut) {
+  const count = zs.reduce((k, z) => k + (rejects(z, cut) ? 1 : 0), 0);
+  return { count, fraction: zs.length ? count / zs.length : NaN };
+}
+
+/** The seed of the first repeat run for an experiment seed: derived, so Repeat never replays the student's own experiments. */
+export const repeatSeed = (seed) => 1 + ((seed + 1013904223) % SEED_MAX);
+
+/** The seed of the repeat run after the one seeded `seed`: past its experiments, so each run is fresh. */
+export const nextRepeatSeed = (seed) => repeatExperimentSeed(seed, REPEATS);

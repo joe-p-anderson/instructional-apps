@@ -17,30 +17,43 @@
 //   nA, gA and sigmaA (g and σ_g, m/s²), nB, gB and sigmaB (group B's, computed in either test
 //   type), offset (cm), z ((g_A − 9.80)/σ_A, or (g_A − g_B)/√(σ_A² + σ_B²)), p (two-tailed),
 //   reject (the decision: 1 to reject H₀, 0 not to; a number, so State expressions can key it),
-//   seed. Single values only: the timings are regenerated from the seed, not a Log.
+//   seed, repeats (how many repeats Repeat ×1000 has run: 1000, or 0 before a run or once
+//   cleared), rejectionFraction (the fraction of them the Cut rejects, null with no repeats; the
+//   Cut recounts it). Single values only: the timings are regenerated from the seed, not a Log.
 // Controls: select 'testType' ("Test type": "Against 9.80 m/s²" / "Against group B"); slider
 //   'nA' ("Timings n"); slider 'nB' ("Timings n (group B)") and slider 'offset' ("Length
 //   offset of B’s pendulum", cm), both shown only in the two-sample test; select 'cut' ("Cut",
 //   each option with its α); button 'newExperiment' ("New experiment": the seed moves on by one,
 //   so every experiment can be reproduced from its seed; B's timings come from a seed derived
-//   from it, and keep their random errors when the offset changes).
+//   from it, and keep their random errors when the offset changes); button 'repeat' ("Repeat
+//   ×1000": runs the experiment 1000 times with H₀ true, any offset set aside, from a seeded
+//   stream of its own, in chunks so the page stays responsive; each press runs a fresh set.
+//   Changing the test type or either n clears the repeats; the Cut recounts them; a new
+//   experiment or the offset leaves them).
 // Displays: 'timings' (the timed periods as dots, with T̄ ± σ_T̄, one band per group), 'g' (g ±
 //   σ_g on a number line with 9.80, or with B's g ± σ_B, and a ruler marked in the test's σ
-//   between them) and 'gaussian' (the standard Gaussian with z, both tails shaded and the Cut).
+//   between them), 'gaussian' (the standard Gaussian with z, both tails shaded and the Cut) and
+//   'repeats' (the 1000 z values over φ(z) on the same z axis, rejected ones coloured, values
+//   off the axis counted at its ends; while the offset Control shows a non-zero offset it notes
+//   "B’s offset set aside", and with that Control hidden it says nothing). On a narrow frame
+//   'gaussian' and 'repeats' are tabs ("Your test" / "1000 repeats"); Repeat brings its tab forward.
 //   Below them, the readouts (DOM text, not a Display): the disagreement in σ with p beside it,
-//   the decision, g and T̄ (g_A, g_B and √(σ_A² + σ_B²) for two samples), and the formula.
-// serialize() is { testType, nA, nB, offset, cut, seed }; restore() validates each and redraws
-// once.
+//   the decision, the repeats' rejected count ("51 of 1000 rejected at 2σ (5.1%)"), g and T̄ (g_A, g_B and √(σ_A² + σ_B²) for two samples), and the formula.
+// serialize() is { testType, nA, nB, offset, cut, seed, repeatSeed, repeats }: the repeats are
+// not stored but rerun from repeatSeed (the seed of the last run). restore() validates each and
+// redraws once.
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter } from '../../../framework/v1/tool.js';
 import { button, h, metric, section, select, slider } from '../../../framework/v1/ui-kit.js';
 import { fixed, sig } from '../../../framework/v1/format.js';
 import { SEED_MAX, newSeed } from '../engine.js';
-import { CUTS, PENDULUM, nextSeed, oneSampleTest, rejects, twoSampleTest } from '../hypothesis-tests.js';
+import { CUTS, PENDULUM, REPEATS, nextRepeatSeed, nextSeed, oneSampleTest, rejected, rejects, repeatSeed, repeatUnderH0,
+  twoSampleTest } from '../hypothesis-tests.js';
 import { timingDots } from '../timing-dots.js';
 import { gLine } from '../g-line.js';
-import { gaussianTails } from '../gaussian-tails.js';
+import { gaussianTails, zReach } from '../gaussian-tails.js';
+import { zHistogram } from '../z-histogram.js';
 import { toolStyles } from '../styles.js';
 
 export const id = 'tests';
@@ -69,7 +82,10 @@ const STATE_INFO = {
   p: { label: 'p (two-tailed)', unit: '' },
   reject: { label: 'Decision: reject H₀ (1) or not (0)', unit: '' },
   seed: { label: 'Experiment seed', unit: '' },
+  repeats: { label: 'Repeats run with H₀ true (0 before Repeat)', unit: '' },
+  rejectionFraction: { label: 'Fraction of the repeats rejected at the Cut', unit: '' },
 };
+const CHUNK = 100; // repeats per task, so the page stays responsive while Repeat runs
 
 const isSeed = (v) => Number.isInteger(v) && v >= 0 && v <= SEED_MAX;
 const isN = (v) => Number.isInteger(v) && v >= N_MIN && v <= N_MAX;
@@ -95,6 +111,12 @@ export function mount(container, setup = {}) {
   let cut = isCut(Number(start.cut)) ? Number(start.cut) : DEFAULTS.cut;
   let seed = isSeed(start.seed) ? start.seed : newSeed();
   let result = null; // the current test: { z, p, a, b, sigma (the test's σ) }
+  // Repeat: runSeed is the seed of the last run (or, before any, derived from the experiment's),
+  // zs its z values (null when cleared), running the token of a run in progress.
+  let runSeed = repeatSeed(seed);
+  let zs = null;
+  let running = null;
+  let tab = 'gaussian'; // which Display a narrow frame shows: 'gaussian' (the test) or 'repeats'
 
   const run = () => {
     const two = twoSampleTest({ seed, nA, nB, offset: offset / 100 });
@@ -122,31 +144,48 @@ export function mount(container, setup = {}) {
     p: result.p,
     reject: rejects(result.z, cut) ? 1 : 0,
     seed,
+    repeats: zs ? zs.length : 0,
+    rejectionFraction: zs ? rejected(zs, cut).fraction : null,
   });
 
   // ── Controls ──
   const nSlider = slider({ id: 'nA', name: 'Timings n', label: 'Timings <i>n</i>', min: N_MIN, max: N_MAX, step: 1,
-    decimals: 0, value: nA, reset: DEFAULTS.nA, onChange: (v) => { nA = Math.round(v); update(); } });
+    decimals: 0, value: nA, reset: DEFAULTS.nA, onChange: (v) => { const next = Math.round(v); if (next !== nA) clearRepeats(); nA = next; if (!quiet) update(); } });
   const cutCtl = select({ id: 'cut', name: 'Cut', value: cut,
     options: CUTS.map((c) => ({ value: c.value, label: `${c.label} (α = ${alphaText(c.alpha)})` })),
     onChange: (v) => { cut = v; update(); } });
   const newBtn = button({ id: 'newExperiment', name: 'New experiment', onClick: () => { seed = nextSeed(seed); update(); } });
   const typeCtl = select({ id: 'testType', name: 'Test type', value: testType,
     options: [{ value: 'one-sample', label: `Against ${fixed(PENDULUM.gAccepted, 2)} m/s²` }, { value: 'two-sample', label: 'Against group B' }],
-    onChange: (v) => { testType = v; update(); } });
+    onChange: (v) => { if (v !== testType) clearRepeats(); testType = v; update(); } });
   const nBSlider = slider({ id: 'nB', name: 'Timings n (group B)', label: 'Timings <i>n</i> (group B)', min: N_MIN, max: N_MAX, step: 1,
-    decimals: 0, value: nB, reset: DEFAULTS.nB, onChange: (v) => { nB = Math.round(v); if (!quiet) update(); } });
+    decimals: 0, value: nB, reset: DEFAULTS.nB, onChange: (v) => { const next = Math.round(v); if (next !== nB) clearRepeats(); nB = next; if (!quiet) update(); } });
   const offsetSlider = slider({ id: 'offset', name: 'Length offset of B’s pendulum', label: 'Offset of B', unit: 'cm', min: 0, max: OFFSET_MAX,
     step: 0.1, decimals: 1, value: offset, reset: DEFAULTS.offset,
     onChange: (v) => { offset = Math.round(v * 10) / 10; if (!quiet) update(); } });
   // The offset's explanation lives inside its Control, so hiding the Control hides it too.
   offsetSlider.el.append(h('div', { class: 'fw-hint' }, `B’s pendulum is this much longer than B thinks; B still computes g with ${fixed(PENDULUM.length, 3)} m.`));
-  const controls = { testType: typeCtl, nA: nSlider, nB: nBSlider, offset: offsetSlider, cut: cutCtl, newExperiment: newBtn };
+  // The offset is one Control: hiding or showing it also redraws the repeats, whose note names it only while it shows.
+  const offsetCtl = {
+    ...offsetSlider,
+    hide() { offsetSlider.hide(); update(); },
+    show() { offsetSlider.show(); update(); },
+  };
+  const repeatBtn = button({ id: 'repeat', name: 'Repeat ×1000', onClick: () => startRepeat() });
+  const controls = { testType: typeCtl, nA: nSlider, nB: nBSlider, offset: offsetCtl, cut: cutCtl, newExperiment: newBtn, repeat: repeatBtn };
 
   // ── Displays ──
   const dots = timingDots();
   const line = gLine();
   const tails = gaussianTails();
+  const hist = zHistogram();
+  // On a narrow frame the test's Gaussian and the repeats are tabs (CSS shows the tab bar only there).
+  const tabButtons = [['gaussian', 'Your test'], ['repeats', '1000 repeats']].map(([value, label]) => {
+    const b = h('button', { type: 'button', role: 'tab', class: 'gs-tab', 'data-tab': value }, label);
+    b.addEventListener('click', () => showTab(value));
+    return b;
+  });
+  const tabBar = h('div', { class: 'gs-tests-tabs', role: 'tablist', 'aria-label': 'Test or repeats' }, ...tabButtons);
 
   const readout = (name, label, cls) => {
     const m = metric({ name, label });
@@ -156,6 +195,7 @@ export function mount(container, setup = {}) {
   const disagreement = h('span', { class: 'gs-disagreement', role: 'status', 'aria-label': 'Disagreement' });
   const pText = h('span', { class: 'gs-p', role: 'status', 'aria-label': 'p (two-tailed)' });
   const decision = h('span', { class: 'gs-decision', role: 'status', 'aria-label': 'Decision' });
+  const repeatsText = h('span', { class: 'gs-repeats', role: 'status', 'aria-label': 'Repeats' });
   const gReadout = readout('g', '<i>g</i>');
   const tReadout = readout('T̄', '<i>T̄</i>');
   const gAReadout = readout('g_A', '<i>g</i><sub>A</sub>');
@@ -163,11 +203,11 @@ export function mount(container, setup = {}) {
   const sigmaReadout = readout('√(σ_A² + σ_B²)', '√(σ<sub>A</sub>² + σ<sub>B</sub>²)');
   const formula = h('div', { class: 'gs-formula' });
   const readoutBox = h('div', { class: 'gs-test-readouts', role: 'group', 'aria-label': 'Test readouts' },
-    h('div', { class: 'gs-test-main' }, disagreement, pText, decision),
+    h('div', { class: 'gs-test-main' }, disagreement, pText, decision, repeatsText),
     h('div', { class: 'gs-test-values' }, gReadout.el, tReadout.el, gAReadout.el, gBReadout.el, sigmaReadout.el),
     formula);
 
-  const stage = h('div', { class: 'gs-tests-stage' }, dots.el, line.el, tails.el);
+  const stage = h('div', { class: 'gs-tests-stage' }, dots.el, line.el, tabBar, tails.el, hist.el);
   // Group B's Controls, shown only in the two-sample test. Hiding this box is separate from a
   // Task hiding a Control, so switching the test type never reveals a Control a Task hid.
   const experimentHint = h('div', { class: 'fw-hint' });
@@ -178,10 +218,46 @@ export function mount(container, setup = {}) {
   const root = h('div', { class: 'fw-tool gs-tool', 'data-tool': 'gaussian-stats', 'data-mode': id },
     toolStyles(),
     h('aside', { class: 'fw-controls' },
-      section('Test', typeCtl.el, testHint, cutCtl.el),
+      section('Test', typeCtl.el, testHint, cutCtl.el, repeatBtn.el),
       section('Experiment', experimentHint, nSlider.el, groupB, newBtn.el)),
     h('div', { class: 'fw-displays' }, stage, readoutBox));
   container.append(root);
+
+  function showTab(value) {
+    tab = value;
+    stage.dataset.tab = tab;
+    for (const b of tabButtons) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+  }
+  showTab(tab);
+
+  const syncRepeatBtn = () => { repeatBtn.el.disabled = Boolean(running) || repeatBtn.isLocked(); };
+  function clearRepeats() {
+    zs = null;
+    running = null;
+    syncRepeatBtn();
+  }
+  // Repeat ×1000: a fresh seeded run of honest experiments (any offset set aside), computed in
+  // chunks so the page stays responsive; a change that clears the repeats cancels it.
+  function startRepeat() {
+    if (running) return;
+    const token = {};
+    running = token;
+    const config = { testType, seed: nextRepeatSeed(runSeed), nA, nB };
+    const out = [];
+    syncRepeatBtn();
+    showTab('repeats');
+    const step = () => {
+      if (running !== token) return;
+      out.push(...repeatUnderH0({ ...config, from: out.length, count: Math.min(CHUNK, REPEATS - out.length) }));
+      if (out.length < REPEATS) { setTimeout(step, 0); return; }
+      running = null;
+      runSeed = config.seed;
+      zs = out;
+      syncRepeatBtn();
+      update();
+    };
+    setTimeout(step, 0);
+  }
 
   function update() {
     run();
@@ -196,6 +272,13 @@ export function mount(container, setup = {}) {
       ? { g: a.g, sigma: a.sigmaG, b: { g: b.g, sigma: b.sigmaG }, unit: result.sigma }
       : { g: a.g, sigma: a.sigmaG, reference, referenceLabel: `${fixed(reference, 2)} accepted`, unit: result.sigma });
     tails.render({ z: result.z, cut });
+    const offsetShown = two && offset > 0 && !offsetSlider.isHidden();
+    hist.render({ zs: zs ?? [], cut, reach: zReach(result.z), note: offsetShown ? ['B’s offset', 'set aside'] : null });
+    repeatsText.hidden = !zs;
+    if (zs) {
+      const r = rejected(zs, cut);
+      repeatsText.textContent = `${r.count} of ${zs.length} rejected at ${cut}σ (${fixed(100 * r.fraction, 1)}%)`;
+    }
     groupB.hidden = !two;
     experimentHint.textContent = two
       ? `Group A times ${PENDULUM.swings} swings of a ${fixed(PENDULUM.length, 3)} m pendulum, n times.`
@@ -231,20 +314,31 @@ export function mount(container, setup = {}) {
       { id: 'timings', label: 'Timings', snapshot: () => dots.snapshot(), toScreen: (T, row) => dots.toScreen(T, row) },
       { id: 'g', label: 'g on a number line', snapshot: () => line.snapshot(), toScreen: (g) => line.toScreen(g) },
       { id: 'gaussian', label: 'Standard Gaussian', snapshot: () => tails.snapshot(), toScreen: (z, y) => tails.toScreen(z, y) },
+      { id: 'repeats', label: '1000 repeats with H₀ true', snapshot: () => hist.snapshot(), toScreen: (z, y) => hist.toScreen(z, y) },
     ],
-    serialize: () => ({ testType, nA, nB, offset, cut, seed }),
+    serialize: () => ({ testType, nA, nB, offset, cut, seed, repeatSeed: runSeed, repeats: zs ? zs.length : 0 }),
     restore(saved = {}) {
       if (isSeed(saved.seed)) seed = saved.seed;
       if (isCut(saved.cut)) { cut = saved.cut; cutCtl.el.querySelector('select').value = String(cut); }
-      if (isType(saved.testType)) { testType = saved.testType; typeCtl.el.querySelector('select').value = testType; }
+      if (isType(saved.testType)) {
+        if (saved.testType !== testType) clearRepeats();
+        testType = saved.testType;
+        typeCtl.el.querySelector('select').value = testType;
+      }
       quiet = true;
       nBSlider.set(isN(saved.nB) ? saved.nB : nB);
       offsetSlider.set(isOffset(saved.offset) ? saved.offset : offset);
+      nSlider.set(isN(saved.nA) ? saved.nA : nA);
       quiet = false;
-      nSlider.set(isN(saved.nA) ? saved.nA : nA); // updates and reports once
+      if (isSeed(saved.repeatSeed) && saved.repeatSeed > 0) runSeed = saved.repeatSeed;
+      if (saved.repeats === REPEATS) { clearRepeats(); zs = repeatUnderH0({ testType, seed: runSeed, nA, nB }); }
+      else if (saved.repeats === 0) clearRepeats();
+      update(); // redraws and reports once
     },
-    resize() { dots.resize(); line.resize(); tails.resize(); },
+    resize() { dots.resize(); line.resize(); tails.resize(); hist.resize(); },
     destroy() {
+      running = null;
+      hist.destroy();
       dots.destroy();
       line.destroy();
       tails.destroy();

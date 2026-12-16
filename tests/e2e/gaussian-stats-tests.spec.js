@@ -33,7 +33,7 @@ test('the Tests Mode tab opens on a one-sample test of 5 timings at a 2σ Cut, w
   for (const key of Object.keys(st)) expect(info[key], key).toMatchObject({ label: expect.any(String), unit: expect.any(String) });
 
   const ids = await call(page, (i) => i.controls.ids());
-  expect(ids.sort()).toEqual(['cut', 'nA', 'nB', 'newExperiment', 'offset', 'testType']);
+  expect(ids.sort()).toEqual(['cut', 'nA', 'nB', 'newExperiment', 'offset', 'repeat', 'testType']);
 
   await expect(mode(page).locator('[data-display="timings"] [data-dot]')).toHaveCount(5);
   await expect(mode(page).locator('[data-display="g"] [data-mark="accepted"]')).toHaveCount(1);
@@ -104,6 +104,8 @@ for (const testType of ['one-sample', 'two-sample']) test(`at 1366×768 the ${te
   await page.setViewportSize({ width: 1366, height: 768 });
   await open(page);
   await call(page, (i, t) => i.restore({ testType: t, nA: 20, nB: 20 }), testType);
+  await mode(page).getByRole('button', { name: 'Repeat ×1000' }).click();
+  await expect.poll(async () => (await state(page)).repeats).toBe(1000);
   const small = await mode(page).locator('.fw-displays text, .fw-displays .fw-metric, .fw-displays .gs-formula').evaluateAll((els) =>
     els.filter((e) => e.getClientRects().length && parseFloat(getComputedStyle(e).fontSize) < 13).map((e) => e.textContent));
   expect(small).toEqual([]);
@@ -193,6 +195,9 @@ test('with the offset set by a Setup and its Control hidden, nothing on the page
 
   const root = page.locator('[data-mode="tests"]');
   await expect(root.locator('[data-display="g"] [data-mark="gB"]')).toHaveCount(1);
+  await root.getByRole('button', { name: 'Repeat ×1000' }).click();
+  await expect.poll(() => page.evaluate(() => window.hiddenOffset.state.snapshot().repeats)).toBe(1000);
+  await expect(root.locator('[data-display="repeats"] [data-bar]').first()).toBeAttached();
   const leak = /offset|longer|shorter|systematic|true length|mis-?measur|hidden|\bcm\b|1\.5|0\.015|1\.015/i;
   const visible = await root.innerText();
   expect(visible).not.toMatch(leak);
@@ -203,4 +208,178 @@ test('with the offset set by a Setup and its Control hidden, nothing on the page
   for (const a of attrs) expect(a).not.toMatch(leak);
   const svgText = await root.locator('svg text, svg title').allTextContents();
   for (const t of svgText) expect(t).not.toMatch(leak);
+});
+
+// ── Repeat ×1000 under H₀ (ticket 10) ──
+
+const repeatBtn = (page) => mode(page).getByRole('button', { name: 'Repeat ×1000' });
+const repeated = async (page) => { await expect.poll(async () => (await state(page)).repeats).toBe(1000); return state(page); };
+const barCounts = (page) => mode(page).locator('[data-display="repeats"] [data-bar]').evaluateAll((els) =>
+  els.map((e) => ({ lo: Number(e.dataset.lo), count: Number(e.dataset.count), rejected: e.dataset.rejected === '1' })));
+const offAxis = (page) => mode(page).locator('[data-display="repeats"] [data-off]').evaluateAll((els) =>
+  els.reduce((k, e) => k + Number(e.dataset.count), 0));
+
+test('Repeat ×1000 reports the rejected count and fraction, and the histogram holds all 1000 z values, rejected ones coloured', async ({ page }) => {
+  await open(page);
+  const before = await state(page);
+  expect(before).toMatchObject({ repeats: 0, rejectionFraction: null });
+  await expect(mode(page).locator('[data-display="repeats"] [data-bar]')).toHaveCount(0);
+
+  await repeatBtn(page).click();
+  const st = await repeated(page);
+  expect(st.rejectionFraction).toBeGreaterThan(0.015);
+  expect(st.rejectionFraction).toBeLessThan(0.08);
+  expect(st.seed).toBe(before.seed); // the student's own experiment is untouched
+  expect(st.z).toBe(before.z);
+
+  const status = mode(page).getByRole('status', { name: 'Repeats' });
+  const k = Math.round(st.rejectionFraction * 1000);
+  await expect(status).toHaveText(`${k} of 1000 rejected at 2σ (${(k / 10).toFixed(1)}%)`);
+
+  const bars = await barCounts(page);
+  const off = await offAxis(page);
+  expect(bars.reduce((s, b) => s + b.count, 0) + off).toBe(1000);
+  // Rejected bars are the ones beyond the Cut, and they (plus any off the axis) hold the rejected count.
+  for (const b of bars) expect(b.rejected, `bar at ${b.lo}`).toBe(b.lo >= 2 || b.lo < -2);
+  expect(bars.filter((b) => b.rejected).reduce((s, b) => s + b.count, 0) + off).toBe(k);
+  await expect(mode(page).locator('[data-display="repeats"] [data-curve]')).toHaveCount(1);
+});
+
+test('changing the Cut recounts the same 1000 values without a new run', async ({ page }) => {
+  await open(page);
+  await call(page, (i) => i.restore({ seed: 31 }));
+  await repeatBtn(page).click();
+  const at2 = await repeated(page);
+  const bars2 = (await barCounts(page)).map((b) => [b.lo, b.count]);
+  await mode(page).getByRole('combobox', { name: 'Cut' }).selectOption('3');
+  const at3 = await state(page);
+  expect(at3.repeats).toBe(1000);
+  expect(at3.rejectionFraction).toBeLessThan(at2.rejectionFraction);
+  expect((await barCounts(page)).map((b) => [b.lo, b.count])).toEqual(bars2);
+  await expect(mode(page).getByRole('status', { name: 'Repeats' })).toContainText('rejected at 3σ');
+  const bars3 = await barCounts(page);
+  for (const b of bars3) expect(b.rejected).toBe(b.lo >= 3 || b.lo < -3);
+});
+
+test('changing the test type or either n clears the repeats; a new experiment or the Cut does not', async ({ page }) => {
+  await open(page);
+  await repeatBtn(page).click();
+  await repeated(page);
+  await mode(page).getByRole('button', { name: 'New experiment' }).click();
+  expect((await state(page)).repeats).toBe(1000);
+
+  const nBox = mode(page).getByRole('spinbutton', { name: 'Timings n' });
+  await nBox.fill('7');
+  await nBox.press('Enter');
+  expect(await state(page)).toMatchObject({ repeats: 0, rejectionFraction: null });
+  await expect(mode(page).locator('[data-display="repeats"] [data-bar]')).toHaveCount(0);
+  await expect(mode(page).getByRole('status', { name: 'Repeats' })).toBeHidden();
+
+  await repeatBtn(page).click();
+  await repeated(page);
+  await mode(page).getByRole('combobox', { name: 'Test type' }).selectOption('two-sample');
+  expect((await state(page)).repeats).toBe(0);
+
+  await repeatBtn(page).click();
+  const two = await repeated(page);
+  expect(two.rejectionFraction).toBeLessThan(0.08);
+  const nB = mode(page).getByRole('spinbutton', { name: 'Timings n (group B)' });
+  await nB.fill('9');
+  await nB.press('Enter');
+  expect((await state(page)).repeats).toBe(0);
+});
+
+test('each Repeat runs a fresh, seeded set; a reload brings back the same one', async ({ page }) => {
+  await open(page);
+  await repeatBtn(page).click();
+  const first = (await repeated(page)).rejectionFraction;
+  const firstBars = await barCounts(page);
+  await repeatBtn(page).click();
+  await expect.poll(async () => JSON.stringify(await barCounts(page))).not.toBe(JSON.stringify(firstBars));
+  const before = await state(page);
+  expect(before.repeats).toBe(1000);
+  const bars = await barCounts(page);
+  await page.reload();
+  await page.waitForFunction(() => window.toolHost);
+  expect(await state(page)).toEqual(before);
+  await page.getByRole('tab', { name: 'Tests' }).click();
+  await expect.poll(() => barCounts(page)).toEqual(bars);
+  expect(typeof first).toBe('number');
+});
+
+test('the histogram shares the test\'s axis, and values off it are counted, not dropped', async ({ page }) => {
+  await open(page);
+  // At the 5σ Cut nothing is rejected; at a seed whose own z is large the shared axis widens.
+  await call(page, (i) => i.restore({ seed: 170 }));
+  await repeatBtn(page).click();
+  await repeated(page);
+  const axis = (sel) => mode(page).locator(`[data-display="${sel}"] svg`).getAttribute('data-reach');
+  expect(await axis('repeats')).toBe(await axis('gaussian'));
+  const bars = await barCounts(page);
+  const reach = Number(await axis('repeats'));
+  for (const b of bars) expect(Math.abs(b.lo)).toBeLessThan(reach);
+  const off = await offAxis(page);
+  expect(bars.reduce((s, b) => s + b.count, 0) + off).toBe(1000);
+});
+
+test('with the offset visible the repeats say it is set aside; with no offset they say nothing of it', async ({ page }) => {
+  await open(page);
+  await call(page, (i) => i.restore({ testType: 'two-sample', offset: 1.5 }));
+  await repeatBtn(page).click();
+  const st = await repeated(page);
+  expect(st.rejectionFraction).toBeLessThan(0.08); // H₀ true despite the offset
+  const text = () => mode(page).locator('[data-display="repeats"] svg text').allTextContents();
+  expect((await text()).join(' ')).toMatch(/offset set aside/i); // the note's two lines, joined;
+  await call(page, (i) => i.restore({ offset: 0 }));
+  expect((await text()).join(' ')).not.toMatch(/offset/i);
+});
+
+test('the page stays responsive while Repeat runs: it works in chunks, and the button can\'t start a second run meanwhile', async ({ page }) => {
+  await open(page);
+  const result = await call(page, async (i) => {
+    const btn = document.querySelector('[data-mode="tests"] [aria-label="Repeat ×1000"]');
+    let ticks = 0;
+    let done = false;
+    const tick = () => { if (!done) { ticks += 1; setTimeout(tick, 0); } };
+    setTimeout(tick, 0);
+    btn.click();
+    const busy = btn.disabled;
+    btn.click(); // ignored while running
+    while (i.state.snapshot().repeats !== 1000) await new Promise((r) => setTimeout(r, 0));
+    done = true;
+    return { ticks, busy, enabled: !btn.disabled };
+  });
+  expect(result.busy).toBe(true);
+  expect(result.enabled).toBe(true);
+  expect(result.ticks).toBeGreaterThan(1); // other tasks ran between the chunks
+});
+
+test('on a narrow frame the test and the repeats are tabs, and Repeat brings its tab forward', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 900 });
+  await open(page);
+  const tabs = mode(page).getByRole('tablist', { name: 'Test or repeats' });
+  await expect(tabs).toBeVisible();
+  const gaussian = mode(page).locator('[data-display="gaussian"]');
+  const repeats = mode(page).locator('[data-display="repeats"]');
+  await expect(gaussian).toBeVisible();
+  await expect(repeats).toBeHidden();
+  await repeatBtn(page).click();
+  await repeated(page);
+  await expect(repeats).toBeVisible();
+  await expect(gaussian).toBeHidden();
+  await expect(tabs.getByRole('tab', { name: '1000 repeats' })).toHaveAttribute('aria-selected', 'true');
+  await tabs.getByRole('tab', { name: 'Your test' }).click();
+  await expect(gaussian).toBeVisible();
+  await expect(repeats).toBeHidden();
+});
+
+test('on a wide frame the repeats sit beside the test, with no tabs', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await open(page);
+  await expect(mode(page).getByRole('tablist', { name: 'Test or repeats' })).toBeHidden();
+  const g = await mode(page).locator('[data-display="gaussian"]').boundingBox();
+  const r = await mode(page).locator('[data-display="repeats"]').boundingBox();
+  expect(r.x).toBeGreaterThan(g.x + g.width - 1);
+  expect(Math.abs(r.y - g.y)).toBeLessThan(2);
+  expect(Math.abs(r.height - g.height)).toBeLessThan(2);
 });
