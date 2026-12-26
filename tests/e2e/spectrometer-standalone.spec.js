@@ -461,3 +461,100 @@ test('Condenser: a reload and a share link restore the lens', async ({ page, bro
   expect(await state(theirs, 'condenser')).toEqual(before);
   await other.close();
 });
+
+const diameter = (page) => page.getByRole('slider', { name: 'Lens diameter (mm)' });
+const setDiameter = async (page, mm) => {
+  const box = page.getByRole('spinbutton', { name: 'Lens diameter (mm)' });
+  await box.fill(String(mm));
+  await box.press('Enter');
+};
+
+test('Condenser: the Lens width step has a diameter and a distance, no Check, and its rays start off', async ({ page }) => {
+  await openCondenser(page);
+  await page.getByRole('button', { name: 'Check' }).click();
+  await step(page, 'Lens width').click();
+  await expect(page.getByText('Find the narrowest lens that fills the collimator lens. Then move the lens and find it again.')).toBeVisible();
+  await expect(page.getByText('The flame moves by itself to keep the image sharp.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Check' })).toBeHidden();
+  await expect(page.getByRole('status', { name: 'Check' })).toBeHidden();
+  await expect(diameter(page)).toBeVisible();
+  await expect(lens(page)).toHaveCount(1);
+  await expect(condenserGrip(page)).toHaveCount(1);
+  expect(await state(page, 'condenser')).toMatchObject({ step: 'lensWidth', lensWidth: 'too narrow', image: 'sharp and covers the slit' });
+
+  // Both widths and both rulers are there to compare.
+  await setDiameter(page, 31);
+  expect(await state(page, 'condenser')).toMatchObject({ lensDiameter: 31, lensPosition: 220, lensWidth: 'just wide enough' });
+  expect(await drawn(page)).toEqual(expect.arrayContaining(['31\u202Fmm lens', '25\u202Fmm collimator lens', '200', '180']));
+  await diameter(page).press('ArrowRight');
+  await diameter(page).press('ArrowRight');
+  expect(await state(page, 'condenser')).toMatchObject({ lensDiameter: 33, lensWidth: 'wider than needed' });
+
+  const rays = page.getByRole('checkbox', { name: 'Show the rays' });
+  await expect(rays).not.toBeChecked();
+  expect(await drawn(page)).not.toContain('F');
+  await rays.check();
+  expect(await drawn(page)).toContain('F');
+  // The rays are kept for each step.
+  await step(page, 'Condenser').click();
+  await expect(rays).toBeChecked();
+  await rays.uncheck();
+  await step(page, 'Lens width').click();
+  await expect(rays).toBeChecked();
+});
+
+test('Condenser: dragging the lens in the Lens width step moves the flame too, and leaves the Condenser step’s lens alone', async ({ page }) => {
+  await openCondenser(page);
+  await step(page, 'Lens width').click();
+  const rail = page.getByRole('img', { name: /^The rail/ });
+  await expect(rail).toHaveAttribute('aria-label', /the flame 334 mm from the slit, the 15 mm lens 220 mm/);
+  const b = await condenserGrip(page).boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 - 600, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.up();
+  expect(await state(page, 'condenser')).toMatchObject({ lens: 110, lensPosition: 350, image: 'sharp and covers the slit' });
+  await expect(rail).toHaveAttribute('aria-label', /the flame 445 mm/);
+});
+
+test('Condenser: a Task’s unlock-all shows no Check in the Lens width step, and a Task can lock the distance and the step', async ({ page }) => {
+  await openCondenser(page);
+  await step(page, 'Lens width').click();
+  await page.evaluate(() => {
+    const { controls } = window.toolHost.instances[1];
+    for (const id of controls.ids()) { controls.get(id).show(); controls.get(id).unlock(); }
+    for (const id of ['step', 'lensPosition']) controls.get(id).lock();
+  });
+  await expect(page.getByRole('button', { name: 'Check' })).toBeHidden();
+  await expect(lens(page)).toBeDisabled();
+  await expect(diameter(page)).toBeEnabled();
+  await expect(step(page, 'Tube')).toBeDisabled();
+});
+
+test('Condenser: a reload and a share link restore the Lens width step, each step’s rays included', async ({ page, browser }) => {
+  await openCondenser(page);
+  await step(page, 'Condenser').click();
+  await page.getByRole('checkbox', { name: 'Show the rays' }).uncheck();
+  await step(page, 'Lens width').click();
+  await page.getByRole('checkbox', { name: 'Show the rays' }).check();
+  await setDiameter(page, 42);
+  await setLens(page, 300);
+  const url = await copyShareLink(page);
+  const before = await state(page, 'condenser');
+  expect(before).toMatchObject({ step: 'lensWidth', lensDiameter: 42, lensPosition: 300, lensWidth: 'just wide enough', collimatorLens: 'filled' });
+  const restored = async (p) => {
+    expect(await state(p, 'condenser')).toEqual(before);
+    await expect(p.getByRole('checkbox', { name: 'Show the rays' })).toBeChecked();
+    await step(p, 'Condenser').click();
+    await expect(p.getByRole('checkbox', { name: 'Show the rays' })).not.toBeChecked();
+  };
+  const other = await browser.newContext();
+  const theirs = await other.newPage();
+  await open(theirs, url);
+  await restored(theirs);
+  await other.close();
+  await page.reload();
+  await page.waitForFunction(() => window.toolHost);
+  await page.getByRole('banner').getByRole('tab', { name: 'Condenser' }).click();
+  await restored(page);
+});

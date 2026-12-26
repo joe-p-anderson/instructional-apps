@@ -36,6 +36,8 @@ export const DIMENSIONS = Object.freeze({
   condenserF: assumed(50, 'condenser focal length'),
   condenserWidth: assumed(25, 'condenser width'),
   condenserClosest: assumed(10, 'condenser’s closest distance to the slit or the flame'),
+  // The condensers of any width in the Lens width step
+  anyWidthF: assumed(75, 'condenser focal length'),
 });
 
 export const DIM = Object.freeze(Object.fromEntries(Object.entries(DIMENSIONS).map(([k, d]) => [k, d.mm])));

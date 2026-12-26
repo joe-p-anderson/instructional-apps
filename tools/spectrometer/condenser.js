@@ -37,9 +37,16 @@
 //       up. 1 is fully lit, the same in every setup: only size and sharpness are simulated
 //   tubeVerdict(setup), flameVerdict(setup), condenserVerdict(setup) -> { ok, text }   Check's answers:
 //       what is wrong, never a position
-//   CONDENSER_START { tube, flame, lens }   each part's distance when its step opens
+//   CONDENSER_START { tube, flame, lens, lensDiameter, lensPosition }   where each part is when its step opens
 //   condenserSetup(distance)   the Condenser step's setup: the given lens there, the flame fixed at
 //       CONDENSER_FLAME; CONDENSER_RANGE { min, max } is where the lens may go
+//   lensWidthSetup(diameter, position)   the Lens width step's setup: a lens that wide there, and the
+//       flame where its image is sharp on the slit; LENS_RANGE { diameter, position }, each { min, max }
+//   narrowestLens(position) -> { byWedge, byFill }   the narrowest whole-millimetre lens there: to reach
+//       the edges of the collimator's wedge, and to fill the collimator lens. They differ by up to 2 mm,
+//       as the wedge runs through the slit's middle only
+//   lensWidth(diameter, position) -> one of LENS_WIDTH (words; State's lensWidth). Either narrowest
+//       lens, or one between them, is just wide enough: neither picture misleads
 //   TUBE_RAIL   as much of the rail as the Tube step uses, enlarged
 
 import { DIM } from './dimensions.js';
@@ -124,7 +131,7 @@ export const sentWidth = (width, distance) => width / distance * DIM.collimatorF
 
 // ── The Tube and Flame steps ──
 
-export const CONDENSER_START = Object.freeze({ tube: 50, flame: 300, lens: 110 });
+export const CONDENSER_START = Object.freeze({ tube: 50, flame: 300, lens: 110, lensDiameter: 15, lensPosition: 220 });
 export const TUBE_RAIL = 75;
 const AS_CLOSE = 1; // mm: this near its limit, the flame is as close as it goes
 
@@ -177,6 +184,33 @@ export function condenserVerdict(setup) {
   return filled
     ? { ok: true, text: 'The image is sharp and covers the slit, and the collimator lens is filled: the condenser is wide enough for its distance.' }
     : { ok: false, text: 'The image is sharp and covers the slit, but the collimator lens isn’t filled.' };
+}
+
+// ── The Lens width step: a lens of any width, with the flame following it ──
+
+// From 120 mm out, the image is tall enough to cover the slit; to 350 mm, the flame stays on the rail.
+export const LENS_RANGE = Object.freeze({ diameter: Object.freeze({ min: 10, max: 50 }), position: Object.freeze({ min: 120, max: 350 }) });
+
+export function lensWidthSetup(diameter, position) {
+  const f = DIM.anyWidthF;
+  return { source: 'flame', distance: position + position * f / (position - f), lens: { f, width: diameter, distance: position } };
+}
+
+export function narrowestLens(position) {
+  let byFill = 1;
+  while (byFill <= LENS_RANGE.diameter.max && collimatorLens(lensWidthSetup(byFill, position)) !== COLLIMATOR_LENS.filled) byFill += 1;
+  return {
+    byWedge: Math.ceil(wedgeWidth(position) - 1e-9),
+    byFill: byFill <= LENS_RANGE.diameter.max ? byFill : Infinity,
+  };
+}
+
+export const LENS_WIDTH = Object.freeze({ narrow: 'too narrow', enough: 'just wide enough', wide: 'wider than needed' });
+
+export function lensWidth(diameter, position) {
+  const { byWedge, byFill } = narrowestLens(position);
+  if (diameter < Math.min(byWedge, byFill)) return LENS_WIDTH.narrow;
+  return diameter <= Math.max(byWedge, byFill) ? LENS_WIDTH.enough : LENS_WIDTH.wide;
 }
 
 // ── Rays traced forward, and the picture on the jaws ──
