@@ -3,7 +3,8 @@
 //
 //   dragPart({ slider, pxPerMm, step, toward }) -> { el, place({ x, y, w, h }) }
 //     slider    the part's kit slider Control (its get, set and isLocked)
-//     pxPerMm   pointer travel for 1 mm: geared, so the part moves less than the pointer
+//     pxPerMm   pointer travel for 1 mm: geared, so the part moves less than the pointer; or a
+//               function giving it, for a part that follows the pointer on a scale that can change
 //     step      the slider's step, mm
 //     toward    'left' | 'right' | 'up': the way the pointer goes to raise the value
 //     el        the grip; put it in the Display's positioned box, and place() it, in CSS px from
@@ -19,6 +20,7 @@ export function dragPart({ slider, pxPerMm, step, toward }) {
   const el = h('div', { class: 'sp-grip', 'aria-hidden': 'true', 'data-toward': toward });
   const along = ALONG[toward];
   const fixed = () => slider.isLocked() || slider.isHidden();
+  const travel = typeof pxPerMm === 'function' ? pxPerMm : () => pxPerMm;
   const onStep = (v) => Number((Math.round(v / step) * step).toFixed(6));
   let drag = null; // { x, y, v }: the pointer when last seen, and the value before rounding
 
@@ -45,7 +47,7 @@ export function dragPart({ slider, pxPerMm, step, toward }) {
   });
   el.addEventListener('pointermove', (e) => {
     if (!drag || fixed()) return;
-    drag.v += along(e.clientX - drag.x, e.clientY - drag.y) / pxPerMm;
+    drag.v += along(e.clientX - drag.x, e.clientY - drag.y) / travel();
     drag.x = e.clientX; drag.y = e.clientY;
     const v = onStep(drag.v);
     if (v === slider.get()) return;

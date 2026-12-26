@@ -56,3 +56,36 @@
   .sp-tool .sp-head .fw-button { grid-area: auto; }
   .sp-tool .sp-close-up { border-right: 0; border-bottom: 1px solid var(--fw-border); }
 }
+
+/* Condenser Mode (modes/condenser.js): the rail across the top, the view through the slit below it,
+   the notes under both. */
+.sp-tool .sp-condenser {
+  min-width: 0; min-height: 0; overflow: auto; display: grid; background: var(--fw-paper);
+  grid-template: "head" auto "rail" minmax(190px, 1.15fr) "through" minmax(170px, 1fr) "foot" auto / minmax(0, 1fr);
+}
+.sp-tool .sp-condenser .sp-head { grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; }
+.sp-tool .sp-condenser .sp-head .fw-button { grid-area: auto; justify-self: start; }
+.sp-tool .sp-steps { display: flex; margin: 0; }
+.sp-tool .sp-steps button {
+  flex: 1; margin-left: -1px; padding: 6px 12px; font: 15px var(--fw-font); white-space: nowrap; cursor: pointer;
+  border: 1px solid var(--fw-border-dk); background: var(--fw-surface); color: var(--fw-text);
+}
+.sp-tool .sp-steps button:first-child { margin-left: 0; border-radius: 4px 0 0 4px; }
+.sp-tool .sp-steps button:last-child { border-radius: 0 4px 4px 0; }
+.sp-tool .sp-steps button[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue-dk); color: #fff; }
+.sp-tool .sp-steps button:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: 2px; position: relative; z-index: 1; }
+.sp-tool .sp-steps button:disabled { cursor: default; }
+.sp-tool .sp-steps button:disabled:not([aria-pressed="true"]) { opacity: 0.5; }
+.sp-tool .sp-rail { grid-area: rail; }
+.sp-tool .sp-through { grid-area: through; }
+.sp-tool .sp-picture { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 4px; padding: 7px 12px; border-top: 1px solid var(--fw-border); }
+.sp-tool .sp-picture h3 { margin: 0; font-size: 15px; }
+/* The wedges' colours, as condenser-draw.js draws them. */
+.sp-tool .sp-swatch { display: inline-block; box-sizing: border-box; width: 18px; height: 12px; }
+.sp-tool .sp-collimatorWedge { background: rgba(234, 179, 8, .3); border: 1.5px dashed #A16207; }
+.sp-tool .sp-sentWedge { background: rgba(124, 58, 237, .25); border: 1.5px solid #6D28D9; }
+
+@container (max-width: 560px) {
+  .sp-tool .sp-condenser { grid-template: "head" auto "rail" 230px "through" 260px "foot" auto / minmax(0, 1fr); align-content: start; }
+  .sp-tool .sp-condenser .sp-head :is(.sp-steps, .sp-goal) { grid-column: 1 / -1; }
+}

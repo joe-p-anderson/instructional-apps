@@ -10,12 +10,14 @@
 // spectrometer.css (scoped to .sp-tool).
 //
 // The Modes: focus.js (Focus and align: one part of the instrument moved per step, starting with
-// the eyepiece), with its drawing in focus-draw.js.
+// the eyepiece), with its drawing in focus-draw.js; condenser.js (Condenser: a light source moved
+// until it fills the collimator lens), with its drawing in condenser-draw.js.
 
 import { defineTool, modesOf } from '../../framework/v1/tool.js';
 import * as focus from './modes/focus.js';
+import * as condenser from './modes/condenser.js';
 
-const MODES = [focus];
+const MODES = [focus, condenser];
 
 function mount(container, modeId = MODES[0].id, setup = {}) {
   const mode = MODES.find((m) => m.id === modeId);

@@ -151,3 +151,7 @@ _Avoid_: run (a Run is one student's work through an Activity), reading, exposur
 **Cross hairs** (Spectrometer):
 The real cross hairs in the telescope, seen through the eyepiece. Everything else in the eyepiece view is judged against them.
 _Avoid_: reticle, crosshair, fiducial
+
+**Collimator fill** (Spectrometer):
+The fraction of the collimator lens that is lit, seen from the slit, taken across its width and up its height separately. The lens counts as filled when both are at least 90%. The page shows it as a picture and in words, never as a percentage.
+_Avoid_: illumination, coverage, brightness
