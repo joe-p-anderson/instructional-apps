@@ -160,6 +160,10 @@ _Avoid_: ghost, echo, reflected image
 Focusing the telescope for parallel light by making the Reflection fall in the plane of the Cross hairs, where it is sharp and doesn't slide against them as the eye moves.
 _Avoid_: autocollimator, self-focusing
 
+**Squaring** (Spectrometer):
+Making the telescope's axis perpendicular to the prism table's axis, and the prism faces parallel to it, so that the Reflection lands on the Cross hairs at all three faces. One matched face is not enough: a tilted telescope and a tilted face can cancel.
+_Avoid_: leveling (the screws are leveling screws, but nothing is made horizontal), alignment, truing
+
 **Collimator fill** (Spectrometer):
 The fraction of the collimator lens that is lit, seen from the slit, taken across its width and up its height separately. The lens counts as filled when both, and the Slit cover, are at least 90%. The page shows it as a picture and in words, never as a percentage.
 _Avoid_: illumination, coverage, brightness

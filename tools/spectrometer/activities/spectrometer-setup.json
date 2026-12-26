@@ -11,7 +11,8 @@
       "title": "Part 1: Focus",
       "mode": "focus",
       "setup": {
-        "step": "eyepiece"
+        "step": "eyepiece",
+        "squaringStep": false
       },
       "notes": "The Setup names no seed, so each Run draws its own starts and keeps them. The last Task has a Condition on the telescope as well as on the collimator, because the Mode judges the slit through the telescope as the student left it.",
       "tasks": [

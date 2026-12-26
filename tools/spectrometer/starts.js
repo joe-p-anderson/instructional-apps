@@ -1,10 +1,11 @@
 // Spectrometer Tool, engine: where the parts stand at each start of the Focus and align Mode
 // (pure). Import it from ./engine.js.
 //
-//   drawStart(seed, n) -> { focus, at }, each { eyepiece, telescope, collimator }
+//   drawStart(seed, n) -> { focus, at, tilts }; focus and at are each { eyepiece, telescope, collimator }
 //       The nth start (from 1) of a seed, always the same one: `focus` is the hidden setting where
 //       each part would be in focus, and `at` where it stands, in mm on the part's scale (0 to its
 //       travel in DIM). The scales' settings differ from start to start, so a number can't be reused.
+//       `tilts` are the telescope's and the prism faces' (./squaring.js), never already square.
 //   SCALE_STEP   mm: the finest setting on every scale
 //
 // To add a part, draw its numbers after the others, so that saved seeds keep their starts.
@@ -12,6 +13,7 @@
 import { slitGap } from './collimator.js';
 import { DIM } from './dimensions.js';
 import { FOCUS } from './eyepiece.js';
+import { correctAt, evened, FACES, FIELD_RADIUS, gapAtHairs, reflectionOffset } from './squaring.js';
 import { imageFocus, seenImage } from './telescope.js';
 
 export const SCALE_STEP = 0.01;
@@ -23,6 +25,8 @@ const EYEPIECE_OUT = [2.8, 3.2]; // nearly pulled out, as the manual starts
 const TELESCOPE_OFF = [1.9, 3.5];
 const COLLIMATOR_OFF = [0.9, 2.3];
 const FOCUS_NEAR_MIDDLE = 0.5; // mm either way: the hidden settings of the ring and the slit
+const TILT_OFF = [10, 20]; // arcminutes: the telescope's tilt, and how far the table leans, some way round
+const CLEARLY_OFF = { first: 15, second: 12 }; // arcminutes: the Reflection at face 1, and at face 2 once face 1 is matched
 
 /** Numbers from 0 to 1 that follow from (seed, n) (mulberry32). */
 function randomFrom(seed, n) {
@@ -48,7 +52,7 @@ export function drawStart(seed, n) {
   focus.collimator = nearMiddle(DIM.collimatorTravel);
   const slitSide = random() < 0.5 ? -1 : 1;
   do at.collimator = onStep(focus.collimator + slitSide * between(COLLIMATOR_OFF)); while (!slitBlurred(focus, at));
-  return { focus, at };
+  return { focus, at, tilts: drawTilts(random, between) };
 }
 
 function slitBlurred(focus, at) {
@@ -57,4 +61,28 @@ function slitBlurred(focus, at) {
     const gap = slitGap(off('collimator'), delta);
     return imageFocus(gap) === FOCUS.blurred && [off('eyepiece'), 0].every((out) => !seenImage(out, gap).sharp);
   });
+}
+
+/**
+ * Drawn again until face 1 starts clearly off, face 2 is clearly off however face 1 is matched, and
+ * the Reflection stays in the field for three trips round the prism even when every correction is
+ * made at the table, or every one at the telescope.
+ */
+function drawTilts(random, between) {
+  for (;;) {
+    const telescope = (random() < 0.5 ? -1 : 1) * between(TILT_OFF), lean = between(TILT_OFF), way = between([0, 2 * Math.PI]);
+    const faces = FACES.map((face) => lean * Math.cos(way + (face - 1) * 2 * Math.PI / 3));
+    // To 0.1′: one step of a screw is twice that, so the Reflection can always be put on the Cross hairs
+    const tilts = { telescope: Number(telescope.toFixed(1)), faces: evened(faces, 1) };
+    if (Math.abs(reflectionOffset(tilts, 1)) > CLEARLY_OFF.first && [0, 0.5, 1].every((share) => staysInView(tilts, share))) return tilts;
+  }
+}
+function staysInView(tilts, share) {
+  const met = [];
+  for (let k = 0; k < 9; k += 1) {
+    const face = FACES[k % FACES.length];
+    met.push(Math.abs(reflectionOffset(tilts, face)));
+    tilts = correctAt(tilts, face, share);
+  }
+  return met[1] > CLEARLY_OFF.second && met.every((offset) => gapAtHairs(offset) < 0.9 * FIELD_RADIUS);
 }
