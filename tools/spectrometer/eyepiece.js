@@ -11,8 +11,7 @@
 //       the Cross hairs, mm; and whether they look sharp
 //   eyepieceFocus(out) -> one of FOCUS (words; State's eyepieceFocus)
 //   eyepieceVerdict(out) -> { ok, text }   Check's answer: never a position or a direction
-//   EYEPIECE_START { relaxed, eyepiece }   positions on the eyepiece's scale, 0 (pushed in) to
-//       DIM.eyepieceTravel: the hidden relaxed setting, and the start, nearly pulled out
+//   blurAt(misfocus) -> { misfocus, blur, sharp }   how something that far out of focus looks
 
 import { DIM } from './dimensions.js';
 
@@ -25,11 +24,10 @@ const PARALLEL = 0.25; // dioptres: as good as parallel, the smallest step in sp
 /** Looks sharp: this near to focus, in mm at the Cross hairs (settled in the mockup, ticket 01). */
 export const SHARP_WITHIN = 0.5;
 
-export const EYEPIECE_START = Object.freeze({ relaxed: 2.05, eyepiece: 5.05 });
-
 export const FOCUS = Object.freeze({
   blurred: 'blurred',
   straining: 'sharp, but the eye is straining',
+  parallax: 'sharp, but with parallax', // an image beside the Cross hairs (telescope.js)
   inFocus: 'in focus',
 });
 
@@ -39,10 +37,12 @@ export function eyepieceLight(out) {
   return { vergence, light: Math.abs(vergence) <= PARALLEL ? 'parallel' : vergence > 0 ? 'converging' : 'spreading' };
 }
 
+export const blurAt = (misfocus) =>
+  ({ misfocus, blur: PUPIL * misfocus / DIM.eyepieceF, sharp: misfocus <= SHARP_WITHIN });
+
 export function crossHairs(out) {
   const effort = Math.min(MAX_EFFORT, Math.max(0, -out));
-  const misfocus = Math.abs(out + effort);
-  return { effort, misfocus, blur: PUPIL * misfocus / DIM.eyepieceF, sharp: misfocus <= SHARP_WITHIN };
+  return { effort, ...blurAt(Math.abs(out + effort)) };
 }
 
 export function eyepieceFocus(out) {
@@ -79,4 +79,10 @@ export function rayToEye(from, slope, XF, XH, f = DRAWN_EYEPIECE.f) {
   const yH = yF + between * (XF - XH);
   const after = between - yH / f;
   return (X) => (X >= XF ? slope * (from - X) : X >= XH ? yF + between * (XF - X) : yH + after * (XH - X));
+}
+
+/** The line of sight from the axis at X = `from` to an eye at X = `eyeX`, `height` off the axis -> its height at any X. */
+export function lineOfSight(from, height, eyeX, XF, XH) {
+  const perSlope = rayToEye(from, 1, XF, XH)(eyeX);
+  return rayToEye(from, height / perSlope, XF, XH);
 }

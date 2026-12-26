@@ -1,11 +1,12 @@
 // Spectrometer Tool: a part of the instrument dragged in a Display, and its slider, as one Control
 // (DOM). The slider is the Control and the keyboard's way in; the grip is a box over the drawn part.
 //
-//   dragPart({ slider, pxPerMm, step, toward }) -> { el, place({ x, y, w, h }) }
+//   dragPart({ slider, pxPerMm, step, toward, onGrab }) -> { el, place({ x, y, w, h }) }
 //     slider    the part's kit slider Control (its get, set and isLocked)
 //     pxPerMm   pointer travel for 1 mm: geared, so the part moves less than the pointer
 //     step      the slider's step, mm
 //     toward    'left' | 'right' | 'up': the way the pointer goes to raise the value
+//     onGrab    optional, called as a drag begins, before the slider's value is read
 //     el        the grip; put it in the Display's positioned box, and place() it, in CSS px from
 //               that box, on each draw
 //   Pointing at, focusing or dragging either one marks both with data-hot (styled in
@@ -15,7 +16,7 @@ import { h } from '../../framework/v1/ui-kit.js';
 
 const ALONG = { left: (dx) => -dx, right: (dx) => dx, up: (dx, dy) => -dy };
 
-export function dragPart({ slider, pxPerMm, step, toward }) {
+export function dragPart({ slider, pxPerMm, step, toward, onGrab = () => {} }) {
   const el = h('div', { class: 'sp-grip', 'aria-hidden': 'true', 'data-toward': toward });
   const along = ALONG[toward];
   const fixed = () => slider.isLocked() || slider.isHidden();
@@ -40,6 +41,7 @@ export function dragPart({ slider, pxPerMm, step, toward }) {
     if (e.button !== 0 || fixed()) return;
     e.preventDefault();
     el.setPointerCapture(e.pointerId);
+    onGrab();
     drag = { x: e.clientX, y: e.clientY, v: slider.get() };
     mark();
   });

@@ -151,3 +151,11 @@ _Avoid_: run (a Run is one student's work through an Activity), reading, exposur
 **Cross hairs** (Spectrometer):
 The real cross hairs in the telescope, seen through the eyepiece. Everything else in the eyepiece view is judged against them.
 _Avoid_: reticle, crosshair, fiducial
+
+**Reflection** (Spectrometer):
+The image of the lit Cross hairs that comes back from a prism face, seen as a paler set beside them. (Not a Reading or a Measurement, which belong to other Tools.)
+_Avoid_: ghost, echo, reflected image
+
+**Auto-collimation** (Spectrometer):
+Focusing the telescope for parallel light by making the Reflection fall in the plane of the Cross hairs, where it is sharp and doesn't slide against them as the eye moves.
+_Avoid_: autocollimator, self-focusing

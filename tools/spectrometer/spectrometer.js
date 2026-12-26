@@ -9,8 +9,8 @@
 // instrument's dimensions behind it), draw.js (colours and the pen the Displays draw with),
 // spectrometer.css (scoped to .sp-tool).
 //
-// The Modes: focus.js (Focus and align: one part of the instrument moved per step, starting with
-// the eyepiece), with its drawing in focus-draw.js.
+// The Modes: focus.js (Focus and align: one part of the instrument moved per step, the
+// eyepiece and then the telescope), with its drawing in focus-draw.js.
 
 import { defineTool, modesOf } from '../../framework/v1/tool.js';
 import * as focus from './modes/focus.js';

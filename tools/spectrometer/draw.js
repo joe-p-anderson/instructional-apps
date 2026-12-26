@@ -22,7 +22,9 @@ const STYLE = {
   glass: 'rgba(120,170,200,.35)', card: '#E9DDBB',
   lampField: '#F5E7BD', rim: '#2A241B', hair: [12, 10, 8],
   lamp: '#FFD84D', lampRay: '#D9A400', hairRay: '#C06A10', // the lamp's light; light from the Cross hairs
+  returnRay: '#1B62AE', // the same light, back from the prism face
   eyeLens: '#A9CBE0', ring: 'rgba(74,69,61,.10)', ridge: 'rgba(74,69,61,.35)',
+  hotRing: 'rgba(194,65,12,.13)', hotRidge: 'rgba(194,65,12,.55)',
 };
 
 export const readColors = (root) => ({
