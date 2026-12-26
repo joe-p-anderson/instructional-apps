@@ -73,6 +73,7 @@
     grid-template: "head" auto "cutaway" 104px "legend" auto "close-up" 210px "view" 240px "eye" auto "foot" auto / minmax(0, 1fr);
     align-content: start;
   }
+  .sp-tool .sp-focus:has(> .sp-close-up[data-split]) { grid-template-rows: auto 104px auto 330px 240px auto auto; }
   .sp-tool .sp-goal, .sp-tool .sp-steps { grid-column: 1 / -1; }
   .sp-tool .sp-eye[data-off] { display: none; }
   .sp-tool .sp-close-up { border-right: 0; border-bottom: 1px solid var(--fw-border); }

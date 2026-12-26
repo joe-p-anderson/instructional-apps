@@ -15,6 +15,7 @@
 //   telescopeFocus(delta) -> the same for the Reflection (State's telescopeFocus)
 //   telescopeVerdict({ out, delta, card }) -> { ok, text }   Check's answer: never a position or a
 //       direction. card: whether the card blocks the light to the prism face
+//   HAIRS_BLURRED   the answer of every Check that judges an image, while the Cross hairs are blurred
 //
 // The direction of the slide is worked out from the optics. The manual's page 11 says otherwise, so
 // the page states no rule until it is checked on the real telescope (spec, "Engine: focus").
@@ -53,10 +54,10 @@ const VERDICTS = {
   [FOCUS.parallax]: { ok: false, text: 'The reflection is sharp, but it still slides when you move your eye.' },
   [FOCUS.inFocus]: { ok: true, text: 'The reflection is sharp and doesn’t slide. The telescope is set for parallel light.' },
 };
+export const HAIRS_BLURRED = Object.freeze({ ok: false,
+  text: 'The cross hairs are blurred, so there is nothing sharp to judge against. Set the eyepiece first.' });
 export function telescopeVerdict({ out, delta, card }) {
-  if (!crossHairs(out).sharp) {
-    return { ok: false, text: 'The cross hairs are blurred, so there is nothing sharp to judge against. Set the eyepiece first.' };
-  }
+  if (!crossHairs(out).sharp) return HAIRS_BLURRED;
   if (card) return { ok: false, text: 'The card is blocking the reflection.' };
   return VERDICTS[telescopeFocus(delta)];
 }
