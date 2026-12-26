@@ -356,9 +356,9 @@ The Task list is a draft for the instructor to edit in the Activity editor. The 
 
 1. **Focus, about 12 minutes**
    1. *Eyepiece.* Bring the Cross hairs into focus with a relaxed eye. Question: why start from pulled out?
-   2. *Telescope, rays shown.* Focus on the Reflection by sharpness, then remove the parallax. Question: the image moves with your eye; which is nearer to you, the image or the Cross hairs?
+   2. *Telescope, rays shown.* Focus on the Reflection by sharpness, then remove the parallax. Question: the image moves with your eye; which is nearer to you, the image or the Cross hairs? A Condition checks the eyepiece as well as the telescope.
    3. *Telescope, rays hidden.* Press New start and do it again. A Condition checks for a second start and a telescope in focus.
-   4. *Collimator.* Focus the slit with the draw tube only. A Condition checks the telescope and the collimator. Question: why not touch the telescope ring now?
+   4. *Collimator.* Focus the slit with the draw tube only. A Condition checks the eyepiece, the telescope and the collimator, and the earlier steps stay open so that a student can put them right. Question: why not touch the telescope ring now?
 2. **Squaring, about 8 minutes (added when built)**
    1. Match face 1. Predict what face 2 will show, then turn to it.
    2. Square the telescope. A Condition checks `square`. Question: why did one matched face not prove it?

@@ -162,6 +162,23 @@ test('the second telescope Task fails without a second start, and with the eyepi
   assert.equal(run.submit().passed, true);
 });
 
+test('no Task passes with blurred cross hairs, and going back to the eyepiece’s step puts that right', () => {
+  for (const taskId of ['telescope-rays', 'collimator']) {
+    const run = at(taskId);
+    DONE[taskId].act(run);
+    for (const [off, word] of [[2, 'blurred'], [-1.5, 'sharp, but the eye is straining']]) {
+      run.set('eyepiece', off);
+      const attempt = run.submit();
+      assert.equal(attempt.passed, false);
+      assert.equal(feedbackOf(attempt), `Eyepiece focus = ${word}; need in focus`);
+    }
+    for (const id of ['step', 'eyepiece', 'telescope']) assert.equal(run.tool.controls.get(id).isLocked, false, `${taskId}: ${id}`);
+    assert.match(taskOf(taskId).hint.text, /step 1/);
+    run.set('eyepiece');
+    assert.equal(run.submit().passed, true);
+  }
+});
+
 test('the collimator Task fails when the telescope is off, though the slit looks right through it', () => {
   const run = at('collimator');
   run.set('telescope', 0.3);
