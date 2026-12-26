@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { partOverflows } from './helpers/spectrometer-steps.js';
 import { readReport } from '../../framework/v1/report.js';
 
 // The Activity "Condenser" on the spectrometer Tool. Its judging is tested through the runner
@@ -52,5 +53,18 @@ test('the Condenser step, whose words are the longest, fits its Display with Che
   for (const size of [{ width: 1366, height: 768 }, { width: 1280, height: 800 }]) {
     await page.setViewportSize(size);
     await expect.poll(() => page.locator('.sp-condenser').evaluate((el) => el.scrollHeight - el.clientHeight), `${size.width}×${size.height}`).toBeLessThanOrEqual(0);
+  }
+});
+
+test('no step of any Part scrolls inside itself at 1366 × 768', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(PAGE);
+  await page.getByRole('textbox', { name: 'Your name' }).fill('Ada Lovelace');
+  await page.getByRole('button', { name: 'Start' }).click();
+  const steps = await partOverflows(page);
+  expect(steps).toHaveLength(4);
+  for (const { at, chosen, over } of steps) {
+    expect(chosen, at).toBe('true');
+    expect(over, at).toBeLessThanOrEqual(0);
   }
 });

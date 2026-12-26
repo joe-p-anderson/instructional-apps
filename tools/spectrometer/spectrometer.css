@@ -32,7 +32,7 @@
 .sp-tool .sp-box { height: 100%; min-height: 0; container-type: inline-size; display: grid; }
 .sp-tool .sp-focus {
   min-width: 0; min-height: 0; overflow: auto; display: grid; background: var(--fw-paper);
-  grid-template: "head head" auto "cutaway cutaway" 132px "legend legend" auto "close-up view" minmax(200px, 1fr) "close-up eye" auto "foot foot" auto / minmax(0, 1.55fr) minmax(0, 1fr);
+  grid-template: "head head" auto "cutaway cutaway" 132px "legend legend" auto "close-up view" minmax(190px, 1fr) "close-up eye" auto "foot foot" auto / minmax(0, 1.55fr) minmax(0, 1fr);
 }
 .sp-tool .sp-head {
   grid-area: head; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 14px; align-items: center;
@@ -71,7 +71,7 @@
 .sp-tool .sp-focus[data-step="squaring"] { grid-template: "head head" auto "squaring view" minmax(230px, 1fr) "foot foot" auto / minmax(0, 1.5fr) minmax(0, 1fr); }
 .sp-tool .sp-focus[data-step="squaring"] :is(.sp-steps, .sp-goal) { grid-column: 1 / -1; }
 .sp-tool .sp-focus[data-step="squaring"] .sp-steps { justify-self: start; }
-.sp-tool .sp-squaring { grid-area: squaring; border-right: 1px solid var(--fw-border); }
+.sp-tool .sp-squaring { grid-area: squaring; overflow: hidden; border-right: 1px solid var(--fw-border); }
 .sp-tool .sp-grip[data-part="face"] { cursor: pointer; }
 .sp-tool .sp-grip[data-off] { cursor: default; }
 
