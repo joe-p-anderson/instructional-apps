@@ -21,8 +21,8 @@
 //   of STEPS), eyepiece, telescope and collimator (mm on their scales, 0 to their travel in DIM),
 //   eye (mm sideways, + right; while it rocks, where it was last left), card (true: the student's
 //   card blocks the light, in the telescope step), start (which start this is, from 1), seed, and in
-//   words (the engine's FOCUS) eyepieceFocus, telescopeFocus and collimatorFocus. The last two don't
-//   depend on the eyepiece. The collimator's is what the student sees through the telescope as it is
+//   words (the engine's FOCUS) eyepieceFocus, telescopeFocus and collimatorFocus. The last two leave
+//   the eyepiece out; the view agrees with them whenever eyepieceFocus isn't 'blurred'. The collimator's is what the student sees through the telescope as it is
 //   set: a parallel beam needs the telescope in focus too. For squaring: face (1, 2 or 3, toward the
 //   telescope), telescopeTilt and tableTilt1 to 3 (arcminutes: the telescope's, and each face's),
 //   reflection (the engine's PLACE, where it lies at this face) and square (true: at every face).
@@ -421,8 +421,9 @@ export function mount(container, setup = {}) {
     const side = (v, small) => (Math.abs(v) < small ? null : v < 0 ? 'left' : 'right');
     const rocking = rocker.at() !== null;
     const where = rocking ? 'rocking from side to side' : side(eye, 0.05) ? `${fixed(Math.abs(eye), 1)}\u202Fmm to the ${side(eye, 0.05)}` : 'centred';
-    const slid = rocking ? (imageFocus(image.gap) === FOCUS.inFocus ? 'and stays still' : 'and slides from side to side')
-      : side(image.slide, 0.02) ? `to the ${side(image.slide, 0.02)} of the vertical cross hair` : 'in line with the vertical cross hair';
+    const still = imageFocus(image.gap) === FOCUS.inFocus; // no parallax, as State and Check say
+    const slid = rocking ? (still ? 'and stays still' : 'and slides from side to side')
+      : !still && side(image.slide, 0.02) ? `to the ${side(image.slide, 0.02)} of the vertical cross hair` : 'in line with the vertical cross hair';
     return `Eyepiece view, eye ${where}. ${hairs} The ${image.of} looks ${look(image)}, ${slid}.`;
   }
   function update() {

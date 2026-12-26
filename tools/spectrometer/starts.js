@@ -20,8 +20,8 @@ export const SCALE_STEP = 0.01;
 const onStep = (v) => Number((Math.round(v / SCALE_STEP) * SCALE_STEP).toFixed(2));
 
 const EYEPIECE_OUT = [2.8, 3.2]; // nearly pulled out, as the manual starts
-// An eyepiece too far out hides a Reflection that is too near by the same amount. The smallest error
-// is past that, so the Reflection is blurred both before and after the eyepiece is set.
+// An eyepiece too far out sharpens a Reflection that is too near by about as much (seenImage). The
+// smallest error is past that, so the Reflection is blurred both before and after the eyepiece is set.
 const TELESCOPE_OFF = [1.9, 3.5];
 const COLLIMATOR_OFF = [0.9, 2.3];
 const FOCUS_NEAR_MIDDLE = 0.5; // mm either way: the hidden settings of the ring and the slit

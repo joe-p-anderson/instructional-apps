@@ -167,6 +167,46 @@ test('with the telescope left off, the slit’s parallax can go and Check says t
   await expect(page.getByRole('status', { name: 'Check' })).toHaveText('');
 });
 
+test('with an eyepiece that just counts as set, the view’s words agree with State and Check in every step', async ({ page }) => {
+  await open(page);
+  const seen = await page.evaluate(async () => {
+    const { drawStart } = await import('/tools/spectrometer/engine.js');
+    const { default: tool } = await import('/tools/spectrometer/spectrometer.js');
+    const { focus } = drawStart(5, 1), box = document.createElement('div');
+    box.style.cssText = 'width: 1000px; height: 700px';
+    document.body.append(box);
+    const instance = tool.mount(box, 'focus', { seed: 5, eyepiece: focus.eyepiece + 0.45 });
+    const set = (id, value) => instance.controls.get(id).set(value);
+    const out = [];
+    for (const step of ['telescope', 'squaring', 'collimator']) {
+      const part = step === 'collimator' ? 'collimator' : 'telescope';
+      set('step', step);
+      set('telescope', focus.telescope);
+      for (const off of [-0.6, -0.4, -0.2, 0.05, 0.2, 0.3, 0.6]) {
+        set(part, Number((focus[part] + off).toFixed(2)));
+        if (step !== 'squaring') set('eye', 2);
+        set('check');
+        const state = instance.state.snapshot();
+        out.push({ at: `${step} ${off}`, step, eyepiece: state.eyepieceFocus, word: state[`${part}Focus`],
+          view: box.querySelector('.sp-view canvas').getAttribute('aria-label'), check: box.querySelector('.sp-answer').textContent });
+      }
+    }
+    instance.destroy();
+    box.remove();
+    return out;
+  });
+  expect(new Set(seen.map((s) => s.word)).size).toBe(3);
+  for (const s of seen) {
+    expect(s.eyepiece, s.at).toBe('in focus');
+    const blurred = s.word === 'blurred';
+    expect(/(reflection|slit) looks blurred|, and blurred/.test(s.view), `${s.at}: ${s.view}`).toBe(blurred && !/out of view/.test(s.view));
+    expect(/is blurred/.test(s.check), `${s.at}: ${s.check}`).toBe(blurred);
+    if (s.step === 'squaring') continue;
+    expect(/in line with/.test(s.view), `${s.at}: ${s.view}`).toBe(s.word === 'in focus');
+    expect(/doesn’t slide/.test(s.check), `${s.at}: ${s.check}`).toBe(s.word === 'in focus');
+  }
+});
+
 test('a Task’s locks hold in the part’s own step, and its unlocks free nothing outside it', async ({ page }) => {
   await open(page);
   const operable = (calls) => page.evaluate((list) => {
