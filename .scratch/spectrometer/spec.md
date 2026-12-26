@@ -281,7 +281,7 @@ Settled in [ticket 04](issues/04-mockup-squaring.md), whose Answer gives each ch
 
 - **All at the table:** *t* stays at 4′ for ever.
 - **Effect on a measured angle:** second order. With neighbouring faces tilted opposite ways, 10′ costs about 0.02′, and 1° about 0.6′.
-- **Starting tilts:** 10′ to 20′ for the telescope and as much for the table, drawn at random, never already square. Any start that could lose the Reflection from view is drawn again.
+- **Starting tilts:** 10′ to 20′ for the telescope and as much for the table, drawn at random, never already square. Any start that could lose the Reflection from view is drawn again. So is any start where face 1 can be matched, with one screw or with both, in a way that leaves face 2 nearly matched too.
 - **Square** means the telescope's own tilt and all three gaps are within tolerance, not only the current face. The tolerance is **2′**.
 
 ### Engine: divided circle (not included)

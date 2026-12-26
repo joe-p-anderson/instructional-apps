@@ -109,6 +109,14 @@ test('no start is square, each part is 10′ to 20′ off, and a matched first f
   }
 });
 
+test('however the match at face 1 is split between the two screws, face 2 is left clearly off', () => {
+  for (const tilts of starts) {
+    for (let share = 0; share <= 1; share += 0.05) {
+      assert.ok(Math.abs(reflectionOffset(correctAt(tilts, 1, share), 2)) > 11.5, `${JSON.stringify(tilts)}, ${share}`);
+    }
+  }
+});
+
 test('the Reflection stays in the field from every start, however it is corrected', () => {
   for (const start of starts) {
     for (const share of [0, 0.5, 1]) {

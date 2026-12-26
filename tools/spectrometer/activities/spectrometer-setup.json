@@ -4,7 +4,7 @@
   "title": "Spectrometer setup",
   "course": "PHY 4120",
   "tool": "spectrometer",
-  "notes": "Activity \"Spectrometer setup\" (PHY 4120), on the spectrometer Tool, Focus and align Mode. Done before the first spectrometer lab, about 12 minutes, with its own Report. The order is eyepiece, telescope, collimator, as at the bench.\n\nNOT TO BE ASSIGNED until the instructor has checked at the bench which way the image slides when the eye moves (.scratch/spectrometer/issues/08-setup-activity-focus-part.md). The Question \"which is nearer\" in the second Task, and its Hint, follow the optics the Tool computes. The instrument's manual is disputed on this point, so nothing here quotes its rule.\n\nA Task can lock Controls but not set them. So each prompt names the step to press, and the step buttons are locked only in the first Task, which opens in its step. New start is open only in the third Task: before it, a second start would count toward that Task with nothing refocused, and after it, a new start would undo the work. Check is hidden, because the Tasks do the checking. Conditions read the focus words, never a position. A wrong choice gets only \"Not quite\" from the runner, so Tasks with a choice show their Hint after one miss. Choice keys and Conditions are encoded (encodeKey() in framework/v1/runner/keys.js); tests/unit/spectrometer/setup-activity.test.js checks them against the engine. Points: 1 per Condition and 1 per choice Question.",
+  "notes": "Activity \"Spectrometer setup\" (PHY 4120), on the spectrometer Tool, Focus and align Mode. Done before the first spectrometer lab, about 20 minutes (12 for Focus, 8 for Squaring), with its own Report. Focus leaves out the squaring step, which at the bench comes between the telescope and the collimator; Part 2 says so.\n\nNOT TO BE ASSIGNED until the instructor has checked at the bench which way the image slides when the eye moves (.scratch/spectrometer/issues/08-setup-activity-focus-part.md). The Question \"which is nearer\" in the second Task, and its Hint, follow the optics the Tool computes. The instrument's manual is disputed on this point, so nothing here quotes its rule.\n\nA Task can lock Controls but not set them. So each prompt names the step to press, and the step buttons are locked only in the first Task, which opens in its step. In Part 1, New start is open only in the third Task: before it, a second start would count toward that Task with nothing refocused, and after it, a new start would undo the work. There, Check is hidden, because the Tasks do the checking. Conditions read the focus words, never a position. A wrong choice gets only \"Not quite\" from the runner, so Tasks with a choice show their Hint after one miss. Choice keys and Conditions are encoded (encodeKey() in framework/v1/runner/keys.js); tests/unit/spectrometer/setup-activity.test.js checks them against the engine. Points: 1 per Condition and 1 per choice Question.",
   "parts": [
     {
       "id": "focus",
@@ -19,7 +19,7 @@
         {
           "id": "eyepiece",
           "title": "The eyepiece",
-          "prompt": "This Activity takes about 12 minutes. You will focus the spectrometer’s eyepiece, then its telescope, then its collimator. The eyepiece starts nearly pulled out. Slide the <b>eyepiece (L)</b> in until the cross hairs are sharp, and stop there, while your eye is still relaxed.",
+          "prompt": "This Activity takes about 20 minutes. In this Part, about 12 minutes, you will focus the spectrometer’s eyepiece, then its telescope, then its collimator. The eyepiece starts nearly pulled out. Slide the <b>eyepiece (L)</b> in until the cross hairs are sharp, and stop there, while your eye is still relaxed.",
           "lock": [
             "step",
             "collimator",
@@ -152,6 +152,82 @@
           "hint": {
             "after": 1,
             "text": "If the telescope is no longer in focus, go back to step 2 and set it again first. For the question, think about what you set the telescope for in step 2, and what light has to leave the collimator for the slit to look sharp through it."
+          }
+        }
+      ]
+    },
+    {
+      "id": "squaring",
+      "title": "Part 2: Squaring",
+      "mode": "focus",
+      "setup": {
+        "step": "squaring",
+        "focused": true
+      },
+      "notes": "The Setup names no seed, so each Run draws its own tilts and keeps them; every start leaves face 2 clearly off once face 1 is matched. The side view's tilts stay hidden until the student ticks \"Show the tilts\".\n\nThe first Task's prediction is a text Question, recorded and not judged, because it is a guess made before looking; its point is for writing one. The Task can't make the student write it before turning, so the prompt asks. Check is hidden there, because at a matched face it says that one face proves nothing. The Task's second Condition compares \"face\" with \"face\" plus the tilts of the telescope and face 1: it passes when those two cancel, which is when face 1 is matched, and prints no tilt.\n\nIn the second Task, Check is open: it says nothing the view doesn't, except that after four arrivals it says if only one kind of screw has been turned. The Hint waits for two misses, because it suggests sharing each correction between the screws, which students should have a chance to find.",
+      "tasks": [
+        {
+          "id": "one-face",
+          "title": "Match one face",
+          "prompt": "About 8 minutes. At the bench, squaring comes between focusing the telescope and focusing the collimator. Here the telescope is already in focus, with face 1 of the prism toward it. Turn <b>one screw</b>, either P or O, until the reflection lies on the cross hairs. Now stop, and answer the question below <b>before you turn the table</b>. Then press <b>Face 2</b>, leave the screws alone, and submit.",
+          "lock": [
+            "step",
+            "new-start"
+          ],
+          "hide": [
+            "check"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0MKTAcAVklQBgQcE0UfR0NAAhYdFVJjfnBGUVNVEU1XWRNdRRACHAUEOEQIEVROUgYEDBhFPwwVTxFRGEkCNSs-AgoBHgFWRgFURUERBhYBLQ1PAQlWX1AUBA0RAFpFFFpUEA0ARGEiO1JDRBwRBxlJVl9PQxIQBwQbDRAQBgsXFkUPElQOF1lPSBIRR11tP3BTRFFEVERNDxBQQwZDX1cEHVgFCQdHSEBJTABBGQIcT2wSBwBMY35wRlFTVRFUVVAr",
+          "questions": [
+            {
+              "id": "predict",
+              "kind": "text",
+              "prompt": "Prediction: with face 1 matched, where will the reflection lie when you turn to face 2? Why?",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 1,
+            "text": "Press <b>Face 1</b> and turn one screw until the reflection lies on the cross hairs. Then press <b>Face 2</b> and submit without turning a screw, even if the reflection is off."
+          }
+        },
+        {
+          "id": "square",
+          "title": "Square the telescope and the prism",
+          "prompt": "Compare face 2 with your prediction. Now turn the screws and the table, as often as you like, until the reflection lies on the cross hairs at <b>all three faces</b>. <b>Check</b> tells you whether you are there. If you want fresh tilts, press <b>New start</b>.",
+          "show": [
+            "check",
+            "new-start"
+          ],
+          "condition": "enc1:HVVeAlBUBkNJVxIdWAUXEUdeUAAfAUEHFlsBVAEQAAxjMDNSV1VEfQcVSBoTGkEVGxBBHkgCCREGBhsKAFRPBUUNU0VTBhdPMjdySFFZQkJGFllWUEwPQQcdEwlIRAMVBhcBRxM",
+          "questions": [
+            {
+              "id": "proof",
+              "kind": "choice",
+              "prompt": "Why did matching face 1 not prove that the telescope was square to the table’s axis?",
+              "choices": [
+                {
+                  "id": "focus",
+                  "text": "The telescope wasn’t in focus yet, so the place of the reflection couldn’t be trusted."
+                },
+                {
+                  "id": "moves",
+                  "text": "Turning the table to face 2 tilted the telescope."
+                },
+                {
+                  "id": "cancel",
+                  "text": "The telescope and face 1 can both be tilted, with one tilt making up for the other."
+                }
+              ],
+              "correct": "enc1:RBRMGFJFD0M",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Go round the faces correcting with only one kind of screw, and see whether the reflection ever settles. Then try sharing each correction between the telescope screw and the table screw. For the question, match one face, tick <b>Show the tilts</b>, and look at the telescope and the face."
           }
         }
       ]
