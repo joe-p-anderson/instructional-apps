@@ -22,7 +22,7 @@
 // To add a step: an entry in STEPS and, for a new part, its slider in ctl and its place in PARTS.
 // The optics are the engine's (../engine.js).
 
-import { controlRegistry, createControl } from '../../../framework/v1/control.js';
+import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { button, h, section, slider, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, redrawOnResize } from '../../../framework/v1/canvas.js';
@@ -30,6 +30,7 @@ import { playLoop } from '../../../framework/v1/play.js';
 import { assumedText, collimatorFill, collimatorLens, CONDENSER_START, DIM, flameVerdict, SOURCES, TUBE_RAIL, tubeVerdict } from '../engine.js';
 import { penFor, readColors } from '../draw.js';
 import { dragPart } from '../drag-part.js';
+import { stepButtons } from '../step-buttons.js';
 import { drawRail, drawThroughSlit } from './condenser-draw.js';
 
 export const id = 'condenser';
@@ -71,7 +72,6 @@ const STEPS = {
     sizes: [...COLLIMATOR_SIZES, 'flameWidth', 'flameHeight', 'flameClosest', 'railLength'],
   },
 };
-const isStep = (v) => typeof v === 'string' && Object.hasOwn(STEPS, v);
 
 const PARTS = { tube: 'source', flame: 'source' }; // the part on the rail that each slider moves
 
@@ -95,23 +95,6 @@ function wedgeWords(sender, collimator, sent) {
   return '';
 }
 
-/** The row of step buttons, as one Control: its value is the step's key. */
-function stepButtons(onChoose) {
-  let current = Object.keys(STEPS)[0];
-  const buttons = Object.entries(STEPS).map(([key, s], i) => [key,
-    h('button', { type: 'button', onclick: () => ctl.set(key) }, h('b', {}, String(i + 1)), ` ${s.title}`)]);
-  const mark = () => { for (const [key, b] of buttons) b.setAttribute('aria-pressed', String(key === current)); };
-  const el = h('div', { class: 'sp-steps', role: 'group', 'aria-label': 'Step' }, buttons.map(([, b]) => b));
-  const ctl = createControl({ id: 'step', label: 'Step', el, get: () => current, set(v) {
-    if (!isStep(v) || v === current) return;
-    current = v;
-    mark();
-    onChoose();
-  } });
-  mark();
-  return ctl;
-}
-
 export function mount(container, setup = {}) {
   const changes = createEmitter();
   let quiet = false;
@@ -123,7 +106,7 @@ export function mount(container, setup = {}) {
     min: SOURCES[key].closest, max, step, decimals: step < 1 ? 1 : 0, value: CONDENSER_START[key], onChange: moved });
   const layer = (key, name) => toggle({ id: key, name, value: true, onChange: changed, onHide: () => draw() });
   const ctl = {
-    step: stepButtons(() => { showStep(); changed(); }),
+    step: stepButtons({ steps: STEPS, onChange: () => { showStep(); changed(); } }),
     tube: distance('tube', TUBE_RAIL, 0.5),
     flame: distance('flame', DIM.railLength, 1),
     collimatorWedge: layer('collimatorWedge', 'Collimator’s wedge'),

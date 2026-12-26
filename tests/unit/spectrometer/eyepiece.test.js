@@ -3,7 +3,7 @@
 // worked by hand for the assumed 25 mm eyepiece.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blurredLine, crossHairs, eyepieceFocus, eyepieceLight, eyepieceVerdict, EYEPIECE_START } from '../../../tools/spectrometer/engine.js';
+import { blurredLine, crossHairs, eyepieceFocus, eyepieceLight, eyepieceVerdict } from '../../../tools/spectrometer/engine.js';
 
 const range = (from, to, step) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
 
@@ -45,11 +45,6 @@ test('the focus in words: blurred, in focus, then sharp with the eye straining, 
   assert.deepEqual(seen, ['blurred', 'in focus', 'sharp, but the eye is straining']);
 });
 
-test('the start is nearly pulled out: blurred, with light converging', () => {
-  const out = EYEPIECE_START.eyepiece - EYEPIECE_START.relaxed;
-  assert.equal(eyepieceFocus(out), 'blurred');
-  assert.equal(eyepieceLight(out).light, 'converging');
-});
 
 test('Check passes only a relaxed focus, and never gives a position or a direction', () => {
   assert.equal(eyepieceVerdict(0).ok, true);

@@ -15,6 +15,7 @@ export const DIMENSIONS = Object.freeze({
   objectiveWidth: assumed(25, 'objective width'),
   eyepieceF: assumed(25, 'eyepiece focal length'),
   eyepieceTravel: assumed(6, 'eyepiece travel'),
+  telescopeTravel: assumed(8, 'focusing ring’s travel'),
   // Collimator
   collimatorF: assumed(180, 'collimator focal length'),
   collimatorWidth: assumed(25, 'collimator lens width'),

@@ -14,22 +14,33 @@
 .sp-tool .sp-grip { position: absolute; box-sizing: border-box; border: 2px solid transparent; border-radius: 6px; touch-action: none; cursor: ew-resize; }
 .sp-tool .sp-grip[data-toward="up"] { cursor: ns-resize; }
 .sp-tool .sp-grip[data-hot] { border-color: var(--sp-hot); background: color-mix(in srgb, var(--sp-hot) 8%, transparent); }
-.sp-tool .fw-slider[data-hot] { background: color-mix(in srgb, var(--sp-hot) 14%, var(--fw-surface)); }
+.sp-tool .fw-slider[data-hot], .sp-tool .sp-part[data-hot] .fw-slider { background: color-mix(in srgb, var(--sp-hot) 14%, var(--fw-surface)); }
+
+/* The slider of the part this step moves, and the row that chooses the step
+   (step-buttons.js). */
+.sp-tool .sp-part[data-active] .fw-slider { box-shadow: -7px 0 0 -3px var(--sp-hot); }
+.sp-tool .sp-steps { display: flex; }
+.sp-tool .sp-steps button { font: 15px var(--fw-font); flex: 1; padding: 6px 12px; margin-left: -1px; white-space: nowrap; border: 1px solid var(--fw-border-dk); background: var(--fw-surface); color: var(--fw-text); cursor: pointer; }
+.sp-tool .sp-steps button:first-child { margin-left: 0; border-radius: 4px 0 0 4px; }
+.sp-tool .sp-steps button:last-child { border-radius: 0 4px 4px 0; }
+.sp-tool .sp-steps button[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue-dk); color: #fff; }
+.sp-tool .sp-steps button:disabled { cursor: default; opacity: .6; }
+.sp-tool .sp-steps button:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: 1px; position: relative; z-index: 1; }
 
 /* Focus and align Mode (modes/focus.js): the cutaway across the top with its legend, the close-up
-   beside the eyepiece view, the notes under both. */
+   beside the eyepiece view and the student's eye, the notes under both. */
 .sp-tool .sp-box { height: 100%; min-height: 0; container-type: inline-size; display: grid; }
 .sp-tool .sp-focus {
   min-width: 0; min-height: 0; overflow: auto; display: grid; background: var(--fw-paper);
-  grid-template: "head head" auto "cutaway cutaway" 132px "legend legend" auto "close-up view" minmax(200px, 1fr) "foot foot" auto / minmax(0, 1.55fr) minmax(0, 1fr);
+  grid-template: "head head" auto "cutaway cutaway" 132px "legend legend" auto "close-up view" minmax(200px, 1fr) "close-up eye" auto "foot foot" auto / minmax(0, 1.55fr) minmax(0, 1fr);
 }
 .sp-tool .sp-head {
-  grid-area: head; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: center;
+  grid-area: head; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 14px; align-items: center;
   padding: 7px 12px; border-bottom: 1px solid var(--fw-border); background: var(--fw-surface);
 }
 .sp-tool .sp-head p { margin: 0; font-size: 15px; line-height: 1.35; }
 .sp-tool .sp-goal span { color: var(--fw-text-dim); }
-.sp-tool .sp-head .fw-button { grid-area: 1 / 2 / span 2; padding: 6px 18px; }
+.sp-tool .sp-head .fw-button { padding: 6px 18px; }
 .sp-tool .sp-answer { min-height: 1.35em; color: var(--fw-red); }
 .sp-tool .sp-answer[data-ok] { color: var(--fw-green); }
 .sp-tool .sp-cutaway { grid-area: cutaway; }
@@ -41,19 +52,29 @@
 .sp-tool .sp-legend li { white-space: nowrap; }
 .sp-tool .sp-close-up { grid-area: close-up; border-right: 1px solid var(--fw-border); }
 .sp-tool .sp-view { grid-area: view; }
+/* The eye: dragged along a line under the view. In the eyepiece step it keeps its place, unseen, so
+   that the view stays the same size. */
+.sp-tool .sp-eye { grid-area: eye; padding: 0 0 6px; text-align: center; font-size: 13px; line-height: 1.35; color: var(--fw-text-dim); }
+.sp-tool .sp-eye[data-off] { visibility: hidden; }
+.sp-tool .sp-track { position: relative; width: 240px; height: 34px; margin: 0 auto; }
+.sp-tool .sp-track::before { content: ""; position: absolute; left: 14px; right: 14px; top: 50%; border-top: 2px solid var(--fw-border-dk); }
+.sp-tool .sp-track::after { content: ""; position: absolute; left: 50%; top: 7px; bottom: 7px; border-left: 2px solid var(--fw-border-dk); }
+.sp-tool .sp-track .sp-grip { z-index: 1; }
+.sp-tool .sp-track svg { display: block; width: 100%; height: 100%; }
+.sp-tool .sp-eye .fw-toggle { display: inline-flex; margin: 2px 0 0; font-size: 14px; color: var(--fw-text); }
 .sp-tool .sp-foot { grid-area: foot; padding: 6px 12px 7px; border-top: 1px solid var(--fw-border); font-size: 13px; line-height: 1.35; color: var(--fw-text-dim); }
 .sp-tool .sp-foot p { margin: 0; }
 .sp-tool .sp-foot .sp-ray-text { color: var(--fw-text); }
+.sp-tool .sp-focus .sp-ray-text { min-height: 2.7em; }
 
 /* On a phone the pictures stack, each at a readable height, and the Display scrolls. */
 @container (max-width: 560px) {
   .sp-tool .sp-focus {
-    grid-template: "head" auto "cutaway" 104px "legend" auto "close-up" 210px "view" 240px "foot" auto / minmax(0, 1fr);
+    grid-template: "head" auto "cutaway" 104px "legend" auto "close-up" 210px "view" 240px "eye" auto "foot" auto / minmax(0, 1fr);
     align-content: start;
   }
-  .sp-tool .sp-head { grid-template-columns: auto minmax(0, 1fr); }
-  .sp-tool .sp-goal { grid-column: 1 / -1; }
-  .sp-tool .sp-head .fw-button { grid-area: auto; }
+  .sp-tool .sp-goal, .sp-tool .sp-steps { grid-column: 1 / -1; }
+  .sp-tool .sp-eye[data-off] { display: none; }
   .sp-tool .sp-close-up { border-right: 0; border-bottom: 1px solid var(--fw-border); }
 }
 
@@ -65,17 +86,6 @@
 }
 .sp-tool .sp-condenser .sp-head { grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; }
 .sp-tool .sp-condenser .sp-head .fw-button { grid-area: auto; justify-self: start; }
-.sp-tool .sp-steps { display: flex; margin: 0; }
-.sp-tool .sp-steps button {
-  flex: 1; margin-left: -1px; padding: 6px 12px; font: 15px var(--fw-font); white-space: nowrap; cursor: pointer;
-  border: 1px solid var(--fw-border-dk); background: var(--fw-surface); color: var(--fw-text);
-}
-.sp-tool .sp-steps button:first-child { margin-left: 0; border-radius: 4px 0 0 4px; }
-.sp-tool .sp-steps button:last-child { border-radius: 0 4px 4px 0; }
-.sp-tool .sp-steps button[aria-pressed="true"] { background: var(--fw-blue); border-color: var(--fw-blue-dk); color: #fff; }
-.sp-tool .sp-steps button:focus-visible { outline: 3px solid var(--fw-blue); outline-offset: 2px; position: relative; z-index: 1; }
-.sp-tool .sp-steps button:disabled { cursor: default; }
-.sp-tool .sp-steps button:disabled:not([aria-pressed="true"]) { opacity: 0.5; }
 .sp-tool .sp-rail { grid-area: rail; }
 .sp-tool .sp-through { grid-area: through; }
 .sp-tool .sp-picture { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 4px; padding: 7px 12px; border-top: 1px solid var(--fw-border); }

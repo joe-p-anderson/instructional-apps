@@ -152,6 +152,14 @@ _Avoid_: run (a Run is one student's work through an Activity), reading, exposur
 The real cross hairs in the telescope, seen through the eyepiece. Everything else in the eyepiece view is judged against them.
 _Avoid_: reticle, crosshair, fiducial
 
+**Reflection** (Spectrometer):
+The image of the lit Cross hairs that comes back from a prism face, seen as a paler set beside them. (Not a Reading or a Measurement, which belong to other Tools.)
+_Avoid_: ghost, echo, reflected image
+
+**Auto-collimation** (Spectrometer):
+Focusing the telescope for parallel light by making the Reflection fall in the plane of the Cross hairs, where it is sharp and doesn't slide against them as the eye moves.
+_Avoid_: autocollimator, self-focusing
+
 **Collimator fill** (Spectrometer):
 The fraction of the collimator lens that is lit, seen from the slit, taken across its width and up its height separately. The lens counts as filled when both are at least 90%. The page shows it as a picture and in words, never as a percentage.
 _Avoid_: illumination, coverage, brightness

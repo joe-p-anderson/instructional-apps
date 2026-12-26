@@ -1,0 +1,43 @@
+// Spectrometer Tool, engine: where the parts stand at each start of the Focus and align Mode
+// (pure). Import it from ./engine.js.
+//
+//   drawStart(seed, n) -> { focus: { eyepiece, telescope }, at: { eyepiece, telescope } }
+//       The nth start (from 1) of a seed, always the same one: `focus` is the hidden setting where
+//       each part would be in focus, and `at` where it stands, in mm on the part's scale (0 to its
+//       travel in DIM). The scales' settings differ from start to start, so a number can't be reused.
+//   SCALE_STEP   mm: the finest setting on every scale
+//
+// To add a part, draw its numbers after the others, so that saved seeds keep their starts.
+
+import { DIM } from './dimensions.js';
+
+export const SCALE_STEP = 0.01;
+const onStep = (v) => Number((Math.round(v / SCALE_STEP) * SCALE_STEP).toFixed(2));
+
+const EYEPIECE_OUT = [2.8, 3.2]; // nearly pulled out, as the manual starts
+// An eyepiece too far out hides a Reflection that is too near by the same amount. The smallest error
+// is past that, so the Reflection is blurred both before and after the eyepiece is set.
+const TELESCOPE_OFF = [1.9, 3.5];
+
+/** Numbers from 0 to 1 that follow from (seed, n) (mulberry32). */
+function randomFrom(seed, n) {
+  let a = (Math.imul(seed, 0x9E3779B1) ^ Math.imul(n, 0x85EBCA6B)) >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
+export function drawStart(seed, n) {
+  const random = randomFrom(seed, n);
+  const between = ([lo, hi]) => lo + (hi - lo) * random();
+  const middle = DIM.telescopeTravel / 2;
+  const focus = { eyepiece: onStep(between([1.8, 2.3])), telescope: onStep(between([middle - 0.5, middle + 0.5])) };
+  const side = random() < 0.5 ? -1 : 1;
+  return {
+    focus,
+    at: { eyepiece: onStep(focus.eyepiece + between(EYEPIECE_OUT)), telescope: onStep(focus.telescope + side * between(TELESCOPE_OFF)) },
+  };
+}
