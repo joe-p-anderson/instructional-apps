@@ -101,3 +101,7 @@ The eye is said to strain from 0.625 mm inside the relaxed setting. The parallax
 | Parallax size | Left at x 40, the default. Not discussed separately |
 
 Still to check at the bench: whether the Reflection is paler than the Cross hairs, whether ring M stays in place as it turns, and which way the image slides when the eye moves.
+
+## Notes for the build
+
+- **Letter legend (instructor, 2026-12-26).** There should be a legend somewhere for all the letter labels, saying what part each letter names. Where it goes is not decided.
