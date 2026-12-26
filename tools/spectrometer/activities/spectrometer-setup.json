@@ -1,0 +1,159 @@
+{
+  "id": "spectrometer-setup",
+  "version": 1,
+  "title": "Spectrometer setup",
+  "course": "PHY 4120",
+  "tool": "spectrometer",
+  "notes": "Activity \"Spectrometer setup\" (PHY 4120), on the spectrometer Tool, Focus and align Mode. Done before the first spectrometer lab, about 12 minutes, with its own Report. The order is eyepiece, telescope, collimator, as at the bench.\n\nNOT TO BE ASSIGNED until the instructor has checked at the bench which way the image slides when the eye moves (.scratch/spectrometer/issues/08-setup-activity-focus-part.md). The Question \"which is nearer\" in the second Task, and its Hint, follow the optics the Tool computes. The instrument's manual is disputed on this point, so nothing here quotes its rule.\n\nA Task can lock Controls but not set them. So each prompt names the step to press, and the step buttons are locked only in the first Task, which opens in its step. New start is open only in the third Task: before it, a second start would count toward that Task with nothing refocused, and after it, a new start would undo the work. Check is hidden, because the Tasks do the checking. Conditions read the focus words, never a position. A wrong choice gets only \"Not quite\" from the runner, so Tasks with a choice show their Hint after one miss. Choice keys and Conditions are encoded (encodeKey() in framework/v1/runner/keys.js); tests/unit/spectrometer/setup-activity.test.js checks them against the engine. Points: 1 per Condition and 1 per choice Question.",
+  "parts": [
+    {
+      "id": "focus",
+      "title": "Part 1: Focus",
+      "mode": "focus",
+      "setup": {
+        "step": "eyepiece"
+      },
+      "notes": "The Setup names no seed, so each Run draws its own starts and keeps them. The last Task has a Condition on the telescope as well as on the collimator, because the Mode judges the slit through the telescope as the student left it.",
+      "tasks": [
+        {
+          "id": "eyepiece",
+          "title": "The eyepiece",
+          "prompt": "This Activity takes about 12 minutes. You will focus the spectrometer’s eyepiece, then its telescope, then its collimator. The eyepiece starts nearly pulled out. Slide the <b>eyepiece (L)</b> in until the cross hairs are sharp, and stop there, while your eye is still relaxed.",
+          "lock": [
+            "step",
+            "collimator",
+            "new-start"
+          ],
+          "hide": [
+            "check"
+          ],
+          "condition": "enc1:HVVeAlBUBkNJVwQVSBQMEQYXNAoNAVNJSVteUQYECVNjfnBJXhBWXgUCXlRM",
+          "questions": [
+            {
+              "id": "pulled",
+              "kind": "choice",
+              "prompt": "Why start with the eyepiece pulled out, and not pushed in?",
+              "choices": [
+                {
+                  "id": "sharp",
+                  "text": "From pushed in, the cross hairs never become sharp."
+                },
+                {
+                  "id": "relaxed",
+                  "text": "From pulled out, the cross hairs first become sharp with your eye relaxed. Farther in, your eye strains to keep them sharp."
+                },
+                {
+                  "id": "telescope",
+                  "text": "Starting from pulled out also focuses the telescope, so there is less to adjust later."
+                }
+              ],
+              "correct": "enc1:RAVIGlBYBgVR",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 1,
+            "text": "Slide the eyepiece slowly all the way in, then back out, and watch the light on its way to your eye. The cross hairs stay sharp over a range. At which end of it is your eye relaxed?"
+          }
+        },
+        {
+          "id": "telescope-rays",
+          "title": "The telescope, with the rays shown",
+          "prompt": "Press <b>2 Telescope</b> above the pictures. The telescope now looks at a prism face, which reflects the cross hairs back to you. Turn the <b>ring (M)</b> until the reflection is sharp. Then move your eye from side to side, and turn the ring a little at a time until the reflection no longer slides against the cross hairs. Use the rays to see where the reflected light comes to a focus.",
+          "show": [
+            "step",
+            "rays"
+          ],
+          "condition": "enc1:HVVeAlBUBkNJVxUJQQEWFwoCFyMBF1UYR1UZRQIQBEwyZmgCWV4QVwkUWAUTXQ",
+          "questions": [
+            {
+              "id": "nearer",
+              "kind": "choice",
+              "prompt": "Suppose the reflection slides against the cross hairs the same way as your eye moves. Which is nearer to you?",
+              "choices": [
+                {
+                  "id": "image",
+                  "text": "The reflection."
+                },
+                {
+                  "id": "hairs",
+                  "text": "The cross hairs."
+                },
+                {
+                  "id": "same",
+                  "text": "Neither. They are at the same distance."
+                }
+              ],
+              "correct": "enc1:RB9MH0NTQQ",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 1,
+            "text": "A sharp reflection can still slide, so keep moving your eye while you turn the ring. For the question, hold up one finger behind another and move your head. Then turn the ring a little to each side of focus, and compare the way the reflection slides with where its light comes to a focus in the close-up."
+          }
+        },
+        {
+          "id": "telescope-again",
+          "title": "The telescope again, without the rays",
+          "prompt": "At the bench you can’t see the rays, so they are now hidden. Press <b>New start</b>. It puts every part out of focus and takes you back to step 1. Set the eyepiece again, then the telescope, using only what you see in the eyepiece view.",
+          "show": [
+            "new-start"
+          ],
+          "hide": [
+            "rays"
+          ],
+          "condition": "enc1:PQwPAkhQBkNJVxMNQwMAVklQAREPAEVJX1tIVBIXEQJtZjNCX0ZVE1xGAVRFQREGFgEtDU8BCVZfUBNFHRFDBAsdG1MHBBdUYWwiUlVDQxEoElpWQlQCEwdcQxEBH0cHERMGAExOAg4cHEtJFgYAZi4nJ1MSHBJUFwJMGkICWUMaG0EKQgcQB0cPXh5MB1QKERwZGlERAEwkNzFPQFV2XgUCXlQdAgYQBhQNHw9eRx0LUhQKDQFTSRgk",
+          "questions": [],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Set the eyepiece first, in step 1. In step 2, get the reflection sharp, then tick <b>Rock your eye while you adjust</b> and turn the ring in small steps until the reflection stays still."
+          }
+        },
+        {
+          "id": "collimator",
+          "title": "The collimator",
+          "prompt": "Press <b>3 Collimator</b>. The prism is gone, and the telescope looks straight at the slit through the collimator lens. Slide only the <b>slit (A)</b>, on its draw tube, until the slit is sharp and doesn’t slide when you move your eye.",
+          "show": [
+            "collimator"
+          ],
+          "lock": [
+            "new-start"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0MYSAgABwYdAgAoG0MeFlsXAhYUEEEtN3AaElleEQAYTgNCAh5NCFcSGEwQAFZfUBEKAhhJBgQNVFI1CgZVMmZ-AlVBRVAKBA9ME0kNQRUaAhleRhgp",
+          "questions": [
+            {
+              "id": "ring",
+              "kind": "choice",
+              "prompt": "If the slit is blurred, why not sharpen it with the telescope’s focusing ring?",
+              "choices": [
+                {
+                  "id": "hairs",
+                  "text": "Turning the ring would blur the cross hairs."
+                },
+                {
+                  "id": "nothing",
+                  "text": "Turning the ring doesn’t change how sharp the slit looks."
+                },
+                {
+                  "id": "reference",
+                  "text": "The slit would look sharp, but the telescope would no longer be set for parallel light, so the collimator’s beam wouldn’t be parallel."
+                }
+              ],
+              "correct": "enc1:RAVIEFRSBg8QEEM",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 1,
+            "text": "If the telescope is no longer in focus, go back to step 2 and set it again first. For the question, think about what you set the telescope for in step 2, and what light has to leave the collimator for the slit to look sharp through it."
+          }
+        }
+      ]
+    }
+  ]
+}

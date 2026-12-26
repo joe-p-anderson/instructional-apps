@@ -28,6 +28,7 @@ const ACTIVITIES = [
   '/tools/semiconductors/activities/energy-bands-and-doping.html',
   '/tools/semiconductors/activities/pn-junction.html',
   '/tools/spacetime/activities/lab10.html',
+  '/tools/spectrometer/activities/spectrometer-setup.html',
   '/tools/spectrometer/activities/condenser.html',
 ];
 

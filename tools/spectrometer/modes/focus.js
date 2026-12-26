@@ -160,9 +160,9 @@ export function mount(container, setup = {}) {
   ctl.eye = partSlider({ id: 'eye', name: 'Eye position', unit: 'mm', min: -EYE.max, max: EYE.max, step: EYE.step, decimals: 1,
     value: 0, active: usesImage, onChange: () => { letGo(); changed(); }, onHide: () => draw() });
   ctl.card = toggle({ id: 'card', name: 'Block the light with a card', onChange: () => { clearCheck(); changed(); } });
-  ctl.rays = toggle({ id: 'rays', name: 'Show the rays', value: true, onChange: changed, onHide: () => draw() });
+  ctl.rays = toggle({ id: 'rays', name: 'Show the rays', value: true, onChange: changed, onHide: () => { showLook(); draw(); } });
   ctl['new-start'] = button({ id: 'new-start', name: 'New start', onClick: () => batch(newStart) });
-  ctl.check = button({ id: 'check', name: 'Check', onClick: () => showCheck(STEPS[ctl.step.get()].check(scene())), onHide: () => clearCheck() });
+  ctl.check = button({ id: 'check', name: 'Check', onClick: () => showCheck(STEPS[ctl.step.get()].check(scene())), onHide: () => { clearCheck(); answer.hidden = ctl.check.isHidden(); } });
   ctl.rock = toggle({ id: 'rock', name: 'Rock your eye while you adjust', onChange: () => batch(holdOrRock), onHide: () => { holdOrRock(); draw(); } });
   const grips = Object.fromEntries([['eyepiece', 'left'], ['telescope', 'up'], ['collimator', 'right']].map(([key, toward]) =>
     [key, dragPart({ slider: ctl[key], pxPerMm: PX_PER_MM[key], step: SCALE_STEP, toward })]));
@@ -237,6 +237,7 @@ export function mount(container, setup = {}) {
   const notes = h('p');
   const eyeSection = section('Eye', ctl.eye.el);
   const cardBox = h('div', {}, ctl.card.el);
+  const lookSection = section('Look', cardBox, ctl.rays.el);
   const eyeTrack = h('div', {}, h('div', { class: 'sp-track' }, eyeGrip.el), 'Drag your eye sideways');
   const eyeBox = h('div', { class: 'sp-eye' }, eyeTrack, ctl.rock.el);
   const closeUpCell = h('div', { class: 'sp-cell sp-close-up', 'data-display': 'close-up' }, cv.closeUp, Object.values(grips).map((g) => g.el));
@@ -245,7 +246,7 @@ export function mount(container, setup = {}) {
     h('aside', { class: 'fw-controls' },
       section('Adjust', how, ctl.eyepiece.el, ctl.telescope.el, ctl.collimator.el),
       eyeSection,
-      section('Look', cardBox, ctl.rays.el),
+      lookSection,
       section('Practise', ctl['new-start'].el)),
     h('div', { class: 'fw-displays' },
       h('div', { class: 'fw-display' },
@@ -265,6 +266,9 @@ export function mount(container, setup = {}) {
   }
   function clearCheck() { answer.textContent = ''; }
 
+  /** The card and the rays: no heading over nothing. */
+  function showLook() { lookSection.hidden = cardBox.hidden && ctl.rays.isHidden(); }
+
   /** What changes with the step, and not with the parts. */
   function showStep() {
     const s = STEPS[ctl.step.get()];
@@ -279,6 +283,7 @@ export function mount(container, setup = {}) {
     eyeSection.hidden = !usesImage();
     eyeBox.toggleAttribute('data-off', !usesImage());
     cardBox.hidden = !isStep('telescope');
+    showLook();
     closeUpCell.toggleAttribute('data-split', isStep('collimator'));
     holdOrRock();
     clearCheck();
