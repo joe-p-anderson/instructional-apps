@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** 01
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [x] Controls for the telescope tilt, the table screw of the face in front, and the face (1, 2 or 3).
 - [x] The eyepiece view shows the Reflection above or below the Cross hairs, and a side view exaggerates the tilts and says so.
@@ -17,9 +17,32 @@ Spec: [spec.md](../spec.md)
 - [x] Every Control works from the keyboard.
 - [x] The page is checked at 1280 × 800 and 390 × 812.
 - [x] The prototype is committed on its own branch, `prototype/spectrometer-squaring`, not merged into the Tool.
-- [ ] The instructor's verdict is recorded under `## Answer` in this file, naming the branch, the commit and the choice for each open point. The spec's section for this Mode is updated to match before its build tickets start.
+- [x] The instructor's verdict is recorded under `## Answer` in this file, naming the branch, the commit and the choice for each open point. The spec's section for this Mode is updated to match before its build tickets start.
 
-## Prototype
+## Answer (2026-12-26)
+
+**Approved by the instructor.** The final mockup is commit `998ed65` on `prototype/spectrometer-squaring`, file `tools/spectrometer/prototype-squaring.html`. The spec's "Squaring" describes it. The decisions:
+
+| Open point | Choice |
+|---|---|
+| Side view | Hidden at first, with a toggle. At the bench the tilts can't be seen either |
+| Record of faces | None |
+| How close is square | Within 2′ |
+| Table screws | Three, one under the middle of each face. All three are shown in the view from above, with the one in use highlighted, and the page says that turning one also tilts the other two faces |
+| Names | Telescope screw P and table screw O, the manual's letters |
+| Telescope | Hinged at the front, with P toward the eyepiece, so raising P lowers the Reflection |
+| Wrong strategies | Free adjustment, the default. Not discussed separately |
+| Starting tilts | 10′ to 20′ each for the telescope and the table, the default. Not discussed separately |
+
+**From the manual (p. 11):** the prism table has three leveling screws, and the 60° prism is centred with its corners midway between them, which puts one screw under each face. At each face, half the gap is corrected with P and the rest with that face's screw O. Fig. 1 labels only one O.
+
+**At 2′,** correcting half at each squares almost every start in two trips: 2,945 of 3,000, with 19 in one and 36 in three.
+
+Still to check at the bench: that the telescope's hinge is at the front and P toward the eyepiece. This is read from the photo in Fig. 1, not stated in the manual's text.
+
+## Prototype, first version
+
+Commit `7d143a8`. Where this section and the ones below differ from the Answer, the Answer holds. The switch `rec=` is gone, `tol=` now starts at 2, and gap 8 is settled: the letters are O and P.
 
 Branch `prototype/spectrometer-squaring` (from the approved Focus and align mockup, `ff44010`), commit `7d143a8`, file `tools/spectrometer/prototype-squaring.html`. Links: `&seed=`, `&start=`, `&face=1|2|3`, `&t=`, `&p1=` and `&p2=` (tilts in arcminutes; face 3 follows), `&tilts=1` for the side view, `&bar=0`, `&w=1036` or `&w=420`, and `&note=1` for the list of things to judge, with seven cases to jump to and the hidden tilts in the bar at the top. A link doesn't keep the record of arrivals.
 

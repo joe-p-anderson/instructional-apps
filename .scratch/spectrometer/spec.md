@@ -72,8 +72,11 @@ Revised after the instructor's review of the first mockup: its goals were unstat
 
 ### Squaring (part of Focus and align, built last)
 
-- **Two Controls only:** telescope tilt, and the table screw for the face now in front of the telescope. A third Control turns the table to face 1, 2 or 3. Sideways aim and choosing the right screw are left for the bench, and the page says so.
-- **Two pictures:** the eyepiece view, with the Reflection above or below the Cross hairs, and a side view with the tilts exaggerated and marked as such.
+- **Two Controls only:** telescope screw P, and table screw O for the face now in front of the telescope. A third Control turns the table to face 1, 2 or 3. Sideways aim and choosing the right screw are left for the bench, and the page says so.
+- **Two pictures:** the eyepiece view, with the Reflection above or below the Cross hairs, and a side view of the instrument. Its tilts are drawn true, too small to see, until a toggle exaggerates them and marks them as such.
+- **Three table screws,** one under the middle of each face, as the manual places the prism (p. 11). The view from above shows all three, with the one in use highlighted. The page says that turning one also tilts the other two faces, half as much and the other way.
+- **The telescope** is hinged at the front, with P toward the eyepiece, so raising P lowers the Reflection. Read from the manual's Fig. 1, to be checked at the bench.
+- **Turns** are counted from when the student came to the face. There is no record of earlier faces. After four arrivals, Check says if only one kind of screw has been turned.
 - **What students find:**
   - one matched face proves nothing, because a tilted telescope and a tilted face can cancel;
   - correcting only at the table never fixes the telescope, and correcting only at the telescope never fixes the table;
@@ -186,13 +189,9 @@ Settled in [ticket 03](issues/03-mockup-condenser.md), whose Answer gives each c
 +---------------------+------------------------------------------------------+
 ```
 
-### Mockup 4: Squaring
+### Mockup 4: Squaring (approved)
 
-| Open point | Variants | Suggestion |
-|---|---|---|
-| Side view | A: always visible. B: hidden while students adjust, like the ray diagram. | **B** |
-| Record of faces | A: none. B: a small table of the last gap seen on each face. | **B** |
-| Wrong strategies | A: free adjustment only. B: a Task that asks for one all-at-the-table try first. | **A** |
+Settled in [ticket 04](issues/04-mockup-squaring.md), whose Answer gives each choice. The final page is commit `998ed65` on `prototype/spectrometer-squaring`.
 
 ## User Stories
 
@@ -282,8 +281,8 @@ Settled in [ticket 03](issues/03-mockup-condenser.md), whose Answer gives each c
 
 - **All at the table:** *t* stays at 4′ for ever.
 - **Effect on a measured angle:** second order. With neighbouring faces tilted opposite ways, 10′ costs about 0.02′, and 1° about 0.6′.
-- **Starting tilts (proposed):** 10′ to 30′, drawn at random, never already square.
-- **Square** means the telescope's own tilt and all three gaps are within tolerance, not only the current face **(proposed: 1′)**.
+- **Starting tilts:** 10′ to 20′ for the telescope and as much for the table, drawn at random, never already square. Any start that could lose the Reflection from view is drawn again.
+- **Square** means the telescope's own tilt and all three gaps are within tolerance, not only the current face. The tolerance is **2′**.
 
 ### Engine: divided circle (not included)
 
