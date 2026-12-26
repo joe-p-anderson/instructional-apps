@@ -186,7 +186,7 @@ export function mount(container, setup = {}) {
       raysIn[ctl.step.get()] = on;
       changed();
     }),
-    check: button({ id: 'check', name: 'Check', onClick: () => showCheck(step().verdict(setupNow())), onHide: () => clearCheck() }),
+    check: button({ id: 'check', name: 'Check', onClick: () => showCheck(step().verdict(setupNow())), onHide: () => { clearCheck(); showCheckRow(); } }),
   };
   for (const key of ['collimatorWedge', 'sentWedge']) ctl[key].el.append(h('span', { class: `sp-swatch sp-${key}`, 'aria-hidden': 'true' }));
 
@@ -238,6 +238,8 @@ export function mount(container, setup = {}) {
     answer.toggleAttribute('data-ok', ok);
   }
   function clearCheck() { answer.textContent = ''; }
+  // The answer keeps two lines for itself: not in a step without Check, nor while a Task hides it.
+  function showCheckRow() { checkHolder.hidden = answer.hidden = !step().verdict || ctl.check.isHidden(); }
 
   function showStep() {
     const s = step();
@@ -248,7 +250,7 @@ export function mount(container, setup = {}) {
       holder.hidden = !s.moves.includes(key);
       if (grip) grip.el.hidden = holder.hidden;
     }
-    checkHolder.hidden = answer.hidden = !s.verdict;
+    showCheckRow();
     ctl.rays.set(raysIn[ctl.step.get()]);
     const name = `${capital(s.sender)}’s wedge`;
     ctl.sentWedge.el.querySelector('.fw-control-name').textContent = name;
