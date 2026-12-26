@@ -6,8 +6,8 @@ import { displayTexts, installCanvasTextRecorder } from './helpers/display-text.
 // this checks the wiring only.
 
 const PAGE = '/tools/spectrometer/';
-const MODES = ['focus'];
-const TITLES = ['Focus and align'];
+const MODES = ['focus', 'condenser'];
+const TITLES = ['Focus and align', 'Condenser'];
 
 async function open(page, url = PAGE) {
   await installCanvasTextRecorder(page);
@@ -31,7 +31,7 @@ test('the page loads the Modes in order, opening on the eyepiece step, nearly pu
   await expect(page.getByRole('banner').getByRole('tab')).toHaveText(TITLES);
   expect(await page.evaluate(() => window.toolHost.modes.map((m) => m.id))).toEqual(MODES);
   expect(await state(page)).toMatchObject({ step: 'eyepiece', eyepieceFocus: 'blurred' });
-  await expect(page.getByText('Goal:')).toBeVisible();
+  await expect(page.locator('.sp-focus').getByText('Goal:')).toBeVisible();
 });
 
 test('hiding the rays hides the eye’s label and leaves the instrument drawn', async ({ page }) => {
@@ -218,4 +218,106 @@ test('New start draws another start, and a reload and a share link find the same
   await open(theirs, url);
   expect(await state(theirs)).toEqual(moved);
   await other.close();
+});
+
+// ── Condenser Mode ──
+
+const openCondenser = async (page, url) => {
+  await open(page, url);
+  await page.getByRole('banner').getByRole('tab', { name: 'Condenser' }).click();
+};
+const step = (page, name) => page.getByRole('group', { name: 'Step' }).getByRole('button', { name });
+const tube = (page) => page.getByRole('slider', { name: 'Tube to slit (mm)' });
+const flame = (page) => page.getByRole('slider', { name: 'Flame to slit (mm)' });
+const condenserGrip = (page) => page.locator('.sp-condenser .sp-grip:visible');
+
+test('Condenser: each step opens with its goal, and shows and moves only its own source', async ({ page }) => {
+  await openCondenser(page);
+  expect(await state(page, 'condenser')).toMatchObject({ step: 'tube', collimatorLens: 'not filled' });
+  await expect(page.getByText('Fill the collimator lens with light from the discharge tube.')).toBeVisible();
+  await expect(tube(page)).toBeVisible();
+  await expect(flame(page)).toBeHidden();
+  await expect(condenserGrip(page)).toHaveCount(1);
+  expect(await drawn(page)).toContain('25\u202Fmm collimator lens');
+
+  await step(page, 'Flame').press('Enter');
+  expect(await state(page, 'condenser')).toMatchObject({ step: 'flame' });
+  await expect(page.getByText('Fill as much of the collimator lens as you can with the flame alone.')).toBeVisible();
+  await expect(tube(page)).toBeHidden();
+  await expect(flame(page)).toBeVisible();
+  await expect(condenserGrip(page)).toHaveCount(1);
+});
+
+test('Condenser: a step’s own source stays the only one open whatever a Task shows, and a Task can lock it', async ({ page }) => {
+  await openCondenser(page);
+  await page.evaluate(() => {
+    const { controls } = window.toolHost.instances[1];
+    for (const id of controls.ids()) { controls.get(id).show(); controls.get(id).unlock(); } // as a Task does
+  });
+  await expect(flame(page)).toBeHidden();
+  await page.evaluate(() => window.toolHost.instances[1].controls.get('tube').lock());
+  await step(page, 'Flame').click();
+  await expect(flame(page)).toBeEnabled();
+  await step(page, 'Tube').click();
+  await expect(tube(page)).toBeDisabled();
+  const before = await state(page, 'condenser');
+  const b = await condenserGrip(page).boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 + 60, b.y + b.height / 2, { steps: 3 });
+  await page.mouse.up();
+  expect(await state(page, 'condenser')).toEqual(before);
+});
+
+test('Condenser: dragging the tube to its limit fills the collimator lens, and Check says so in words', async ({ page }) => {
+  await openCondenser(page);
+  const answer = page.getByRole('status', { name: 'Check' });
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(answer).toHaveText('Not filled yet. The tube is too narrow for its distance.');
+  const b = await condenserGrip(page).boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 + 500, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(answer).toHaveText('');
+  expect(await state(page, 'condenser')).toMatchObject({ tube: 10, collimatorLens: 'filled' });
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(answer).toHaveText(/^Filled\./);
+});
+
+test('Condenser: a reload and a share link restore the Setup', async ({ page, browser }) => {
+  await openCondenser(page);
+  await tube(page).press('ArrowLeft');
+  await step(page, 'Flame').click();
+  await flame(page).press('Home');
+  await page.getByRole('checkbox', { name: 'Flame’s wedge' }).uncheck();
+  await page.getByRole('checkbox', { name: 'Show the rays' }).uncheck();
+  const url = await copyShareLink(page);
+  const before = await state(page, 'condenser');
+  expect(before).toMatchObject({ step: 'flame', tube: 49.5, flame: 150 });
+  await page.reload();
+  await page.waitForFunction(() => window.toolHost);
+  expect(await state(page, 'condenser')).toEqual(before);
+
+  const other = await browser.newContext();
+  const theirs = await other.newPage();
+  await open(theirs, url);
+  expect(await state(theirs, 'condenser')).toEqual(before);
+  await expect(theirs.getByRole('checkbox', { name: 'Collimator’s wedge' })).toBeChecked();
+  await expect(theirs.getByRole('checkbox', { name: 'Flame’s wedge' })).not.toBeChecked();
+  await expect(theirs.getByRole('checkbox', { name: 'Show the rays' })).not.toBeChecked();
+  await other.close();
+});
+
+test('Condenser: the flame flickers, and is still when the system asks for reduced motion', async ({ page }) => {
+  await openCondenser(page);
+  await step(page, 'Flame').click();
+  const picture = () => page.locator('.sp-rail canvas').evaluate((cv) => cv.toDataURL());
+  const first = await picture();
+  await expect.poll(async () => (await picture()) !== first).toBe(true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForTimeout(100);
+  const still = await picture();
+  await page.waitForTimeout(400);
+  expect(await picture()).toBe(still);
 });

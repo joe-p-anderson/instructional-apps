@@ -159,3 +159,7 @@ _Avoid_: ghost, echo, reflected image
 **Auto-collimation** (Spectrometer):
 Focusing the telescope for parallel light by making the Reflection fall in the plane of the Cross hairs, where it is sharp and doesn't slide against them as the eye moves.
 _Avoid_: autocollimator, self-focusing
+
+**Collimator fill** (Spectrometer):
+The fraction of the collimator lens that is lit, seen from the slit, taken across its width and up its height separately. The lens counts as filled when both are at least 90%. The page shows it as a picture and in words, never as a percentage.
+_Avoid_: illumination, coverage, brightness

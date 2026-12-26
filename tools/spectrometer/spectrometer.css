@@ -64,7 +64,8 @@
 .sp-tool .sp-eye .fw-toggle { display: inline-flex; margin: 2px 0 0; font-size: 14px; color: var(--fw-text); }
 .sp-tool .sp-foot { grid-area: foot; padding: 6px 12px 7px; border-top: 1px solid var(--fw-border); font-size: 13px; line-height: 1.35; color: var(--fw-text-dim); }
 .sp-tool .sp-foot p { margin: 0; }
-.sp-tool .sp-foot .sp-ray-text { min-height: 2.7em; color: var(--fw-text); }
+.sp-tool .sp-foot .sp-ray-text { color: var(--fw-text); }
+.sp-tool .sp-focus .sp-ray-text { min-height: 2.7em; }
 
 /* On a phone the pictures stack, each at a readable height, and the Display scrolls. */
 @container (max-width: 560px) {
@@ -75,4 +76,26 @@
   .sp-tool .sp-goal, .sp-tool .sp-steps { grid-column: 1 / -1; }
   .sp-tool .sp-eye[data-off] { display: none; }
   .sp-tool .sp-close-up { border-right: 0; border-bottom: 1px solid var(--fw-border); }
+}
+
+/* Condenser Mode (modes/condenser.js): the rail across the top, the view through the slit below it,
+   the notes under both. */
+.sp-tool .sp-condenser {
+  min-width: 0; min-height: 0; overflow: auto; display: grid; background: var(--fw-paper);
+  grid-template: "head" auto "rail" minmax(190px, 1.15fr) "through" minmax(170px, 1fr) "foot" auto / minmax(0, 1fr);
+}
+.sp-tool .sp-condenser .sp-head { grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; }
+.sp-tool .sp-condenser .sp-head .fw-button { grid-area: auto; justify-self: start; }
+.sp-tool .sp-rail { grid-area: rail; }
+.sp-tool .sp-through { grid-area: through; }
+.sp-tool .sp-picture { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 4px; padding: 7px 12px; border-top: 1px solid var(--fw-border); }
+.sp-tool .sp-picture h3 { margin: 0; font-size: 15px; }
+/* The wedges' colours, as condenser-draw.js draws them. */
+.sp-tool .sp-swatch { display: inline-block; box-sizing: border-box; width: 18px; height: 12px; }
+.sp-tool .sp-collimatorWedge { background: rgba(234, 179, 8, .3); border: 1.5px dashed #A16207; }
+.sp-tool .sp-sentWedge { background: rgba(124, 58, 237, .25); border: 1.5px solid #6D28D9; }
+
+@container (max-width: 560px) {
+  .sp-tool .sp-condenser { grid-template: "head" auto "rail" 230px "through" 260px "foot" auto / minmax(0, 1fr); align-content: start; }
+  .sp-tool .sp-condenser .sp-head :is(.sp-steps, .sp-goal) { grid-column: 1 / -1; }
 }

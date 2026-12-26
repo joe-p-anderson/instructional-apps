@@ -8,6 +8,7 @@
 //   telescope.js    auto-collimation: where the Reflection lies, how it looks and slides, the focus
 //                   in words, and Check
 //   starts.js       where the parts stand at each start, drawn from a seed
+//   condenser.js    the Condenser Mode: how much of the collimator lens a light source fills
 //   blur.js         how a blurred line looks
 //
 // Thin lenses and small angles throughout. Lengths in mm unless a name says otherwise.
@@ -17,3 +18,4 @@ export * from './eyepiece.js';
 export * from './telescope.js';
 export * from './starts.js';
 export * from './blur.js';
+export * from './condenser.js';
