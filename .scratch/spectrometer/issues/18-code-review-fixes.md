@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** None
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Behaviour
 
