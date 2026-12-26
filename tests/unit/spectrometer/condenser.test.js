@@ -1,7 +1,7 @@
 // The Spectrometer Tool's Condenser Mode: how much of the collimator lens a light source fills.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { backTrace, collimatorFill, collimatorLens, CONDENSER_RANGE, CONDENSER_START, condenserSetup, condenserVerdict, DIM, flameVerdict, focusRays, imageFocusAt, imageOnSlit, jawsPicture, litPicture, litSpan, slitCover, slitImage, SOURCES, throughLens, tubeVerdict, wedgeWidth } from '../../../tools/spectrometer/engine.js';
+import { backTrace, collimatorFill, collimatorLens, CONDENSER_RANGE, CONDENSER_START, condenserSetup, condenserVerdict, DIM, flameVerdict, focusRays, imageFocusAt, imageOnSlit, jawsPicture, LENS_RANGE, lensWidth, lensWidthSetup, litPicture, litSpan, narrowestLens, sentWidth, slitCover, slitImage, SOURCES, throughLens, tubeVerdict, wedgeWidth } from '../../../tools/spectrometer/engine.js';
 
 const near = (actual, expected, within, what) => assert.ok(Math.abs(actual - expected) <= within, `${what}: ${actual}, expected ${expected}`);
 const tube = (distance) => ({ source: 'tube', distance });
@@ -193,4 +193,62 @@ test('the picture on the jaws: the flame’s cone upside down, and spread out wh
 
 test('the condenser step starts with the image blurred', () => {
   assert.equal(slitImage(condenserSetup(CONDENSER_START.lens)), 'blurred');
+});
+
+// ── A lens of any width, the flame following it: the Lens width step ──
+
+const positions = Array.from({ length: LENS_RANGE.position.max - LENS_RANGE.position.min + 1 }, (_, i) => LENS_RANGE.position.min + i);
+
+test('the narrowest lens, by the wedge and to 90% fill, is the spec’s at each distance', () => {
+  for (const [position, byWedge, byFill] of [[120, 17, 19], [180, 25, 27], [220, 31, 32], [300, 42, 42]]) {
+    assert.deepEqual(narrowestLens(position), { byWedge, byFill }, `${position} mm`);
+  }
+});
+
+test('the lens has a 75 mm focal length, is 10 to 50 mm wide, and stands 120 to 350 mm from the slit', () => {
+  assert.deepEqual(LENS_RANGE, { diameter: { min: 10, max: 50 }, position: { min: 120, max: 350 } });
+  assert.deepEqual(lensWidthSetup(20, 150), { source: 'flame', distance: 300, lens: { f: 75, width: 20, distance: 150 } }); // 2f each side
+});
+
+test('the flame follows, so the image is sharp and covers the slit at every position, without leaving the rail', () => {
+  for (const position of positions) for (const diameter of [10, 50]) {
+    const setup = lensWidthSetup(diameter, position);
+    assert.equal(slitImage(setup), 'sharp and covers the slit', `${diameter} mm at ${position} mm`);
+    assert.ok(setup.distance >= SOURCES.flame.closest && setup.distance <= DIM.railLength, `flame at ${setup.distance} mm`);
+  }
+});
+
+test('at every position the diameter slider reaches a lens too narrow and one wide enough, by either picture', () => {
+  const { min, max } = LENS_RANGE.diameter;
+  for (const position of positions) {
+    const { byWedge, byFill } = narrowestLens(position);
+    assert.ok(byWedge > min && byWedge <= max && byFill > min && byFill <= max, `${position} mm: ${byWedge}, ${byFill}`);
+    assert.equal(lensWidth(min, position), 'too narrow');
+    assert.equal(collimatorLens(lensWidthSetup(min, position)), 'not filled');
+    assert.equal(collimatorLens(lensWidthSetup(max, position)), 'filled');
+  }
+});
+
+test('the lens’s width in words: the narrowest by either picture, and anything between, is just wide enough', () => {
+  const says = (position, ...diameters) => diameters.map((d) => lensWidth(d, position));
+  const [narrow, just, wide] = ['too narrow', 'just wide enough', 'wider than needed'];
+  assert.deepEqual(says(180, 24, 25, 26, 27, 28), [narrow, just, just, just, wide]);
+  assert.deepEqual(says(300, 41, 42, 43), [narrow, just, wide]);
+  // Far out the full trace is the more lenient one: 48 mm fills to 90%, 49 mm reaches the wedge's edges.
+  assert.deepEqual(says(350, 47, 48, 49, 50), [narrow, just, just, wide]);
+  for (const position of positions) {
+    const { byWedge, byFill } = narrowestLens(position);
+    assert.deepEqual(says(position, byWedge, byFill), [just, just], `${position} mm`);
+  }
+});
+
+test('the step starts with a lens too narrow for its distance', () => {
+  assert.equal(lensWidth(CONDENSER_START.lensDiameter, CONDENSER_START.lensPosition), 'too narrow');
+});
+
+test('a lens wider than needed lights the collimator lens’s plane past its edges', () => {
+  near(sentWidth(50, 180), 50, 1e-9, 'twice the 25 mm lens');
+  const [low, high] = litSpan(0, lensWidthSetup(50, 180), 'height');
+  assert.ok(low < -12.5 && high > 12.5, `${low} to ${high}`);
+  assert.equal(collimatorFill(lensWidthSetup(50, 180)).width, 1); // and never more than all of it
 });

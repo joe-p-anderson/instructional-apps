@@ -105,4 +105,5 @@
   .sp-tool .sp-condenser:has(> .sp-jaws:not([hidden])) { grid-template: "head" auto "rail" 230px "jaws" 220px "through" 230px "foot" auto / minmax(0, 1fr); }
   .sp-tool .sp-jaws { border-right: 0; }
   .sp-tool .sp-condenser .sp-head :is(.sp-steps, .sp-goal) { grid-column: 1 / -1; }
+  .sp-tool .sp-condenser .sp-steps button { padding: 6px 2px; font-size: 14px; } /* four in a row */
 }
