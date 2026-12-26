@@ -289,6 +289,163 @@ test('New start draws another start, and a reload and a share link find the same
   await other.close();
 });
 
+// ── Squaring ──
+
+const screwP = (page) => page.getByRole('slider', { name: 'Telescope screw P' });
+const screwO = (page, face) => page.getByRole('slider', { name: `Table screw O, face ${face}` });
+const turnToFace = (page, n) => page.getByRole('group', { name: 'Face toward the telescope' }).getByRole('button', { name: `Face ${n}` }).click();
+const tilts = async (page) => { const s = await state(page); return [s.telescopeTilt, s.tableTilt1, s.tableTilt2, s.tableTilt3]; };
+const inFocus = (page) => page.evaluate(() => { // the eyepiece and the telescope where they are in focus
+  const { controls, state: s } = window.toolHost.instances[0];
+  for (const [part, word] of [['eyepiece', 'eyepieceFocus'], ['telescope', 'telescopeFocus']]) {
+    for (let mm = 6; s.snapshot()[word] !== 'in focus' && mm > 0; mm -= 0.05) controls.get(part).set(mm);
+  }
+});
+/** Brings the Reflection onto the Cross hairs at this face, a share of the way with screw P. */
+const correct = (page, share) => page.evaluate((part) => {
+  const { controls, state: s } = window.toolHost.instances[0];
+  const { face, telescopeTilt, ...rest } = s.snapshot();
+  const off = telescopeTilt + rest[`tableTilt${face}`];
+  controls.get('telescopeScrew').set(part * off / 20);
+  controls.get('tableScrew').set(-(1 - part) * off / 20);
+}, share);
+
+test('Squaring: matching face 1 proves nothing, and sharing the correction squares it', async ({ page }) => {
+  await open(page);
+  await inFocus(page);
+  await chooseStep(page, 'Squaring');
+  const answer = page.getByRole('status', { name: 'Check' });
+  expect(await state(page)).toMatchObject({ step: 'squaring', face: 1, square: false });
+  await correct(page, 0);
+  expect(await state(page)).toMatchObject({ reflection: 'on the cross hairs', square: false });
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(answer).toContainText('Face 1 matches. That doesn’t prove');
+
+  await turnToFace(page, 2);
+  await expect(answer).toHaveText('');
+  await expect(screwO(page, 2)).toHaveValue('0');
+  const second = await state(page);
+  expect(second.face).toBe(2);
+  expect(second.reflection).toMatch(/above|below/);
+  await expect(page.getByRole('img', { name: `Eyepiece view, face 2. The reflection is ${second.reflection}` })).toBeVisible();
+
+  for (let trip = 0; trip < 3; trip += 1) {
+    for (const face of [2, 3, 1]) {
+      await turnToFace(page, face);
+      await correct(page, 0.5);
+    }
+  }
+  expect(await state(page)).toMatchObject({ square: true, reflection: 'on the cross hairs' });
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(answer).toHaveText('Square. The reflection stays on the cross hairs at all three faces.');
+  await chooseStep(page, 'Telescope');
+  await expect(page.getByText('The reflection lies on the cross hairs because the telescope and the prism are square.')).toBeVisible();
+});
+
+test('Squaring: raising P or O by its slider or by dragging moves only its own tilts', async ({ page }) => {
+  await open(page);
+  await chooseStep(page, 'Squaring');
+  const [t, p1, p2, p3] = await tilts(page);
+  await screwP(page).press('ArrowRight');
+  await screwO(page, 1).press('ArrowRight');
+  const near = async (expected) => (await tilts(page)).forEach((v, i) => expect(v).toBeCloseTo(expected[i], 1));
+  await near([t - 0.2, p1 + 0.2, p2 - 0.1, p3 - 0.1]);
+  const grip = page.locator('.sp-squaring .sp-grip[data-part="telescope"]');
+  const b = await grip.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await expect(grip).toHaveAttribute('data-hot', '');
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 - 40, { steps: 4 }); // 160 px a turn
+  await page.mouse.up();
+  await near([t - 5.2, p1 + 0.2, p2 - 0.1, p3 - 0.1]);
+  await page.locator('.sp-squaring .sp-grip[data-part="face"]').click(); // the table seen from above
+  expect((await state(page)).face).toBe(2);
+});
+
+test('Squaring: the tilts start hidden, and hiding them leaves the instrument drawn', async ({ page }) => {
+  await open(page);
+  await chooseStep(page, 'Squaring');
+  const show = page.getByRole('checkbox', { name: 'Show the tilts' });
+  await expect(show).not.toBeChecked();
+  const hidden = await drawn(page);
+  expect(hidden).toEqual(expect.arrayContaining(['telescope screw P', 'table screw O', 'hinge', 'from above', '1', '2', '3', 'face 1']));
+  expect(hidden).not.toContain('square to the face');
+  await show.check();
+  expect(await drawn(page)).toEqual(expect.arrayContaining([...hidden, 'square to the face']));
+  await expect(page.getByText('Tilts are drawn 12 times too large.')).toBeVisible();
+  await page.evaluate(() => window.toolHost.instances[0].controls.get('tilts').hide());
+  expect(await drawn(page)).not.toContain('square to the face');
+});
+
+test('Squaring: a reload and a share link restore the face, the tilts and the turns so far', async ({ page, browser }) => {
+  await open(page);
+  await chooseStep(page, 'Squaring');
+  await turnToFace(page, 3);
+  await screwP(page).fill('0.3');
+  await screwO(page, 3).fill('-0.25');
+  await page.getByRole('checkbox', { name: 'Show the tilts' }).check();
+  const before = await state(page);
+  const url = await copyShareLink(page);
+  await page.reload();
+  await page.waitForFunction(() => window.toolHost);
+  expect(await state(page)).toEqual(before);
+  await expect(screwP(page)).toHaveValue('0.3');
+  await expect(screwO(page, 3)).toHaveValue('-0.25');
+  await expect(page.getByRole('checkbox', { name: 'Show the tilts' })).toBeChecked();
+  const other = await browser.newContext();
+  const theirs = await other.newPage();
+  await open(theirs, url);
+  expect(await state(theirs)).toEqual(before);
+  await other.close();
+});
+
+test('Squaring: work saved before it existed opens at its own step, with the seed’s tilts', async ({ page }) => {
+  await open(page);
+  const saved = { step: 'collimator', seed: 42, start: 3, eyepiece: 2.5, telescope: 3.8, collimator: 4.4, eye: 0.5, card: false, rays: false, rock: false };
+  const after = await page.evaluate((old) => {
+    const instance = window.toolHost.instances[0];
+    instance.restore(old);
+    return instance.state.snapshot();
+  }, saved);
+  const { rays, rock, ...parts } = saved;
+  expect(after).toMatchObject({ ...parts, face: 1, square: false });
+  await expect(page.getByRole('button', { name: '4 Collimator' })).toHaveAttribute('aria-pressed', 'true');
+  expect(Math.abs(after.telescopeTilt)).toBeGreaterThanOrEqual(10);
+});
+
+test('Squaring: a Setup can begin it in focus without a seed, and New start keeps the step and the focus', async ({ page }) => {
+  await open(page);
+  const seen = await page.evaluate(async () => {
+    const { default: tool } = await import('/tools/spectrometer/spectrometer.js');
+    const box = document.createElement('div');
+    box.style.cssText = 'width: 1000px; height: 700px';
+    document.body.append(box);
+    const instance = tool.mount(box, 'focus', { step: 'squaring', focused: true });
+    const first = instance.state.snapshot();
+    instance.controls.get('new-start').set();
+    const second = instance.state.snapshot();
+    instance.destroy();
+    return [first, second];
+  });
+  for (const s of seen) expect(s).toMatchObject({ step: 'squaring', eyepieceFocus: 'in focus', telescopeFocus: 'in focus', collimatorFocus: 'blurred', square: false, face: 1 });
+  expect(seen[1].start).toBe(2);
+  expect(seen[1].telescopeTilt).not.toBe(seen[0].telescopeTilt);
+});
+
+test('Squaring: a Task’s locks hold in its step, and nothing frees the screws outside it', async ({ page }) => {
+  await open(page);
+  const operable = (calls) => page.evaluate((list) => {
+    const { controls } = window.toolHost.instances[0];
+    for (const [id, does, value] of list) controls.get(id)[does](value);
+    return ['eyepiece', 'telescope', 'telescopeScrew', 'tableScrew'].filter((id) => !controls.get(id).isLocked());
+  }, calls);
+  expect(await operable([['telescopeScrew', 'show'], ['telescopeScrew', 'unlock']])).toEqual(['eyepiece']);
+  await expect(page.getByRole('slider', { name: /screw/ })).toHaveCount(0);
+  expect(await operable([['step', 'set', 'squaring']])).toEqual(['telescopeScrew', 'tableScrew']);
+  expect(await operable([['telescopeScrew', 'lock']])).toEqual(['tableScrew']);
+  expect(await drawn(page)).toContain('telescope screw P (locked)');
+});
+
 // ── Condenser Mode ──
 
 const openCondenser = async (page, url) => {

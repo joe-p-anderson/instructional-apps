@@ -9,8 +9,9 @@
 //     epsilon              mm: the slit from the collimator lens's focal plane (+ away from it)
 //     turned               the ring M's setting, mm, for its ridges
 //     eyepiece, focus      crossHairs(out) and eyepieceFocus(out)
-//     image                { of, gap, blur, slide, ... } of what the student judges: of is 'reflection',
-//                          or 'slit' in the collimator step. null while no light returns
+//     image                { of, gap, blur, slide, drop, ... } of what the student judges: of is 'reflection',
+//                          or 'slit' in the collimator step; drop, in mm, is how far below the Cross
+//                          hairs the Reflection lies. null while no light returns
 //     card                 whether a card stands in front of the prism
 //     eye                  the eye's sideways position, mm
 //     sightLines           whether to draw the moved eye's lines of sight; only where sightLinesFit
@@ -19,13 +20,14 @@
 //   drawCloseUp(pen, colors, scene) -> { x, y, w, h }   the eyepiece end, enlarged, and in the
 //       collimator step the slit's end beside or below it; returns the box of the part this step
 //       moves, for the drag grip
-//   drawView(pen, colors, scene)      the round field seen in the eyepiece
+//   drawView(pen, colors, scene)      the round field seen in the eyepiece, with scene.corner and
+//       scene.under, if given, written beside it
 //   sightLinesFit(out, delta, gap) -> whether both lines of sight pass through the eyepiece's lenses
 //       as drawn, wherever the eye is. Far out of focus the image's would miss them
 //
 // `rays` off leaves the instrument: no light, no marks, and an eye that shows nothing of its effort.
 
-import { beamFocus, blurredLine, DIM, DRAWN_EYEPIECE, FOCUS, lineOfSight, rayToEye } from '../engine.js';
+import { beamFocus, blurredLine, DIM, DRAWN_EYEPIECE, FIELD_RADIUS, FOCUS, lineOfSight, rayToEye } from '../engine.js';
 
 // ── The whole instrument ──
 
@@ -339,17 +341,15 @@ function drawEye(pen, colors, { step, eyepiece, focus, eye, rays }, { X, y: axis
 
 // ── The eyepiece view ──
 
-const FIELD = 6; // mm, the radius of the field at the Cross hairs, as drawn
 const HAIR = 4; // px, the width of a Cross hair
 const SLIT_WIDTH = 0.5, SLIT_TALL = DIM.slitHeight * DIM.objectiveF / DIM.collimatorF; // mm at the Cross hairs: its image
-const DROP = 0.9; // mm at the Cross hairs: the Reflection hangs this low until the telescope is squared
 
-export function drawView(pen, colors, { eyepiece, image }) {
+export function drawView(pen, colors, { eyepiece, image, corner, under }) {
   const { ctx, W, H, line, text } = pen;
   const R = Math.max(20, Math.min(W, H) / 2 - 8), cx = W / 2, cy = H / 2, ofSlit = image?.of === 'slit';
   ctx.save();
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fillStyle = ofSlit ? colors.slitField : colors.lampField; ctx.fill(); ctx.clip();
-  const mm = R / FIELD, imageX = cx + (image?.slide ?? 0) * mm, imageY = cy + DROP * mm;
+  const mm = R / FIELD_RADIUS, imageX = cx + (image?.slide ?? 0) * mm, imageY = cy + (image?.drop ?? 0) * mm;
   const cross = (x, y, blur) => {
     hairLine(ctx, colors, { cx, cy, R, at: x, blur: blur * mm, vertical: true });
     hairLine(ctx, colors, { cx, cy, R, at: y, blur: blur * mm, vertical: false });
@@ -370,7 +370,10 @@ export function drawView(pen, colors, { eyepiece, image }) {
     text(name, x, y, { color: colors.ink, align: 'center' });
   };
   label('cross hairs', Math.max(44, cx - R * 1.05), 12, [cx - R * 0.62, cy]);
-  if (image) label(image.of, Math.min(W - 38, cx + R * 1.02), H - 12, ofSlit ? [imageX + 4, cy + R * 0.35] : [cx + R * 0.62, imageY]);
+  const reach = Math.min(R * 0.62, 0.8 * Math.sqrt(Math.max(0, R * R - (imageY - cy) ** 2))); // on the line, inside the field
+  if (image) label(image.of, Math.min(W - 38, cx + R * 1.02), H - 12, ofSlit ? [imageX + 4, cy + R * 0.35] : [cx + reach, imageY]);
+  if (corner) text(corner, W - 8, 12, { color: colors.ink, align: 'right' });
+  if (under) text(under, cx, H - 12, { color: colors.ink, align: 'center' });
 }
 
 /** A fill for a line `width` wide centred on x or y = `at`, blurred by a disc `blur` across, and half of what it covers. In px. */

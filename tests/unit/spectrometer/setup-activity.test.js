@@ -75,7 +75,7 @@ test('the Activity is the Focus and align Mode, for PHY 4120, with the four Focu
   assert.deepEqual([activity.id, activity.title, activity.course, activity.tool], ['spectrometer-setup', 'Spectrometer setup', 'PHY 4120', 'spectrometer']);
   assert.equal(part.mode, 'focus');
   assert.deepEqual(part.tasks.map((t) => t.id), Object.keys(DONE));
-  assert.deepEqual(part.setup, { step: 'eyepiece' });
+  assert.deepEqual(part.setup, { step: 'eyepiece', squaringStep: false });
 });
 
 test('finished States pass every Task, for several seeds', () => {

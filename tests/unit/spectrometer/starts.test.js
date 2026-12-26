@@ -22,6 +22,12 @@ test('a seed saved before the slit had a start keeps its eyepiece and telescope'
   assert.deepEqual([focus.eyepiece, focus.telescope, at.eyepiece, at.telescope], [2.09, 3.79, 4.97, 1.82]);
 });
 
+test('a seed saved before squaring had a start keeps all three parts', () => {
+  const { focus, at } = drawStart(42, 3);
+  assert.deepEqual([focus, at], [{ eyepiece: 2.09, telescope: 3.79, collimator: 3.87 }, { eyepiece: 4.97, telescope: 1.82, collimator: 5.91 }]);
+  assert.deepEqual(drawStart(7, 1).at, { eyepiece: 5.18, telescope: 5.94, collimator: 5.26 });
+});
+
 test('every start has the eyepiece nearly pulled out, on its scale: blurred, with light converging', () => {
   for (const s of starts) {
     assert.ok(s.at.eyepiece > 4 && s.at.eyepiece <= 6);

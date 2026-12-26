@@ -64,3 +64,18 @@ test('what the Tasks hide leaves no line for Check’s answer and no empty headi
   await page.evaluate(() => Object.values(window.activityHost.instances)[0].restore({ step: 'telescope' }));
   await expect(look).toBeVisible();
 });
+
+test('the Focus Part keeps to its three steps, without squaring or its Controls', async ({ page }) => {
+  await start(page);
+  await expect(page.getByRole('group', { name: 'Step' }).getByRole('button')).toHaveText(['1 Eyepiece', '2 Telescope', '3 Collimator']);
+  const at = await page.evaluate(() => {
+    const instance = Object.values(window.activityHost.instances)[0];
+    for (const id of ['face', 'telescopeScrew', 'tableScrew', 'tilts']) instance.controls.get(id).show();
+    instance.restore({ step: 'squaring' });
+    return instance.state.snapshot().step;
+  });
+  expect(at).toBe('eyepiece');
+  await expect(page.locator('.fw-section-label', { hasText: 'Turn the table' })).toBeHidden();
+  await expect(page.getByRole('slider', { name: /screw/ })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Show the tilts' })).toBeHidden();
+});
