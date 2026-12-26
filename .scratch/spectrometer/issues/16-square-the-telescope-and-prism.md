@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** 04 (Mockup: Squaring), 07 (Focus the collimator with the telescope)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Squaring joins the Focus and align Mode, between the telescope and collimator steps unless ticket 04's verdict places it elsewhere. Links and saved work from before still open the right step.
 - [x] Its Controls are telescope screw P, table screw O of the face in front, and the face (1, 2 or 3). Raising P lowers the Reflection, and raising O raises it. The page says that sideways aim and choosing the right screw are left for the bench.

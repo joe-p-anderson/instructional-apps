@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** 05 (Focus the eyepiece)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The telescope step states its goal and moves only M, by dragging at 80 px per mm or with a slider. The other parts are locked. All steps are open from the start.
 - [x] The eyepiece view shows the Reflection as a paler, labelled version of the Cross hairs, a little below them when aligned. Each blurs with its own misfocus.

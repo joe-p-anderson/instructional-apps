@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** 07 (Focus the collimator with the telescope)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The Activity is a JSON file with a page made from the Activity template, listed on the site index and in the README under PHY 4120. It opens in the Activity editor.
 - [x] The Focus Part has the spec's four Tasks with their Questions.

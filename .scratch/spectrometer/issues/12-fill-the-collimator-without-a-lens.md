@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** 03 (Mockup: Condenser Mode, approved), 05 (Focus the eyepiece)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The Condenser Mode comes last in the Tool, with its Tube and Flame steps. Each states its goal and moves only its own source, by dragging or with a slider.
 - [x] The rail shows the source, the slit and the collimator lens from above, with rulers on both sides of the slit. The lens is labelled with its width.

@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** 12 (Fill the collimator without a lens)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The Condenser step states its goal and moves only the lens, a 50 / 25 with the flame fixed at 225 mm. The rail is seen from the side.
 - [x] The slit's jaws show the flame's image, upside down, sharpening and blurring as the lens moves.

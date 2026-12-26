@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** 01 (Mockup: Focus and align Mode, approved)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The Tool loads in Standalone mode with the Focus and align Mode, using the `side` Panel layout, and appears in the tool list, site index and README under PHY 4120.
 - [x] One module holds every instrument dimension, each marked assumed or measured. Nothing else repeats them, and the page marks the assumed ones. It includes the two 100 mm distances ticket 01 found missing from the spec.

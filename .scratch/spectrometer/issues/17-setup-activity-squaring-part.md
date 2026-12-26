@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** 08 (The setup Activity: Focus Part), 16 (Square the telescope and prism)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The Squaring Part comes after Focus.
 - [x] It has the spec's two Tasks: match face 1, predict face 2 and turn to it; then square the telescope.

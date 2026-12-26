@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** 06 (Focus the telescope by auto-collimation)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The collimator step states its goal and moves only A, by dragging at 130 px per mm or with a slider. The other parts are locked.
 - [x] The close-up is split: the slit, and its image near the Cross hairs. The eyepiece view shows the slit image in place of the Reflection, labelled.

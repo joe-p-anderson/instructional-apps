@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** 13 (Put the flame's image on the slit)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The Lens width step has two sliders: lens diameter, 10 to 50 mm, and lens to slit, 120 to 350 mm. The focal length is 75 mm.
 - [x] The flame follows the lens to keep the image sharp, and the page says so.

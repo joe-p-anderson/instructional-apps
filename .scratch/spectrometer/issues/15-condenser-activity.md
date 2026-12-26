@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** 14 (Find the narrowest lens)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The Activity is its own JSON file with a page made from the Activity template, listed on the site index and in the README under PHY 4120. It opens in the Activity editor.
 - [x] Its one Part has the spec's five Tasks with their Questions. Each Task fixes its step.
