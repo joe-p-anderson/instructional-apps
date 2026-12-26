@@ -153,5 +153,9 @@ The real cross hairs in the telescope, seen through the eyepiece. Everything els
 _Avoid_: reticle, crosshair, fiducial
 
 **Collimator fill** (Spectrometer):
-The fraction of the collimator lens that is lit, seen from the slit, taken across its width and up its height separately. The lens counts as filled when both are at least 90%. The page shows it as a picture and in words, never as a percentage.
+The fraction of the collimator lens that is lit, seen from the slit, taken across its width and up its height separately. The lens counts as filled when both, and the Slit cover, are at least 90%. The page shows it as a picture and in words, never as a percentage.
 _Avoid_: illumination, coverage, brightness
+
+**Slit cover** (Spectrometer):
+How evenly the part of the slit in use is lit along its height: the Collimator fill in height averaged over the slit's 6 mm, divided by its value at the best-lit point. It is separate from the image covering the slit, which means only that a sharp image is at least as tall as the slit in use.
+_Avoid_: slit fill, evenness, image size

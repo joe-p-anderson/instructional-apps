@@ -30,6 +30,10 @@ export const DIMENSIONS = Object.freeze({
   flameHeight: assumed(10, 'flame cone height'),
   flameClosest: assumed(150, 'flame’s closest distance to the slit'),
   railLength: assumed(450, 'rail, source to slit'),
+  // The condenser given in the Condenser step
+  condenserF: assumed(50, 'condenser focal length'),
+  condenserWidth: assumed(25, 'condenser width'),
+  condenserClosest: assumed(10, 'condenser’s closest distance to the slit or the flame'),
 });
 
 export const DIM = Object.freeze(Object.fromEntries(Object.entries(DIMENSIONS).map(([k, d]) => [k, d.mm])));
