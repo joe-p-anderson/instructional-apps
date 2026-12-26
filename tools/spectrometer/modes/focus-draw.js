@@ -6,23 +6,26 @@
 //     step, rays           the Mode's step, and whether the rays layer shows
 //     out, delta           mm: the eyepiece from its relaxed setting, the Cross hairs from the
 //                          objective's focal plane (+ toward the eye)
+//     epsilon              mm: the slit from the collimator lens's focal plane (+ away from it)
 //     turned               the ring M's setting, mm, for its ridges
 //     eyepiece, focus      crossHairs(out) and eyepieceFocus(out)
-//     image                { gap, blur, slide, ... } of the Reflection; null while no light returns
+//     image                { of, gap, blur, slide, ... } of what the student judges: of is 'reflection',
+//                          or 'slit' in the collimator step. null while no light returns
 //     card                 whether a card stands in front of the prism
 //     eye                  the eye's sideways position, mm
 //     sightLines           whether to draw the moved eye's lines of sight; only where sightLinesFit
 //
 //   drawCutaway(pen, colors, scene)   the whole instrument from the side, cut open
-//   drawCloseUp(pen, colors, scene) -> { x, y, w, h }   the eyepiece end, enlarged; returns the box
-//       of the part this step moves, for the drag grip
+//   drawCloseUp(pen, colors, scene) -> { x, y, w, h }   the eyepiece end, enlarged, and in the
+//       collimator step the slit's end beside or below it; returns the box of the part this step
+//       moves, for the drag grip
 //   drawView(pen, colors, scene)      the round field seen in the eyepiece
 //   sightLinesFit(out, delta, gap) -> whether both lines of sight pass through the eyepiece's lenses
-//       as drawn, wherever the eye is. Far out of focus the Reflection's would miss them
+//       as drawn, wherever the eye is. Far out of focus the image's would miss them
 //
 // `rays` off leaves the instrument: no light, no marks, and an eye that shows nothing of its effort.
 
-import { blurredLine, DIM, DRAWN_EYEPIECE, FOCUS, lineOfSight, rayToEye } from '../engine.js';
+import { beamFocus, blurredLine, DIM, DRAWN_EYEPIECE, FOCUS, lineOfSight, rayToEye } from '../engine.js';
 
 // ── The whole instrument ──
 
@@ -31,7 +34,8 @@ const CUTAWAY_EXAGGERATION = 5; // movements, times too large
 // prism are drawn to fit, not to DIM's distances.
 const AT = { eye: 300, focusRing: 164, telescopeEnd: 158, card: -26, face: -50, prism: -72, collimator: -150, left: 325, right: -365 };
 
-export function drawCutaway(pen, colors, { step, out, delta, image, card, rays }) {
+export function drawCutaway(pen, colors, { step, out, delta, epsilon, image, card, rays }) {
+  const facesSlit = step === 'collimator'; // with the prism off the table
   const { ctx, W, H, line, tube, collar, lens, letter, text } = pen;
   const small = W < 560;
   const px = (W - 16) / (AT.left - AT.right);
@@ -39,7 +43,7 @@ export function drawCutaway(pen, colors, { step, out, delta, image, card, rays }
   const y = H * 0.42, r = Math.min(20, 27 * px + 5), wall = small ? 2 : 3, base = H - 6;
   const hot = (moved) => (step === moved ? colors.hot : colors.ink);
   const hairs = DIM.objectiveF + CUTAWAY_EXAGGERATION * delta, lensL = hairs + DIM.eyepieceF + CUTAWAY_EXAGGERATION * out;
-  const slit = AT.collimator - DIM.collimatorF, objective = X(0);
+  const slit = AT.collimator - DIM.collimatorF - CUTAWAY_EXAGGERATION * epsilon, objective = X(0);
 
   // Stand, table and arms
   const mid = X(AT.prism);
@@ -61,19 +65,29 @@ export function drawCutaway(pen, colors, { step, out, delta, image, card, rays }
   // Collimator: its tube, the slit's draw tube and the slit's jaws
   tube(X(AT.collimator) - 6, X(-290), y, r, wall, colors.metal);
   tube(X(-282), X(slit), y, r - wall - 1, wall, colors.brass);
-  for (const side of [-1, 1]) line([[X(slit), y + side * (r + 3)], [X(slit), y + side * 2]], { width: 3 });
+  for (const side of [-1, 1]) line([[X(slit), y + side * (r + 3)], [X(slit), y + side * 2]], { color: hot('collimator'), width: 3 });
 
   // Prism, and the card in front of it
-  ctx.fillStyle = colors.glass; ctx.strokeStyle = colors.blue; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.rect(X(AT.face), y - r - 3, 44 * px, 2 * r + 8); ctx.fill(); ctx.stroke();
+  if (!facesSlit) {
+    ctx.fillStyle = colors.glass; ctx.strokeStyle = colors.blue; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.rect(X(AT.face), y - r - 3, 44 * px, 2 * r + 8); ctx.fill(); ctx.stroke();
+  }
   const cardX = X(AT.card);
   if (card) {
     ctx.fillStyle = colors.card; ctx.strokeStyle = colors.ink; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.rect(cardX - 2, y - r - 8, 5, 2 * r + 13); ctx.fill(); ctx.stroke();
   }
 
-  // Light out through the objective to the card, or to the prism face and back to the Reflection
-  if (rays) {
+  // Light from the slit through both lenses to its image; or from the Cross hairs out through the
+  // objective to the card, or to the prism face and back to the Reflection
+  if (rays && facesSlit) {
+    const meets = beamFocus(CUTAWAY_EXAGGERATION * epsilon);
+    for (const side of [-1, 1]) {
+      const height = side * r * 0.62;
+      line([[X(slit), y], [X(AT.collimator), y + height], [objective, y + height * (1 + AT.collimator / meets)],
+        [X(hairs - CUTAWAY_EXAGGERATION * image.gap), y]], { color: colors.slitRay, width: 1.8 });
+    }
+  } else if (rays) {
     const f = DIM.objectiveF, offFocus = hairs - f;
     const meets = offFocus === 0 ? Infinity : f + f * f / offFocus; // where the light going out would meet
     for (const side of [-1, 1]) {
@@ -102,14 +116,20 @@ export function drawCutaway(pen, colors, { step, out, delta, image, card, rays }
   tag('L', atL, Math.min(atL, atE - 23), step === 'eyepiece');
   tag('E', atE);
   tag('M', atM, Math.max(atM, atE + 24), step === 'telescope');
-  tag('D', objective); tag('C', mid); tag('B', X(AT.collimator)); tag('A', X(slit));
+  tag('D', objective);
+  if (!facesSlit) tag('C', mid);
+  tag('B', X(AT.collimator));
+  tag('A', X(slit), X(slit), step === 'collimator');
 
   // Where the close-up looks
   ctx.strokeStyle = colors.dim; ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
-  ctx.strokeRect(eye - 13, y - r - 13, X(140) - eye + 13, 2 * r + 26); ctx.setLineDash([]);
+  ctx.strokeRect(eye - 13, y - r - 13, X(140) - eye + 13, 2 * r + 26);
+  if (facesSlit) ctx.strokeRect(X(-262), y - r - 13, Math.min(W - 3, X(-362)) - X(-262), 2 * r + 26);
+  ctx.setLineDash([]);
   if (!small) {
     text('telescope', X(100), base - 10, { align: 'center' });
     text('collimator', X(-250), base - 10, { align: 'center' });
+    if (facesSlit) text('prism removed', mid, top, { align: 'center' });
   }
   if (card && objective + 30 < cardX) text('card', cardX, top, { align: 'center' }); // clear of the letter D
 }
@@ -124,7 +144,7 @@ const EYE_REACH = 2, LENS = 37; // mm, the farthest the eye goes; the lenses' ha
 const TURN_PER_MM = 45; // degrees the ring M turns per mm
 const RAY = 0.17; // slope of the rays drawn from the Cross hairs
 
-/** Where the Cross hairs, the Reflection and the eyepiece's lenses stand in the close-up. */
+/** Where the Cross hairs, the image beside them and the eyepiece's lenses stand in the close-up. */
 function closeUpPlaces(out, delta, gap) {
   const hairs = FOCAL_PLANE - PER_MM * delta;
   const lensF = hairs - DRAWN_EYEPIECE.front - PER_MM * out;
@@ -140,9 +160,54 @@ export function sightLinesFit(out, delta, gap) {
 }
 
 export function drawCloseUp(pen, colors, scene) {
-  const { ctx, W, H, line, tube, collar, lens, letter, text, arrow } = pen;
+  if (scene.step !== 'collimator') return drawEyepieceEnd(pen, colors, scene);
+  const { W, H, line } = pen;
+  const stacked = W < 480;
+  const eyeEnd = stacked ? { x: 0, y: 0, w: W, h: H * 0.56 } : { x: 0, y: 0, w: W * 0.6, h: H };
+  const slitEnd = stacked ? { x: 0, y: eyeEnd.h, w: W, h: H - eyeEnd.h } : { x: eyeEnd.w, y: 0, w: W - eyeEnd.w, h: H };
+  let box;
+  pen.within(eyeEnd, (half) => drawEyepieceEnd(half, colors, scene));
+  pen.within(slitEnd, (half) => { box = drawSlitEnd(half, colors, scene); });
+  line(stacked ? [[0, slitEnd.y], [W, slitEnd.y]] : [[slitEnd.x, 0], [slitEnd.x, H]], { color: colors.edge, width: 1 });
+  return { ...box, x: slitEnd.x + box.x, y: slitEnd.y + box.y };
+}
+
+const SLIT_SIZE = { w: 330, h: 200, middle: 165, focalPlane: 175 }; // drawing units
+
+/** The slit's end of the collimator. The lens is off to the left. */
+function drawSlitEnd({ ctx, W, H, line, tube, letter, text, arrow }, colors, { epsilon, rays }) {
+  const u = Math.min(W / SLIT_SIZE.w, H / SLIT_SIZE.h), X = (d) => W / 2 + (d - SLIT_SIZE.middle) * u;
+  const y = H * 0.47, r = 40 * u, focal = X(SLIT_SIZE.focalPlane), slit = X(SLIT_SIZE.focalPlane + PER_MM * epsilon);
+  tube(-5, X(90), y, r + 7, 6, colors.metal);
+  tube(X(56), slit, y, r, 5, colors.brass);
+  if (rays) {
+    line([[focal, y - r - 16], [focal, y + r + 18]], { color: colors.dim, width: 1, dash: [5, 4] });
+    text('focal plane', focal, y + r + 28, { align: 'center' });
+    for (const side of [-1, 1]) {
+      line([[0, y + side * r * 0.85 * slit / (250 * u)], [slit, y], [slit + 60 * u, y + side * 12 * u]], { color: colors.slitRay, width: 2 });
+    }
+  }
+  for (const side of [-1, 1]) line([[slit, y + side * (r + 14)], [slit, y + side * 3]], { color: colors.hot, width: 6 });
+  const top = 13;
+  line([[slit, top + 10], [slit, y - r - 14]], { color: colors.dim, width: 1 });
+  letter('A', slit, top, true);
+  const clear = H - 13 - (y + r + 28) > 18; // of the words 'focal plane'
+  text(clear ? '← to the collimator lens' : '← lens', 8, H - 13);
+  movesAlong({ line, arrow }, colors, [slit + 34, y - r], [1, 0]);
+  return { x: slit - 50, y: y - r - 22, w: 112, h: 2 * r + 44 };
+}
+
+/** A double arrow at a part: the ways it moves. */
+function movesAlong({ line, arrow }, colors, [x, y], [dx, dy]) {
+  line([[x - 14 * dx, y - 14 * dy], [x + 14 * dx, y + 14 * dy]], { color: colors.hot, width: 2.5 });
+  for (const way of [-1, 1]) arrow([x + 22 * way * dx, y + 22 * way * dy], Math.atan2(way * dy, way * dx), colors.hot);
+}
+
+function drawEyepieceEnd(pen, colors, scene) {
+  const { ctx, W, H, line, tube, collar, lens, letter, text } = pen;
   const { step, out, delta, turned, image, eye, rays, sightLines } = scene;
-  const movesL = step === 'eyepiece', movesM = step === 'telescope';
+  const movesL = step === 'eyepiece', movesM = step === 'telescope', facesSlit = step === 'collimator';
+  const imageRay = facesSlit ? { color: colors.slitRay } : { color: colors.returnRay, dash: [7, 4] };
   const u = Math.min(W / SIZE.w, H / SIZE.h), left = (W - SIZE.w * u) / 2, X = (d) => left + d * u;
   const y = H * 0.47, r = 48 * u;
   const { hairs, seen, lensF, lensH } = closeUpPlaces(out, delta, image?.gap ?? 0);
@@ -154,17 +219,21 @@ export function drawCloseUp(pen, colors, scene) {
   tube(X(lensH - 14), X(Math.min(lensF + 42, hairs - 5)), y, r - 8, 6, colors.darkBrass);
   collar(X(end), 13 * u, y, r - 12, 20 * u + 6, movesL ? colors.hot : colors.ink);
 
-  // The lamp, and the slanted mirror that sends its light to the Cross hairs
+  // The lamp, which the collimator step doesn't use, and the slanted mirror that sends its light to
+  // the Cross hairs
   const lampY = H - 13;
-  ctx.fillStyle = colors.paper; ctx.fillRect(X(mirror) - 7, y + r - 10, 14, 16); // the opening
-  if (rays) line([[X(mirror), lampY - 8], [X(mirror), y], [X(hairs), y]], { color: colors.lampRay, width: 3 });
-  ctx.beginPath(); ctx.arc(X(mirror), lampY, 8, 0, 7); ctx.fillStyle = colors.lamp; ctx.fill();
-  ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.2; ctx.stroke();
-  text('lamp', X(mirror) - 14, lampY, { align: 'right' });
+  if (!facesSlit) {
+    ctx.fillStyle = colors.paper; ctx.fillRect(X(mirror) - 7, y + r - 10, 14, 16); // the opening
+    if (rays) line([[X(mirror), lampY - 8], [X(mirror), y], [X(hairs), y]], { color: colors.lampRay, width: 3 });
+    ctx.beginPath(); ctx.arc(X(mirror), lampY, 8, 0, 7); ctx.fillStyle = colors.lamp; ctx.fill();
+    ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.2; ctx.stroke();
+    text('lamp', X(mirror) - 14, lampY, { align: 'right' });
+  }
   line([[X(mirror - 15), y + 15 * u], [X(mirror + 15), y - 15 * u]], { color: colors.blue, width: 2 });
 
   // The light. The eyepiece step follows it from the Cross hairs to the eye; the telescope step,
-  // out to the objective and back to the Reflection, and on to the eye.
+  // out to the objective and back to the Reflection, and on to the eye; the collimator step, from
+  // the objective to the slit's image and on to the eye.
   const atEye = [];
   if (rays) {
     line([[X(FOCAL_PLANE), y - r - 14], [X(FOCAL_PLANE), y + r + 16]], { color: colors.dim, width: 1, dash: [5, 4] });
@@ -176,14 +245,14 @@ export function drawCloseUp(pen, colors, scene) {
         through(height, hairs, EYE, { color: colors.hairRay });
         atEye.push(height(EYE));
       } else {
-        line([[X(hairs), y], [X(END), y - side * RAY * (END - hairs) * u]], { color: colors.hairRay, width: 2 });
-        if (image) through(rayToEye(seen, side * RAY, lensF, lensH), END, EYE, { color: colors.returnRay, dash: [7, 4] });
+        if (movesM) line([[X(hairs), y], [X(END), y - side * RAY * (END - hairs) * u]], { color: colors.hairRay, width: 2 });
+        if (image) through(rayToEye(seen, side * RAY, lensF, lensH), END, EYE, imageRay);
       }
     }
     ctx.globalAlpha = 1;
     if (sightLines) {
-      for (const [from, style] of [[hairs, { color: colors.ink }], [seen, { color: colors.returnRay, dash: [7, 4] }]]) {
-        const start = from > lensF ? from : hairs; // a Reflection past the lens is where the line aimed
+      for (const [from, style] of [[hairs, { color: colors.ink }], [seen, { ...imageRay, dash: [7, 4] }]]) {
+        const start = from > lensF ? from : hairs; // an image past the lens is where the line aimed
         through(lineOfSight(from, eye * EYE_PER_MM, EYE, lensF, lensH), start, EYE, { width: 2.2, ...style });
       }
     }
@@ -191,7 +260,7 @@ export function drawCloseUp(pen, colors, scene) {
   lens(X(lensF), y, r - 11, 6 * u); lens(X(lensH), y, r - 15, 6 * u);
   line([[X(hairs), y - r + 3], [X(hairs), y + r - 3]], { width: 3.5 });
   if (rays && image) {
-    ctx.beginPath(); ctx.arc(X(seen), y, 5.5, 0, 7); ctx.fillStyle = colors.returnRay; ctx.fill();
+    ctx.beginPath(); ctx.arc(X(seen), y, 5.5, 0, 7); ctx.fillStyle = imageRay.color; ctx.fill();
     ctx.strokeStyle = colors.paper; ctx.lineWidth = 1.5; ctx.stroke();
   }
   drawEye(pen, colors, scene, { X, y, u, atEye });
@@ -213,27 +282,31 @@ export function drawCloseUp(pen, colors, scene) {
   };
   const atH = X(lensH) + 5;
   tag('L', X(lensH - 18), Math.min(X(lensH - 17) - 6, atH - 23), y - r - 8, movesL);
-  tag('H', X(lensH), atH, y - r + 14);
-  const atG = Math.max(X(mirror), atH + 23), atF = Math.max(X(lensF), atG + 23);
-  tag('G', X(mirror), atG, y - 13 * u);
-  tag('F', X(lensF), atF, y - r + 10);
-  const atE = Math.max(X(hairs), atF + 23);
+  let atLast = atH - 23;
+  if (!(facesSlit && u < 0.75)) { // half a close-up has no room for the parts this step doesn't need
+    const atG = Math.max(X(mirror), atH + 23), atF = Math.max(X(lensF), atG + 23);
+    tag('H', X(lensH), atH, y - r + 14);
+    tag('G', X(mirror), atG, y - 13 * u);
+    tag('F', X(lensF), atF, y - r + 10);
+    atLast = atF;
+  }
+  const atE = Math.max(X(hairs), atLast + 23);
   tag('E', X(hairs), atE, y - r + 4);
   tag('M', X(477), Math.max(X(477), atE + 23), y - ringR, movesM);
   if (rays) text(u < 0.75 ? 'focal plane' : 'objective’s focal plane', X(FOCAL_PLANE), y + r + 25, { align: 'center' });
-  if (rays && image) text('reflection', X(seen), y + r + 41, { color: colors.returnRay, align: 'center' });
+  if (rays && image) text(facesSlit ? 'slit image' : 'reflection', X(seen), y + r + 41, { color: imageRay.color, align: 'center' });
+  if (facesSlit) { // nothing to take hold of here
+    text('telescope: set in step 2', 8, lampY);
+    return null;
+  }
   text('to the objective →', W - 8, lampY, { align: 'right' });
 
   // Which way the part moves, and the box to take hold of it by
-  const ways = (ax, ay, dx, dy) => {
-    line([[ax - 14 * dx, ay - 14 * dy], [ax + 14 * dx, ay + 14 * dy]], { color: colors.hot, width: 2.5 });
-    for (const way of [-1, 1]) arrow([ax + 22 * way * dx, ay + 22 * way * dy], Math.atan2(way * dy, way * dx), colors.hot);
-  };
   if (movesM) {
-    ways(X(FOCUS_RING) + ringW + 16, y, 0, 1);
+    movesAlong(pen, colors, [X(FOCUS_RING) + ringW + 16, y], [0, 1]);
     return { x: X(FOCUS_RING) - 12, y: y - ringR - 6, w: ringW + 44, h: 2 * ringR + 12 };
   }
-  ways(X(lensH - 17), y + r + 20 * u + 14, 1, 0);
+  movesAlong(pen, colors, [X(lensH - 17), y + r + 20 * u + 14], [1, 0]);
   return { x: X(end) - 14, y: y - r - 24, w: X(lensF + 9) - X(end) + 20, h: 2 * r + 60 };
 }
 
@@ -268,19 +341,22 @@ function drawEye(pen, colors, { step, eyepiece, focus, eye, rays }, { X, y: axis
 
 const FIELD = 6; // mm, the radius of the field at the Cross hairs, as drawn
 const HAIR = 4; // px, the width of a Cross hair
+const SLIT_WIDTH = 0.5, SLIT_TALL = DIM.slitHeight * DIM.objectiveF / DIM.collimatorF; // mm at the Cross hairs: its image
 const DROP = 0.9; // mm at the Cross hairs: the Reflection hangs this low until the telescope is squared
 
 export function drawView(pen, colors, { eyepiece, image }) {
   const { ctx, W, H, line, text } = pen;
-  const R = Math.max(20, Math.min(W, H) / 2 - 8), cx = W / 2, cy = H / 2;
+  const R = Math.max(20, Math.min(W, H) / 2 - 8), cx = W / 2, cy = H / 2, ofSlit = image?.of === 'slit';
   ctx.save();
-  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fillStyle = colors.lampField; ctx.fill(); ctx.clip();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fillStyle = ofSlit ? colors.slitField : colors.lampField; ctx.fill(); ctx.clip();
   const mm = R / FIELD, imageX = cx + (image?.slide ?? 0) * mm, imageY = cy + DROP * mm;
   const cross = (x, y, blur) => {
     hairLine(ctx, colors, { cx, cy, R, at: x, blur: blur * mm, vertical: true });
     hairLine(ctx, colors, { cx, cy, R, at: y, blur: blur * mm, vertical: false });
   };
-  if (image) {
+  if (ofSlit) {
+    slitImage(ctx, colors, { x: imageX, y: cy, width: Math.max(11, SLIT_WIDTH * mm), tall: SLIT_TALL * mm, blur: image.blur * mm });
+  } else if (image) {
     ctx.globalAlpha = 0.5; // paler than the Cross hairs
     cross(imageX, imageY, image.blur);
     ctx.globalAlpha = 1;
@@ -294,18 +370,35 @@ export function drawView(pen, colors, { eyepiece, image }) {
     text(name, x, y, { color: colors.ink, align: 'center' });
   };
   label('cross hairs', Math.max(44, cx - R * 1.05), 12, [cx - R * 0.62, cy]);
-  if (image) label('reflection', Math.min(W - 38, cx + R * 1.02), H - 12, [cx + R * 0.62, imageY]);
+  if (image) label(image.of, Math.min(W - 38, cx + R * 1.02), H - 12, ofSlit ? [imageX + 4, cy + R * 0.35] : [cx + R * 0.62, imageY]);
+}
+
+/** A fill for a line `width` wide centred on x or y = `at`, blurred by a disc `blur` across, and half of what it covers. In px. */
+function softLine(ctx, rgb, { at: c, width, blur, vertical }) {
+  const soft = Math.max(blur, 1), half = (width + soft) / 2 + 0.75;
+  const g = vertical ? ctx.createLinearGradient(c - half, 0, c + half, 0) : ctx.createLinearGradient(0, c - half, 0, c + half);
+  for (let i = 0; i <= 32; i += 1) {
+    g.addColorStop(i / 32, `rgba(${rgb.join(',')},${Math.max(0, blurredLine((i / 16 - 1) * half, width, soft))})`);
+  }
+  return { fill: g, half };
+}
+
+/** The lit slit, centred on (x, y), its ends blurred as well as its sides. In px. */
+function slitImage(ctx, colors, { x, y, width, tall, blur }) {
+  const { fill, half } = softLine(ctx, colors.slit, { at: x, width, blur, vertical: true });
+  const reach = Math.ceil((tall + Math.max(blur, 1)) / 2);
+  ctx.fillStyle = fill;
+  for (let row = -reach; row < reach; row += 1) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, blurredLine(row + 0.5, tall, Math.max(blur, 1))));
+    ctx.fillRect(x - half, Math.round(y) + row, 2 * half, 1);
+  }
+  ctx.globalAlpha = 1;
 }
 
 /** One line right across the field (centre cx, cy, radius R), at x or y = `at`, blurred by a disc `blur` across. In px. */
 function hairLine(ctx, colors, { cx, cy, R, at: c, blur, vertical }) {
-  const soft = Math.max(blur, 1), half = (HAIR + soft) / 2 + 0.75;
-  const g = vertical ? ctx.createLinearGradient(c - half, 0, c + half, 0) : ctx.createLinearGradient(0, c - half, 0, c + half);
-  for (let i = 0; i <= 32; i += 1) {
-    const dark = Math.max(0, blurredLine((i / 16 - 1) * half, HAIR, soft));
-    g.addColorStop(i / 32, `rgba(${colors.hair.join(',')},${dark})`);
-  }
-  ctx.fillStyle = g;
+  const { fill, half } = softLine(ctx, colors.hair, { at: c, width: HAIR, blur, vertical });
+  ctx.fillStyle = fill;
   if (vertical) ctx.fillRect(c - half, cy - R, 2 * half, 2 * R);
   else ctx.fillRect(cx - R, c - half, 2 * R, 2 * half);
 }

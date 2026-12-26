@@ -7,6 +7,8 @@
 //                   Cross hairs, the focus in words, Check, and the rays of the close-up
 //   telescope.js    auto-collimation: where the Reflection lies, how it looks and slides, the focus
 //                   in words, and Check
+//   collimator.js   the slit seen through the telescope, the collimator's beam, the focus in words,
+//                   and Check
 //   starts.js       where the parts stand at each start, drawn from a seed
 //   condenser.js    the Condenser Mode: how much of the collimator lens a light source fills
 //   blur.js         how a blurred line looks
@@ -16,6 +18,7 @@
 export * from './dimensions.js';
 export * from './eyepiece.js';
 export * from './telescope.js';
+export * from './collimator.js';
 export * from './starts.js';
 export * from './blur.js';
 export * from './condenser.js';
