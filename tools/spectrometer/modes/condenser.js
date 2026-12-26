@@ -3,7 +3,8 @@
 // enough; a given lens, the condenser, which puts the flame's image on the slit; and a lens of any
 // width, to find the narrowest that fills it.
 //
-// Setup: { step, tube, flame, lens, lensDiameter, lensPosition } (any subset).
+// Setup: { step, tube, flame, lens, lensDiameter, lensPosition } (any subset). Setup options:
+//   collimatorWedge and sentWedge, whether each layer shows, and rays, { [step]: whether they show }.
 // State (state.snapshot(), each with a label and unit in describe()): mode ('condenser'), step (a
 //   key of STEPS: 'tube', 'flame', 'condenser', 'lensWidth'), tube and flame (each source's distance
 //   from the slit in its own step, mm), lens (the condenser's, in the Condenser step, where the flame
@@ -35,27 +36,30 @@
 
 import { controlRegistry } from '../../../framework/v1/control.js';
 import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
-import { button, h, section, slider, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
-import { canvasSnapshot, redrawOnResize } from '../../../framework/v1/canvas.js';
+import { h, section, slider, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
+import { canvasSnapshot } from '../../../framework/v1/canvas.js';
 import { playLoop } from '../../../framework/v1/play.js';
 import {
-  assumedText, collimatorFill, collimatorLens, CONDENSER_FLAME, CONDENSER_RANGE, CONDENSER_START, condenserSetup, condenserVerdict, DIM,
-  flameVerdict, imageFocusAt, LENS_RANGE, lensWidth, lensWidthSetup, SLIT_IMAGE, slitImage, SOURCES, TUBE_RAIL, tubeVerdict,
+  assumedText, collimatorFill, collimatorLens, CONDENSER_FLAME, CONDENSER_RANGE, CONDENSER_START, condenserBench, condenserVerdict, DIM,
+  flameVerdict, imageFocusAt, LENS_RANGE, lensWidth, lensWidthBench, SLIT_IMAGE, slitImage, SOURCES, TUBE_RAIL, tubeVerdict,
 } from '../engine.js';
-import { penFor, readColors } from '../draw.js';
+import { checkRow } from '../check-row.js';
+import { keepDrawn, penFor, readColors } from '../draw.js';
 import { dragPart } from '../drag-part.js';
+import { onMotionChange, reducedMotion } from '../motion.js';
 import { stepButtons } from '../step-buttons.js';
 import { drawJaws, drawRail, drawThroughSlit } from './condenser-draw.js';
 
 export const id = 'condenser';
 export const title = 'Condenser';
 export const setupKeys = ['step', 'tube', 'flame', 'lens', 'lensDiameter', 'lensPosition'];
+export const setupOptions = ['collimatorWedge', 'sentWedge', 'rays'];
 
 const COLLIMATOR_SIZES = ['collimatorF', 'collimatorWidth', 'slitHeight'];
 
 const NOT_BRIGHTER = 'The lens makes the flame look bigger from the slit, not brighter: a fully lit part has the same colour in every setup.';
 
-// Each step: its words; `moves`, the ids of the Controls it opens; `setup`, the engine's setup from
+// Each step: its words; `moves`, the ids of the Controls it opens; `bench`, the engine's bench from
 // their values (a condenser in it turns the rail side-on and shows the jaws); `verdict`, Check's
 // answer (without one, the step has no Check); `raysHidden`, whether the rays start off; `railShown` and `heightShown`, the mm of rail and either side of the axis drawn;
 // `flutters`, whether the flame is shown; and the sizes it depends on, marked while they are assumed.
@@ -67,7 +71,7 @@ const STEPS = {
     how: `Slide the tube along the rail. Its holder stops ${DIM.tubeClosest}\u202Fmm from the slit.`,
     sender: 'tube',
     moves: ['tube'],
-    setup: ({ tube }) => ({ source: 'tube', distance: tube }),
+    bench: ({ tube }) => ({ source: 'tube', distance: tube }),
     verdict: tubeVerdict,
     railShown: TUBE_RAIL,
     heightShown: 32,
@@ -82,7 +86,7 @@ const STEPS = {
     how: `Slide the flame along the rail. It stays at least ${DIM.flameClosest}\u202Fmm from the slit.`,
     sender: 'flame',
     moves: ['flame'],
-    setup: ({ flame }) => ({ source: 'flame', distance: flame }),
+    bench: ({ flame }) => ({ source: 'flame', distance: flame }),
     verdict: flameVerdict,
     railShown: DIM.railLength,
     heightShown: 32,
@@ -97,7 +101,7 @@ const STEPS = {
     how: `The flame stays ${CONDENSER_FLAME}\u202Fmm from the slit. Slide the condenser lens (focal length ${DIM.condenserF}\u202Fmm, ${DIM.condenserWidth}\u202Fmm wide).`,
     sender: 'condenser',
     moves: ['lens'],
-    setup: ({ lens }) => condenserSetup(lens),
+    bench: ({ lens }) => condenserBench(lens),
     verdict: condenserVerdict,
     railShown: DIM.railLength,
     heightShown: 17,
@@ -112,7 +116,7 @@ const STEPS = {
     how: `Set the lens’s diameter and slide it along the rail. The flame moves by itself to keep the image sharp. The focal length is ${DIM.anyWidthF}\u202Fmm. Seen through the slit, the collimator lens counts as filled even while its top and bottom edges are a little dim.`,
     sender: 'condenser',
     moves: ['lensDiameter', 'lensPosition'],
-    setup: ({ lensDiameter, lensPosition }) => lensWidthSetup(lensDiameter, lensPosition),
+    bench: ({ lensDiameter, lensPosition }) => lensWidthBench(lensDiameter, lensPosition),
     raysHidden: true,
     railShown: DIM.railLength,
     heightShown: 32,
@@ -152,9 +156,9 @@ function wedgeWords(sender, collimator, sent) {
   return '';
 }
 
-function rayWords(setup) {
-  if (!setup.lens) return 'Strong rays pass through the slit and reach the collimator lens. Faint ones stop at the jaws.';
-  const sharp = [SLIT_IMAGE.short, SLIT_IMAGE.covers].includes(slitImage(setup)), focus = imageFocusAt(setup);
+function rayWords(bench) {
+  if (!bench.lens) return 'Strong rays pass through the slit and reach the collimator lens. Faint ones stop at the jaws.';
+  const sharp = [SLIT_IMAGE.short, SLIT_IMAGE.covers].includes(slitImage(bench)), focus = imageFocusAt(bench);
   const meet = sharp ? 'They meet at the slit, so the image is sharp there.'
     : !focus ? 'Here they never meet.'
     : focus.beforeSlit > 0 ? 'They meet before the slit, at the black arrow, and have spread again by the time they get there.'
@@ -166,9 +170,10 @@ export function mount(container, setup = {}) {
   const changes = createEmitter();
   let quiet = false;
   const changed = () => { if (!quiet) update(); };
-  const moved = () => { clearCheck(); changed(); };
+  const moved = () => { head.clear(); changed(); };
 
   // ── Controls ──
+  const head = checkRow({ step: () => step(), check: () => step().verdict(benchNow()) });
   const raysIn = Object.fromEntries(Object.entries(STEPS).map(([key, s]) => [key, !s.raysHidden]));
   const distance = (key, { min, max }, step) => slider({ id: key, name: STATE_INFO[key].label, unit: 'mm', min, max, step, decimals: step < 1 ? 1 : 0, value: CONDENSER_START[key], onChange: moved });
   const layer = (key, name, onChange = changed) => toggle({ id: key, name, value: true, onChange, onHide: () => draw() });
@@ -186,7 +191,7 @@ export function mount(container, setup = {}) {
       raysIn[ctl.step.get()] = on;
       changed();
     }),
-    check: button({ id: 'check', name: 'Check', onClick: () => showCheck(step().verdict(setupNow())), onHide: () => { clearCheck(); showCheckRow(); } }),
+    check: head.control,
   };
   for (const key of ['collimatorWedge', 'sentWedge']) ctl[key].el.append(h('span', { class: `sp-swatch sp-${key}`, 'aria-hidden': 'true' }));
 
@@ -197,21 +202,17 @@ export function mount(container, setup = {}) {
     grip: PARTS[key] && dragPart({ slider: ctl[key], pxPerMm: () => railPxPerMm, step: key === 'tube' ? 0.5 : 1, toward: 'left' }),
   }));
 
-  const checkHolder = h('div', {}, ctl.check.el);
-
   const step = () => STEPS[ctl.step.get()];
   const values = () => Object.fromEntries(movers.map(({ key }) => [key, ctl[key].get()]));
-  const setupNow = () => step().setup(values());
+  const benchNow = () => step().bench(values());
   const shows = (key) => !ctl[key].isHidden() && ctl[key].get();
   const getState = () => ({ mode: id, step: ctl.step.get(), ...values(),
-    lensWidth: lensWidth(ctl.lensDiameter.get(), ctl.lensPosition.get()), collimatorLens: collimatorLens(setupNow()), image: slitImage(setupNow()) });
+    lensWidth: lensWidth(ctl.lensDiameter.get(), ctl.lensPosition.get()), collimatorLens: collimatorLens(benchNow()), image: slitImage(benchNow()) });
 
   // ── Layout ──
   const canvas = () => h('canvas', { class: 'sp-canvas', role: 'img' });
   const cv = { rail: canvas(), jaws: canvas(), through: canvas() };
-  const goal = h('p', { class: 'sp-goal' });
   const how = h('p', { class: 'fw-hint' });
-  const answer = h('p', { class: 'sp-answer', role: 'status', 'aria-label': 'Check' });
   const wedgeText = h('p', { class: 'sp-ray-text' });
   const rayText = h('p', { class: 'sp-ray-text' });
   const notes = h('p');
@@ -225,7 +226,7 @@ export function mount(container, setup = {}) {
     h('div', { class: 'fw-displays' },
       h('div', { class: 'fw-display' },
         h('div', { class: 'sp-box' }, h('div', { class: 'sp-condenser' },
-          h('div', { class: 'sp-head' }, ctl.step.el, goal, checkHolder, answer),
+          h('div', { class: 'sp-head' }, ctl.step.el, ...head.els),
           h('div', { class: 'sp-cell sp-rail', 'data-display': 'rail' }, cv.rail, ...movers.filter((m) => m.grip).map((m) => m.grip.el)),
           jawsBox,
           h('div', { class: 'sp-picture sp-through', 'data-display': 'through-slit' },
@@ -233,40 +234,31 @@ export function mount(container, setup = {}) {
           h('div', { class: 'sp-foot' }, wedgeText, rayText, notes))))));
   container.append(root);
 
-  function showCheck({ ok, text }) {
-    answer.textContent = text;
-    answer.toggleAttribute('data-ok', ok);
-  }
-  function clearCheck() { answer.textContent = ''; }
-  // The answer keeps two lines for itself: not in a step without Check, nor while a Task hides it.
-  function showCheckRow() { checkHolder.hidden = answer.hidden = !step().verdict || ctl.check.isHidden(); }
-
   function showStep() {
     const s = step();
-    clearCheck();
-    goal.replaceChildren(h('b', {}, 'Goal: '), `${s.goal} `, h('span', {}, s.why));
+    head.showStep();
     how.textContent = s.how;
     for (const { key, holder, grip } of movers) {
       holder.hidden = !s.moves.includes(key);
       if (grip) grip.el.hidden = holder.hidden;
     }
-    showCheckRow();
     ctl.rays.set(raysIn[ctl.step.get()]);
     const name = `${capital(s.sender)}’s wedge`;
     ctl.sentWedge.el.querySelector('.fw-control-name').textContent = name;
     ctl.sentWedge.el.querySelector('input').setAttribute('aria-label', name);
     notes.textContent = `${NOT_SIMULATED} ${s.scale} ${assumedText(s.sizes)}`;
-    jawsBox.hidden = !setupNow().lens;
+    jawsBox.hidden = !benchNow().lens;
     runFlicker();
   }
 
   // ── Drawing ──
   let colors = null;
+  const patch = document.createElement('canvas');
   let flicker = 0;
   const scene = () => {
     const s = step();
-    return { setup: setupNow(), moves: s.moves.map((key) => PARTS[key]).filter(Boolean), railShown: s.railShown, heightShown: s.heightShown,
-      rays: shows('rays'), collimatorWedge: shows('collimatorWedge'), sentWedge: shows('sentWedge'), flicker };
+    return { bench: benchNow(), moves: s.moves.map((key) => PARTS[key]).filter(Boolean), railShown: s.railShown, heightShown: s.heightShown,
+      rays: shows('rays'), collimatorWedge: shows('collimatorWedge'), sentWedge: shows('sentWedge'), flicker, patch };
   };
   function drawRailNow() {
     colors ??= readColors(root);
@@ -276,17 +268,17 @@ export function mount(container, setup = {}) {
   }
   function draw() {
     colors ??= readColors(root);
-    const now = scene(), { source, distance: mm, lens } = now.setup, fill = collimatorFill(now.setup);
+    const now = scene(), { source, distance: mm, lens } = now.bench, fill = collimatorFill(now.bench);
     // Before the canvases are measured: the words change their height.
     wedgeText.textContent = wedgeWords(step().sender, now.collimatorWedge, now.sentWedge);
     wedgeText.hidden = !wedgeText.textContent;
-    rayText.textContent = rayWords(now.setup);
+    rayText.textContent = rayWords(now.bench);
     rayText.hidden = !now.rays;
     drawRailNow();
     drawJaws(penFor(cv.jaws, colors), colors, now);
     drawThroughSlit(penFor(cv.through, colors), colors, now);
     cv.rail.setAttribute('aria-label', `The rail seen from ${lens ? 'the side' : 'above'}: the ${source} ${lens ? Math.round(mm) : mm} mm from the slit, ${lens ? `the ${lens.width} mm lens ${lens.distance} mm from it, ` : ''}and the ${DIM.collimatorWidth} mm collimator lens ${DIM.collimatorF} mm behind it.`);
-    cv.jaws.setAttribute('aria-label', `The slit’s jaws from the flame’s side. The flame’s image, upside down: ${slitImage(now.setup)}.`);
+    cv.jaws.setAttribute('aria-label', `The slit’s jaws from the flame’s side. The flame’s image, upside down: ${slitImage(now.bench)}.`);
     cv.through.setAttribute('aria-label', `The collimator lens seen through the open slit. Light covers ${howMuch(fill.width)} of its width and ${howMuch(fill.height)} of its height.`);
   }
   function update() {
@@ -295,20 +287,18 @@ export function mount(container, setup = {}) {
   }
 
   // The flame's gentle flutter, only while it is on show and the system allows motion.
-  const lessMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const flutter = playLoop((dt, now) => {
     if (!cv.rail.offsetParent) return; // another Mode is open
     flicker = 0.6 * Math.sin(5.1 * now / 1000) + 0.4 * Math.sin(8.3 * now / 1000 + 1);
     drawRailNow();
   });
   function runFlicker() {
-    const on = step().flutters && !lessMotion?.matches;
+    const on = step().flutters && !reducedMotion();
     if (on === flutter.running()) return;
     if (on) flutter.start();
     else { flutter.stop(); flicker = 0; }
   }
-  const motionChanged = () => { runFlicker(); draw(); };
-  lessMotion?.addEventListener('change', motionChanged);
+  const stopWatching = onMotionChange(() => { runFlicker(); draw(); });
 
   function restore(saved = {}) {
     quiet = true;
@@ -324,10 +314,9 @@ export function mount(container, setup = {}) {
     update();
   }
 
-  const stopResizing = Object.values(cv).map((c) => redrawOnResize(c, draw)); // the text around them changes their size too
+  const stopRedrawing = keepDrawn(root, Object.values(cv), draw);
   showStep();
   restore(setup);
-  document.fonts?.ready.then(() => { if (root.isConnected) draw(); });
 
   const display = (did, label, canvasEl) => ({ id: did, label, snapshot: canvasSnapshot(canvasEl, draw) });
   return {
@@ -348,8 +337,8 @@ export function mount(container, setup = {}) {
     resize() { colors = null; draw(); },
     destroy() {
       flutter.stop();
-      lessMotion?.removeEventListener('change', motionChanged);
-      for (const stop of stopResizing) stop();
+      stopWatching();
+      stopRedrawing();
       changes.clear();
       root.remove();
     },

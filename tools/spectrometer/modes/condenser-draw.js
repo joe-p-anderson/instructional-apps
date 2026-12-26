@@ -1,13 +1,14 @@
 // Spectrometer Tool, Condenser Mode: its three pictures (DOM canvas, through ../draw.js's pen). They
 // draw what the engine returns for one scene:
 //
-//   scene = { setup, moves, railShown, heightShown, rays, collimatorWedge, sentWedge, flicker }
-//     setup      the engine's setup (../condenser.js). With a lens in it, the rail is seen from the
+//   scene = { bench, moves, railShown, heightShown, rays, collimatorWedge, sentWedge, flicker, patch }
+//     bench      the engine's bench (../condenser.js). With a lens in it, the rail is seen from the
 //                side, where the slit has height; without one, from above
 //     railShown  mm of rail drawn on the source's side; less than the whole rail is enlarged
 //     heightShown  mm drawn either side of the axis, at the collimator lens
 //     moves      the ids of the parts this step moves ('source', 'lens')
 //     flicker    -1 to 1, the flame's flutter now; 0 is still
+//     patch      a spare canvas of the Mode's own, on which the shaded pictures are made
 //
 //   drawRail(pen, colors, scene) -> { pxPerMm, parts: { source, lens } }   source, lens, slit and
 //       collimator lens, with rulers on both sides; where each moving part's grip goes, { x, y, w, h }
@@ -47,10 +48,10 @@ function railScale({ W, H }, { railShown, heightShown }) {
 }
 
 export function drawRail(pen, colors, scene) {
-  const { setup, railShown } = scene, { ctx, W } = pen, wide = W > WIDE;
-  const m = railScale(pen, scene), { slit, axis, foot } = m, { lens } = setup, across = lens ? 'height' : 'width';
-  const half = SOURCES[setup.source][across] / 2, radius = DIM.collimatorWidth / 2;
-  const xSource = m.before(setup.distance), xLens = m.after(DIM.collimatorF);
+  const { bench, railShown } = scene, { ctx, W } = pen, wide = W > WIDE;
+  const m = railScale(pen, scene), { slit, axis, foot } = m, { lens } = bench, across = lens ? 'height' : 'width';
+  const half = SOURCES[bench.source][across] / 2, radius = DIM.collimatorWidth / 2;
+  const xSource = m.before(bench.distance), xLens = m.after(DIM.collimatorF);
 
   drawRulers(pen, colors, m, scene, wide);
   pen.line([[8, axis], [W - 8, axis]], { color: colors.dim, width: 0.75, dash: [6, 4] });
@@ -58,7 +59,7 @@ export function drawRail(pen, colors, scene) {
   ctx.beginPath(); ctx.rect(0, TOP - 14, W, foot - TOP + 16); ctx.clip();
 
   // The wedges run through the slit's middle. `first` is the first thing in the collimator's wedge.
-  const first = lens ? { distance: lens.distance, half: lens.width / 2 } : { distance: setup.distance, half }, x = m.before(first.distance);
+  const first = lens ? { distance: lens.distance, half: lens.width / 2 } : { distance: bench.distance, half }, x = m.before(first.distance);
   const needed = wedgeWidth(first.distance) / 2, sent = sentWidth(2 * first.half, first.distance) / 2;
   const cone = (atFirst, atLens, fill) => {
     ctx.beginPath();
@@ -77,7 +78,7 @@ export function drawRail(pen, colors, scene) {
   drawSource(pen, m, scene, xSource, half);
   if (scene.rays) (lens ? drawLensRays : drawRays)(pen, m, scene, xSource, half);
   if (lens) drawCondenser(pen, m, lens);
-  if (lens && scene.rays) drawImage(pen, colors, m, setup, half);
+  if (lens && scene.rays) drawImage(pen, colors, m, bench, half);
   if (scene.collimatorWedge && needed > first.half) {
     for (const g of [-1, 1]) { // what the source, or the condenser, leaves empty of the collimator's wedge
       const end = m.beforeY(g * needed);
@@ -95,17 +96,17 @@ export function drawRail(pen, colors, scene) {
   ctx.fillRect(slit - 2.5, axis + gap, 5, foot + 4 - axis - gap);
   pen.lens(xLens, axis, m.axis - m.afterY(radius), 7);
   pen.line([[xLens, m.afterY(radius)], [xLens, m.afterY(-radius)]], { color: css(DARK), width: 5 });
-  const span = litSpan(0, setup, across);
+  const span = litSpan(0, bench, across);
   if (span) {
     const low = Math.max(-radius, span[0]), high = Math.min(radius, span[1]);
-    if (high > low) pen.line([[xLens, m.afterY(low)], [xLens, m.afterY(high)]], { color: css(LIGHT[setup.source].lit), width: 5 });
+    if (high > low) pen.line([[xLens, m.afterY(low)], [xLens, m.afterY(high)]], { color: css(LIGHT[bench.source].lit), width: 5 });
   }
   if (scene.sentWedge && !scene.collimatorWedge && sent < radius) { // with that wedge alone, the gaps show here
     for (const g of [-1, 1]) pen.line([[xLens, m.afterY(g * sent)], [xLens, m.afterY(g * radius)]], { color: MISSED, width: 6 });
   }
 
   const name = { color: colors.ink };
-  pen.text(setup.source, xSource, 11, { ...name, align: 'center' });
+  pen.text(bench.source, xSource, 11, { ...name, align: 'center' });
   pen.text('slit', slit, 11, { ...name, align: 'center' });
   if (lens) { // on the second line where a name beside it would touch
     const near = Math.min(x - xSource, slit - x) < 80;
@@ -123,7 +124,7 @@ export function drawRail(pen, colors, scene) {
   return { pxPerMm: m.pxPerMm, parts };
 }
 
-function drawRulers(pen, colors, m, { railShown, setup }, wide) {
+function drawRulers(pen, colors, m, { railShown, bench }, wide) {
   const y = m.foot + 8;
   const ruler = (at, end, marks, labelled) => {
     pen.line([[at(0), y], [at(end), y]], { color: colors.dim });
@@ -139,18 +140,18 @@ function drawRulers(pen, colors, m, { railShown, setup }, wide) {
   const f = DIM.collimatorF, past = [50, 100, 150].filter((d) => d < f - 20);
   ruler(m.after, f, [...past, f], (d) => d === 100 || d === f);
   pen.text(wide ? 'distance from the slit (mm)' : 'mm from the slit', m.before(railShown / 2), m.foot + 36, { align: 'center' });
-  pen.text(setup.lens ? 'seen from the side' : 'seen from above', pen.W - 6, m.foot + 36, { align: 'right' });
+  pen.text(bench.lens ? 'seen from the side' : 'seen from above', pen.W - 6, m.foot + 36, { align: 'right' });
 }
 
 /** The source from above: the tube's bright bore in its glow, or the flame's cone in its paler outer flame. */
-function drawSource({ ctx }, m, { setup, flicker }, x, half) {
-  if (setup.lens) { drawFlameFromSide(ctx, m, flicker, x, half); return; }
-  const { lit, ray } = LIGHT[setup.source], r = m.axis - m.beforeY(half);
+function drawSource({ ctx }, m, { bench, flicker }, x, half) {
+  if (bench.lens) { drawFlameFromSide(ctx, m, flicker, x, half); return; }
+  const { lit, ray } = LIGHT[bench.source], r = m.axis - m.beforeY(half);
   const disc = (rx, ry, alpha) => {
     ctx.globalAlpha = alpha; ctx.fillStyle = css(lit);
     ctx.beginPath(); ctx.ellipse(x, m.axis, rx, ry, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
   };
-  if (setup.source === 'tube') {
+  if (bench.source === 'tube') {
     const glow = Math.max(4, 0.7 * r);
     disc(4 + glow, r + glow, 0.3);
     ctx.fillStyle = ray; ctx.fillRect(x - 2, m.axis - r, 4, 2 * r);
@@ -185,10 +186,10 @@ function drawCondenser(pen, m, lens) {
 }
 
 /** Orange: the rays from the flame's tip that the foci fix. Blue: from its middle, through the whole lens. */
-function drawLensRays(pen, m, { setup }, xSource, tip) {
-  const { ctx } = pen, { lens } = setup, xLens = m.before(lens.distance), f = DIM.collimatorF, radius = DIM.collimatorWidth / 2;
+function drawLensRays(pen, m, { bench }, xSource, tip) {
+  const { ctx } = pen, { lens } = bench, xLens = m.before(lens.distance), f = DIM.collimatorF, radius = DIM.collimatorWidth / 2;
   const ray = (from, at, style) => {
-    const { atSlit, atCollimator } = throughLens(from, at, setup);
+    const { atSlit, atCollimator } = throughLens(from, at, bench);
     const points = [[xSource, m.beforeY(from)], [xLens, m.beforeY(at)], [m.slit, m.beforeY(atSlit)]];
     if (Math.abs(atSlit) <= DIM.slitHeight / 2) { // the jaws stop the rest
       points.push([m.after(f), m.afterY(atCollimator)]);
@@ -198,34 +199,34 @@ function drawLensRays(pen, m, { setup }, xSource, tip) {
     pen.line(points, style);
   };
   ctx.globalAlpha = 0.9;
-  for (const part of [-0.97, -0.5, 0.5, 0.97]) ray(0, part * lens.width / 2, { color: LIGHT[setup.source].ray, width: 1.4 });
-  for (const at of focusRays(tip, setup)) ray(tip, at, { color: TIP, width: 1.8 });
+  for (const part of [-0.97, -0.5, 0.5, 0.97]) ray(0, part * lens.width / 2, { color: LIGHT[bench.source].ray, width: 1.4 });
+  for (const at of focusRays(tip, bench)) ray(tip, at, { color: TIP, width: 1.8 });
   ctx.globalAlpha = 1;
 }
 
 /** An upside-down arrow where the image is sharp, unless the jaws are in the way. */
-function drawImage(pen, { ink }, m, setup, half) {
-  const focus = imageFocusAt(setup);
+function drawImage(pen, { ink }, m, bench, half) {
+  const focus = imageFocusAt(bench);
   if (!focus || focus.beforeSlit < -1) return;
   const x = m.before(Math.max(0, focus.beforeSlit)), size = focus.scale * half;
   pen.line([[x, m.beforeY(size)], [x, m.beforeY(-size) - 4]], { color: ink, width: 2.5 });
   pen.arrow([x, m.beforeY(-size)], Math.PI / 2, ink);
 }
 
-function drawFoci(pen, { ink, paper }, m, lens) {
+function drawFoci(pen, { ink, paper, size }, m, lens) {
   const { ctx, W } = pen;
   for (const side of [-1, 1]) {
     const x = m.before(lens.distance) + side * lens.f * m.pxPerMm;
     if (x < 6 || x > W - 6) continue;
     ctx.beginPath(); ctx.arc(x, m.axis, 4.5, 0, 7);
     ctx.fillStyle = ink; ctx.fill(); ctx.strokeStyle = paper; ctx.lineWidth = 1.5; ctx.stroke();
-    pen.text('F', x, m.axis + 17, { size: 15, color: ink, align: 'center' });
+    pen.text('F', x, m.axis + 17, { size: size + 2, color: ink, align: 'center' });
   }
 }
 
 /** Faint: what the source sends toward the jaws. Strong: what passes the slit and reaches the collimator lens, which makes it parallel. */
-function drawRays(pen, m, { setup, railShown }, xSource, half) {
-  const { ctx } = pen, color = LIGHT[setup.source].ray, radius = DIM.collimatorWidth / 2;
+function drawRays(pen, m, { bench, railShown }, xSource, half) {
+  const { ctx } = pen, color = LIGHT[bench.source].ray, radius = DIM.collimatorWidth / 2;
   const reach = 13 * railShown / DIM.railLength; // mm either side of the slit
   ctx.globalAlpha = 0.2;
   for (const from of [-half, 0, half]) {
@@ -234,7 +235,7 @@ function drawRays(pen, m, { setup, railShown }, xSource, half) {
   ctx.globalAlpha = 0.85;
   const xLens = m.after(DIM.collimatorF);
   for (let i = 0; i <= 10; i++) {
-    const c = 0.98 * radius * (i / 5 - 1), { atSource } = backTrace(0, c, setup);
+    const c = 0.98 * radius * (i / 5 - 1), { atSource } = backTrace(0, c, bench);
     if (Math.abs(atSource) > half) continue;
     pen.line([[xSource, m.beforeY(atSource)], [m.slit, m.axis], [xLens, m.afterY(c)], [m.after(DIM.collimatorF + BEYOND - 1), m.afterY(c)]], { color });
   }
@@ -249,10 +250,8 @@ function bothWays(pen, { hot }, x, y) {
   }
 }
 
-let patch = null;
-/** Fills a size × size square from shade(i, j), 0 to 1 from `dark` to `light`, on an n × n grid (row 0 at the top). */
-function shadeSquare(ctx, x, y, size, n, shade, dark, light) {
-  patch ??= document.createElement('canvas');
+/** By way of the canvas patch, fills a size × size square from shade(i, j), 0 to 1 from `dark` to `light`, on an n × n grid (row 0 at the top). */
+function shadeSquare({ ctx }, patch, x, y, size, n, shade, dark, light) {
   patch.width = n; patch.height = n;
   const g = patch.getContext('2d'), image = g.createImageData(n, n);
   for (let j = 0, o = 0; j < n; j++) {
@@ -269,13 +268,13 @@ function shadeSquare(ctx, x, y, size, n, shade, dark, light) {
 const FIELD = 13; // mm of jaws shown either side of the slit's middle
 const JAWS = [92, 90, 88];
 
-export function drawJaws(pen, { ink, dim }, { setup }) {
+export function drawJaws(pen, { ink, dim }, { bench, patch }) {
   const { ctx, W, H } = pen, size = Math.max(60, Math.min(H - 8, W * 0.62)), perMm = size / 2 / FIELD;
   const left = Math.max(4, (W - size - 92) / 2), top = (H - size) / 2, cx = left + size / 2, cy = H / 2;
-  if (setup.lens) {
-    const n = imageOnSlit(setup).blur < 0.6 ? 320 : 120; // a sharp edge needs the finer grid
-    const at = (i) => ((2 * i + 1) / n - 1) * FIELD, picture = jawsPicture(setup);
-    shadeSquare(ctx, left, top, size, n, (i, j) => picture(at(i), -at(j)), JAWS, LIGHT[setup.source].lit);
+  if (bench.lens) {
+    const n = imageOnSlit(bench).blur < 0.6 ? 320 : 120; // a sharp edge needs the finer grid
+    const at = (i) => ((2 * i + 1) / n - 1) * FIELD, picture = jawsPicture(bench);
+    shadeSquare(pen, patch, left, top, size, n, (i, j) => picture(at(i), -at(j)), JAWS, LIGHT[bench.source].lit);
   } else {
     ctx.fillStyle = css(JAWS); ctx.fillRect(left, top, size, size);
   }
@@ -295,16 +294,16 @@ export function drawJaws(pen, { ink, dim }, { setup }) {
 
 const GRID = 170; // the picture's points across the lens
 
-export function drawThroughSlit(pen, colors, { setup }) {
+export function drawThroughSlit(pen, colors, { bench, patch }) {
   const { ctx, W, H } = pen, wide = W > 420;
   const key = wide ? 0 : 20; // px kept under the circle for the key, which goes beside it where there is room
   const r = Math.max(24, Math.min((H - 10 - key) / 2, W * 0.36)), cx = W / 2 - (wide ? 60 : 0), cy = (H - key) / 2;
   ctx.save();
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.clip();
-  shadeSquare(ctx, cx - r, cy - r, 2 * r, GRID, litPicture(setup, GRID), DARK, LIGHT[setup.source].lit);
+  shadeSquare(pen, patch, cx - r, cy - r, 2 * r, GRID, litPicture(bench, GRID), DARK, LIGHT[bench.source].lit);
   ctx.restore();
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.strokeStyle = RIM; ctx.lineWidth = 4; ctx.stroke();
-  const fill = collimatorFill(setup);
+  const fill = collimatorFill(bench);
   if (Math.min(fill.width, fill.height) >= 0.98) return;
   // Without this, the lens lighting up as the image covers the slit could be read as the flame getting brighter.
   if (wide) ['dark: no light', 'dim: light from only', 'part of the slit'].forEach((s, i) => pen.text(s, cx + r + 14, cy - 20 + 19 * i));

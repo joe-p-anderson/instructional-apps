@@ -4,29 +4,25 @@
 //   rockingEye({ onMove }) -> { start(from), stop(), at() }
 //     start(from)  rocks from that position on, calling onMove() on every frame; no effect while rocking
 //     at()         the eye's position, mm, or null when it isn't rocking
-//   reducedMotion() -> whether the system asks for less movement: then it must not start by itself
+
+import { playLoop } from '../../framework/v1/play.js';
 
 const REACH = 1.6; // mm each way
-const PERIOD = 2600; // ms
-
-export const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const PERIOD = 2.6; // s
 
 export function rockingEye({ onMove }) {
-  let frame = 0, last = 0, phase = 0;
-  function tick(now) {
-    phase += Math.min(50, now - (last || now)) / PERIOD * 2 * Math.PI; // a long pause doesn't make it jump
-    last = now;
-    frame = requestAnimationFrame(tick);
+  let phase = 0;
+  const loop = playLoop((dt) => {
+    phase += dt / PERIOD * 2 * Math.PI;
     onMove();
-  }
+  }, { maxDt: 0.05 }); // a long pause doesn't make it jump
   return {
     start(from) {
-      if (frame) return;
+      if (loop.running()) return;
       phase = Math.asin(Math.max(-1, Math.min(1, from / REACH)));
-      last = 0;
-      frame = requestAnimationFrame(tick);
+      loop.start();
     },
-    stop() { cancelAnimationFrame(frame); frame = 0; },
-    at: () => (frame ? REACH * Math.sin(phase) : null),
+    stop: loop.stop,
+    at: () => (loop.running() ? REACH * Math.sin(phase) : null),
   };
 }

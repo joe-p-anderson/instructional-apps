@@ -16,7 +16,7 @@ export const DIMENSIONS = Object.freeze({
   eyepieceF: assumed(25, 'eyepiece focal length'),
   eyepieceTravel: assumed(6, 'eyepiece travel'),
   telescopeTravel: assumed(8, 'focusing ring’s travel'),
-  fieldRadius: assumed(6, 'radius of the eyepiece’s field'), // at the Cross hairs
+  fieldRadius: assumed(6, 'eyepiece’s field radius'), // at the Cross hairs
   // Collimator
   collimatorF: assumed(180, 'collimator focal length'),
   collimatorWidth: assumed(25, 'collimator lens width'),

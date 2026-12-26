@@ -16,7 +16,8 @@
 //   two are enough: the faces' always add to zero. Setup option focused: true begins every start of
 //   this instance with the eyepiece and the telescope in focus, whatever the seed. Setup option
 //   squaringStep: false leaves the squaring step out, so the collimator is step 3 (the setup
-//   Activity's Focus Part).
+//   Activity's Focus Part). The others are the squaring step's, as serialize() gives them: tilts
+//   (whether that layer shows), and arrived, arrivals and turned (what was done since the start).
 // State (state.snapshot(), each with a label and unit in describe()): mode ('focus'), step (a key
 //   of STEPS), eyepiece, telescope and collimator (mm on their scales, 0 to their travel in DIM),
 //   eye (mm sideways, + right; while it rocks, where it was last left), card (true: the student's
@@ -63,14 +64,16 @@ import { controlRegistry } from '../../../framework/v1/control.js';
 import { fixed, sig } from '../../../framework/v1/format.js';
 import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { button, h, section, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
-import { canvasSnapshot, redrawOnResize } from '../../../framework/v1/canvas.js';
+import { canvasSnapshot } from '../../../framework/v1/canvas.js';
 import { assumedText, beamFocus, beamIsParallel, collimatorFocus, collimatorVerdict, crossHairs, DIM, drawnSlide, drawStart, eyepieceFocus, gapAtHairs, isSquare,
   eyepieceLight, eyepieceVerdict, FOCUS, imageFocus, PARALLAX_TIMES, PLACE, reflectionGap, reflectionOffset, reflectionPlace, SCALE_STEP, seenImage, slitGap, SQUARE_WITHIN,
   squaringAssumed, squaringVerdict, telescopeFocus, telescopeVerdict } from '../engine.js';
-import { penFor, readColors } from '../draw.js';
+import { checkRow } from '../check-row.js';
+import { keepDrawn, penFor, readColors } from '../draw.js';
 import { dragPart } from '../drag-part.js';
+import { reducedMotion } from '../motion.js';
 import { partSlider } from '../part-slider.js';
-import { reducedMotion, rockingEye } from '../rocking-eye.js';
+import { rockingEye } from '../rocking-eye.js';
 import { stepButtons } from '../step-buttons.js';
 import { drawCloseUp, drawCutaway, drawView, sightLinesFit } from './focus-draw.js';
 import { squaringControls } from './squaring.js';
@@ -79,7 +82,7 @@ import { drawSquaring, TILT_TIMES } from './squaring-draw.js';
 export const id = 'focus';
 export const title = 'Focus and align';
 export const setupKeys = ['step', 'seed', 'start', 'eyepiece', 'telescope', 'collimator', 'eye', 'card', 'face', 'telescopeTilt', 'tableTilt1', 'tableTilt2', 'tableTilt3'];
-export const setupOptions = ['focused', 'squaringStep'];
+export const setupOptions = ['focused', 'squaringStep', 'tilts', 'arrived', 'arrivals', 'turned'];
 
 const linesOfSight = (image) => ` The two lines of sight, black to the cross hairs and dashed to the ${image}, are drawn as if your eye had moved up or down.`;
 const sliding = (whose) => `${whose} sliding is drawn ${PARALLAX_TIMES} times too large, less when far out of focus.`;
@@ -92,7 +95,7 @@ function beamText(epsilon) {
 const NOT_TO_SCALE = 'Movements are drawn too large, and the parts aren’t to scale.';
 
 // Each step's words. `moves` is the Control its close-up drags; `part` names it for a screen
-// reader; `rays` (from the scene) goes with the rays; `notes` (from the scene) ends the page; `check` is
+// reader; `rays` (from the scene) goes with the rays; `notes` (from the scene) ends the page; `verdict` is
 // Check's answer.
 const STEPS = {
   eyepiece: {
@@ -102,7 +105,7 @@ const STEPS = {
     how: 'Slide the eyepiece (L) in, from nearly pulled out.',
     rays: () => 'The lamp lights the cross hairs by way of the slanted mirror (G). Light from them (orange) goes through the eyepiece to your eye. A relaxed eye needs it to arrive parallel.',
     notes: () => `A card in front of the prism keeps its reflection out of view. ${NOT_TO_SCALE} ${assumedText(SIZES)}`,
-    check: ({ out }) => eyepieceVerdict(out),
+    verdict: ({ out }) => eyepieceVerdict(out),
   },
   telescope: {
     title: 'Telescope', moves: 'telescope', part: 'the focusing ring, M',
@@ -114,7 +117,7 @@ const STEPS = {
       : `Light from the cross hairs (orange) goes out, reflects from the prism face, and comes back to a focus (blue, dashed). Bring that focus onto the cross hairs.${sightLines ? linesOfSight('reflection') : ''}`),
     notes: ({ square, nextShows }) => `${square ? 'The reflection lies on the cross hairs because the telescope and the prism are square.'
       : 'The reflection is drawn a little low because the telescope isn’t squared yet.'}${!square && nextShows ? ' The next step shows how far off it is.' : ''} ${sliding('Its')} ${NOT_TO_SCALE} ${assumedText(SIZES)}`,
-    check: telescopeVerdict,
+    verdict: telescopeVerdict,
   },
   squaring: {
     title: 'Squaring', part: 'the telescope screw, P, and the table screws, O',
@@ -125,7 +128,7 @@ const STEPS = {
       ? `Tilts are drawn ${TILT_TIMES} times too large. Orange: light from the cross hairs, along the telescope’s axis. Blue, dashed: the light coming back. The face’s lean to the side isn’t drawn.`
       : 'The instrument is drawn with its true tilts, which are too small to judge by looking.'),
     notes: () => `Small tilts barely change a measured angle: two neighboring faces tilted 10′ opposite ways change it by about 0.02′. Squaring keeps the image in view and at one height. At the bench you also have to aim sideways and find the right table screw; both are done for you here. ${assumedText(['objectiveF', 'fieldRadius', 'screwTilt'])} ${squaringAssumed()} The parts aren’t to scale.`,
-    check: squaringVerdict,
+    verdict: squaringVerdict,
   },
   collimator: {
     title: 'Collimator', moves: 'collimator', part: 'the slit, A',
@@ -134,7 +137,7 @@ const STEPS = {
     how: 'Slide the slit (A) in or out on its draw tube.',
     rays: ({ epsilon, sightLines }) => `${beamText(epsilon)}${sightLines ? linesOfSight('slit’s image') : ''}`,
     notes: () => `The prism is off the table, and the telescope looks straight at the slit. ${sliding('The slit’s')} ${NOT_TO_SCALE} ${assumedText(SIZES)}`,
-    check: collimatorVerdict,
+    verdict: collimatorVerdict,
   },
 };
 
@@ -198,20 +201,22 @@ export function mount(container, setup = {}) {
   const isStep = (key) => ctl.step.get() === key;
   const usesEye = () => isStep('telescope') || isStep('collimator'); // steps that judge the parallax
   const movingPart = (key, name, travel) => partSlider({ id: key, name, unit: 'mm', min: 0, max: travel, step: SCALE_STEP, decimals: 2,
-    value: start.at[key], active: () => STEPS[ctl.step.get()].moves === key, onChange: () => { clearCheck(); changed(); } });
+    value: start.at[key], active: () => stepNow().moves === key, onChange: () => { head.clear(); changed(); } });
   const ctl = {};
+  const stepNow = () => STEPS[ctl.step.get()];
+  const head = checkRow({ step: stepNow, check: () => stepNow().verdict(scene()) });
   const steps = Object.fromEntries(Object.entries(STEPS).filter(([key]) => key !== 'squaring' || setup.squaringStep !== false));
   ctl.step = stepButtons({ steps, value: setup.step, onChange: () => { showStep(); changed(); } });
-  const squaring = squaringControls({ active: () => isStep('squaring'), onChange: () => { clearCheck(); changed(); }, redraw: () => draw(), onHide: () => { showLook(); draw(); } });
+  const squaring = squaringControls({ active: () => isStep('squaring'), onChange: () => { head.clear(); changed(); }, redraw: () => draw(), onHide: () => { showLook(); draw(); } });
   ctl.eyepiece = movingPart('eyepiece', 'Eyepiece (L)', DIM.eyepieceTravel);
   ctl.telescope = movingPart('telescope', 'Ring (M)', DIM.telescopeTravel);
   ctl.collimator = movingPart('collimator', 'Slit (A)', DIM.collimatorTravel);
   ctl.eye = partSlider({ id: 'eye', name: 'Eye position', unit: 'mm', min: -EYE.max, max: EYE.max, step: EYE.step, decimals: 1,
     value: 0, active: usesEye, onChange: () => { letGo(); changed(); }, onHide: () => draw() });
-  ctl.card = toggle({ id: 'card', name: 'Block the light with a card', onChange: () => { clearCheck(); changed(); } });
+  ctl.card = toggle({ id: 'card', name: 'Block the light with a card', onChange: () => { head.clear(); changed(); } });
   ctl.rays = toggle({ id: 'rays', name: 'Show the rays', value: true, onChange: changed, onHide: () => { showLook(); draw(); } });
   ctl['new-start'] = button({ id: 'new-start', name: 'New start', onClick: () => batch(newStart) });
-  ctl.check = button({ id: 'check', name: 'Check', onClick: () => showCheck(STEPS[ctl.step.get()].check(scene())), onHide: () => { clearCheck(); answer.hidden = ctl.check.isHidden(); } });
+  ctl.check = head.control;
   ctl.rock = toggle({ id: 'rock', name: 'Rock your eye while you adjust', onChange: () => batch(holdOrRock), onHide: () => { holdOrRock(); draw(); } });
   Object.assign(ctl, squaring.controls);
   const grips = Object.fromEntries([['eyepiece', 'left'], ['telescope', 'up'], ['collimator', 'right']].map(([key, toward]) =>
@@ -253,7 +258,7 @@ export function mount(container, setup = {}) {
       if (!ctl.rock.get()) ctl.eye.set(0);
       ctl.step.set(Object.keys(STEPS)[0]);
     }
-    clearCheck();
+    head.clear();
   }
   function place(saved) {
     for (const key of ['eyepiece', 'telescope', 'collimator', 'eye']) if (readsAsNumber(saved[key])) ctl[key].set(Number(saved[key]));
@@ -295,9 +300,7 @@ export function mount(container, setup = {}) {
   // ── Layout ──
   const canvas = () => h('canvas', { class: 'sp-canvas', role: 'img' });
   const cv = { cutaway: canvas(), closeUp: canvas(), view: canvas(), squaring: canvas() };
-  const goal = h('p', { class: 'sp-goal' });
   const how = h('p', { class: 'fw-hint' });
-  const answer = h('p', { class: 'sp-answer', role: 'status', 'aria-label': 'Check' });
   const legend = h('ul', { class: 'sp-legend', 'aria-label': 'What the letters name' });
   const rayText = h('p', { class: 'sp-ray-text' });
   const notes = h('p');
@@ -324,7 +327,7 @@ export function mount(container, setup = {}) {
     h('div', { class: 'fw-displays' },
       h('div', { class: 'fw-display' },
         h('div', { class: 'sp-box' }, h('div', { class: 'sp-focus' },
-          h('div', { class: 'sp-head' }, ctl.step.el, goal, ctl.check.el, answer),
+          h('div', { class: 'sp-head' }, ctl.step.el, ...head.els),
           cutawayCell,
           legend,
           closeUpCell,
@@ -334,19 +337,13 @@ export function mount(container, setup = {}) {
           h('div', { class: 'sp-foot' }, rayText, notes))))));
   container.append(root);
 
-  function showCheck({ ok, text }) {
-    answer.textContent = text;
-    answer.toggleAttribute('data-ok', ok);
-  }
-  function clearCheck() { answer.textContent = ''; }
-
   /** The card and the rays, or the tilts: no heading over nothing. */
   function showLook() { lookSection.hidden = isStep('squaring') ? ctl.tilts.isHidden() : cardBox.hidden && ctl.rays.isHidden(); }
 
   /** What changes with the step, and not with the parts. */
   function showStep() {
-    const s = STEPS[ctl.step.get()];
-    goal.replaceChildren(h('b', {}, 'Goal: '), `${s.goal} `, h('span', {}, s.why));
+    const s = stepNow();
+    head.showStep();
     how.textContent = s.how;
     for (const c of [ctl.eyepiece, ctl.telescope, ctl.collimator, ctl.eye, squaring]) c.sync();
     for (const [key, grip] of Object.entries(grips)) {
@@ -363,7 +360,6 @@ export function mount(container, setup = {}) {
     showLook();
     closeUpCell.toggleAttribute('data-split', isStep('collimator'));
     holdOrRock();
-    clearCheck();
   }
 
   let named = ''; // the letters the legend now names
@@ -434,10 +430,9 @@ export function mount(container, setup = {}) {
 
   colors = readColors(root);
   eyeGrip.el.append(eyeIcon(colors));
-  const stopResizing = Object.values(cv).map((c) => redrawOnResize(c, draw)); // the text around them changes their size too
+  const stopRedrawing = keepDrawn(root, Object.values(cv), draw);
   squaring.begin(start.tilts);
   batch(() => { showStep(); place(setup); });
-  document.fonts?.ready.then(() => { if (root.isConnected) draw(); });
   // A seed picked here is news to the page: report it once the page is listening, so that autosave
   // keeps even a start that nothing has touched yet.
   if (!isWhole(setup.seed, 0)) queueMicrotask(() => changes.emit(getState()));
@@ -468,14 +463,14 @@ export function mount(container, setup = {}) {
         place(saved);
         if (typeof saved.rays === 'boolean') ctl.rays.set(saved.rays);
         if (typeof saved.rock === 'boolean') ctl.rock.set(saved.rock && !reducedMotion());
-        clearCheck();
+        head.clear();
       });
     },
     resize: recolor,
     destroy() {
       rocker.stop();
       squaring.stop();
-      for (const stop of stopResizing) stop();
+      stopRedrawing();
       changes.clear();
       root.remove();
     },

@@ -152,8 +152,8 @@ export function drawSquaring(pen, colors, { tilts, face, angle, turning, tiltsSh
     const [sx, sy] = around(stands(n), R * 0.72), [nx, ny] = around(stands(n), R * 0.24);
     ctx.beginPath(); ctx.arc(sx, sy, small ? 5.5 : 9, 0, 7); ctx.fillStyle = now ? colors.hot : colors.metal; ctx.fill();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (!small) { ctx.font = `bold 13px ${colors.font}`; ctx.fillStyle = colors.paper; ctx.fillText('O', sx, sy + 0.5); }
-    ctx.font = `${now ? 'bold ' : ''}13px ${colors.font}`; ctx.fillStyle = now ? colors.hot : colors.ink; ctx.fillText(String(n), nx, ny);
+    if (!small) { ctx.font = `bold ${colors.size}px ${colors.font}`; ctx.fillStyle = colors.paper; ctx.fillText('O', sx, sy + 0.5); }
+    ctx.font = `${now ? 'bold ' : ''}${colors.size}px ${colors.font}`; ctx.fillStyle = now ? colors.hot : colors.ink; ctx.fillText(String(n), nx, ny);
   }
   pen.line([[cx - R - 13 * u, cy], [cx - R - 5, cy]], { color: colors.hairRay, width: 2 });
   head([cx - R - 5, cy], 0, colors.hairRay);
