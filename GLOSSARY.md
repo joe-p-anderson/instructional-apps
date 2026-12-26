@@ -147,3 +147,7 @@ _Avoid_: preview, demo
 **Measurement** (Rutherford Scattering):
 One count at fixed settings (machine, beam, K, foil, collimator, arm angle, beam current), run until the Faraday cup's integrator reaches the preset beam charge. It gives one row in the Measurement log. (Not the Muon Time Dilation Tool's Reading, which is a time read off an Exposure.)
 _Avoid_: run (a Run is one student's work through an Activity), reading, exposure
+
+**Cross hairs** (Spectrometer):
+The real cross hairs in the telescope, seen through the eyepiece. Everything else in the eyepiece view is judged against them.
+_Avoid_: reticle, crosshair, fiducial

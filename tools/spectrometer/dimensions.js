@@ -1,0 +1,40 @@
+// Spectrometer Tool: every dimension of the instrument, and of the light sources used with it, in
+// one place (pure). Nothing else repeats a size: import DIM for the number. Sizes are in mm.
+//
+//   DIMENSIONS[key] = { mm, name, basis }   basis is 'assumed' (a stand-in) or 'measured' (taken
+//       from the real instrument). To replace an assumed value, change its mm and its basis here.
+//   DIM[key] -> mm
+//   assumedText(keys, dimensions = DIMENSIONS) -> the page's note marking which of those sizes are
+//       assumed ('' when none is). Each Mode passes the ones its page depends on.
+
+const assumed = (mm, name) => Object.freeze({ mm, name, basis: 'assumed' });
+
+export const DIMENSIONS = Object.freeze({
+  // Telescope
+  objectiveF: assumed(200, 'objective focal length'),
+  objectiveWidth: assumed(25, 'objective width'),
+  eyepieceF: assumed(25, 'eyepiece focal length'),
+  eyepieceTravel: assumed(6, 'eyepiece travel'),
+  // Collimator
+  collimatorF: assumed(180, 'collimator focal length'),
+  collimatorWidth: assumed(25, 'collimator lens width'),
+  slitHeight: assumed(6, 'slit height in use'),
+  // Between them
+  objectiveToFace: assumed(100, 'objective to prism face'),
+  objectiveToCollimator: assumed(100, 'objective to collimator lens'),
+  // Sources, and the rail they stand on
+  tubeWidth: assumed(1.5, 'discharge tube’s bright width'),
+  tubeHeight: assumed(50, 'discharge tube’s bright height'),
+  tubeClosest: assumed(10, 'discharge tube’s closest distance to the slit'),
+  flameWidth: assumed(5, 'flame cone width'),
+  flameHeight: assumed(10, 'flame cone height'),
+  flameClosest: assumed(150, 'flame’s closest distance to the slit'),
+  railLength: assumed(450, 'rail, source to slit'),
+});
+
+export const DIM = Object.freeze(Object.fromEntries(Object.entries(DIMENSIONS).map(([k, d]) => [k, d.mm])));
+
+export function assumedText(keys, dimensions = DIMENSIONS) {
+  const list = keys.map((k) => dimensions[k]).filter((d) => d.basis === 'assumed');
+  return list.length ? `Assumed, not measured: ${list.map((d) => `${d.name} ${d.mm}\u202Fmm`).join(', ')}.` : '';
+}
