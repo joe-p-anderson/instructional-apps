@@ -9,8 +9,7 @@
 //   TELESCOPE_HINGE   'front' (its screw P toward the eyepiece) or 'eyepiece' (P toward the front).
 //       Assumed, to be checked at the bench. Change it here only: which way P moves the Reflection,
 //       the drawing and the page's words all follow
-//   SCREWS   { perTurn, step, most }   arcminutes a turn (assumed), and the sliders' finest and
-//       farthest setting, in turns
+//   SCREWS   { step, most }   the sliders' finest and farthest setting, in turns
 //   turnScrew(tilts, screw, face, turns, hinge) -> { tilts, turns }   raises 'telescope' screw P, or
 //       the 'table' screw O under that face, by so many turns; it stops at its end, and turns says
 //       how far it went
@@ -28,7 +27,7 @@
 //   tiltsFrom(saved, fallback) -> tilts   from State's names (telescopeTilt, tableTilt1 to 3); what is
 //       missing or unreadable comes from the fallback, and the faces are made to add to zero
 //   tiltsState(tilts) -> those names
-//   squaringAssumed(hinge) -> the page's note on what is assumed here
+//   squaringAssumed(hinge) -> the page's words on the assumed hinge
 
 import { readsAsNumber } from '../../framework/v1/tool.js';
 import { DIM } from './dimensions.js';
@@ -36,9 +35,8 @@ import { crossHairs, FOCUS } from './eyepiece.js';
 import { HAIRS_BLURRED, telescopeFocus } from './telescope.js';
 
 export const TELESCOPE_HINGE = 'front';
-export const SCREWS = Object.freeze({ perTurn: 20, step: 0.01, most: 3 }); // a 0.5 mm thread about 90 mm from the hinge
+export const SCREWS = Object.freeze({ step: 0.01, most: 3 });
 export const SQUARE_WITHIN = 2; // arcminutes (ticket 04)
-export const FIELD_RADIUS = 6; // mm at the Cross hairs, the field as the eyepiece view draws it
 export const FACES = Object.freeze([1, 2, 3]);
 const MOST = { telescope: 50, table: 60 }; // arcminutes either way, where the screws stop
 
@@ -53,16 +51,16 @@ export function turnScrew(tilts, screw, face, turns, hinge = TELESCOPE_HINGE) {
   const atTelescope = screw === 'telescope', way = atTelescope ? pRaises(hinge) : 1;
   const from = atTelescope ? tilts.telescope : tilts.faces[face - 1];
   const end = Math.max(MOST[screw], Math.abs(from)); // other screws can carry a face past its own screw's end
-  const x = Math.max(-end, Math.min(end, from + way * turns * SCREWS.perTurn)) - from;
+  const x = Math.max(-end, Math.min(end, from + way * turns * DIM.screwTilt)) - from;
   return {
     tilts: atTelescope ? { telescope: tidy(from + x), faces: [...tilts.faces] }
       : { telescope: tilts.telescope, faces: evened(leanTable(tilts.faces, face, x)) },
-    turns: tidy(way * x / SCREWS.perTurn),
+    turns: tidy(way * x / DIM.screwTilt),
   };
 }
 export function turnsBetween(from, to, screw, face, hinge = TELESCOPE_HINGE) {
-  return tidy(screw === 'telescope' ? pRaises(hinge) * (to.telescope - from.telescope) / SCREWS.perTurn
-    : (to.faces[face - 1] - from.faces[face - 1]) / SCREWS.perTurn);
+  return tidy(screw === 'telescope' ? pRaises(hinge) * (to.telescope - from.telescope) / DIM.screwTilt
+    : (to.faces[face - 1] - from.faces[face - 1]) / DIM.screwTilt);
 }
 
 // A tilted mirror turns light by twice its tilt. The telescope turns its picture over and the
@@ -73,7 +71,7 @@ export const gapAtHairs = (offset) => offset * ARCMIN * DIM.objectiveF;
 export const PLACE = Object.freeze({ on: 'on the cross hairs', above: 'above the cross hairs', below: 'below the cross hairs', out: 'out of view' });
 export function reflectionPlace(tilts, face) {
   const offset = reflectionOffset(tilts, face);
-  if (Math.abs(gapAtHairs(offset)) >= FIELD_RADIUS) return PLACE.out;
+  if (Math.abs(gapAtHairs(offset)) >= DIM.fieldRadius) return PLACE.out;
   return Math.abs(offset) <= SQUARE_WITHIN ? PLACE.on : offset > 0 ? PLACE.above : PLACE.below;
 }
 
@@ -126,5 +124,5 @@ export function evened([p1, p2], places = 2) {
 
 export function squaringAssumed(hinge = TELESCOPE_HINGE) {
   const where = hinge === 'front' ? 'at the front, with P toward the eyepiece' : 'near the eyepiece, with P toward the front';
-  return `Also assumed: ${SCREWS.perTurn}′ of tilt for each turn of a screw, and that the telescope is hinged ${where}, so raising P ${pRaises(hinge) < 0 ? 'lowers' : 'raises'} the reflection.`;
+  return `The telescope is assumed to be hinged ${where}, so raising P ${pRaises(hinge) < 0 ? 'lowers' : 'raises'} the reflection.`;
 }

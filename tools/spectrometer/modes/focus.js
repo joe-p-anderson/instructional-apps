@@ -64,7 +64,7 @@ import { fixed, sig } from '../../../framework/v1/format.js';
 import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { button, h, section, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot, redrawOnResize } from '../../../framework/v1/canvas.js';
-import { assumedText, beamFocus, beamIsParallel, collimatorFocus, collimatorVerdict, crossHairs, DIM, drawnSlide, drawStart, eyepieceFocus, FIELD_RADIUS, gapAtHairs, isSquare,
+import { assumedText, beamFocus, beamIsParallel, collimatorFocus, collimatorVerdict, crossHairs, DIM, drawnSlide, drawStart, eyepieceFocus, gapAtHairs, isSquare,
   eyepieceLight, eyepieceVerdict, FOCUS, imageFocus, PARALLAX_TIMES, PLACE, reflectionGap, reflectionOffset, reflectionPlace, SCALE_STEP, seenImage, slitGap, SQUARE_WITHIN,
   squaringAssumed, squaringVerdict, telescopeFocus, telescopeVerdict } from '../engine.js';
 import { penFor, readColors } from '../draw.js';
@@ -124,7 +124,7 @@ const STEPS = {
     rays: ({ tiltsShown }) => (tiltsShown
       ? `Tilts are drawn ${TILT_TIMES} times too large. Orange: light from the cross hairs, along the telescope’s axis. Blue, dashed: the light coming back. The face’s lean to the side isn’t drawn.`
       : 'The instrument is drawn with its true tilts, which are too small to judge by looking.'),
-    notes: () => `Small tilts barely change a measured angle: two neighboring faces tilted 10′ opposite ways change it by about 0.02′. Squaring keeps the image in view and at one height. At the bench you also have to aim sideways and find the right table screw; both are done for you here. ${assumedText(['objectiveF'])} ${squaringAssumed()} The parts aren’t to scale.`,
+    notes: () => `Small tilts barely change a measured angle: two neighboring faces tilted 10′ opposite ways change it by about 0.02′. Squaring keeps the image in view and at one height. At the bench you also have to aim sideways and find the right table screw; both are done for you here. ${assumedText(['objectiveF', 'fieldRadius', 'screwTilt'])} ${squaringAssumed()} The parts aren’t to scale.`,
     check: squaringVerdict,
   },
   collimator: {
@@ -147,7 +147,7 @@ const PARTS = { L: 'eyepiece', H: 'eye lens', G: 'slanted mirror', F: 'field len
   M: 'focusing ring', D: 'telescope objective', C: 'prism', B: 'collimator lens', A: 'slit' };
 
 // The sizes this page depends on, marked while they are assumed.
-const SIZES = ['objectiveF', 'collimatorF', 'eyepieceF', 'eyepieceTravel', 'telescopeTravel', 'collimatorTravel', 'slitHeight', 'objectiveToFace', 'objectiveToCollimator'];
+const SIZES = ['objectiveF', 'collimatorF', 'eyepieceF', 'eyepieceTravel', 'fieldRadius', 'telescopeTravel', 'collimatorTravel', 'slitHeight', 'objectiveToFace', 'objectiveToCollimator'];
 
 const STATE_INFO = {
   mode: { label: 'Mode', unit: '' },
@@ -281,7 +281,7 @@ export function mount(container, setup = {}) {
     const step = ctl.step.get(), eye = usesEye() ? eyeAt() : 0;
     const atSlit = step === 'collimator', atSquaring = step === 'squaring';
     const { turning, ...tilted } = squaring.now(), { tilts, face } = tilted, square = isSquare(tilts), high = gapAtHairs(reflectionOffset(tilts, face));
-    const lost = atSquaring && Math.abs(high) >= FIELD_RADIUS;
+    const lost = atSquaring && Math.abs(high) >= DIM.fieldRadius;
     const card = step === 'eyepiece' || (step === 'telescope' && ctl.card.get());
     const gap = atSlit ? slitGap(epsilon(), delta()) : reflectionGap(delta());
     const rays = !ctl.rays.isHidden() && ctl.rays.get();

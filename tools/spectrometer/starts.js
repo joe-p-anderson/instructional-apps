@@ -13,7 +13,7 @@
 import { slitGap } from './collimator.js';
 import { DIM } from './dimensions.js';
 import { FOCUS } from './eyepiece.js';
-import { correctAt, evened, FACES, FIELD_RADIUS, gapAtHairs, reflectionOffset } from './squaring.js';
+import { correctAt, evened, FACES, gapAtHairs, reflectionOffset } from './squaring.js';
 import { imageFocus, seenImage } from './telescope.js';
 
 export const SCALE_STEP = 0.01;
@@ -86,7 +86,7 @@ function secondFaceOff(tilts) {
 function staysInView(tilts, share) {
   for (let k = 0; k < 9; k += 1) {
     const face = FACES[k % FACES.length];
-    if (gapAtHairs(Math.abs(reflectionOffset(tilts, face))) >= 0.9 * FIELD_RADIUS) return false;
+    if (gapAtHairs(Math.abs(reflectionOffset(tilts, face))) >= 0.9 * DIM.fieldRadius) return false;
     tilts = correctAt(tilts, face, share);
   }
   return true;

@@ -308,6 +308,8 @@ Settled in [ticket 04](issues/04-mockup-squaring.md), whose Answer gives each ch
 | Collimator lens | f = 180 mm, 25 mm across (f/7.2) |
 | Telescope objective | f = 200 mm, 25 mm across |
 | Eyepiece | f = 25 mm |
+| Eyepiece's field, at the Cross hairs | 6 mm in radius |
+| Telescope and table screws | 20′ of tilt a turn |
 | Slit height in use | 6 mm |
 | Discharge tube, bright part | 1.5 × 50 mm, no closer than 10 mm to the slit |
 | Flame, blue cone | 5 × 10 mm, no closer than 150 mm to the slit |

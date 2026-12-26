@@ -1,7 +1,7 @@
 // The Spectrometer Tool's engine: squaring the telescope and the prism.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { angleError, correctAt, drawStart, FIELD_RADIUS, gapAtHairs, isSquare, reflectionOffset, reflectionPlace, SCREWS, squaringAssumed,
+import { angleError, correctAt, DIM, drawStart, gapAtHairs, isSquare, reflectionOffset, reflectionPlace, SCREWS, squaringAssumed,
   squaringVerdict, tiltsFrom, turnScrew } from '../../../tools/spectrometer/engine.js';
 
 const LEVEL = { telescope: 4, faces: [0, 0, 0] }; // the spec's reference case, arcminutes
@@ -122,7 +122,7 @@ test('the Reflection stays in the field from every start, however it is correcte
     for (const share of [0, 0.5, 1]) {
       let tilts = start;
       for (const face of [...FACES, ...FACES, ...FACES]) {
-        assert.ok(Math.abs(gapAtHairs(reflectionOffset(tilts, face))) < FIELD_RADIUS);
+        assert.ok(Math.abs(gapAtHairs(reflectionOffset(tilts, face))) < DIM.fieldRadius);
         tilts = correctAt(tilts, face, share);
       }
     }
@@ -166,5 +166,5 @@ test('small tilts barely change a measured angle: 10′ opposite ways costs abou
 });
 
 test('the slider’s finest step is finer than square', () => {
-  assert.ok(SCREWS.step * SCREWS.perTurn < 0.5);
+  assert.ok(SCREWS.step * DIM.screwTilt < 0.5);
 });
