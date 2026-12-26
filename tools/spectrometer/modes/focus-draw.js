@@ -27,7 +27,7 @@
 //
 // `rays` off leaves the instrument: no light, no marks, and an eye that shows nothing of its effort.
 
-import { beamFocus, blurredLine, DIM, DRAWN_EYEPIECE, FIELD_RADIUS, FOCUS, lineOfSight, rayToEye } from '../engine.js';
+import { beamFocus, blurredLine, DIM, DRAWN_EYEPIECE, FOCUS, lineOfSight, rayToEye } from '../engine.js';
 
 // ── The whole instrument ──
 
@@ -349,7 +349,7 @@ export function drawView(pen, colors, { eyepiece, image, corner, under }) {
   const R = Math.max(20, Math.min(W, H) / 2 - 8), cx = W / 2, cy = H / 2, ofSlit = image?.of === 'slit';
   ctx.save();
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fillStyle = ofSlit ? colors.slitField : colors.lampField; ctx.fill(); ctx.clip();
-  const mm = R / FIELD_RADIUS, imageX = cx + (image?.slide ?? 0) * mm, imageY = cy + (image?.drop ?? 0) * mm;
+  const mm = R / DIM.fieldRadius, imageX = cx + (image?.slide ?? 0) * mm, imageY = cy + (image?.drop ?? 0) * mm;
   const cross = (x, y, blur) => {
     hairLine(ctx, colors, { cx, cy, R, at: x, blur: blur * mm, vertical: true });
     hairLine(ctx, colors, { cx, cy, R, at: y, blur: blur * mm, vertical: false });

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRunner, isEncodedKey } from '../../../framework/v1/runner/index.js';
-import { collimatorLens, condenserSetup, lensWidth, lensWidthSetup, slitImage } from '../../../tools/spectrometer/engine.js';
+import { collimatorLens, condenserBench, lensWidth, lensWidthBench, slitImage } from '../../../tools/spectrometer/engine.js';
 import { stubTool } from '../runner/stub-tool.js';
 
 // The Activity "Condenser" through the runner core, with a stub Tool (Mode modules need a DOM).
@@ -15,11 +15,11 @@ const part = activity.parts[0];
 
 const PARTS = ['tube', 'flame', 'lens', 'lensDiameter', 'lensPosition'];
 const CONTROLS = ['step', ...PARTS, 'collimatorWedge', 'sentWedge', 'rays', 'check'];
-const SETUPS = {
+const BENCHES = {
   tube: ({ tube }) => ({ source: 'tube', distance: tube }),
   flame: ({ flame }) => ({ source: 'flame', distance: flame }),
-  condenser: ({ lens }) => condenserSetup(lens),
-  lensWidth: ({ lensDiameter, lensPosition }) => lensWidthSetup(lensDiameter, lensPosition),
+  condenser: ({ lens }) => condenserBench(lens),
+  lensWidth: ({ lensDiameter, lensPosition }) => lensWidthBench(lensDiameter, lensPosition),
 };
 const mm = (label) => ({ label, unit: 'mm' });
 const LABELS = {
@@ -28,8 +28,8 @@ const LABELS = {
   collimatorLens: { label: 'Collimator lens' }, image: { label: 'Image on the slit' },
 };
 const withWords = (at) => {
-  const setup = SETUPS[at.step](at);
-  return { ...at, lensWidth: lensWidth(at.lensDiameter, at.lensPosition), collimatorLens: collimatorLens(setup), image: slitImage(setup) };
+  const bench = BENCHES[at.step](at);
+  return { ...at, lensWidth: lensWidth(at.lensDiameter, at.lensPosition), collimatorLens: collimatorLens(bench), image: slitImage(bench) };
 };
 
 // What a finished student submits at each Task, in order.
@@ -156,7 +156,7 @@ test('"makes the flame brighter" is a wrong choice, and so is bigger and brighte
 test('each Task stays in its step: the State of another step fails, naming the step to press', () => {
   const steps = { tube: /step 1, Tube/, flame: /step 2, Flame/, condenser: /step 3, Condenser/, 'narrowest-near': /step 4, Lens width/, 'narrowest-far': /step 4, Lens width/ };
   for (const [taskId, named] of Object.entries(steps)) {
-    for (const step of Object.keys(SETUPS)) {
+    for (const step of Object.keys(BENCHES)) {
       if (step === DONE[taskId].state.step) continue;
       const attempt = submitWith(taskId, { step });
       assert.equal(attempt.passed, false, `${taskId} in ${step}`);

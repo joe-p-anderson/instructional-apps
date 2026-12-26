@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { partOverflows } from './helpers/spectrometer-steps.js';
 import { readReport } from '../../framework/v1/report.js';
 import { drawStart } from '../../tools/spectrometer/engine.js';
 
@@ -138,4 +139,15 @@ test('a Run saved before the Squaring Part keeps its Focus Part, and its new Par
   await page.reload();
   await page.waitForFunction(() => window.activityHost);
   expect(await squaringState(page)).toEqual(first);
+});
+
+test('no step of any Part scrolls inside itself at 1366 × 768', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await start(page);
+  const steps = await partOverflows(page);
+  expect(steps).toHaveLength(7);
+  for (const { at, chosen, over } of steps) {
+    expect(chosen, at).toBe('true');
+    expect(over, at).toBeLessThanOrEqual(0);
+  }
 });

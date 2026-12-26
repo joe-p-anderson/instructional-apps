@@ -1,7 +1,7 @@
 // The Spectrometer Tool's Condenser Mode: how much of the collimator lens a light source fills.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { backTrace, collimatorFill, collimatorLens, CONDENSER_RANGE, CONDENSER_START, condenserSetup, condenserVerdict, DIM, flameVerdict, focusRays, imageFocusAt, imageOnSlit, jawsPicture, LENS_RANGE, lensWidth, lensWidthSetup, litPicture, litSpan, narrowestLens, sentWidth, slitCover, slitImage, SOURCES, throughLens, tubeVerdict, wedgeWidth } from '../../../tools/spectrometer/engine.js';
+import { backTrace, collimatorFill, collimatorLens, CONDENSER_RANGE, CONDENSER_START, condenserBench, condenserVerdict, DIM, flameVerdict, focusRays, imageFocusAt, imageOnSlit, jawsPicture, LENS_RANGE, lensWidth, lensWidthBench, litPicture, litSpan, narrowestLens, sentWidth, slitCover, slitImage, SOURCES, throughLens, tubeVerdict, wedgeWidth } from '../../../tools/spectrometer/engine.js';
 
 const near = (actual, expected, within, what) => assert.ok(Math.abs(actual - expected) <= within, `${what}: ${actual}, expected ${expected}`);
 const tube = (distance) => ({ source: 'tube', distance });
@@ -37,8 +37,8 @@ test('fill is never more than 100%, and never grows as a source moves back', () 
 
 test('the trace takes an optional lens: every ray through one point of the slit comes from one point of a source in focus', () => {
   // f = 50 mm: 75 mm before the lens and 150 mm after it are in focus, at twice the size, upside down.
-  const setup = { source: 'flame', distance: 225, lens: { f: 50, width: 25, distance: 150 } };
-  for (const c of [-12, 0, 7]) near(backTrace(2, c, setup).atSource, -1, 1e-9, `from ${c} mm on the collimator lens`);
+  const bench = { source: 'flame', distance: 225, lens: { f: 50, width: 25, distance: 150 } };
+  for (const c of [-12, 0, 7]) near(backTrace(2, c, bench).atSource, -1, 1e-9, `from ${c} mm on the collimator lens`);
   // A lens the collimator's own width, at the collimator's own distance, just fills it from the slit's middle.
   const [low, high] = litSpan(0, { source: 'flame', distance: 180 + 128.6, lens: { f: 75, width: 25, distance: 180 } }, 'height');
   near(low, -12.5, 1e-9, 'low edge');
@@ -93,8 +93,8 @@ test('the picture through the slit: a strip as wide as the fill, dimmer where on
 
 const condenser = (distance) => ({ source: 'flame', distance: 225, lens: { f: 50, width: 25, distance } });
 
-test('the condenser step’s setup is the 50 / 25 lens, with the flame at 225 mm', () => {
-  assert.deepEqual(condenserSetup(150), condenser(150));
+test('the condenser step’s bench is the 50 / 25 lens, with the flame at 225 mm', () => {
+  assert.deepEqual(condenserBench(150), condenser(150));
 });
 
 test('the flame’s image on the slit: sharp at two places, half the flame’s size at one and twice at the other', () => {
@@ -163,19 +163,19 @@ test('the image forms where the thin lens puts it, and never does with the flame
 
 test('three rays from the flame’s tip use the foci, and meet at the image', () => {
   // Lens at 150 mm, flame 75 mm before it, tip 5 mm up: the image of the tip is 10 mm below the axis.
-  const setup = condenser(150), rays = focusRays(5, setup);
+  const bench = condenser(150), rays = focusRays(5, bench);
   assert.deepEqual(rays, [5, 0, -10]); // parallel; through the centre; through the near focus
-  for (const at of rays) near(throughLens(5, at, setup).atSlit, -10, 1e-9, `through the lens at ${at} mm`);
-  near(throughLens(5, 5, setup).slope, -5 / 50, 1e-9, 'the parallel ray leaves through the far focus');
-  near(throughLens(5, -10, setup).slope, 0, 1e-9, 'the ray through the near focus leaves parallel');
+  for (const at of rays) near(throughLens(5, at, bench).atSlit, -10, 1e-9, `through the lens at ${at} mm`);
+  near(throughLens(5, 5, bench).slope, -5 / 50, 1e-9, 'the parallel ray leaves through the far focus');
+  near(throughLens(5, -10, bench).slope, 0, 1e-9, 'the ray through the near focus leaves parallel');
   assert.deepEqual(focusRays(5, condenser(100)).length, 3); // the near-focus ray hits 3.3 mm down
   assert.deepEqual(focusRays(5, condenser(165)), [5, 0]); // it would pass outside the lens
   assert.deepEqual(focusRays(5, condenser(180)), [5, 0]); // the flame is inside the near focus
 });
 
 test('rays traced forward and backward agree', () => {
-  const setup = condenser(120), { atSlit, atCollimator } = throughLens(1, 4, setup);
-  const back = backTrace(atSlit, atCollimator, setup);
+  const bench = condenser(120), { atSlit, atCollimator } = throughLens(1, 4, bench);
+  const back = backTrace(atSlit, atCollimator, bench);
   near(back.atLens, 4, 1e-9, 'at the lens');
   near(back.atSource, 1, 1e-9, 'at the flame');
 });
@@ -192,7 +192,7 @@ test('the picture on the jaws: the flame’s cone upside down, and spread out wh
 });
 
 test('the condenser step starts with the image blurred', () => {
-  assert.equal(slitImage(condenserSetup(CONDENSER_START.lens)), 'blurred');
+  assert.equal(slitImage(condenserBench(CONDENSER_START.lens)), 'blurred');
 });
 
 // ── A lens of any width, the flame following it: the Lens width step ──
@@ -207,14 +207,14 @@ test('the narrowest lens, by the wedge and to 90% fill, is the spec’s at each 
 
 test('the lens has a 75 mm focal length, is 10 to 50 mm wide, and stands 120 to 350 mm from the slit', () => {
   assert.deepEqual(LENS_RANGE, { diameter: { min: 10, max: 50 }, position: { min: 120, max: 350 } });
-  assert.deepEqual(lensWidthSetup(20, 150), { source: 'flame', distance: 300, lens: { f: 75, width: 20, distance: 150 } }); // 2f each side
+  assert.deepEqual(lensWidthBench(20, 150), { source: 'flame', distance: 300, lens: { f: 75, width: 20, distance: 150 } }); // 2f each side
 });
 
 test('the flame follows, so the image is sharp and covers the slit at every position, without leaving the rail', () => {
   for (const position of positions) for (const diameter of [10, 50]) {
-    const setup = lensWidthSetup(diameter, position);
-    assert.equal(slitImage(setup), 'sharp and covers the slit', `${diameter} mm at ${position} mm`);
-    assert.ok(setup.distance >= SOURCES.flame.closest && setup.distance <= DIM.railLength, `flame at ${setup.distance} mm`);
+    const bench = lensWidthBench(diameter, position);
+    assert.equal(slitImage(bench), 'sharp and covers the slit', `${diameter} mm at ${position} mm`);
+    assert.ok(bench.distance >= SOURCES.flame.closest && bench.distance <= DIM.railLength, `flame at ${bench.distance} mm`);
   }
 });
 
@@ -224,8 +224,8 @@ test('at every position the diameter slider reaches a lens too narrow and one wi
     const { byWedge, byFill } = narrowestLens(position);
     assert.ok(byWedge > min && byWedge <= max && byFill > min && byFill <= max, `${position} mm: ${byWedge}, ${byFill}`);
     assert.equal(lensWidth(min, position), 'too narrow');
-    assert.equal(collimatorLens(lensWidthSetup(min, position)), 'not filled');
-    assert.equal(collimatorLens(lensWidthSetup(max, position)), 'filled');
+    assert.equal(collimatorLens(lensWidthBench(min, position)), 'not filled');
+    assert.equal(collimatorLens(lensWidthBench(max, position)), 'filled');
   }
 });
 
@@ -248,7 +248,7 @@ test('the step starts with a lens too narrow for its distance', () => {
 
 test('a lens wider than needed lights the collimator lens’s plane past its edges', () => {
   near(sentWidth(50, 180), 50, 1e-9, 'twice the 25 mm lens');
-  const [low, high] = litSpan(0, lensWidthSetup(50, 180), 'height');
+  const [low, high] = litSpan(0, lensWidthBench(50, 180), 'height');
   assert.ok(low < -12.5 && high > 12.5, `${low} to ${high}`);
-  assert.equal(collimatorFill(lensWidthSetup(50, 180)).width, 1); // and never more than all of it
+  assert.equal(collimatorFill(lensWidthBench(50, 180)).width, 1); // and never more than all of it
 });

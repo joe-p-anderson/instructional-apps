@@ -9,7 +9,7 @@
 //       change places with it
 //   TILT_TIMES
 
-import { FACES, FIELD_RADIUS, gapAtHairs, reflectionOffset, TELESCOPE_HINGE } from '../engine.js';
+import { DIM, FACES, gapAtHairs, reflectionOffset, TELESCOPE_HINGE } from '../engine.js';
 
 export const TILT_TIMES = 12;
 
@@ -100,7 +100,7 @@ export function drawSquaring(pen, colors, { tilts, face, angle, turning, tiltsSh
     const back = [out[0] - 2 * into * normal[0], out[1] - 2 * into * normal[1]];
     const far2 = (ofTelescope(OBJECTIVE, LEVEL)[0] - hit[0]) / back[0];
     const objective = [hit[0] + far2 * back[0], hit[1] + far2 * back[1]];
-    const drop = Math.max(-1.6, Math.min(1.6, gapAtHairs(reflectionOffset(tilts, face)) / FIELD_RADIUS)) * 12;
+    const drop = Math.max(-1.6, Math.min(1.6, gapAtHairs(reflectionOffset(tilts, face)) / DIM.fieldRadius)) * 12;
     const lands = ofTelescope(HAIRS, LEVEL - drop);
     line([hit, [hit[0] + 105 * normal[0], hit[1] + 105 * normal[1]]], { color: colors.blue, width: 1.2, dash: [2, 3] });
     line([hairs, hit], { color: colors.hairRay, width: 2 }); heading(hairs, hit, 0.8, colors.hairRay);
@@ -152,8 +152,8 @@ export function drawSquaring(pen, colors, { tilts, face, angle, turning, tiltsSh
     const [sx, sy] = around(stands(n), R * 0.72), [nx, ny] = around(stands(n), R * 0.24);
     ctx.beginPath(); ctx.arc(sx, sy, small ? 5.5 : 9, 0, 7); ctx.fillStyle = now ? colors.hot : colors.metal; ctx.fill();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (!small) { ctx.font = `bold 13px ${colors.font}`; ctx.fillStyle = colors.paper; ctx.fillText('O', sx, sy + 0.5); }
-    ctx.font = `${now ? 'bold ' : ''}13px ${colors.font}`; ctx.fillStyle = now ? colors.hot : colors.ink; ctx.fillText(String(n), nx, ny);
+    if (!small) { ctx.font = `bold ${colors.size}px ${colors.font}`; ctx.fillStyle = colors.paper; ctx.fillText('O', sx, sy + 0.5); }
+    ctx.font = `${now ? 'bold ' : ''}${colors.size}px ${colors.font}`; ctx.fillStyle = now ? colors.hot : colors.ink; ctx.fillText(String(n), nx, ny);
   }
   pen.line([[cx - R - 13 * u, cy], [cx - R - 5, cy]], { color: colors.hairRay, width: 2 });
   head([cx - R - 5, cy], 0, colors.hairRay);

@@ -3,7 +3,8 @@
 // the eye than the Cross hairs the Reflection lies.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawnSlide, lineOfSight, parallaxSlide, rayToEye, reflectionGap, seenImage, telescopeFocus, telescopeVerdict }
+import { collimatorFocus, collimatorVerdict, crossHairs, drawnSlide, eyepieceFocus, lineOfSight, parallaxSlide, rayToEye, reflectionGap, seenImage, slitGap, squaringVerdict,
+  telescopeFocus, telescopeVerdict }
   from '../../../tools/spectrometer/engine.js';
 
 const range = (from, to, step) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
@@ -60,6 +61,38 @@ test('the Cross hairs and the Reflection blur separately: an eyepiece too far ou
   assert.equal(seenImage(2, -2).sharp, true);
   // An eye that works to focus the Cross hairs focuses what lies beside them too.
   assert.equal(seenImage(-1.5, 0).sharp, true);
+});
+
+const SHARP_EYEPIECES = range(-7, 1, 0.05).filter((out) => eyepieceFocus(out) !== 'blurred');
+
+test('wherever the Cross hairs look sharp, an image looks sharp exactly when its focus word and Check say so', () => {
+  assert.ok(SHARP_EYEPIECES.some((out) => out > 0.4) && SHARP_EYEPIECES.some((out) => out < -5.3), 'both ends of the range');
+  const level = { telescope: 0, faces: [0, 0, 0] };
+  for (const out of SHARP_EYEPIECES) {
+    for (const delta of range(-1, 1, 0.03)) {
+      const at = `eyepiece ${out.toFixed(2)}, ring ${delta.toFixed(2)}`;
+      const reflection = seenImage(out, reflectionGap(delta)).sharp;
+      assert.equal(reflection, telescopeFocus(delta) !== 'blurred', at);
+      assert.equal(reflection, !/is blurred/.test(telescopeVerdict({ out, delta, card: false }).text), at);
+      assert.equal(reflection, !/is blurred/.test(squaringVerdict({ out, delta, tilts: level, face: 1, arrivals: 1, turned: {} }).text), at);
+      for (const epsilon of range(-1, 1, 0.07)) {
+        const slit = seenImage(out, slitGap(epsilon, delta)).sharp;
+        assert.equal(slit, collimatorFocus(epsilon, delta) !== 'blurred', `${at}, slit ${epsilon.toFixed(2)}`);
+        assert.equal(slit, !/is blurred/.test(collimatorVerdict({ out, delta, epsilon }).text), `${at}, slit ${epsilon.toFixed(2)}`);
+      }
+    }
+  }
+});
+
+test('an image on the Cross hairs looks just as they do, and its blur never jumps as a part moves', () => {
+  for (const out of range(-8, 6, 0.05)) {
+    assert.ok(Math.abs(seenImage(out, 0).blur - crossHairs(out).blur) < 1e-9, `eyepiece ${out}`);
+    for (const gap of range(-6, 6, 0.1)) {
+      const { misfocus } = seenImage(out, gap);
+      assert.ok(Math.abs(seenImage(out + 0.001, gap).misfocus - misfocus) < 0.0021, `eyepiece ${out}, gap ${gap}`);
+      assert.ok(Math.abs(seenImage(out, gap + 0.001).misfocus - misfocus) < 0.0021, `eyepiece ${out}, gap ${gap}`);
+    }
+  }
 });
 
 test('the telescope’s focus in words: a range looks sharp but still shows parallax', () => {

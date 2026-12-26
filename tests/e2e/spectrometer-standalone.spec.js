@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { copyShareLink } from './helpers/share-link.js';
+import { focusWithEyeAside, modeOverflow } from './helpers/spectrometer-steps.js';
 import { displayTexts, installCanvasTextRecorder } from './helpers/display-text.js';
 
 // The Spectrometer Tool's Standalone page. The optics are the engine's (tests/unit/spectrometer/);
@@ -38,6 +39,62 @@ test('the page loads the Modes in order, opening on the eyepiece step, nearly pu
   expect(await page.evaluate(() => window.toolHost.modes.map((m) => m.id))).toEqual(MODES);
   expect(await state(page)).toMatchObject({ step: 'eyepiece', eyepieceFocus: 'blurred' });
   await expect(page.locator('.sp-focus').getByText('Goal:')).toBeVisible();
+});
+
+test('every Setup value a Mode obeys is one of its Setup keys or Setup options', async ({ page }) => {
+  await open(page);
+  const undeclared = await page.evaluate(async () => {
+    const { default: tool } = await import('/tools/spectrometer/spectrometer.js');
+    const box = document.createElement('div');
+    box.style.cssText = 'width: 1000px; height: 700px';
+    document.body.append(box);
+    const serialized = (mode, setup) => { const m = tool.mount(box, mode, setup), s = m.serialize(); m.destroy(); return s; };
+    const changed = (v) => (typeof v === 'boolean' ? !v : typeof v === 'number' ? v + 1
+      : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, changed(x)])) : v);
+    return tool.modes.map(({ id, setupKeys, setupOptions = [] }) => {
+      const before = serialized(id, { seed: 5 }), asked = { ...changed(before), step: before.step, seed: before.seed, start: before.start };
+      if (asked.arrived) asked.arrived = Object.fromEntries(Object.keys(asked.arrived).map((k) => [k, asked[k]]));
+      const after = serialized(id, asked), text = JSON.stringify;
+      return Object.keys(before).filter((k) => text(after[k]) !== text(before[k]) && ![...setupKeys, ...setupOptions].includes(k));
+    });
+  });
+  expect(undeclared).toEqual([[], []]);
+});
+
+for (const mode of MODES) {
+  test(`${mode}: no step scrolls inside itself at 1366 × 768, whatever it shows`, async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await open(page);
+    await page.getByRole('banner').getByRole('tab', { name: TITLES[MODES.indexOf(mode)] }).click();
+    await focusWithEyeAside(page, MODES.indexOf(mode));
+    const buttons = page.getByRole('group', { name: 'Step' }).getByRole('button');
+    for (let i = 0; i < await buttons.count(); i += 1) {
+      await buttons.nth(i).click();
+      for (const box of await page.getByRole('checkbox').all()) {
+        const name = await box.evaluate((el) => el.getAttribute('aria-label') ?? '');
+        if (!/card|Rock/.test(name) && await box.isVisible() && await box.isEnabled()) await box.check();
+      }
+      const check = page.getByRole('button', { name: 'Check' });
+      if (await check.isVisible()) await check.click();
+      expect(await modeOverflow(page), await buttons.nth(i).textContent()).toBeLessThanOrEqual(0);
+    }
+  });
+}
+
+test('the pictures’ text follows the theme’s plot text size, and never goes under 13 px', async ({ page }) => {
+  await open(page);
+  const sizes = async (token) => {
+    await page.evaluate((size) => {
+      document.documentElement.style.setProperty('--fw-plot-font-size', size);
+      for (const instance of window.toolHost.instances) instance.resize();
+    }, token);
+    return [...new Set((await displayTexts(page)).filter((t) => t.where.startsWith('canvas')).map((t) => t.px))];
+  };
+  for (const name of ['Eyepiece', 'Squaring']) {
+    await chooseStep(page, name);
+    expect(await sizes('16px'), name).toEqual([16]);
+    expect(await sizes('9px'), name).toEqual([13]);
+  }
 });
 
 test('hiding the rays hides the eye’s label and leaves the instrument drawn', async ({ page }) => {
@@ -165,6 +222,46 @@ test('with the telescope left off, the slit’s parallax can go and Check says t
   await expect(page.getByRole('status', { name: 'Check' })).toHaveText('The slit doesn’t slide, but the beam isn’t parallel.');
   await slit(page).press('ArrowRight');
   await expect(page.getByRole('status', { name: 'Check' })).toHaveText('');
+});
+
+test('with an eyepiece that just counts as set, the view’s words agree with State and Check in every step', async ({ page }) => {
+  await open(page);
+  const seen = await page.evaluate(async () => {
+    const { drawStart } = await import('/tools/spectrometer/engine.js');
+    const { default: tool } = await import('/tools/spectrometer/spectrometer.js');
+    const { focus } = drawStart(5, 1), box = document.createElement('div');
+    box.style.cssText = 'width: 1000px; height: 700px';
+    document.body.append(box);
+    const instance = tool.mount(box, 'focus', { seed: 5, eyepiece: focus.eyepiece + 0.45 });
+    const set = (id, value) => instance.controls.get(id).set(value);
+    const out = [];
+    for (const step of ['telescope', 'squaring', 'collimator']) {
+      const part = step === 'collimator' ? 'collimator' : 'telescope';
+      set('step', step);
+      set('telescope', focus.telescope);
+      for (const off of [-0.6, -0.4, -0.2, 0.05, 0.2, 0.3, 0.6]) {
+        set(part, Number((focus[part] + off).toFixed(2)));
+        if (step !== 'squaring') set('eye', 2);
+        set('check');
+        const state = instance.state.snapshot();
+        out.push({ at: `${step} ${off}`, step, eyepiece: state.eyepieceFocus, word: state[`${part}Focus`],
+          view: box.querySelector('.sp-view canvas').getAttribute('aria-label'), check: box.querySelector('.sp-answer').textContent });
+      }
+    }
+    instance.destroy();
+    box.remove();
+    return out;
+  });
+  expect(new Set(seen.map((s) => s.word)).size).toBe(3);
+  for (const s of seen) {
+    expect(s.eyepiece, s.at).toBe('in focus');
+    const blurred = s.word === 'blurred';
+    expect(/(reflection|slit) looks blurred|, and blurred/.test(s.view), `${s.at}: ${s.view}`).toBe(blurred && !/out of view/.test(s.view));
+    expect(/is blurred/.test(s.check), `${s.at}: ${s.check}`).toBe(blurred);
+    if (s.step === 'squaring') continue;
+    expect(/in line with/.test(s.view), `${s.at}: ${s.view}`).toBe(s.word === 'in focus');
+    expect(/doesn’t slide/.test(s.check), `${s.at}: ${s.check}`).toBe(s.word === 'in focus');
+  }
 });
 
 test('a Task’s locks hold in the part’s own step, and its unlocks free nothing outside it', async ({ page }) => {

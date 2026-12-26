@@ -7,7 +7,8 @@
 //
 //   reflectionGap(delta) -> gap of the Reflection: 0 in focus, otherwise about 2 × delta
 //   seenImage(out, gap) -> { misfocus, blur, sharp }   what an eye focusing on the Cross hairs as
-//       well as it can makes of an image beside them; the same units as crossHairs(out)
+//       well as it can makes of an image beside them; the same units as crossHairs(out). While the
+//       Cross hairs look sharp, it is sharp exactly when imageFocus(gap) says so
 //   parallaxSlide(eye, gap) -> how far the image slides against the Cross hairs, mm at the Cross
 //       hairs, + the way the eye moves
 //   drawnSlide(eye, gap) -> the same as the eyepiece view draws it, PARALLAX_TIMES too large
@@ -31,8 +32,14 @@ export function reflectionGap(delta, face = DIM.objectiveToFace, f = DIM.objecti
   return delta + delta / (1 + 2 * delta * (f - face) / (f * f));
 }
 
+// What the eye leaves of the eyepiece's error adds to the gap, so an image on the Cross hairs looks
+// just as they do. But the part of it within SHARP_WITHIN, which leaves them looking sharp, fades out as
+// the gap nears that limit: alone it never takes an image across. Otherwise an eyepiece that counts as
+// set could make the Reflection look sharp where State and Check call it blurred, or the reverse.
 export function seenImage(out, gap) {
-  return blurAt(Math.abs(out + crossHairs(out).effort + gap));
+  const left = out + crossHairs(out).effort;
+  const within = Math.max(-SHARP_WITHIN, Math.min(SHARP_WITHIN, left));
+  return blurAt(Math.abs(gap + (left - within) + within * Math.max(0, 1 - Math.abs(gap) / SHARP_WITHIN)));
 }
 
 // The eyepiece is a magnifier, so it turns nothing over. The half: the eye's pupil and the light

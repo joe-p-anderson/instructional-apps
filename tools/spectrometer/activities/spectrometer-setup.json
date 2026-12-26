@@ -4,7 +4,7 @@
   "title": "Spectrometer setup",
   "course": "PHY 4120",
   "tool": "spectrometer",
-  "notes": "Activity \"Spectrometer setup\" (PHY 4120), on the spectrometer Tool, Focus and align Mode. Done before the first spectrometer lab, about 20 minutes (12 for Focus, 8 for Squaring), with its own Report. Focus leaves out the squaring step, which at the bench comes between the telescope and the collimator; Part 2 says so.\n\nNOT TO BE ASSIGNED until the instructor has checked at the bench which way the image slides when the eye moves (.scratch/spectrometer/issues/08-setup-activity-focus-part.md). The Question \"which is nearer\" in the second Task, and its Hint, follow the optics the Tool computes. The instrument's manual is disputed on this point, so nothing here quotes its rule.\n\nA Task can lock Controls but not set them. So each prompt names the step to press, and the step buttons are locked only in the first Task, which opens in its step. In Part 1, New start is open only in the third Task: before it, a second start would count toward that Task with nothing refocused, and after it, a new start would undo the work. There, Check is hidden, because the Tasks do the checking. Conditions read the focus words, never a position. A wrong choice gets only \"Not quite\" from the runner, so Tasks with a choice show their Hint after one miss. Choice keys and Conditions are encoded (encodeKey() in framework/v1/runner/keys.js); tests/unit/spectrometer/setup-activity.test.js checks them against the engine. Points: 1 per Condition and 1 per choice Question.",
+  "notes": "Activity \"Spectrometer setup\" (PHY 4120), on the spectrometer Tool, Focus and align Mode. Done before the first spectrometer lab, about 20 minutes (12 for Focus, 8 for Squaring), with its own Report. Focus leaves out the squaring step, which at the bench comes between the telescope and the collimator; Part 2 says so.\n\nNOT TO BE ASSIGNED until the instructor has checked at the bench which way the image slides when the eye moves (.scratch/spectrometer/issues/08-setup-activity-focus-part.md). The Question \"which is nearer\" in the second Task, and its Hint, follow the optics the Tool computes. The instrument's manual is disputed on this point, so nothing here quotes its rule.\n\nA Task can lock Controls but not set them. So each prompt names the step to press, and the step buttons are locked only in the first Task, which opens in its step. In Part 1, New start is open only in the third Task: before it, a second start would count toward that Task with nothing refocused, and after it, a new start would undo the work. There, Check is hidden, because the Tasks do the checking. Conditions read the focus words, never a position. Every focus Task also needs the parts set before it still in focus, the eyepiece included; their steps stay open, so a student can go back and set them again. A wrong choice gets only \"Not quite\" from the runner, so Tasks with a choice show their Hint after one miss. Choice keys and Conditions are encoded (encodeKey() in framework/v1/runner/keys.js); tests/unit/spectrometer/setup-activity.test.js checks them against the engine. Points: 1 per Condition and 1 per choice Question.",
   "parts": [
     {
       "id": "focus",
@@ -14,7 +14,7 @@
         "step": "eyepiece",
         "squaringStep": false
       },
-      "notes": "The Setup names no seed, so each Run draws its own starts and keeps them. The last Task has a Condition on the telescope as well as on the collimator, because the Mode judges the slit through the telescope as the student left it.",
+      "notes": "The Setup names no seed, so each Run draws its own starts and keeps them.",
       "tasks": [
         {
           "id": "eyepiece",
@@ -66,7 +66,7 @@
             "step",
             "rays"
           ],
-          "condition": "enc1:HVVeAlBUBkNJVxUJQQEWFwoCFyMBF1UYR1UZRQIQBEwyZmgCWV4QVwkUWAUTXQ",
+          "condition": "enc1:PQwPBUVBFwRRT0MJVAEVHQARFyMBF1UYR1UZRQIQBEwyZmgCWV4QVwkUWAUTXU8aUQYVDVkBR05HBhcJCwdDBBUcfU8QEBYCbWY3UUVRXEJETQ8fXwAFDhAAEk5QOQ",
           "questions": [
             {
               "id": "nearer",
@@ -93,7 +93,7 @@
           "points": 1,
           "hint": {
             "after": 1,
-            "text": "A sharp reflection can still slide, so keep moving your eye while you turn the ring. For the question, hold up one finger behind another and move your head. Then turn the ring a little to each side of focus, and compare the way the reflection slides with where its light comes to a focus in the close-up."
+            "text": "If the cross hairs are blurred, go back to step 1 and set the eyepiece again first. A sharp reflection can still slide, so keep moving your eye while you turn the ring. For the question, hold up one finger behind another and move your head. Then turn the ring a little to each side of focus, and compare the way the reflection slides with where its light comes to a focus in the close-up."
           }
         },
         {
@@ -124,7 +124,7 @@
           "lock": [
             "new-start"
           ],
-          "condition": "enc1:PQwPBUVBFwRRT0MYSAgABwYdAgAoG0MeFlsXAhYUEEEtN3AaElleEQAYTgNCAh5NCFcSGEwQAFZfUBEKAhhJBgQNVFI1CgZVMmZ-AlVBRVAKBA9ME0kNQRUaAhleRhgp",
+          "condition": "enc1:PQwPBUVBFwRRT0MJVAEVHQARFyMBF1UYR1UZRQIQBEwyZmgCWV4QVwkUWAUTXU8aUQYVDVkBR05HBhcJCwdDBBUcfU8QEBYCbWY3UUVRXEJETQ8fXwAFDhAAEk5QSB5WFgYTEQtWGkkGFldMGggEVC42FE9TRUMTSlVIB0RBDxJRT0MFQ0QDGwYHAUcTKQ",
           "questions": [
             {
               "id": "ring",
@@ -151,7 +151,7 @@
           "points": 1,
           "hint": {
             "after": 1,
-            "text": "If the telescope is no longer in focus, go back to step 2 and set it again first. For the question, think about what you set the telescope for in step 2, and what light has to leave the collimator for the slit to look sharp through it."
+            "text": "If the eyepiece or the telescope is no longer in focus, go back to step 1 or step 2 and set it again first. For the question, think about what you set the telescope for in step 2, and what light has to leave the collimator for the slit to look sharp through it."
           }
         }
       ]
@@ -164,7 +164,7 @@
         "step": "squaring",
         "focused": true
       },
-      "notes": "The Setup names no seed, so each Run draws its own tilts and keeps them; every start leaves face 2 clearly off once face 1 is matched. The side view's tilts stay hidden until the student ticks \"Show the tilts\".\n\nThe first Task's prediction is a text Question, recorded and not judged, because it is a guess made before looking; its point is for writing one. The Task can't make the student write it before turning, so the prompt asks. Check is hidden there, because at a matched face it says that one face proves nothing. The Task's second Condition compares \"face\" with \"face\" plus the tilts of the telescope and face 1: it passes when those two cancel, which is when face 1 is matched, and prints no tilt.\n\nIn the second Task, Check is open: it says nothing the view doesn't, except that after four arrivals it says if only one kind of screw has been turned. The Hint waits for two misses, because it suggests sharing each correction between the screws, which students should have a chance to find.",
+      "notes": "The Setup names no seed, so each Run draws its own tilts and keeps them; the Tool's starts.js says what every start guarantees. The side view's tilts stay hidden until the student ticks \"Show the tilts\".\n\nThe first Task's prediction is a text Question, recorded and not judged, because it is a guess made before looking; its point is for writing one. The Task can't make the student write it before turning, so the prompt asks. Check is hidden there, because its answer would bear on the prediction. The Task's Conditions are read at face 2 but also judge how face 1 was left, without printing a tilt; setup-activity.test.js shows the cases.\n\nIn the second Task, Check is open: it says nothing the view doesn't, except for one nudge after four arrivals (squaringVerdict in the Tool's squaring.js). The Hint waits for two misses, so that students have a chance to find the method themselves.",
       "tasks": [
         {
           "id": "one-face",

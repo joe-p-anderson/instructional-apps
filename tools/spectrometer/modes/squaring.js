@@ -23,14 +23,15 @@
 
 import { createControl } from '../../../framework/v1/control.js';
 import { readsAsNumber } from '../../../framework/v1/tool.js';
+import { playFor } from '../../../framework/v1/play.js';
 import { h, toggle } from '../../../framework/v1/ui-kit.js';
 import { FACES, SCREWS, tiltsFrom, tiltsState, turnsBetween, turnScrew } from '../engine.js';
 import { dragPart } from '../drag-part.js';
+import { reducedMotion } from '../motion.js';
 import { partSlider } from '../part-slider.js';
-import { reducedMotion } from '../rocking-eye.js';
 
 const PX_PER_TURN = 160;
-const TURNING = 600; // ms, the table from face to face
+const TURNING = 0.6; // s, the table from face to face
 const SCREW_KEYS = ['telescope', 'table'];
 
 export function squaringControls({ active, onChange, redraw, onHide }) {
@@ -80,26 +81,21 @@ export function squaringControls({ active, onChange, redraw, onHide }) {
     turnTable();
     onChange();
   }
-  let angle = 0, frame = 0; // the table's angle, in faces; frame is 0 while it stands still
+  let angle = 0, turningNow = null; // the table's angle, in faces; what turns it, null while it stands still
   function standStill() {
-    cancelAnimationFrame(frame);
-    frame = 0;
+    turningNow?.stop();
+    turningNow = null;
     angle = face - 1;
   }
   function turnTable() {
     if (reducedMotion() || !active()) return standStill();
-    cancelAnimationFrame(frame);
-    const from = angle, started = performance.now();
+    turningNow?.stop();
+    const from = angle;
     const by = ((face - 1 - from + 1.5) % 3 + 3) % 3 - 1.5; // the short way round
-    const spin = (time) => {
-      const k = Math.max(0, Math.min(1, (time - started) / TURNING));
-      if (k < 1) {
-        angle = from + by * k * k * (3 - 2 * k);
-        frame = requestAnimationFrame(spin);
-      } else standStill();
-      redraw();
-    };
-    frame = requestAnimationFrame(spin);
+    turningNow = playFor(TURNING, {
+      onFrame: (k) => { angle = from + by * k * k * (3 - 2 * k); redraw(); },
+      onDone: () => { standStill(); redraw(); },
+    });
   }
 
   const tiltsShown = toggle({ id: 'tilts', name: 'Show the tilts', onChange: () => onChange(), onHide });
@@ -139,7 +135,7 @@ export function squaringControls({ active, onChange, redraw, onHide }) {
   return {
     controls: { face: faceControl, telescopeScrew: screws.telescope, tableScrew: screws.table, tilts: tiltsShown },
     grips,
-    now: () => ({ tilts, face, angle, turning: frame !== 0, tiltsShown: tiltsShown.get() && !tiltsShown.isHidden(), arrivals, turned,
+    now: () => ({ tilts, face, angle, turning: turningNow !== null, tiltsShown: tiltsShown.get() && !tiltsShown.isHidden(), arrivals, turned,
       free: Object.fromEntries(SCREW_KEYS.map((key) => [key, !screws[key].isLocked()])) }),
     sync,
     begin(at) {

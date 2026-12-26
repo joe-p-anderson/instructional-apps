@@ -2,7 +2,10 @@
 // redrawOnResize, canvasSnapshot) is framework v1's canvas.js.
 //
 //   readColors(root) -> the theme's colours and font, with STYLE's fixed ones: the instrument's
-//       materials and the light, the same in every theme
+//       materials and the light, the same in every theme; size is the plot text's, px, never under the
+//       13 px Display text floor
+//   keepDrawn(root, canvases, draw) -> stop()   calls draw() when a canvas changes size, as it does
+//       when the text around it changes, and once the page's fonts have loaded
 //   penFor(canvas, colors) -> { ctx, W, H, ...shapes }   clears the canvas; positions in CSS px
 //       text(s, x, y, { size, color, align, bold })   with a paper halo, kept inside the canvas
 //       line(points, { color, width, dash })
@@ -15,7 +18,7 @@
 //                                        positions from its corner, and nothing drawn outside it
 //   letters() -> the letters drawn so far, which the legend names
 
-import { prepCanvas } from '../../framework/v1/canvas.js';
+import { prepCanvas, redrawOnResize } from '../../framework/v1/canvas.js';
 import { themeVars } from '../../framework/v1/ui-kit.js';
 
 const STYLE = {
@@ -30,19 +33,26 @@ const STYLE = {
   hotRing: 'rgba(194,65,12,.13)', hotRidge: 'rgba(194,65,12,.55)',
 };
 
-export const readColors = (root) => ({
-  ...STYLE,
-  ...themeVars(root, { ink: '--fw-text', dim: '--fw-text-dim', blue: '--fw-blue', red: '--fw-red',
-    edge: '--fw-border-dk', paper: '--fw-paper', surface: '--fw-surface', font: '--fw-font' }),
-});
+const TEXT_FLOOR = 13; // px
 
-const TEXT = 13; // px, the Display text floor
+export function readColors(root) {
+  const { size, ...colors } = themeVars(root, { size: '--fw-plot-font-size',
+    ink: '--fw-text', dim: '--fw-text-dim', blue: '--fw-blue', red: '--fw-red',
+    edge: '--fw-border-dk', paper: '--fw-paper', surface: '--fw-surface', font: '--fw-font' });
+  return { ...STYLE, ...colors, size: Math.max(TEXT_FLOOR, parseFloat(size) || 0) };
+}
+
+export function keepDrawn(root, canvases, draw) {
+  const stops = canvases.map((canvas) => redrawOnResize(canvas, draw));
+  document.fonts?.ready.then(() => { if (root.isConnected) draw(); });
+  return () => { for (const stop of stops) stop(); };
+}
 
 export function penFor(canvas, colors) {
   const { ctx, W, H } = prepCanvas(canvas, colors.paper);
   const seen = new Set();
 
-  function text(s, x, y, { size = TEXT, color = colors.dim, align = 'left', bold = false, room = W } = {}) {
+  function text(s, x, y, { size = colors.size, color = colors.dim, align = 'left', bold = false, room = W } = {}) {
     ctx.font = `${bold ? 'bold ' : ''}${size}px ${colors.font}`;
     const w = ctx.measureText(s).width;
     const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
@@ -77,7 +87,7 @@ export function penFor(canvas, colors) {
     ctx.beginPath(); ctx.arc(x, y, 10, 0, 7);
     ctx.fillStyle = on ? colors.hot : colors.paper; ctx.fill();
     ctx.strokeStyle = on ? colors.hot : colors.ink; ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.font = `bold ${TEXT}px ${colors.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `bold ${colors.size}px ${colors.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = on ? '#fff' : colors.ink; ctx.fillText(ch, x, y + 0.5);
   }
   const pen = { ctx, W, H, text, line, arrow, lens, collar, tube, letter, letters: () => [...seen] };

@@ -266,6 +266,7 @@ Settled in [ticket 04](issues/04-mockup-squaring.md), whose Answer gives each ch
 - **The manual says otherwise.** Page 11 has the image moving opposite to the eye when the Cross hairs are "outside" the focal plane, which reads as reversed. **The instructor will check on the real telescope.** The page must not quote the manual's rule until then.
 - **The eyepiece:** too far out gives converging light, which no eye can focus, so the Cross hairs are blurred. From the relaxed setting inward they look sharp over a range, because the eye can focus nearer.
 - **Sharpness is looser than parallax.** The range that looks sharp must be clearly wider than the parallax tolerance, or the main lesson is lost. From mockup 1, as the gap between the image and the Cross hairs: it looks sharp within ±0.50 mm, and shows no parallax within ±0.12 mm. A beam counts as parallel within 1.5 times the parallax limit.
+- **An eyepiece that counts as set never contradicts the focus words.** What the eye can't make up of the eyepiece's error also blurs the image beside the Cross hairs, so an image lying on them looks just as they do. But while the Cross hairs look sharp, that error never takes the image across the ±0.50 mm limit: the view, its description, State and Check always agree. With the Cross hairs blurred, an eyepiece too far out can still sharpen an image that is too near.
 - **The collimator is judged as the student sees it,** against the Cross hairs through the current telescope. A Task that needs a truly parallel beam therefore checks the telescope as well.
 
 ### Engine: squaring
@@ -307,6 +308,8 @@ Settled in [ticket 04](issues/04-mockup-squaring.md), whose Answer gives each ch
 | Collimator lens | f = 180 mm, 25 mm across (f/7.2) |
 | Telescope objective | f = 200 mm, 25 mm across |
 | Eyepiece | f = 25 mm |
+| Eyepiece's field, at the Cross hairs | 6 mm in radius |
+| Telescope and table screws | 20′ of tilt a turn |
 | Slit height in use | 6 mm |
 | Discharge tube, bright part | 1.5 × 50 mm, no closer than 10 mm to the slit |
 | Flame, blue cone | 5 × 10 mm, no closer than 150 mm to the slit |
@@ -355,9 +358,9 @@ The Task list is a draft for the instructor to edit in the Activity editor. The 
 
 1. **Focus, about 12 minutes**
    1. *Eyepiece.* Bring the Cross hairs into focus with a relaxed eye. Question: why start from pulled out?
-   2. *Telescope, rays shown.* Focus on the Reflection by sharpness, then remove the parallax. Question: the image moves with your eye; which is nearer to you, the image or the Cross hairs?
+   2. *Telescope, rays shown.* Focus on the Reflection by sharpness, then remove the parallax. Question: the image moves with your eye; which is nearer to you, the image or the Cross hairs? A Condition checks the eyepiece as well as the telescope.
    3. *Telescope, rays hidden.* Press New start and do it again. A Condition checks for a second start and a telescope in focus.
-   4. *Collimator.* Focus the slit with the draw tube only. A Condition checks the telescope and the collimator. Question: why not touch the telescope ring now?
+   4. *Collimator.* Focus the slit with the draw tube only. A Condition checks the eyepiece, the telescope and the collimator, and the earlier steps stay open so that a student can put them right. Question: why not touch the telescope ring now?
 2. **Squaring, about 8 minutes (added when built)**
    1. Match face 1. Predict what face 2 will show, then turn to it.
    2. Square the telescope. A Condition checks `square`. Question: why did one matched face not prove it?
