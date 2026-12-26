@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-human
+**Status:** wontfix
 
 - [x] The circle is marked in half degrees and the vernier 0′ to 30′ in 1′ steps, 30 divisions covering 29, with a few extra lines past each end. Exactly one vernier line matches.
 - [x] A small picture from above shows the telescope, the circle and the two verniers.
@@ -43,3 +43,7 @@ When several messages could apply, a method mistake (one vernier used, 360° mis
 4. **A life-size off-centre error must round to 1′,** and then one vernier alone passes as an average.
 5. **Assumed, not checked against the manual's Fig. 11 or the instrument:** the numbers run clockwise, degrees are numbered every 5° (every 1° under the magnifier), and the telescope carries the verniers. The page states the last as fact.
 6. **The off-centre picture may give away** the Activity's Question on why averaging works.
+
+## Comments
+
+**2026-12-26:** `wontfix`. The instructor decided that the divided circle will not be included as a Mode. See the scope change at the top of the spec.

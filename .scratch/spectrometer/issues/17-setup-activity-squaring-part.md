@@ -2,13 +2,13 @@
 
 Spec: [spec.md](../spec.md)
 
-**What to build:** Between focusing and reading the circle, a student spends about 8 minutes finding that one matched face proves nothing, then squares the telescope and prism. The setup Activity then takes about 30 minutes.
+**What to build:** After focusing, a student spends about 8 minutes finding that one matched face proves nothing, then squares the telescope and prism. The setup Activity then takes about 20 minutes.
 
 **Blocked by:** 08 (The setup Activity: Focus Part), 16 (Square the telescope and prism)
 
 **Status:** ready-for-agent
 
-- [ ] The Squaring Part comes after Focus, and before Divided circle if ticket 11 is done.
+- [ ] The Squaring Part comes after Focus.
 - [ ] It has the spec's two Tasks: match face 1, predict face 2 and turn to it; then square the telescope.
 - [ ] Its Setup starts with the telescope already focused, and names no seed.
 - [ ] The first Task's draws make face 2 visibly off once face 1 is matched.

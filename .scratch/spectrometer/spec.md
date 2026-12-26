@@ -4,6 +4,8 @@ Status: ready-for-agent
 
 Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md), plus the new terms defined below. Builds on framework v1 ([Spec 0001](../../docs/specs/0001-framework-v1.md)). Respects ADRs [0002](../../docs/adr/0002-one-tool-per-activity-with-modes.md) (one Tool, several Modes), [0004](../../docs/adr/0004-activities-stored-as-json.md) (Activities are JSON) and [0006](../../docs/adr/0006-log-beside-state.md) (Log beside State). Structure follows the [Tunnelling spec](../tunnelling/spec.md), including a throwaway mockup reviewed before each Mode is built.
 
+**Scope change (instructor, 2026-12-26): the Divided circle Mode is not included.** Tickets 02, 09, 10 and 11 are `wontfix`. The Tool has two Modes, Focus and align and Condenser, and the Spectrometer setup Activity has no Divided circle Part. Everything below about the divided circle (its Mode, mockup, engine, State, Log, Activity Part, tests, and user stories 19 to 26 and 46) is kept only as a record and is not to be built. No Mode has a Log.
+
 Items marked **(proposed)** were filled in while writing this spec and were not discussed with the instructor. The mockup reviews are the place to change them. Items marked **(assumed)** are stand-ins for measurements of the real instrument.
 
 ## Problem Statement
@@ -17,19 +19,18 @@ PHY 4120 students use an antique AO Spencer spectrometer for atomic spectra from
 
 ## Solution
 
-A new Tool, **Spectrometer** (`spectrometer`), listed under PHY 4120, used as a **pre-lab**. It teaches the reasoning; the hand skill stays at the bench. It has three Modes, in this order:
+A new Tool, **Spectrometer** (`spectrometer`), listed under PHY 4120, used as a **pre-lab**. It teaches the reasoning; the hand skill stays at the bench. It has two Modes, in this order:
 
 | Mode | What it teaches |
 |---|---|
 | Focus and align | Each step relies on the one before: eyepiece, telescope by auto-collimation, squaring, collimator. Parallax is a finer test of focus than sharpness |
-| Divided circle | Read to 1′, average two opposite verniers, and subtract readings to get an angle |
 | Condenser | When a lens is needed, and how wide it must be: a sharp image that covers the slit, and a filled collimator lens |
 
 Two Activities, each with its own Report:
 
 | Activity | Parts | Time (estimate) | Due |
 |---|---|---|---|
-| Spectrometer setup | Focus, Squaring (added when built), Divided circle | About 22 min, 30 with squaring | Before the first spectrometer lab |
+| Spectrometer setup | Focus, Squaring (added when built) | About 12 min, 20 with squaring | Before the first spectrometer lab |
 | Condenser | Condenser | About 10 min | Before the flame lab |
 
 The Vernier Caliper Tool is unchanged.
@@ -79,7 +80,7 @@ Revised after the instructor's review of the first mockup: its goals were unstat
   - correcting half at each converges in two or three trips around the prism.
 - **Honest limit:** the page says that small tilts barely change a measured angle. Squaring keeps the image in view and at one height.
 
-### Divided circle Mode
+### Divided circle Mode (not included)
 
 - **The scales:** a circle marked in half degrees and a vernier marked 0′ to 30′ in 1′ steps, with a few extra lines past each end, as on the instrument. A small picture from above shows the telescope, the circle and the two verniers.
 - **Three exercises:**
@@ -157,7 +158,7 @@ Settled in [ticket 01](issues/01-mockup-focus-and-align.md), whose Answer gives 
 +---------------+--------------------------------------------------------+
 ```
 
-### Mockup 2: Divided circle
+### Mockup 2: Divided circle (not included)
 
 | Open point | Variants | Suggestion |
 |---|---|---|
@@ -284,7 +285,7 @@ Settled in [ticket 03](issues/03-mockup-condenser.md), whose Answer gives each c
 - **Starting tilts (proposed):** 10′ to 30′, drawn at random, never already square.
 - **Square** means the telescope's own tilt and all three gaps are within tolerance, not only the current face **(proposed: 1′)**.
 
-### Engine: divided circle
+### Engine: divided circle (not included)
 
 - **A problem is whole minutes of arc.** For a Circle reading of *m* minutes, the half-degree mark is ⌊*m*/30⌋, the vernier line is the remainder, and that line meets the circle's mark number (half-degree mark + line).
 - **The vernier:** 30 divisions covering 29 half-degree divisions.
@@ -361,7 +362,7 @@ The Task list is a draft for the instructor to edit in the Activity editor. The 
 2. **Squaring, about 8 minutes (added when built)**
    1. Match face 1. Predict what face 2 will show, then turn to it.
    2. Square the telescope. A Condition checks `square`. Question: why did one matched face not prove it?
-3. **Divided circle, about 10 minutes**
+3. **Divided circle, about 10 minutes (not included)**
    1. *Reading:* three correct.
    2. *Average:* one correct. Question: why does averaging opposite verniers cancel the error?
    3. *Angle:* two correct, at least one passing 360°.
@@ -438,7 +439,7 @@ No e2e for optics values or drawing. Those belong to the engine, or to the eye i
 
 - **Implementation order:**
   1. Mockup 1, with the engine's focus part test-first alongside it. Then the Focus and align Mode without squaring.
-  2. Mockup 2, the Divided circle Mode, and the Spectrometer setup Activity. **It can be assigned at this point.**
+  2. The Spectrometer setup Activity. **It can be assigned at this point,** once the parallax check below is done.
   3. Mockup 3, the Condenser Mode and its Activity.
   4. Mockup 4, squaring, and its Part.
 - **Needed from the instructor. Neither blocks the start:**

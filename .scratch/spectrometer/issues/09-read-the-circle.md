@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** 02 (Mockup: Divided circle Mode, waiting for the instructor's verdict), 05 (Focus the eyepiece)
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 - [ ] The Divided circle Mode comes after Focus and align, with the Reading exercise.
 - [ ] The circle is marked in half degrees and the vernier 0′ to 30′ in 1′ steps, 30 divisions covering 29. The few extra lines past each end can't be mistaken for the numbered ones.
@@ -22,3 +22,7 @@ Spec: [spec.md](../spec.md)
 - [ ] What the drawing assumes (the direction of the numbers, how often degrees are numbered, and that the telescope carries the verniers) is marked as assumed until checked on the instrument.
 - [ ] **Circle reading** is added to the glossary.
 - [ ] The e2e test checks that a correct reading is accepted and a wrong one rejected, and that a reload keeps the problem and the Log.
+
+## Comments
+
+**2026-12-26:** `wontfix`. The instructor decided that the divided circle will not be included as a Mode. See the scope change at the top of the spec.

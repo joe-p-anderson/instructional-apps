@@ -6,7 +6,7 @@ Spec: [spec.md](../spec.md)
 
 **Blocked by:** 09 (Read the circle to 1′)
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 - [ ] The Average exercise shows both verniers, one reading high and the other equally low. The size of the off-centre error follows ticket 02's verdict, and the page says if it is exaggerated.
 - [ ] Giving one vernier's value for an average says that the other one was not used. Averages accept half minutes.
@@ -19,3 +19,7 @@ Spec: [spec.md](../spec.md)
 - [ ] Problems are drawn so that at least one angle problem in every two passes 360°.
 - [ ] Engine tests: the two verniers average to the true angle; one vernier alone fails for every off-centre error used in the Activity; 352° 10′ to 14° 25′ is 22° 15′.
 - [ ] The e2e test answers one Average problem and one Angle problem.
+
+## Comments
+
+**2026-12-26:** `wontfix`. The instructor decided that the divided circle will not be included as a Mode. See the scope change at the top of the spec.
