@@ -21,6 +21,12 @@ const setEyepiece = async (page, mm) => {
   await box.fill(String(mm));
   await box.press('Enter');
 };
+const slit = (page) => page.getByRole('slider', { name: 'Slit (A) (mm)' });
+const setSlit = async (page, mm) => {
+  const box = page.getByRole('spinbutton', { name: 'Slit (A) (mm)' });
+  await box.fill(String(mm));
+  await box.press('Enter');
+};
 const chooseStep = (page, name) => page.getByRole('group', { name: 'Step' }).getByRole('button', { name }).click();
 const drawn = async (page) => (await displayTexts(page)).filter((t) => t.where.startsWith('canvas')).map((t) => t.text);
 const letters = (texts) => texts.filter((t) => /^[A-Z]$/.test(t)).sort();
@@ -97,10 +103,68 @@ test('each step moves only its own part, and Standalone mode does not free the o
   const ring = page.getByRole('slider', { name: 'Ring (M) (mm)' });
   await expect(eyepiece(page)).toBeEnabled();
   await expect(ring).toBeDisabled();
+  await expect(slit(page)).toBeDisabled();
   await chooseStep(page, 'Telescope');
   expect((await state(page)).step).toBe('telescope');
   await expect(eyepiece(page)).toBeDisabled();
   await expect(ring).toBeEnabled();
+  await expect(slit(page)).toBeDisabled();
+  await chooseStep(page, 'Collimator');
+  expect((await state(page)).step).toBe('collimator');
+  await expect(page.getByText('Without touching the telescope, make the slit sharp and still.')).toBeVisible();
+  await expect(eyepiece(page)).toBeDisabled();
+  await expect(ring).toBeDisabled();
+  await expect(slit(page)).toBeEnabled();
+});
+
+test('the collimator step shows the slit in place of the Reflection, with the prism and the card gone', async ({ page }) => {
+  await open(page);
+  await chooseStep(page, 'Telescope');
+  await page.getByRole('checkbox', { name: 'Block the light with a card' }).check();
+  await chooseStep(page, 'Collimator');
+  await expect(page.getByRole('checkbox', { name: 'Block the light with a card' })).toBeHidden();
+  const shown = await drawn(page);
+  expect(shown).toEqual(expect.arrayContaining(['cross hairs', 'slit', 'slit image', 'A']));
+  expect(shown).not.toContain('reflection');
+  expect(letters(shown)).not.toContain('C');
+  await expect(page.getByText('The beam isn’t parallel.')).toContainText(/as if from a point|toward a point/);
+
+  await page.getByRole('checkbox', { name: 'Show the rays' }).uncheck();
+  const hidden = await drawn(page);
+  expect(letters(hidden)).toEqual(letters(shown));
+  expect(hidden).toEqual(expect.arrayContaining(['cross hairs', 'slit']));
+  expect(hidden.join()).not.toMatch(/focal plane|slit image/);
+  await expect(page.getByText('The beam isn’t parallel.')).toBeHidden();
+});
+
+test('dragging the slit moves it 1 mm per 130 px', async ({ page }) => {
+  await open(page);
+  await chooseStep(page, 'Collimator');
+  await setSlit(page, 4);
+  const b = await page.locator('.sp-close-up .sp-grip:visible').boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 + 130, b.y + b.height / 2, { steps: 5 }); // away from the lens: out
+  await page.mouse.up();
+  expect((await state(page)).collimator).toBeCloseTo(5, 2);
+});
+
+test('with the telescope left off, the slit’s parallax can go and Check says that the beam isn’t parallel', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { // the eyepiece where the cross hairs look sharp, as a student leaves it
+    const { controls, state: s } = window.toolHost.instances[0];
+    for (let mm = 6; s.snapshot().eyepieceFocus !== 'in focus'; mm -= 0.1) controls.get('eyepiece').set(mm);
+  });
+  await chooseStep(page, 'Collimator');
+  await page.evaluate(() => {
+    const { controls, state: s } = window.toolHost.instances[0];
+    for (let mm = 0; s.snapshot().collimatorFocus !== 'in focus' && mm < 8; mm += 0.05) controls.get('collimator').set(mm);
+  });
+  expect(await state(page)).toMatchObject({ telescopeFocus: 'blurred', collimatorFocus: 'in focus' });
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(page.getByRole('status', { name: 'Check' })).toHaveText('The slit doesn’t slide, but the beam isn’t parallel.');
+  await slit(page).press('ArrowRight');
+  await expect(page.getByRole('status', { name: 'Check' })).toHaveText('');
 });
 
 test('a Task’s locks hold in the part’s own step, and its unlocks free nothing outside it', async ({ page }) => {
@@ -200,16 +264,21 @@ test('New start draws another start, and a reload and a share link find the same
 
   await page.getByRole('button', { name: 'New start' }).click();
   const second = await state(page);
-  expect(second).toMatchObject({ start: 2, seed: first.seed, step: 'eyepiece', eyepieceFocus: 'blurred', telescopeFocus: 'blurred' });
+  expect(second).toMatchObject({ start: 2, seed: first.seed, step: 'eyepiece', eyepieceFocus: 'blurred', telescopeFocus: 'blurred', collimatorFocus: 'blurred' });
   expect(second.telescope).not.toBe(first.telescope);
+  expect(second.collimator).not.toBe(first.collimator);
   await chooseStep(page, 'Telescope');
   await page.getByRole('slider', { name: 'Ring (M) (mm)' }).press('ArrowRight');
+  await chooseStep(page, 'Collimator');
+  await slit(page).press('ArrowRight');
   const moved = await state(page);
   const url = await copyShareLink(page);
   await page.reload();
   await page.waitForFunction(() => window.toolHost);
   expect(await state(page)).toEqual(moved);
+  expect(moved).toMatchObject({ step: 'collimator', collimator: Number((second.collimator + 0.01).toFixed(2)) });
   // The slider's reset goes back to this start.
+  await chooseStep(page, 'Telescope');
   await page.getByRole('group', { name: 'Ring (M) (mm)' }).getByRole('button', { name: /Reset to/ }).click();
   expect((await state(page)).telescope).toBe(second.telescope);
 

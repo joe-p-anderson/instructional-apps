@@ -1,7 +1,7 @@
 // Spectrometer Tool, engine: where the parts stand at each start of the Focus and align Mode
 // (pure). Import it from ./engine.js.
 //
-//   drawStart(seed, n) -> { focus: { eyepiece, telescope }, at: { eyepiece, telescope } }
+//   drawStart(seed, n) -> { focus, at }, each { eyepiece, telescope, collimator }
 //       The nth start (from 1) of a seed, always the same one: `focus` is the hidden setting where
 //       each part would be in focus, and `at` where it stands, in mm on the part's scale (0 to its
 //       travel in DIM). The scales' settings differ from start to start, so a number can't be reused.
@@ -9,7 +9,10 @@
 //
 // To add a part, draw its numbers after the others, so that saved seeds keep their starts.
 
+import { slitGap } from './collimator.js';
 import { DIM } from './dimensions.js';
+import { FOCUS } from './eyepiece.js';
+import { imageFocus, seenImage } from './telescope.js';
 
 export const SCALE_STEP = 0.01;
 const onStep = (v) => Number((Math.round(v / SCALE_STEP) * SCALE_STEP).toFixed(2));
@@ -18,6 +21,8 @@ const EYEPIECE_OUT = [2.8, 3.2]; // nearly pulled out, as the manual starts
 // An eyepiece too far out hides a Reflection that is too near by the same amount. The smallest error
 // is past that, so the Reflection is blurred both before and after the eyepiece is set.
 const TELESCOPE_OFF = [1.9, 3.5];
+const COLLIMATOR_OFF = [0.9, 2.3];
+const FOCUS_NEAR_MIDDLE = 0.5; // mm either way: the hidden settings of the ring and the slit
 
 /** Numbers from 0 to 1 that follow from (seed, n) (mulberry32). */
 function randomFrom(seed, n) {
@@ -33,11 +38,23 @@ function randomFrom(seed, n) {
 export function drawStart(seed, n) {
   const random = randomFrom(seed, n);
   const between = ([lo, hi]) => lo + (hi - lo) * random();
-  const middle = DIM.telescopeTravel / 2;
-  const focus = { eyepiece: onStep(between([1.8, 2.3])), telescope: onStep(between([middle - 0.5, middle + 0.5])) };
+  const nearMiddle = (travel) => onStep(between([travel / 2 - FOCUS_NEAR_MIDDLE, travel / 2 + FOCUS_NEAR_MIDDLE]));
+  const focus = { eyepiece: onStep(between([1.8, 2.3])), telescope: nearMiddle(DIM.telescopeTravel) };
   const side = random() < 0.5 ? -1 : 1;
-  return {
-    focus,
-    at: { eyepiece: onStep(focus.eyepiece + between(EYEPIECE_OUT)), telescope: onStep(focus.telescope + side * between(TELESCOPE_OFF)) },
-  };
+  const at = { eyepiece: onStep(focus.eyepiece + between(EYEPIECE_OUT)), telescope: onStep(focus.telescope + side * between(TELESCOPE_OFF)) };
+
+  // The errors of the telescope or the eyepiece could cancel the slit's. Its side is drawn once, and
+  // then its size until it looks blurred whichever of the two has been set.
+  focus.collimator = nearMiddle(DIM.collimatorTravel);
+  const slitSide = random() < 0.5 ? -1 : 1;
+  do at.collimator = onStep(focus.collimator + slitSide * between(COLLIMATOR_OFF)); while (!slitBlurred(focus, at));
+  return { focus, at };
+}
+
+function slitBlurred(focus, at) {
+  const off = (key) => at[key] - focus[key];
+  return [off('telescope'), 0].every((delta) => {
+    const gap = slitGap(off('collimator'), delta);
+    return imageFocus(gap) === FOCUS.blurred && [off('eyepiece'), 0].every((out) => !seenImage(out, gap).sharp);
+  });
 }

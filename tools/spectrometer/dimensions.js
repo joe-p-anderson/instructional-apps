@@ -19,6 +19,7 @@ export const DIMENSIONS = Object.freeze({
   // Collimator
   collimatorF: assumed(180, 'collimator focal length'),
   collimatorWidth: assumed(25, 'collimator lens width'),
+  collimatorTravel: assumed(8, 'slit’s travel'),
   slitHeight: assumed(6, 'slit height in use'),
   // Between them
   objectiveToFace: assumed(100, 'objective to prism face'),
