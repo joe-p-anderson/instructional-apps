@@ -64,8 +64,8 @@ function slitBlurred(focus, at) {
 }
 
 /**
- * Drawn again until face 1 starts clearly off, face 2 is clearly off however face 1 is matched, and
- * the Reflection stays in the field for three trips round the prism even when every correction is
+ * Drawn again until face 1 starts clearly off, face 2 is clearly off however face 1 is matched (with
+ * one screw, or with any split between the two), and the Reflection stays in the field for three trips round the prism even when every correction is
  * made at the table, or every one at the telescope.
  */
 function drawTilts(random, between) {
@@ -74,15 +74,20 @@ function drawTilts(random, between) {
     const faces = FACES.map((face) => lean * Math.cos(way + (face - 1) * 2 * Math.PI / 3));
     // To 0.1′: one step of a screw is twice that, so the Reflection can always be put on the Cross hairs
     const tilts = { telescope: Number(telescope.toFixed(1)), faces: evened(faces, 1) };
-    if (Math.abs(reflectionOffset(tilts, 1)) > CLEARLY_OFF.first && [0, 0.5, 1].every((share) => staysInView(tilts, share))) return tilts;
+    if (Math.abs(reflectionOffset(tilts, 1)) > CLEARLY_OFF.first && secondFaceOff(tilts)
+      && [0, 0.5, 1].every((share) => staysInView(tilts, share))) return tilts;
   }
 }
+/** Between the two ends of the split, face 2's offset runs in a straight line: it must not cross the Cross hairs. */
+function secondFaceOff(tilts) {
+  const [atTable, atTelescope] = [0, 1].map((share) => reflectionOffset(correctAt(tilts, 1, share), 2));
+  return Math.sign(atTable) === Math.sign(atTelescope) && Math.min(Math.abs(atTable), Math.abs(atTelescope)) > CLEARLY_OFF.second;
+}
 function staysInView(tilts, share) {
-  const met = [];
   for (let k = 0; k < 9; k += 1) {
     const face = FACES[k % FACES.length];
-    met.push(Math.abs(reflectionOffset(tilts, face)));
+    if (gapAtHairs(Math.abs(reflectionOffset(tilts, face))) >= 0.9 * FIELD_RADIUS) return false;
     tilts = correctAt(tilts, face, share);
   }
-  return met[1] > CLEARLY_OFF.second && met.every((offset) => gapAtHairs(offset) < 0.9 * FIELD_RADIUS);
+  return true;
 }
