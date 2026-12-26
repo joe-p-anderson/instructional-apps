@@ -390,3 +390,74 @@ test('Condenser: the flame flickers, and is still when the system asks for reduc
   await page.waitForTimeout(400);
   expect(await picture()).toBe(still);
 });
+
+const lens = (page) => page.getByRole('slider', { name: 'Lens to slit (mm)' });
+const setLens = async (page, mm) => {
+  const box = page.getByRole('spinbutton', { name: 'Lens to slit (mm)' });
+  await box.fill(String(mm));
+  await box.press('Enter');
+};
+
+test('Condenser: its step opens with its goal and the jaws, moves only the lens, and starts blurred', async ({ page }) => {
+  await openCondenser(page);
+  const jaws = page.getByRole('heading', { name: 'On the slit’s jaws' });
+  await expect(jaws).toBeHidden();
+  await step(page, 'Condenser').click();
+  await expect(page.getByText('Put a sharp image of the flame on the slit, tall enough to cover it.')).toBeVisible();
+  expect(await state(page, 'condenser')).toMatchObject({ step: 'condenser', image: 'blurred' });
+  await expect(jaws).toBeVisible();
+  await expect(lens(page)).toBeVisible();
+  await expect(flame(page)).toBeHidden();
+  await expect(condenserGrip(page)).toHaveCount(1);
+  await expect(page.getByRole('checkbox', { name: 'Condenser’s wedge' })).toBeChecked();
+  expect(await drawn(page)).toEqual(expect.arrayContaining(['flame', '25\u202Fmm lens', 'seen from the side']));
+});
+
+test('Condenser: Check names what is wrong with the image, then passes', async ({ page }) => {
+  await openCondenser(page);
+  await step(page, 'Condenser').click();
+  const answer = page.getByRole('status', { name: 'Check' });
+  const check = page.getByRole('button', { name: 'Check' });
+  await check.click();
+  await expect(answer).toHaveText(/^The image on the slit is blurred\. The collimator lens is filled, but/);
+  await setLens(page, 75);
+  await expect(answer).toHaveText('');
+  await check.click();
+  await expect(answer).toHaveText('The image is sharp, but too short to cover the slit.');
+  await setLens(page, 149);
+  await lens(page).press('ArrowRight');
+  expect(await state(page, 'condenser')).toMatchObject({ lens: 150, image: 'sharp and covers the slit', collimatorLens: 'filled' });
+  await check.click();
+  await expect(answer).toHaveAttribute('data-ok', '');
+});
+
+test('Condenser: the foci are marked only while the rays show', async ({ page }) => {
+  await openCondenser(page);
+  await step(page, 'Condenser').click();
+  const foci = async () => (await drawn(page)).filter((t) => t === 'F').length / 2; // each has its halo
+  expect(await foci()).toBe(2);
+  await page.getByRole('checkbox', { name: 'Show the rays' }).uncheck();
+  expect(await foci()).toBe(0);
+  expect(await drawn(page)).toContain('25\u202Fmm lens');
+});
+
+test('Condenser: a reload and a share link restore the lens', async ({ page, browser }) => {
+  await openCondenser(page);
+  await step(page, 'Condenser').click();
+  const b = await condenserGrip(page).boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 - 50, b.y + b.height / 2, { steps: 5 }); // toward the flame
+  await page.mouse.up();
+  const url = await copyShareLink(page);
+  const before = await state(page, 'condenser');
+  expect(before.lens).toBeGreaterThan(110);
+  await page.reload();
+  await page.waitForFunction(() => window.toolHost);
+  expect(await state(page, 'condenser')).toEqual(before);
+  const other = await browser.newContext();
+  const theirs = await other.newPage();
+  await open(theirs, url);
+  expect(await state(theirs, 'condenser')).toEqual(before);
+  await other.close();
+});
