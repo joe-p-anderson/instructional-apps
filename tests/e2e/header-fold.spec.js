@@ -220,7 +220,8 @@ const ALL_ACTIVITIES = ['aether/activities/aether-experiments', 'aether/activiti
   'diodes/activities/diodes-load-line', 'electrostatics/activities/conductor-properties', 'fourier/activities/fourier-series',
   'oscilloscope/activities/phase-period-amplitude', 'phasors/activities/phasors-impedance',
   'semiconductors/activities/energy-bands-and-doping', 'semiconductors/activities/pn-junction', 'spacetime/activities/lab10',
-  'spectrometer/activities/spectrometer-setup']
+  'spectrometer/activities/spectrometer-setup',
+  'spectrometer/activities/condenser']
   .map((p) => `/tools/${p}.html`);
 const ALL_TOOLS = TOOLS.map((t) => `/tools/${t.id}/`);
 
