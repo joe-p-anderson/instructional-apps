@@ -7,8 +7,8 @@
 // Reflection lies against the Cross hairs, + above.
 //
 //   TELESCOPE_HINGE   'front' (its screw P toward the eyepiece) or 'eyepiece' (P toward the front).
-//       Assumed, to be checked at the bench. Change it here only: which way P moves the Reflection,
-//       the drawing and the page's words all follow
+//       Seen on the lab's instrument. Change it here only: which way P moves the Reflection, the
+//       drawing and the page's words all follow
 //   SCREWS   { step, most }   the sliders' finest and farthest setting, in turns
 //   turnScrew(tilts, screw, face, turns, hinge) -> { tilts, turns }   raises 'telescope' screw P, or
 //       the 'table' screw O under that face, by so many turns; it stops at its end, and turns says
@@ -27,7 +27,7 @@
 //   tiltsFrom(saved, fallback) -> tilts   from State's names (telescopeTilt, tableTilt1 to 3); what is
 //       missing or unreadable comes from the fallback, and the faces are made to add to zero
 //   tiltsState(tilts) -> those names
-//   squaringAssumed(hinge) -> the page's words on the assumed hinge
+//   hingeNote(hinge) -> the page's words on where the hinge is and which way P works
 
 import { readsAsNumber } from '../../framework/v1/tool.js';
 import { DIM } from './dimensions.js';
@@ -122,7 +122,7 @@ export function evened([p1, p2], places = 2) {
   return [a, b, tidy(-a - b)];
 }
 
-export function squaringAssumed(hinge = TELESCOPE_HINGE) {
+export function hingeNote(hinge = TELESCOPE_HINGE) {
   const where = hinge === 'front' ? 'at the front, with P toward the eyepiece' : 'near the eyepiece, with P toward the front';
-  return `The telescope is assumed to be hinged ${where}, so raising P ${pRaises(hinge) < 0 ? 'lowers' : 'raises'} the reflection.`;
+  return `The telescope is hinged ${where}, so raising P ${pRaises(hinge) < 0 ? 'lowers' : 'raises'} the reflection.`;
 }

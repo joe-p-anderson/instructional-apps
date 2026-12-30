@@ -67,7 +67,7 @@ import { button, h, section, toggle, toolStylesheet } from '../../../framework/v
 import { canvasSnapshot } from '../../../framework/v1/canvas.js';
 import { assumedText, beamFocus, beamIsParallel, collimatorFocus, collimatorVerdict, crossHairs, DIM, drawnSlide, drawStart, eyepieceFocus, gapAtHairs, isSquare,
   eyepieceLight, eyepieceVerdict, FOCUS, imageFocus, PARALLAX_TIMES, PLACE, reflectionGap, reflectionOffset, reflectionPlace, SCALE_STEP, seenImage, slitGap, SQUARE_WITHIN,
-  squaringAssumed, squaringVerdict, telescopeFocus, telescopeVerdict } from '../engine.js';
+  hingeNote, squaringVerdict, telescopeFocus, telescopeVerdict } from '../engine.js';
 import { checkRow } from '../check-row.js';
 import { keepDrawn, penFor, readColors } from '../draw.js';
 import { dragPart } from '../drag-part.js';
@@ -127,7 +127,7 @@ const STEPS = {
     rays: ({ tiltsShown }) => (tiltsShown
       ? `Tilts are drawn ${TILT_TIMES} times too large. Orange: light from the cross hairs, along the telescope’s axis. Blue, dashed: the light coming back. The face’s lean to the side isn’t drawn.`
       : 'The instrument is drawn with its true tilts, which are too small to judge by looking.'),
-    notes: () => `Small tilts barely change a measured angle: two neighboring faces tilted 10′ opposite ways change it by about 0.02′. Squaring keeps the image in view and at one height. At the bench you also have to aim sideways and find the right table screw; both are done for you here. ${assumedText(['objectiveF', 'fieldRadius', 'screwTilt'])} ${squaringAssumed()} The parts aren’t to scale.`,
+    notes: () => `Small tilts barely change a measured angle: two neighboring faces tilted 10′ opposite ways change it by about 0.02′. Squaring keeps the image in view and at one height. At the bench you also have to aim sideways and find the right table screw; both are done for you here. ${assumedText(['objectiveF', 'fieldRadius', 'screwTilt'])} ${hingeNote()} The parts aren’t to scale.`,
     verdict: squaringVerdict,
   },
   collimator: {

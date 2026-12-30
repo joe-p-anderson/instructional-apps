@@ -31,4 +31,4 @@ Spec: [spec.md](../spec.md)
 - **Side view:** the tilts start hidden, with the toggle there in both Tasks (ticket 04).
 - **The Hint of the squaring Task waits for two misses,** because it suggests sharing each correction between the screws. It doesn't say "half". So a first wrong choice gets only "Not quite".
 - **New start** is locked in the first Task and open in the second, where it draws new tilts.
-- **The telescope's hinge is still to be checked at the bench** (ticket 16). Nothing in this Part says which way a screw moves the reflection.
+- **The telescope's hinge was confirmed from photos of the instrument** (2026-12-30, ticket 16). Nothing in this Part says which way a screw moves the reflection.

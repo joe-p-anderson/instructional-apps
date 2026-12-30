@@ -74,8 +74,8 @@ Revised after the instructor's review of the first mockup: its goals were unstat
 
 - **Two Controls only:** telescope screw P, and table screw O for the face now in front of the telescope. A third Control turns the table to face 1, 2 or 3. Sideways aim and choosing the right screw are left for the bench, and the page says so.
 - **Two pictures:** the eyepiece view, with the Reflection above or below the Cross hairs, and a side view of the instrument. Its tilts are drawn true, too small to see, until a toggle exaggerates them and marks them as such.
-- **Three table screws,** one under the middle of each face, as the manual places the prism (p. 11). The view from above shows all three, with the one in use highlighted. The page says that turning one also tilts the other two faces, half as much and the other way.
-- **The telescope** is hinged at the front, with P toward the eyepiece, so raising P lowers the Reflection. Read from the manual's Fig. 1, to be checked at the bench.
+- **Three table screws,** one under the middle of each face, as the manual places the prism (p. 11). They go up through the ends of a three-armed bracket, with their knobs below it (photo, 2026-12-30). The view from above shows all three, with the one in use highlighted. The page says that turning one also tilts the other two faces, half as much and the other way.
+- **The telescope** is hinged at the front, with P toward the eyepiece, so raising P lowers the Reflection. Confirmed on the lab's instrument (instructor's photos, 2026-12-30). The collimator's mount looks the same.
 - **Turns** are counted from when the student came to the face. There is no record of earlier faces. After four arrivals, Check says if only one kind of screw has been turned.
 - **What students find:**
   - one matched face proves nothing, because a tilted telescope and a tilted face can cancel;

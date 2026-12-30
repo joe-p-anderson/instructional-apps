@@ -38,7 +38,7 @@ Spec: [spec.md](../spec.md)
 
 **At 2′,** correcting half at each squares almost every start in two trips: 2,945 of 3,000, with 19 in one and 36 in three.
 
-Still to check at the bench: that the telescope's hinge is at the front and P toward the eyepiece. This is read from the photo in Fig. 1, not stated in the manual's text.
+**Confirmed on the instrument (instructor's photos, 2026-12-30):** the telescope's hinge is at the front, with P toward the eyepiece, and the table has three screws.
 
 ## Prototype, first version
 

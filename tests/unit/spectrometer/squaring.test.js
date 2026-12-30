@@ -1,7 +1,7 @@
 // The Spectrometer Tool's engine: squaring the telescope and the prism.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { angleError, correctAt, DIM, drawStart, gapAtHairs, isSquare, reflectionOffset, reflectionPlace, SCREWS, squaringAssumed,
+import { angleError, correctAt, DIM, drawStart, gapAtHairs, isSquare, reflectionOffset, reflectionPlace, SCREWS, hingeNote,
   squaringVerdict, tiltsFrom, turnScrew } from '../../../tools/spectrometer/engine.js';
 
 const LEVEL = { telescope: 4, faces: [0, 0, 0] }; // the spec's reference case, arcminutes
@@ -33,12 +33,12 @@ test('raising telescope screw P lowers the Reflection, with the hinge at the fro
   const { tilts } = turnScrew(LEVEL, 'telescope', 1, 0.5);
   assert.deepEqual(tilts, { telescope: -6, faces: [0, 0, 0] });
   assert.ok(reflectionOffset(tilts, 1) < reflectionOffset(LEVEL, 1));
-  assert.match(squaringAssumed(), /hinged at the front, with P toward the eyepiece, so raising P lowers the reflection/);
+  assert.equal(hingeNote(), 'The telescope is hinged at the front, with P toward the eyepiece, so raising P lowers the reflection.');
 });
 
 test('with the hinge at the other end, the direction and the words turn round together', () => {
   assert.equal(turnScrew(LEVEL, 'telescope', 1, 0.5, 'eyepiece').tilts.telescope, 14);
-  assert.match(squaringAssumed('eyepiece'), /hinged near the eyepiece, with P toward the front, so raising P raises the reflection/);
+  assert.match(hingeNote('eyepiece'), /hinged near the eyepiece, with P toward the front, so raising P raises the reflection/);
 });
 
 test('whatever is turned, the face tilts add to zero', () => {

@@ -18,7 +18,7 @@ const SIZE = { w: 645, h: 300 };
 const AXIS = 455, LEVEL = 128; // the table's axis; the height of the telescope's axis
 const HINGES = { front: { hinge: 286, screw: 176 }, eyepiece: { hinge: 176, screw: 286 } };
 const OBJECTIVE = 300, HAIRS = 98, EYE_LENS = 70, EYE = 36;
-const INRADIUS = 30, TABLE = 178, PLATE = 214, BASE = 284; // the prism, from its axis to a face; the table's top; the plate its screws stand on
+const INRADIUS = 30, TABLE = 178, ARMS = 199, KNOBS = 209, BASE = 284; // the prism, from its axis to a face; the table's top; the bracket's arms; the knobs below them
 const FROM_ABOVE = { x: 586, y: 74, r: 52 };
 const ARCMIN = Math.PI / 180 / 60;
 
@@ -60,7 +60,7 @@ export function drawSquaring(pen, colors, { tilts, face, angle, turning, tiltsSh
   const partColor = (key) => (free[key] ? colors.hot : colors.metal);
 
   // The stand, and the arm that carries the telescope
-  box(330, BASE, 250, 8, colors.metal); box(AXIS - 9, PLATE + 6, 18, BASE - PLATE - 6, colors.metal);
+  box(330, BASE, 250, 8, colors.metal); box(AXIS - 9, ARMS + 6, 18, BASE - ARMS - 6, colors.metal);
   box(100, 250, AXIS - 100, 9, colors.metal); box(HINGE - 5, LEVEL + 20, 10, 230 - LEVEL, colors.metal); box(SCREW - 13, 236, 26, 14, colors.metal);
   line([[AXIS, 12], [AXIS, BASE + 12]], { color: colors.dim, width: 1, dash: [10, 4, 2, 4] });
   if (tiltsShown) line([[20, LEVEL], [AXIS - INRADIUS, LEVEL]], { color: colors.dim, width: 1, dash: [3, 4] });
@@ -77,12 +77,13 @@ export function drawSquaring(pen, colors, { tilts, face, angle, turning, tiltsSh
   }
   dot([HINGE, LEVEL + 21], across(5), colors.ink);
 
-  // The table: a fixed plate, the screws on it (one in line with another), and the top they carry
-  box(AXIS - 62, PLATE, 124, 6, colors.metal);
+  // The table: a fixed bracket with three arms, a screw up through the end of each with its knob
+  // below (one in line with another), and the top they carry
+  box(AXIS - 56, ARMS, 92, 6, colors.metal); box(AXIS - 16, ARMS, 32, 12, colors.metal);
   const inUse = ofTable(AXIS - 46, TABLE + 6), others = ofTable(AXIS + 24, TABLE + 6);
-  line([others, [others[0], PLATE]], { color: colors.metal, width: across(6) });
-  line([inUse, [inUse[0], PLATE]], { color: partColor('table'), width: across(6) });
-  box(AXIS - 62, 202, 32, 11, partColor('table')); box(AXIS + 12, 202, 24, 11, colors.metal);
+  line([others, [others[0], KNOBS]], { color: colors.metal, width: across(6) });
+  line([inUse, [inUse[0], KNOBS]], { color: partColor('table'), width: across(6) });
+  box(AXIS - 62, KNOBS, 32, 11, partColor('table')); box(AXIS + 18, KNOBS, 24, 11, colors.metal);
   slab(ofTable, AXIS - 58, TABLE, 116, 6, colors.metal);
 
   // The prism, its corners as the table turns
