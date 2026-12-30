@@ -2,7 +2,7 @@
 // seam, tests/unit/spectrometer/). Modes and tests import from here only; it may be split behind
 // this file, one module per subject:
 //
-//   dimensions.js   the instrument's sizes, each assumed or measured
+//   dimensions.js   the instrument's sizes: round, typical values
 //   eyepiece.js     the eyepiece and the eye: the light leaving it, what the eye makes of the
 //                   Cross hairs, the focus in words, Check, and the rays of the close-up
 //   telescope.js    auto-collimation: where the Reflection lies, how it looks and slides, the focus

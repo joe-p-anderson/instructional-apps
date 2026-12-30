@@ -40,7 +40,7 @@ import { h, section, slider, toggle, toolStylesheet } from '../../../framework/v
 import { canvasSnapshot } from '../../../framework/v1/canvas.js';
 import { playLoop } from '../../../framework/v1/play.js';
 import {
-  assumedText, collimatorFill, collimatorLens, CONDENSER_FLAME, CONDENSER_RANGE, CONDENSER_START, condenserBench, condenserVerdict, DIM,
+  collimatorFill, collimatorLens, CONDENSER_FLAME, CONDENSER_RANGE, CONDENSER_START, condenserBench, condenserVerdict, DIM,
   flameVerdict, imageFocusAt, LENS_RANGE, lensWidth, lensWidthBench, SLIT_IMAGE, slitImage, SOURCES, TUBE_RAIL, tubeVerdict,
 } from '../engine.js';
 import { checkRow } from '../check-row.js';
@@ -55,14 +55,12 @@ export const title = 'Condenser';
 export const setupKeys = ['step', 'tube', 'flame', 'lens', 'lensDiameter', 'lensPosition'];
 export const setupOptions = ['collimatorWedge', 'sentWedge', 'rays'];
 
-const COLLIMATOR_SIZES = ['collimatorF', 'collimatorWidth', 'slitHeight'];
-
 const NOT_BRIGHTER = 'The lens makes the flame look bigger from the slit, not brighter: a fully lit part has the same colour in every setup.';
 
 // Each step: its words; `moves`, the ids of the Controls it opens; `bench`, the engine's bench from
 // their values (a condenser in it turns the rail side-on and shows the jaws); `verdict`, Check's
 // answer (without one, the step has no Check); `raysHidden`, whether the rays start off; `railShown` and `heightShown`, the mm of rail and either side of the axis drawn;
-// `flutters`, whether the flame is shown; and the sizes it depends on, marked while they are assumed.
+// and `flutters`, whether the flame is shown.
 const STEPS = {
   tube: {
     title: 'Tube',
@@ -77,7 +75,6 @@ const STEPS = {
     heightShown: 32,
     flutters: false,
     scale: 'Heights are stretched, and the space left of the slit is enlarged.',
-    sizes: [...COLLIMATOR_SIZES, 'tubeWidth', 'tubeHeight', 'tubeClosest'],
   },
   flame: {
     title: 'Flame',
@@ -92,7 +89,6 @@ const STEPS = {
     heightShown: 32,
     flutters: true,
     scale: 'Heights are stretched.',
-    sizes: [...COLLIMATOR_SIZES, 'flameWidth', 'flameHeight', 'flameClosest', 'railLength'],
   },
   condenser: {
     title: 'Condenser',
@@ -107,7 +103,6 @@ const STEPS = {
     heightShown: 17,
     flutters: true,
     scale: `${NOT_BRIGHTER} Only the flame’s blue cone is imaged. Heights are stretched.`,
-    sizes: [...COLLIMATOR_SIZES, 'flameWidth', 'flameHeight', 'railLength', 'condenserF', 'condenserWidth', 'condenserClosest'],
   },
   lensWidth: {
     title: 'Lens width',
@@ -122,7 +117,6 @@ const STEPS = {
     heightShown: 32,
     flutters: true,
     scale: `${NOT_BRIGHTER} A lens wider than it needs to be is no brighter: the extra light misses the collimator lens. Only the flame’s blue cone is imaged. Heights are stretched.`,
-    sizes: [...COLLIMATOR_SIZES, 'flameWidth', 'flameHeight', 'railLength', 'anyWidthF'],
   },
 };
 
@@ -130,6 +124,8 @@ const STEPS = {
 const PARTS = { tube: 'source', flame: 'source', lens: 'lens', lensDiameter: null, lensPosition: 'lens' };
 
 const NOT_SIMULATED = 'A half-filled collimator lens dims the spectral lines, and blurs close ones because less of the prism’s width is used. This page doesn’t simulate that.';
+
+const EXAMPLE_SIZES = 'The sizes here are examples: at the bench, use your own lens’s.';
 
 const STATE_INFO = {
   mode: { label: 'Mode', unit: '' },
@@ -246,7 +242,7 @@ export function mount(container, setup = {}) {
     const name = `${capital(s.sender)}’s wedge`;
     ctl.sentWedge.el.querySelector('.fw-control-name').textContent = name;
     ctl.sentWedge.el.querySelector('input').setAttribute('aria-label', name);
-    notes.textContent = `${NOT_SIMULATED} ${s.scale} ${assumedText(s.sizes)}`;
+    notes.textContent = `${NOT_SIMULATED} ${s.scale} ${EXAMPLE_SIZES}`;
     jawsBox.hidden = !benchNow().lens;
     runFlicker();
   }

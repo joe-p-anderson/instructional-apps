@@ -17,7 +17,7 @@ Spec: [spec.md](../spec.md)
 - [x] Runner tests: finished States pass every Task; a lens too narrow for its distance fails; a blurred image that fills the collimator lens fails; each wrong choice fails with useful feedback.
 - [x] Runner tests: no feedback prints a position or a diameter that would pass.
 - [x] The e2e test loads the page and submits the first Task.
-- [ ] Not blocking the build, but needed before the Activity is assigned: the instructor's measurements replace the assumed dimensions, and the spec's tables, the engine tests and the given lens in step 3 are worked out again.
+- [x] ~~Needed before the Activity is assigned: the instructor's measurements replace the assumed dimensions, and the spec's tables, the engine tests and the given lens in step 3 are worked out again.~~ Dropped by the instructor, 2026-12-30: the process matters, not exact lengths. The sizes stay as examples, and the page says so in one line.
 
 ## Comments
 
@@ -29,4 +29,4 @@ Spec: [spec.md](../spec.md)
 - **A wrong choice gets "Not quite" and the Task's Hint at once.** The framework has no feedback for each choice, so the Hint carries it.
 - **Changed in the Mode:** while a Task hides Check, the two lines kept for its answer go too. Without that, the Condenser step's words ran past the Display at 1366 × 768 and 1280 × 800.
 - **The page's own note says a lens makes the flame look bigger, not brighter** in steps 3 and 4 (approved with the mockup), so a careful reader has seen the last Question's answer.
-- **When measured sizes go in,** check the two distances, the numbers in the prompts (50, 25, 180 mm) and the 25 mm at 300 mm Question again.
+- **If the sizes are ever changed,** check the two distances, the numbers in the prompts (50, 25, 180 mm) and the 25 mm at 300 mm Question again.

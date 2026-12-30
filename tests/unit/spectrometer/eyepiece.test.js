@@ -1,6 +1,6 @@
 // The Spectrometer Tool's engine: focusing the eyepiece on the Cross hairs. `out` is how far, in
 // mm, the eyepiece stands out from its relaxed setting (+ is toward the eye). Expected values are
-// worked by hand for the assumed 25 mm eyepiece.
+// worked by hand for the 25 mm eyepiece.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blurredLine, crossHairs, eyepieceFocus, eyepieceLight, eyepieceVerdict } from '../../../tools/spectrometer/engine.js';

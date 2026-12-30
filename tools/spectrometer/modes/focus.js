@@ -65,7 +65,7 @@ import { fixed, sig } from '../../../framework/v1/format.js';
 import { createEmitter, readsAsNumber } from '../../../framework/v1/tool.js';
 import { button, h, section, toggle, toolStylesheet } from '../../../framework/v1/ui-kit.js';
 import { canvasSnapshot } from '../../../framework/v1/canvas.js';
-import { assumedText, beamFocus, beamIsParallel, collimatorFocus, collimatorVerdict, crossHairs, DIM, drawnSlide, drawStart, eyepieceFocus, gapAtHairs, isSquare,
+import { beamFocus, beamIsParallel, collimatorFocus, collimatorVerdict, crossHairs, DIM, drawnSlide, drawStart, eyepieceFocus, gapAtHairs, isSquare,
   eyepieceLight, eyepieceVerdict, FOCUS, imageFocus, PARALLAX_TIMES, PLACE, reflectionGap, reflectionOffset, reflectionPlace, SCALE_STEP, seenImage, slitGap, SQUARE_WITHIN,
   hingeNote, squaringVerdict, telescopeFocus, telescopeVerdict } from '../engine.js';
 import { checkRow } from '../check-row.js';
@@ -104,7 +104,7 @@ const STEPS = {
     why: 'Everything after this is judged against them.',
     how: 'Slide the eyepiece (L) in, from nearly pulled out.',
     rays: () => 'The lamp lights the cross hairs by way of the slanted mirror (G). Light from them (orange) goes through the eyepiece to your eye. A relaxed eye needs it to arrive parallel.',
-    notes: () => `A card in front of the prism keeps its reflection out of view. ${NOT_TO_SCALE} ${assumedText(SIZES)}`,
+    notes: () => `A card in front of the prism keeps its reflection out of view. ${NOT_TO_SCALE}`,
     verdict: ({ out }) => eyepieceVerdict(out),
   },
   telescope: {
@@ -116,7 +116,7 @@ const STEPS = {
       ? 'Light from the cross hairs (orange) stops at the card, so nothing comes back.'
       : `Light from the cross hairs (orange) goes out, reflects from the prism face, and comes back to a focus (blue, dashed). Bring that focus onto the cross hairs.${sightLines ? linesOfSight('reflection') : ''}`),
     notes: ({ square, nextShows }) => `${square ? 'The reflection lies on the cross hairs because the telescope and the prism are square.'
-      : 'The reflection is drawn a little low because the telescope isn’t squared yet.'}${!square && nextShows ? ' The next step shows how far off it is.' : ''} ${sliding('Its')} ${NOT_TO_SCALE} ${assumedText(SIZES)}`,
+      : 'The reflection is drawn a little low because the telescope isn’t squared yet.'}${!square && nextShows ? ' The next step shows how far off it is.' : ''} ${sliding('Its')} ${NOT_TO_SCALE}`,
     verdict: telescopeVerdict,
   },
   squaring: {
@@ -127,7 +127,7 @@ const STEPS = {
     rays: ({ tiltsShown }) => (tiltsShown
       ? `Tilts are drawn ${TILT_TIMES} times too large. Orange: light from the cross hairs, along the telescope’s axis. Blue, dashed: the light coming back. The face’s lean to the side isn’t drawn.`
       : 'The instrument is drawn with its true tilts, which are too small to judge by looking.'),
-    notes: () => `Small tilts barely change a measured angle: two neighboring faces tilted 10′ opposite ways change it by about 0.02′. Squaring keeps the image in view and at one height. At the bench you also have to aim sideways and find the right table screw; both are done for you here. ${assumedText(['objectiveF', 'fieldRadius', 'screwTilt'])} ${hingeNote()} The parts aren’t to scale.`,
+    notes: () => `Small tilts barely change a measured angle: two neighboring faces tilted 10′ opposite ways change it by about 0.02′. Squaring keeps the image in view and at one height. At the bench you also have to aim sideways and find the right table screw; both are done for you here. ${hingeNote()} The parts aren’t to scale.`,
     verdict: squaringVerdict,
   },
   collimator: {
@@ -136,7 +136,7 @@ const STEPS = {
     why: 'The collimator’s beam is then parallel.',
     how: 'Slide the slit (A) in or out on its draw tube.',
     rays: ({ epsilon, sightLines }) => `${beamText(epsilon)}${sightLines ? linesOfSight('slit’s image') : ''}`,
-    notes: () => `The prism is off the table, and the telescope looks straight at the slit. ${sliding('The slit’s')} ${NOT_TO_SCALE} ${assumedText(SIZES)}`,
+    notes: () => `The prism is off the table, and the telescope looks straight at the slit. ${sliding('The slit’s')} ${NOT_TO_SCALE}`,
     verdict: collimatorVerdict,
   },
 };
@@ -148,9 +148,6 @@ const EYE = { max: 2, step: 0.1, pxPerMm: 48, middle: 120, w: 46, h: 30 }; // mm
 // The manual's letters, in the legend's order: from the eye to the slit.
 const PARTS = { L: 'eyepiece', H: 'eye lens', G: 'slanted mirror', F: 'field lens', E: 'cross hairs',
   M: 'focusing ring', D: 'telescope objective', C: 'prism', B: 'collimator lens', A: 'slit' };
-
-// The sizes this page depends on, marked while they are assumed.
-const SIZES = ['objectiveF', 'collimatorF', 'eyepieceF', 'eyepieceTravel', 'fieldRadius', 'telescopeTravel', 'collimatorTravel', 'slitHeight', 'objectiveToFace', 'objectiveToCollimator'];
 
 const STATE_INFO = {
   mode: { label: 'Mode', unit: '' },

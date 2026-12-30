@@ -6,7 +6,9 @@ Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md), plus the new terms defined 
 
 **Scope change (instructor, 2026-12-26): the Divided circle Mode is not included.** Tickets 02, 09, 10 and 11 are `wontfix`. The Tool has two Modes, Focus and align and Condenser, and the Spectrometer setup Activity has no Divided circle Part. Everything below about the divided circle (its Mode, mockup, engine, State, Log, Activity Part, tests, and user stories 19 to 26 and 46) is kept only as a record and is not to be built. No Mode has a Log.
 
-Items marked **(proposed)** were filled in while writing this spec and were not discussed with the instructor. The mockup reviews are the place to change them. Items marked **(assumed)** are stand-ins for measurements of the real instrument.
+Items marked **(proposed)** were filled in while writing this spec and were not discussed with the instructor. The mockup reviews are the place to change them.
+
+**Sizes (instructor, 2026-12-30): the process matters, not exact lengths.** The instrument's sizes are round, typical values, not measurements to be replaced. No page lists them as assumed, and neither Activity waits for measuring.
 
 ## Problem Statement
 
@@ -237,8 +239,8 @@ Settled in [ticket 04](issues/04-mockup-squaring.md), whose Answer gives each ch
 40. As an instructor, I want each student to get different starts and readings, so that answers can't be passed along.
 41. As an instructor, I want the condenser work in its own Activity, so that I can assign it just before the flame lab.
 42. As an instructor, I want the setup Activity usable before squaring is built, so that I can use it sooner.
-43. As an instructor, I want the instrument's dimensions kept in one place, so that I can replace assumed values with measured ones.
-44. As an instructor, I want assumed dimensions marked on the page, so that students don't take them as the real instrument's.
+43. As an instructor, I want the instrument's dimensions kept in one place, so that they are easy to change.
+44. As an instructor, I want the Condenser page to say that its sizes are examples, so that students use their own lens's at the bench.
 45. As an instructor, I want exaggerations and simplifications stated, so that students aren't misled.
 46. As an instructor, I want to see what each student typed for each circle reading, so that I can spot a shared misunderstanding.
 47. As an instructor, I want to edit both Activities in the Activity editor, so that I can adjust Tasks without code.
@@ -251,7 +253,7 @@ Settled in [ticket 04](issues/04-mockup-squaring.md), whose Answer gives each ch
 ### Modules
 
 - **Optics and circle engine:** one pure module interface with no DOM, covering every Mode. It may be split internally, but callers and tests use one entry.
-- **Instrument dimensions:** one module holding every assumed or measured size, each marked as one or the other. Nothing else repeats them.
+- **Instrument dimensions:** one module holding every size, as plain numbers. Nothing else repeats them.
 - **Modes:** one module per Mode, each owning its Controls and Displays and drawing only what the engine returns.
 - **Activities:** two JSON files, each beside a page made from the framework's template.
 - **Layout:** `side`. The framework's Controls bar covers narrow screens.
@@ -301,7 +303,7 @@ Settled in [ticket 04](issues/04-mockup-squaring.md), whose Answer gives each ch
 - **Width and height separately,** with the source as a plain rectangle.
 - **Published:** Collimator fill across the width and the height, and Slit cover.
 - **A working setup (proposed):** all three at least 90%.
-- **Dimensions, all (assumed) until measured:**
+- **Dimensions, typical values:**
 
 | Item | Value |
 |---|---|
@@ -444,10 +446,9 @@ No e2e for optics values or drawing. Those belong to the engine, or to the eye i
   2. The Spectrometer setup Activity. **It can be assigned at this point,** once the parallax check below is done.
   3. Mockup 3, the Condenser Mode and its Activity.
   4. Mockup 4, squaring, and its Part.
-- **Needed from the instructor. Neither blocks the start:**
-  1. *Measurements,* before the Condenser Activity is assigned: the diameters and focal lengths of the collimator and telescope objectives, the usable slit height, the condenser lenses on hand, the tube's bright width and closest distance, and the flame's cone size and safe distance.
-  2. *The parallax check,* before the Focus Part is assigned: pull the Cross hairs slightly too far toward the eyepiece and move the eye right. The image should move right against the Cross hairs.
-- **A source for the collimator's length:** one [seller's listing](https://www.worthpoint.com/worthopedia/vtge-american-optical-spencer-prism-1854022707) gives the collimator tube as about 6.5 in closed and 9 in extended. The assumed 180 mm fits, but was not measured.
+- **Needed from the instructor:**
+  - *The parallax check,* before the Focus Part is assigned: pull the Cross hairs slightly too far toward the eyepiece and move the eye right. The image should move right against the Cross hairs.
+- **A source for the collimator's length:** one [seller's listing](https://www.worthpoint.com/worthopedia/vtge-american-optical-spencer-prism-1854022707) gives the collimator tube as about 6.5 in closed and 9 in extended. The 180 mm used here fits.
 - **Sources.**
   - R. S. Estey, *The Use of the AO Spencer Spectrometer* (American Optical, 1938): [UCSB copy](https://ilg.physics.ucsb.edu/Courses/345/5L/docs/scopeManual.pdf), pp. 8–14 for focusing and the circle. Pages 16–32 are omitted there.
   - Filling a spectrometer: [HORIBA, entrance optics](https://www.horiba.com/gbr/scientific/technologies/spectrometers-and-monochromators/entrance-optics/), and [Berkeley's laser-induced fluorescence lab](https://experimentationlab.berkeley.edu/node/112). Seen as search extracts only. Open both before giving them to students.
