@@ -17,5 +17,6 @@ export const TOOLS = Object.freeze([
   { id: 'rutherford', title: 'Rutherford Scattering' },
   { id: 'semiconductors', title: 'Bands and Junctions' },
   { id: 'spacetime', title: 'Spacetime Diagrams' },
+  { id: 'spectrometer', title: 'Spectrometer' },
   { id: 'vernier', title: 'Vernier Caliper' },
 ].map((t) => Object.freeze(t)));

@@ -147,3 +147,27 @@ _Avoid_: preview, demo
 **Measurement** (Rutherford Scattering):
 One count at fixed settings (machine, beam, K, foil, collimator, arm angle, beam current), run until the Faraday cup's integrator reaches the preset beam charge. It gives one row in the Measurement log. (Not the Muon Time Dilation Tool's Reading, which is a time read off an Exposure.)
 _Avoid_: run (a Run is one student's work through an Activity), reading, exposure
+
+**Cross hairs** (Spectrometer):
+The real cross hairs in the telescope, seen through the eyepiece. Everything else in the eyepiece view is judged against them.
+_Avoid_: reticle, crosshair, fiducial
+
+**Reflection** (Spectrometer):
+The image of the lit Cross hairs that comes back from a prism face, seen as a paler set beside them. (Not a Reading or a Measurement, which belong to other Tools.)
+_Avoid_: ghost, echo, reflected image
+
+**Auto-collimation** (Spectrometer):
+Focusing the telescope for parallel light by making the Reflection fall in the plane of the Cross hairs, where it is sharp and doesn't slide against them as the eye moves.
+_Avoid_: autocollimator, self-focusing
+
+**Squaring** (Spectrometer):
+Making the telescope's axis perpendicular to the prism table's axis, and the prism faces parallel to it, so that the Reflection lands on the Cross hairs at all three faces. One matched face is not enough: a tilted telescope and a tilted face can cancel.
+_Avoid_: leveling (the screws are leveling screws, but nothing is made horizontal), alignment, truing
+
+**Collimator fill** (Spectrometer):
+The fraction of the collimator lens that is lit, seen from the slit, taken across its width and up its height separately. The lens counts as filled when both, and the Slit cover, are at least 90%. The page shows it as a picture and in words, never as a percentage.
+_Avoid_: illumination, coverage, brightness
+
+**Slit cover** (Spectrometer):
+How evenly the part of the slit in use is lit along its height: the Collimator fill in height averaged over the slit's 6 mm, divided by its value at the best-lit point. It is separate from the image covering the slit, which means only that a sharp image is at least as tall as the slit in use.
+_Avoid_: slit fill, evenness, image size

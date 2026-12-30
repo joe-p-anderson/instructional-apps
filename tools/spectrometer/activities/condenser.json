@@ -1,0 +1,227 @@
+{
+  "id": "condenser",
+  "version": 1,
+  "title": "Condenser",
+  "course": "PHY 4120",
+  "tool": "spectrometer",
+  "notes": "Activity \"Condenser\" (PHY 4120), on the spectrometer Tool, Condenser Mode. Due before the flame lab, about 10 minutes, with its own Report. The takeaway is in the spec (.scratch/spectrometer/spec.md) and not here, because students can read this file.\n\nThe sizes in tools/spectrometer/dimensions.js are examples, not the lab instrument's: the Activity teaches the process. If they are ever changed, check these again: the two distances in the Lens width Tasks, the 25 mm and 180 mm in the second one's prompt, the 50 mm in the first Task's, and the last Task's Question.\n\nEach Task stays in one step of the Mode. A Task can lock Controls but not set them, so its prompt names the step to press, its Condition checks it, and every other step's part is locked. Check is hidden, because the Tasks do the checking. Conditions read the published State, in words wherever a number would give a position away; the two Lens width Tasks do repeat the distance they ask for. A wrong choice is answered by the Task's Hint, so Tasks with a choice show it after one miss. Choice keys and Conditions are encoded (encodeKey() in framework/v1/runner/keys.js); tests/unit/spectrometer/condenser-activity.test.js checks them against the engine. Points: 1 per Task with a Condition and 1 per choice Question.",
+  "parts": [
+    {
+      "id": "condenser",
+      "title": "Part 1: Filling the collimator lens",
+      "mode": "condenser",
+      "setup": {
+        "step": "tube",
+        "tube": 50,
+        "flame": 300,
+        "lens": 110,
+        "lensDiameter": 15,
+        "lensPosition": 220
+      },
+      "notes": "One State holds one lens position, so finding the narrowest lens at two distances takes two Tasks. Neither distance is the one in the last Task's Question, and that Question is asked with the lens locked, so that students use their rule and not the picture. Keep that distance out of every earlier Task and Hint.",
+      "tasks": [
+        {
+          "id": "tube",
+          "title": "The tube, with no lens",
+          "prompt": "You are looking down on the rail, with the discharge tube on one side of the slit and the collimator lens on the other. The yellow wedge is the light the collimator lens can accept. Slide the <b>tube</b> in from 50 mm until it fills the collimator lens. Then slide it back and forth to answer the question. Submit with the collimator lens filled.",
+          "lock": [
+            "step",
+            "flame",
+            "lens",
+            "lensDiameter",
+            "lensPosition"
+          ],
+          "hide": [
+            "check"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0MfWQEVVklQFxQbFUwYR0MZVAYHAAJtZiZBQldVRSoWTxNdAllDAAEEHA1VSVQxBxAATAkMEEcKT0EHAEcaYyc9TFxZXVASGF86VE4QQ19XBB1YBQkHR0hQAwcYTA4BW0Z9",
+          "questions": [
+            {
+              "id": "back",
+              "kind": "choice",
+              "prompt": "As the tube moves back from the slit, what happens to the lit part of the collimator lens?",
+              "choices": [
+                {
+                  "id": "dims",
+                  "text": "It still covers the whole lens, but more dimly."
+                },
+                {
+                  "id": "narrows",
+                  "text": "It narrows to a strip."
+                },
+                {
+                  "id": "spreads",
+                  "text": "It spreads to cover more of the lens."
+                }
+              ],
+              "correct": "enc1:RBlMBENPFBJR",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 1,
+            "text": "Watch the picture <b>Through the open slit</b> while you slide the tube slowly. The collimator lens is filled when the tube reaches both edges of the yellow wedge."
+          }
+        },
+        {
+          "id": "flame",
+          "title": "The flame, with no lens",
+          "prompt": "Press <b>2 Flame</b> above the pictures. A butane flame would overheat the slit, so it can’t come as near as the tube did. Bring the <b>flame</b> as close as it is allowed, and look through the slit again.",
+          "show": [
+            "step",
+            "flame"
+          ],
+          "lock": [
+            "tube"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0MfWQEVVklQFxQbFUwYR0MZRh8ECEVjaHBUUUJXVBI7TBRUTEFbUQYVCV1EV1hFNB4EAxECFkkCGVQKFQACe2YgQV5XVRNKVV4CUFQGQ0lXBwBMCQBWSVAQAAIbV0lfSA4RXVBJAjUlIEdVRHxQBBJBVAsCFwkWVQIAQhcABxFSGxFOHVNLBBVXTwQAAQI8GQ",
+          "questions": [
+            {
+              "id": "why",
+              "kind": "choice",
+              "prompt": "Why can’t the flame fill the collimator lens by itself?",
+              "choices": [
+                {
+                  "id": "too-dim",
+                  "text": "It is too dim. A brighter flame of the same size would fill the lens."
+                },
+                {
+                  "id": "lens-too-small",
+                  "text": "The collimator lens is too small to catch its light. A wider one would be filled."
+                },
+                {
+                  "id": "too-narrow",
+                  "text": "It is too narrow for its distance. Even this close, it doesn’t reach the edges of the yellow wedge."
+                }
+              ],
+              "correct": "enc1:RANCGRxOAhMBGhZO",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 1,
+            "text": "Look at the flame on the rail, where it stands in the yellow wedge. What do the red gaps beside it show?"
+          }
+        },
+        {
+          "id": "condenser",
+          "title": "The flame, with a condenser",
+          "prompt": "Press <b>3 Condenser</b>. The view is now from the side, and the flame is fixed in one place. Slide the <b>lens</b> until it puts a sharp image of the flame on the slit’s jaws, tall enough to cover the slit. Then look through the slit to check that the collimator lens is filled.",
+          "show": [
+            "lens"
+          ],
+          "lock": [
+            "flame"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0MfWQEVVklQFxQbFUwYR0MZQxwLAUUvNzdSEhwSRQcFShNFbAIDFhlDVg8XEREVUkFJTjdPBQEcVVMWF0ddbT9wU0RRRFRETQ8fXEEEBFFZQwlcEQQYFlBIRx0cQRkVWVpOF0UGTzchIFMQRFhURgRBH0UCHk0IVxIYTBAAVl9QEQoCGEkGBA1UUj8AC1NjaHBFQUVRXRVVF1RXSQ8NFhFDEXA",
+          "questions": [],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Slide the lens along its whole range and watch the picture <b>On the slit’s jaws</b>. The image comes into focus in more than one place. Compare its height with the slit’s in each."
+          }
+        },
+        {
+          "id": "narrowest-near",
+          "title": "The narrowest lens, 160 mm from the slit",
+          "prompt": "Press <b>4 Lens width</b>. Now you choose how wide the lens is, and the flame moves by itself to keep its image sharp. Put the lens <b>160 mm</b> from the slit, then find the <b>narrowest</b> lens that still fills the collimator lens. Write its diameter down for the next Task.",
+          "show": [
+            "lensDiameter",
+            "lensPosition"
+          ],
+          "lock": [
+            "lens"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0MfWQEVVklQFxQbFUwYR0MZTBYLFncoICZIEhwSRQcFShNFbAIDFhlDVg8XEREVUkZJTjhFBRZZTEkXEQ0CPGgpAkNEUUUDVRdUXUUNEiMaEgVZDQoaR15QEQ8GRw4RWwERRVVJAjUrPgIKAk0dHVVeAlBUBkNJVw0JQxcyHQEGGkdCVkUaEBhXU1FfR0o0NyYAR1lUVEYSQxlERwtDDig",
+          "questions": [],
+          "points": 1,
+          "hint": {
+            "after": 2,
+            "text": "Start with a lens that is too narrow and widen it 1 mm at a time. Stop as soon as the purple wedge is as wide as the yellow one."
+          }
+        },
+        {
+          "id": "narrowest-far",
+          "title": "The narrowest lens, 240 mm from the slit",
+          "prompt": "Now move the lens back to <b>240 mm</b> from the slit and find the narrowest lens again. For each of your two lenses, work out its width ÷ its distance from the slit. Do the same for the collimator lens on the other side of the slit: it is 25 mm wide and 180 mm away.",
+          "lock": [
+            "step"
+          ],
+          "condition": "enc1:PQwPBUVBFwRRT0MfWQEVVklQFxQbFUwYR0MZTBYLFncoICZIEhwSRQcFShNFbAIDFhlDVg8XEREVUkZJTjhFBRZZTEkXEQ0CPGgpAkNEUUUDVRdUXUUNEiMaEgVZDQoaR15QEQ8GRw4RWwESR1VJAjUrPgIKAk0dHVVeAlBUBkNJVw0JQxcyHQEGGkdCVkUaEBhXU1FfR0o0NyYAR1lUVEYSQxlERwtDDig",
+          "questions": [
+            {
+              "id": "ratio",
+              "kind": "choice",
+              "prompt": "How does width ÷ distance compare on the two sides of the slit, when the lens is only just wide enough?",
+              "choices": [
+                {
+                  "id": "larger",
+                  "text": "It is larger on the lens’s side, and grows as the lens moves back."
+                },
+                {
+                  "id": "smaller",
+                  "text": "It is smaller on the lens’s side, and shrinks as the lens moves back."
+                },
+                {
+                  "id": "same",
+                  "text": "It is about the same on both sides, wherever the lens stands."
+                }
+              ],
+              "correct": "enc1:RARMG1QC",
+              "points": 1
+            }
+          ],
+          "points": 1,
+          "hint": {
+            "after": 1,
+            "text": "As before, widen the lens until the purple wedge is only just as wide as the yellow one. Then divide each lens’s width by its own distance from the slit, to two decimal places. Differences of 0.01 come from using whole millimetres."
+          }
+        },
+        {
+          "id": "explain",
+          "title": "Choosing a lens",
+          "prompt": "The Controls are now locked. Work from what you have found.",
+          "lock": [
+            "lensDiameter",
+            "lensPosition"
+          ],
+          "questions": [
+            {
+              "id": "will",
+              "kind": "text",
+              "prompt": "At the bench you have a lens 25 mm wide, and it must stand 300 mm from the slit. The flame’s image is sharp and covers the slit. Will this lens fill the collimator lens? Explain why, with numbers."
+            },
+            {
+              "id": "lens",
+              "kind": "choice",
+              "prompt": "Seen from the slit, what does a condenser do to the flame?",
+              "choices": [
+                {
+                  "id": "brighter",
+                  "text": "It makes the flame brighter."
+                },
+                {
+                  "id": "both",
+                  "text": "It makes the flame look bigger and brighter."
+                },
+                {
+                  "id": "bigger",
+                  "text": "It makes the flame look bigger, but no brighter."
+                }
+              ],
+              "correct": "enc1:RBVEEVZFEUM",
+              "points": 1
+            }
+          ],
+          "points": 0,
+          "hint": {
+            "after": 1,
+            "text": "Think back to the picture through the open slit as you widened the lens. Did the part that was already fully lit change, or only how much of the collimator lens was lit?"
+          }
+        }
+      ]
+    }
+  ]
+}
